@@ -63,6 +63,23 @@ describe('AdminUserDetail limits', () => {
     expect(saved[0].quotaOverrides).toEqual({ max_active_games: 5, max_players_per_game: null, location_check_in: true, legacy_flag: 'keep-me' })
   })
 
+  it('clears the last override when every limit goes back to the tier default', async () => {
+    const saved = setup(detail({ quotaOverrides: { max_active_games: 3 } }))
+    await userEvent.selectOptions(await screen.findByLabelText('Active games limit'), 'default')
+    await userEvent.click(screen.getByRole('button', { name: 'Save Overrides' }))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    // The server reads null as "leave unchanged"; only an empty map clears it.
+    expect(saved[0].quotaOverrides).toEqual({})
+  })
+
+  it('saves byte limits unchanged when they are not whole gigabytes', async () => {
+    const saved = setup(detail({ quotaOverrides: { max_file_size_bytes: 100 * 1024 * 1024, max_resource_storage_bytes: 1024 * 1024 } }))
+    await screen.findByTestId('user-limits')
+    await userEvent.click(screen.getByRole('button', { name: 'Save Overrides' }))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0].quotaOverrides).toEqual({ max_file_size_bytes: 104857600, max_resource_storage_bytes: 1048576 })
+  })
+
   it('refuses a limit that is not a number above zero', async () => {
     const saved = setup(detail({ quotaOverrides: null }))
     await userEvent.selectOptions(await screen.findByLabelText('Bases per game limit'), 'value')

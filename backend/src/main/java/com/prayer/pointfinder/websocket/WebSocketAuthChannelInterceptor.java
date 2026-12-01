@@ -121,6 +121,9 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         UUID userId = tokenProvider.getUserIdFromToken(token);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AccessDeniedException("WebSocket user not found"));
+        if (!tokenProvider.isCurrentFor(token, user)) {
+            throw new AccessDeniedException("WebSocket user token revoked");
+        }
 
         WebSocketPrincipals.UserPrincipal principal = new WebSocketPrincipals.UserPrincipal(user.getId(), user.getRole());
         var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name().toUpperCase()));

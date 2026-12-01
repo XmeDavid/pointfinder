@@ -19,6 +19,7 @@ import com.prayer.pointfinder.exception.ResourceNotFoundException;
 import com.prayer.pointfinder.repository.GamePublicationEventRepository;
 import com.prayer.pointfinder.repository.GamePublicationRepository;
 import com.prayer.pointfinder.repository.GameRepository;
+import com.prayer.pointfinder.repository.UserRepository;
 import com.prayer.pointfinder.repository.OrgMembershipRepository;
 import com.prayer.pointfinder.repository.TeamRepository;
 import com.prayer.pointfinder.security.SecurityUtils;
@@ -61,6 +62,7 @@ public class GamePublicationService {
 
     private final GamePublicationRepository publicationRepository;
     private final GameRepository gameRepository;
+    private final UserRepository userRepository;
     private final GameAccessService gameAccessService;
     private final OrgMembershipRepository orgMembershipRepository;
     private final TeamRepository teamRepository;
@@ -112,6 +114,12 @@ public class GamePublicationService {
     /** Lists the game in Explore. Idempotent. */
     @Transactional
     public GamePublicationResponse publish(UUID gameId) {
+        // Account row before game row (the block's order). Holding it shared means a block either
+        // waits for this publish and then holds the new listing, or commits first and is seen here.
+        UUID actorId = SecurityUtils.getCurrentUser().getId();
+        if (userRepository.findByIdForShare(actorId).map(User::isBlocked).orElse(true)) {
+            throw new ForbiddenException("This account has been blocked", ErrorCode.ACCOUNT_BLOCKED);
+        }
         Game game = requirePublisher(gameId);
         throttle();
         GamePublication publication = requirePublication(gameId);

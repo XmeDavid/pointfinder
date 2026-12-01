@@ -46,7 +46,9 @@ public class AccountModerationService {
     public AdminUserDetailResponse block(UUID userId, String reason) {
         gameAccessService.ensureCurrentUserIsAdmin();
         User admin = SecurityUtils.getCurrentUser();
-        User user = userRepository.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User", userId));
+        // Account row first: a publish by this account holds it shared until it commits, so the
+        // listing query below either sees that publish or the publish sees the block.
+        User user = userRepository.findByIdForUpdate(userId).orElseThrow(() -> new ResourceNotFoundException("User", userId));
         if (user.getRole() == UserRole.admin) {
             throw new BadRequestException("Platform administrators cannot be blocked");
         }

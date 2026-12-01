@@ -127,6 +127,10 @@ public class MobileWebSocketAuthHandshakeInterceptor implements HandshakeInterce
         }
 
         User user = userOpt.get();
+        if (!tokenProvider.isCurrentFor(token, user)) {
+            response.setStatusCode(HttpStatus.UNAUTHORIZED);
+            return false;
+        }
         if (!canAccessGame(user, gameId)) {
             response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;

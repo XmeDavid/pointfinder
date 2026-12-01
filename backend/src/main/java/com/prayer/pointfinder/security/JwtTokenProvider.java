@@ -131,6 +131,16 @@ public class JwtTokenProvider {
         return tv == null ? 0 : tv;
     }
 
+    /**
+     * Whether an account token still speaks for {@code user}: it was not minted
+     * before a token-version bump (password reset, role change, block), and the
+     * account is not blocked. Realtime handshakes use this alongside the HTTP filter.
+     */
+    public boolean isCurrentFor(String token, com.prayer.pointfinder.entity.User user) {
+        int current = user.getTokenVersion() != null ? user.getTokenVersion() : 0;
+        return !user.isBlocked() && getTokenVersion(token) >= current;
+    }
+
     public Claims getClaims(String token) {
         return Jwts.parser()
                 .verifyWith(key)

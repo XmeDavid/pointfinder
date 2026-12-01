@@ -67,6 +67,10 @@ public class PublicationReportService {
     @Transactional
     public void report(User reporter, UUID gameId, PublicationReportRequest request) {
         PublicationReportReason reason = PublicationReportReason.parse(request.getReason());
+        // The game row lock that removal and dismissal take: a report sees the listing and the
+        // open reports as moderation left them, two first reports send one alert, and a
+        // reporter's double tap stays idempotent instead of hitting the unique index.
+        gameRepository.findByIdForUpdate(gameId).orElseThrow(() -> new ResourceNotFoundException("Listing", gameId));
         GamePublication publication = publicationRepository.findListedByGameId(gameId, ExploreService.ELIGIBLE)
                 .orElseThrow(() -> new ResourceNotFoundException("Listing", gameId));
         if (reportRepository.existsByGameIdAndReporterIdAndStatus(gameId, reporter.getId(), PublicationReportStatus.open)) {

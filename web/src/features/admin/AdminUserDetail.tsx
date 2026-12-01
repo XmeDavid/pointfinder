@@ -88,8 +88,10 @@ export function AdminUserDetail({ userId, onBack }: Props) {
   const invalidLimits = invalidLimitKeys(limits, PERSONAL_LIMIT_FIELDS)
   const handleSave = () => {
     if (invalidLimits.length > 0) return
+    // Always send the map: the server reads null as "leave unchanged", so resetting the last
+    // override to the tier default needs an explicit empty map.
     const merged = { ...unmanagedOverrides(user?.quotaOverrides, PERSONAL_LIMIT_FIELDS), ...limitsToOverrides(limits, PERSONAL_LIMIT_FIELDS) }
-    override.mutate({ tier, status, quotaOverrides: Object.keys(merged).length ? merged : null, adminNote: adminNote || null })
+    override.mutate({ tier, status, quotaOverrides: merged, adminNote: adminNote || null })
   }
 
   const formatBytes = (bytes: number) => {

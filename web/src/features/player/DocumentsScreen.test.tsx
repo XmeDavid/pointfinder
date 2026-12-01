@@ -99,6 +99,8 @@ describe('DocumentsScreen follows organizer changes (OW-08)', () => {
   it('refetches the list when the game signals a document change', async () => {
     const { services } = await renderPlayer(<DocumentsScreen />)
     expect(await screen.findByTestId('document-r2')).toHaveTextContent('Camp rules')
+    // Leaving the map drops the game's connection, so this screen must hold one itself.
+    expect((services.client.realtime as unknown as { desiredGameId: string | null }).desiredGameId).toBe('g1')
     server.use(http.get('/api/player/games/:gameId/files', () => HttpResponse.json([
       ...playerFixtures.files,
       { id: 'r9', gameId: 'g1', type: 'document', name: 'Lunch moved', contentType: 'application/vnd.pointfinder.doc', content: '<p>13:00</p>', sizeBytes: 12, sharedWithPlayers: true, downloadUrl: null, createdAt: '2026-09-05T11:00:00Z' },

@@ -45,9 +45,15 @@ export function ChoiceReview({ options, selectedOptionIds, answer }: {
           )
         })}
       </ul>
+      {/* Options show today's wording; the saved text is what the team actually chose. */}
+      {answer && (
+        <p className="mt-1 text-xs text-foreground break-words" data-testid="choice-review-submitted">
+          {t('submissions.submittedAs', { answer })}
+        </p>
+      )}
       {orphaned && (
         <p className="mt-1 text-xs text-muted-foreground" data-testid="choice-review-orphaned">
-          {t('submissions.optionRemoved')}{answer ? ` (${answer})` : ''}
+          {t('submissions.optionRemoved')}
         </p>
       )}
       <p className="mt-1 text-[10px] text-muted-foreground">{t('submissions.choiceGraded')}</p>

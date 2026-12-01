@@ -5,9 +5,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.prayer.pointfinder.IntegrationTestBase;
 import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.entity.GameStatus;
+import com.prayer.pointfinder.entity.InviteStatus;
+import com.prayer.pointfinder.entity.OperatorInvite;
 import com.prayer.pointfinder.entity.Team;
 import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.entity.UserRole;
+import com.prayer.pointfinder.repository.OperatorInviteRepository;
 import com.prayer.pointfinder.service.EmailService;
 import com.prayer.pointfinder.service.PlayerJoinRateLimiter;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,6 +51,7 @@ class ModerationIntegrationTest extends IntegrationTestBase {
 
     @MockitoBean private EmailService emailService;
     @Autowired private PlayerJoinRateLimiter joinRateLimiter;
+    @Autowired private OperatorInviteRepository inviteRepository;
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
     private User owner;
@@ -236,5 +240,29 @@ class ModerationIntegrationTest extends IntegrationTestBase {
         call(admin, HttpMethod.POST, "/api/admin/users/" + participant.getId() + "/block", Map.of("reason", "Report spam"));
         // Its old token is revoked, so the request never reaches the report rules.
         assertEquals(HttpStatus.UNAUTHORIZED, report(participant, game, "spam").getStatusCode());
+    }
+
+    @Test
+    void anInviteCannotTakeOverABlockedParkedAccount() {
+        // Someone parked the address as an unverified participant, then was blocked.
+        User parked = userRepository.save(User.builder()
+                .email("parked-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com").name("Parked")
+                .passwordHash(passwordEncoder.encode("Secret123")).role(UserRole.participant).emailVerified(false).build());
+        call(admin, HttpMethod.POST, "/api/admin/users/" + parked.getId() + "/block", Map.of("reason", "Abuse"));
+        String token = UUID.randomUUID().toString();
+        inviteRepository.save(OperatorInvite.builder()
+                .email(parked.getEmail()).token(token).status(InviteStatus.pending).invitedBy(owner).build());
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        ResponseEntity<String> registered = restTemplate.exchange("/api/auth/register/" + token, HttpMethod.POST,
+                new HttpEntity<>(Map.of("name", "New owner", "email", parked.getEmail(), "password", "Password1"), headers),
+                String.class);
+        assertEquals(HttpStatus.FORBIDDEN, registered.getStatusCode(), registered.getBody());
+        assertEquals("ACCOUNT_BLOCKED", node(registered).get("code").asText());
+        // Nothing was promoted: the account is still the blocked participant.
+        User after = userRepository.findById(parked.getId()).orElseThrow();
+        assertEquals(UserRole.participant, after.getRole());
+        assertTrue(after.isBlocked());
     }
 }

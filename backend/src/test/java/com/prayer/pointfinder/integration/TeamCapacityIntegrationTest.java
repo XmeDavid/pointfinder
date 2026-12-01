@@ -115,4 +115,16 @@ class TeamCapacityIntegrationTest extends IntegrationTestBase {
         zero.put("maxPlayers", 0);
         assertEquals(HttpStatus.BAD_REQUEST, updateTeam(zero).getStatusCode());
     }
+
+    @Test
+    void aClientCannotJoinWithTheRetiredDevicePrefix() {
+        // "retired:" rows do not take a seat, so a client must not be able to create one.
+        Map<String, Object> limit = new HashMap<>();
+        limit.put("name", "Falcons");
+        limit.put("maxPlayers", 1);
+        assertEquals(HttpStatus.OK, updateTeam(limit).getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, join("retired:free-seat").getStatusCode());
+        assertEquals(HttpStatus.OK, join("cap-real-1").getStatusCode());
+        assertEquals("TEAM_FULL", join("cap-real-2").getBody().get("code"));
+    }
 }

@@ -817,7 +817,8 @@
     "chosen": "Chosen",
     "correctOption": "Correct",
     "choiceGraded": "Graded automatically: all or nothing, one attempt per team.",
-    "optionRemoved": "An option chosen here was removed after this answer."
+    "optionRemoved": "An option chosen here was removed after this answer.",
+    "submittedAs": "Submitted as: {{answer}}"
   },
   "teamDetail": {
     "backToLeaderboard": "Back to Leaderboard",

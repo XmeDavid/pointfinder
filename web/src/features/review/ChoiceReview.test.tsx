@@ -19,6 +19,13 @@ describe('ChoiceReview', () => {
 
   it('keeps the chosen text when an option was removed after the answer', () => {
     render(<ChoiceReview options={options} selectedOptionIds={['gone']} answer="Larch" />)
-    expect(screen.getByTestId('choice-review-orphaned')).toHaveTextContent('removed after this answer. (Larch)')
+    expect(screen.getByTestId('choice-review-orphaned')).toHaveTextContent('removed after this answer.')
+    expect(screen.getByTestId('choice-review-submitted')).toHaveTextContent('Submitted as: Larch')
+  })
+
+  it('shows the wording the team chose when an option was renamed since', () => {
+    // Same id, new text: the option list shows today's wording, the saved answer what was picked.
+    render(<ChoiceReview options={[{ id: 'a', text: 'Oak tree', correct: true }]} selectedOptionIds={['a']} answer="Acorn" />)
+    expect(screen.getByTestId('choice-review-submitted')).toHaveTextContent('Submitted as: Acorn')
   })
 })

@@ -817,7 +817,8 @@
     "chosen": "Escolhida",
     "correctOption": "Correta",
     "choiceGraded": "Avaliado automaticamente: tudo ou nada, uma tentativa por equipa.",
-    "optionRemoved": "Uma opção escolhida aqui foi removida depois desta resposta."
+    "optionRemoved": "Uma opção escolhida aqui foi removida depois desta resposta.",
+    "submittedAs": "Resposta enviada: {{answer}}"
   },
   "teamDetail": {
     "backToLeaderboard": "Voltar à Classificação",

@@ -77,9 +77,9 @@ export function clubDefaultLimits(): LimitState {
 }
 
 function gbInput(bytes: number): string {
-  const gb = bytes / GIB
-  // Whole gigabytes are the common case; keep two decimals for the rest.
-  return Number.isInteger(gb) ? String(gb) : String(Number(gb.toFixed(2)))
+  // Shortest exact decimal: saving the form unchanged must give back the same bytes,
+  // so a 100 MiB limit reads 0.09765625 rather than drifting to 0.1 GB.
+  return String(bytes / GIB)
 }
 
 /**

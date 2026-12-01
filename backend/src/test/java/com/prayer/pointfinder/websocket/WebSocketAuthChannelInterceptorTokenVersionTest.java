@@ -1,0 +1,88 @@
+package com.prayer.pointfinder.websocket;
+
+import com.prayer.pointfinder.entity.User;
+import com.prayer.pointfinder.entity.UserRole;
+import com.prayer.pointfinder.repository.GameRepository;
+import com.prayer.pointfinder.repository.PlayerRepository;
+import com.prayer.pointfinder.repository.UserRepository;
+import com.prayer.pointfinder.security.JwtTokenProvider;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.messaging.Message;
+import org.springframework.messaging.simp.stomp.StompCommand;
+import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
+import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * STOMP CONNECT carries its token in the frame, not the HTTP request, so the HTTP
+ * JWT filter never sees it. The interceptor must apply the same revocation rules:
+ * a token minted before a token-version bump (block, password reset, role change)
+ * or for a blocked account cannot open a realtime session.
+ */
+class WebSocketAuthChannelInterceptorTokenVersionTest {
+
+    private JwtTokenProvider tokenProvider;
+    private UserRepository userRepository;
+    private WebSocketAuthChannelInterceptor interceptor;
+    private User operator;
+
+    @BeforeEach
+    void setUp() {
+        tokenProvider = new JwtTokenProvider();
+        ReflectionTestUtils.setField(tokenProvider, "jwtSecret", "a-strong-test-secret-that-is-at-least-256-bits-long-for-hmac");
+        ReflectionTestUtils.setField(tokenProvider, "allowInsecureSecret", false);
+        ReflectionTestUtils.setField(tokenProvider, "accessTokenExpirationMs", 900000L);
+        ReflectionTestUtils.setField(tokenProvider, "refreshTokenExpirationMs", 604800000L);
+        tokenProvider.init();
+
+        userRepository = mock(UserRepository.class);
+        interceptor = new WebSocketAuthChannelInterceptor(
+                mock(BroadcastCodeThrottle.class), tokenProvider, userRepository,
+                mock(PlayerRepository.class), mock(GameRepository.class));
+
+        operator = User.builder().id(UUID.randomUUID()).email("op@test.com").name("Op")
+                .role(UserRole.operator).tokenVersion(0).build();
+        when(userRepository.findById(operator.getId())).thenReturn(Optional.of(operator));
+    }
+
+    private Message<byte[]> connect(String token) {
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.CONNECT);
+        accessor.addNativeHeader("Authorization", "Bearer " + token);
+        accessor.setLeaveMutable(true);
+        return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+    }
+
+    private String tokenAt(int version) {
+        return tokenProvider.generateAccessToken(operator.getId(), operator.getEmail(), "operator", version);
+    }
+
+    @Test
+    void aCurrentTokenConnects() {
+        assertDoesNotThrow(() -> interceptor.preSend(connect(tokenAt(0)), null));
+    }
+
+    @Test
+    void aTokenMintedBeforeABlockCannotConnect() {
+        String preBlock = tokenAt(0);
+        operator.setBlockedAt(Instant.now());
+        operator.setTokenVersion(1);
+        assertThrows(AccessDeniedException.class, () -> interceptor.preSend(connect(preBlock), null));
+    }
+
+    @Test
+    void aBlockedAccountCannotConnectEvenWithACurrentVersion() {
+        operator.setBlockedAt(Instant.now());
+        assertThrows(AccessDeniedException.class, () -> interceptor.preSend(connect(tokenAt(0)), null));
+    }
+}

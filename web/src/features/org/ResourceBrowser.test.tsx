@@ -144,13 +144,16 @@ it('asks before discarding unsaved edits, then shows the saved document', async 
 
 it('opens a file with a freshly signed link', async () => {
   const { list } = setup([map])
-  const tab = { location: { href: '' }, close: vi.fn() }
-  vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+  const tab = { location: { href: '' }, close: vi.fn(), opener: {} as unknown }
+  // `noopener` makes window.open return null even on success, so it must not be requested.
+  const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
   list.mockResolvedValue([{ ...map, downloadUrl: 'https://files.example/fresh' }])
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: 'Map.pdf' }))
   await user.click(screen.getByRole('button', { name: 'Open file' }))
   await waitFor(() => expect(tab.location.href).toBe('https://files.example/fresh'))
+  expect(open).toHaveBeenCalledWith('', '_blank')
+  expect(tab.opener).toBeNull()
   expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
 })
 

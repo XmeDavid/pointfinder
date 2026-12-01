@@ -510,6 +510,8 @@ public class AuthService {
      * with the account, which now belongs to the mailbox owner.
      */
     private User takeOverUnverifiedParticipant(User parked, String name, String password, UserRole role) {
+        // A blocked account stays blocked: an invite must not mint a fresh session for it.
+        ensureNotBlocked(parked);
         parked.setName(name);
         parked.setPasswordHash(passwordEncoder.encode(password));
         parked.setRole(role);

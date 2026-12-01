@@ -14,7 +14,7 @@ import { useAuthStore } from '@/lib/auth/store'
 import { getApiErrorMessage } from '@/lib/api/errors'
 import { formatBytes } from '@/lib/utils/formatBytes'
 import { isNative } from '@/platform'
-import { openExternal } from '@/platform/navigation'
+import { openExternal, openPendingTab } from '@/platform/navigation'
 import { useToastStore } from '@/hooks/useToast'
 import type { Resource } from '@/types/resource'
 import { ResourceTypeIcon } from './ResourceTypeIcon'
@@ -100,7 +100,7 @@ export function ResourceViewer({
 
   async function openFile() {
     // The tab opens before the await so the popup blocker still sees the tap.
-    const tab = isNative() ? null : window.open('', '_blank', 'noopener,noreferrer')
+    const tab = isNative() ? null : openPendingTab()
     setOpening(true)
     try {
       const url = (await freshDownloadUrl()) ?? resource.downloadUrl

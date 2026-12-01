@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, type PlayerResource } from '@pointfinder/api'
 import { useAuth, useServices } from '@/app/player/services'
@@ -59,13 +59,19 @@ export function usePlayerDocuments() {
     refetchIntervalInBackground: false,
   })
 
-  // An organizer shared, edited or removed a document: refresh while connected.
-  useEffect(() => {
-    if (!gameId) return
-    return client.realtime.onEvent((event) => {
-      if (isDocumentsChange(event)) void qc.invalidateQueries({ queryKey: ['documents', gameId] })
-    })
+  // Documents screens are outside the map, which drops the game's connection on unmount,
+  // so they hold it themselves. An organizer shared, edited or removed a document, or the
+  // connection came back after a gap: refresh the list.
+  const followRealtime = useCallback((onStateChange: () => void) => {
+    if (!gameId) return () => {}
+    const refresh = () => { void qc.invalidateQueries({ queryKey: ['documents', gameId] }) }
+    client.realtime.connect(gameId)
+    const offState = client.realtime.onState(onStateChange)
+    const offEvent = client.realtime.onEvent((event) => { if (isDocumentsChange(event)) refresh() })
+    const offReconnect = client.realtime.onReconnect(refresh)
+    return () => { offEvent(); offReconnect(); offState(); client.realtime.disconnect() }
   }, [client, qc, gameId])
+  useSyncExternalStore(followRealtime, () => client.realtime.state)
 
   const { refetch, data } = query
   const linkStillFresh = useCallback(

@@ -817,7 +817,8 @@
     "chosen": "Gewählt",
     "correctOption": "Richtig",
     "choiceGraded": "Automatisch bewertet: alles oder nichts, ein Versuch pro Team.",
-    "optionRemoved": "Eine hier gewählte Option wurde nach dieser Antwort entfernt."
+    "optionRemoved": "Eine hier gewählte Option wurde nach dieser Antwort entfernt.",
+    "submittedAs": "Abgegeben als: {{answer}}"
   },
   "teamDetail": {
     "backToLeaderboard": "Zurück zur Rangliste",

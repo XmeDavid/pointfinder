@@ -1,5 +1,5 @@
 import { ListDetailLayout } from '@/components/layout/ListDetailLayout'
-import { useEffect, useState, useMemo, type ReactNode } from 'react'
+import { useCallback, useState, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useWorkspaceStore } from '@/stores/workspace'
@@ -128,7 +128,11 @@ export function BasesTab({
   // Settings and the stage editor ask for the route editor directly; the
   // request stands until the editor closes or this tab goes away.
   const canArrange = routeEnforced && game?.status === 'setup' && !isLoading && !isError && bases.length >= 2
-  useEffect(() => () => clearRouteEditorRequest?.(), [clearRouteEditorRequest])
+  // The toolbar lives as long as this tab, so its ref cleanup drops the request on leave.
+  const dropRouteRequestOnLeave = useCallback(
+    (node: HTMLDivElement | null) => (node ? () => clearRouteEditorRequest?.() : undefined),
+    [clearRouteEditorRequest],
+  )
   const closeRouteEditor = () => {
     setArranging(false)
     clearRouteEditorRequest()
@@ -219,7 +223,7 @@ export function BasesTab({
       onBack={() => selectBase(null)}
       list={
         <>
-          <div className="flex flex-wrap gap-2 border-b border-border p-2">
+          <div ref={dropRouteRequestOnLeave} className="flex flex-wrap gap-2 border-b border-border p-2">
             {routeEnforced && (
               <Button
                 variant="outline"

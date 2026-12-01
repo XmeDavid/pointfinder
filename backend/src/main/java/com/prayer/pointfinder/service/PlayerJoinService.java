@@ -49,6 +49,12 @@ public class PlayerJoinService {
         // joined a team, rejoining is only idempotent for the SAME team. A different
         // team code means a different identity and would enable stealth takeover
         // of another team's score/history.
+        // A limited team serializes joins on the game row before looking the device up, so a
+        // retry from the same phone waits for its first request and is then seen as a rejoin
+        // rather than refused because that first request took the last seat.
+        if (team.getMaxPlayers() != null) {
+            gameRepository.findByIdForUpdate(game.getId());
+        }
         Player player = playerRepository.findFirstByDeviceIdAndTeamGameIdOrderByCreatedAtDesc(request.getDeviceId(), game.getId())
                 .orElse(null);
 
@@ -123,7 +129,7 @@ public class PlayerJoinService {
     private void enforceTeamCapacity(Team team) {
         Integer max = team.getMaxPlayers();
         if (max == null) return;
-        gameRepository.findByIdForUpdate(team.getGame().getId());
+        // The caller already holds the game row lock.
         if (playerRepository.countByTeamId(team.getId()) >= max) {
             throw new BadRequestException("This team is full", ErrorCode.TEAM_FULL);
         }

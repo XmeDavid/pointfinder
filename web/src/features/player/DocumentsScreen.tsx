@@ -9,7 +9,7 @@ import { LoadingState } from '@/components/feedback/LoadingState'
 import { useToastStore } from '@/hooks/useToast'
 import { formatBytes } from '@/lib/utils/formatBytes'
 import { isNative } from '@/platform/runtime'
-import { openExternal } from '@/platform/navigation'
+import { openExternal, openPendingTab } from '@/platform/navigation'
 import { Screen } from '@/features/player/components/Screen'
 import { usePlayerDocuments } from '@/features/player/usePlayerDocuments'
 
@@ -37,7 +37,7 @@ export default function DocumentsScreen() {
     // is opened before the await so the popup blocker still sees the user's tap.
     if (!isNative() && documents.linkStillFresh() && resource.downloadUrl) return
     event.preventDefault()
-    const tab = isNative() ? null : window.open('', '_blank', 'noopener,noreferrer')
+    const tab = isNative() ? null : openPendingTab()
     setOpening(resource.id)
     try {
       const url = await documents.freshDownloadUrl(resource)
