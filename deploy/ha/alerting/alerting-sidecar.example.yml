@@ -1,22 +1,4 @@
-# EXAMPLE ONLY — the email alert pusher next to the read-only monitoring
-# sidecar. Merge by hand into the host-specific Dokploy Compose stack
-# (patroni-production-hetzner.yml / patroni-production-rainer.yml) alongside
-# the `monitor` service from ../monitoring/monitoring-sidecar.example.yml.
-#
-# The service runs as uid 999 (postgres) from the start. It mounts exactly
-# three things: the monitor's state volume (read-only, for health.json), its
-# own state volume (read-write) and the email secret (read-only). It needs
-# outbound HTTPS to api.resend.com and nothing else: no socket, no PGDATA,
-# no Docker socket, no database.
-#
-# Secret file (owned by uid 999, mode 0400) at
-# /etc/dokploy/pointfinder/ha-secrets/email.json:
-#   {"api_key": "re_…", "from": "PointFinder DB <alerts@example.com>",
-#    "to": ["ops@example.com"]}
-#
-# After the first start, confirm the installation once with:
-#   docker compose exec alert-pusher /opt/patroni/bin/python \
-#       /usr/local/bin/pointfinder-alert-pusher --test-email
+# Historical example only. Use ../postgres-production.yml for the live service.
 services:
   alert-pusher:
     image: pointfinder-patroni:16.15-4.1.5-production-alerting-r2

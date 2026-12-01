@@ -729,6 +729,10 @@ class TransportTests(unittest.TestCase):
 
 
 class EntryPointTests(PusherTestCase):
+    def test_single_node_identity_without_cluster_environment(self):
+        conf = mod.Settings({'POINTFINDER_ALERT_NODE_NAME': 'production-hetzner'})
+        self.assertEqual(conf.node_name, 'production-hetzner')
+
     def test_healthcheck_states(self):
         settings = self.settings()
         self.assertEqual(mod.healthcheck(settings, self.clock), 1, 'missing status file')

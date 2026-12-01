@@ -1,28 +1,11 @@
 # Database monitoring sidecar (read-only)
 
-Status: **deployed on both production database hosts**, using the local
-`pointfinder-patroni:16.15-4.1.5-production-monitor-r2` image (September 17).
-All 105 tests passed locally and inside Linux on each host; live read-only SQL
-checks also passed for the primary and standby.
-The monitor itself sends no notifications. The separately deployed
-`../alerting/` worker now forwards status transitions to email.
-
-**September 17 hardening (deployed through Dokploy on both hosts).** After the
-review in `docs/monitoring-review-2026-09-17.md` the monitor gained a
-primary-side `standbys` check, a standby `replication` check that measures
-lag against the sender's reported WAL end instead of the local receive
-position, persistence and recovery confirmation for every check, a persisted
-state file and a bounded transition journal. A prompt `archive_restore` check
-detects removal of the standby's archive-fallback command. Additional regression
-tests cover idle-to-busy transitions, failed reconnect loops, and recovery
-confirmation across severity changes and blind gaps. The desired member list
-is explicit in both production manifests. See
-`docs/monitoring-repair-2026-09-17.md` for the incident and rollout record.
+The production `monitor` service runs beside PostgreSQL using the [database Compose](../postgres-production.yml). It monitors the single primary without expecting a standby. The [alert pusher](../alerting/README.md) forwards status transitions to email.
 
 ## What it is
 
-A small Python sidecar (`monitor.py`) that sits next to each production
-Patroni container, runs as uid 999 from the start, and observes. It never
+A small Python sidecar (`monitor.py`) that sits next to the production
+PostgreSQL container, runs as uid 999 from the start, and observes. It never
 writes to PostgreSQL, never runs any pgBackRest command except `info`, never
 calls the Patroni or Dokploy APIs and never restarts anything. It produces one
 artefact: a secret-free `/state/health.json`, plus a `--healthcheck` mode that
@@ -32,8 +15,8 @@ turns that file into a Docker health status.
 | --- | --- |
 | `monitor.py` | The sidecar and its `--healthcheck` entry point. |
 | `test_monitor.py` | Unit tests with fake database, process launcher, clock and filesystem. |
-| `Dockerfile` | Overlay on `pointfinder-patroni:16.15-4.1.5-production-pgbackrest-r2` that copies the script and creates `/state`. |
-| `monitoring-sidecar.example.yml` | Compose shape for the Hetzner host; adapt the PGDATA mount for Rainer. |
+| `../postgres/Dockerfile` | Builds the shared production image, including the monitor. |
+| `../postgres-production.yml` | Defines the service, its read-only mounts and its health command. |
 
 Run the tests from the repository root:
 
@@ -110,7 +93,7 @@ to these, see `../alerting/README.md`):
 | Event | Reported after |
 | --- | --- |
 | PostgreSQL down, disk critical, WAL ≥ 8 GiB | ≤ 60 s (next tick) |
-| Standby reconnects far behind (lag ≥ 1 GiB, the Rainer case) | ≤ 60 s |
+| Standby reconnects far behind (lag ≥ 1 GiB) | ≤ 60 s |
 | Expected standby missing | warning after 180 s, critical after 15 min |
 | Receiver absent / not streaming on the standby | warning after 180 s, critical after 15 min |
 | Replay stalled with WAL pending | warning after 5 min, critical after 15 min |
@@ -149,9 +132,8 @@ report and nothing else. Read it with
                     "observed_status": "ok", "reported_since": "…"},
             "archiver": {"status": "ok", "reason": "archiving, last success 3m ago",
                          "archive_mode": "on", "failing_now": false, …},
-            "standbys": {"status": "ok", "reason": "1 of 1 expected standbys streaming; production-rainer 0 bytes behind",
-                         "expected": ["production-rainer"], "unexpected": [],
-                         "standbys": {"production-rainer": {"state": "streaming", "replay_lag_bytes": 0, …}}},
+            "standbys": {"status": "ok", "reason": "no expected standbys configured; 0 connected",
+                         "expected": [], "unexpected": [], "standbys": {}},
             "backup": {"status": "ok", "reason": "newest backup 9h12m ago", "age_seconds": 33120, …},
             …}}
 ```
@@ -191,10 +173,10 @@ docker exec <monitor> cat /state/health.json
 Then, by check:
 
 - `sql` critical: PostgreSQL is not answering on the shared socket. Check the
-  Patroni container state and `patronictl list` before anything else; the
+  PostgreSQL container state and run `pg_isready` on its socket; the
   monitor does not distinguish a restart from a crash.
 - `archiver` critical: `archive_command` is failing *now*. Look at
-  `/var/log/pgbackrest` in the Patroni container for `archive-push` errors
+  `/var/log/pgbackrest` in the PostgreSQL container for `archive-push` errors
   (S3 reachability, credentials, stanza mismatch). Watch `wal`: it grows until
   archiving recovers, and the primary stops when the disk fills.
 - `wal` warning/critical without an `archiver` failure: replication slot
@@ -208,7 +190,7 @@ Then, by check:
   `observed_status`.
 - `standbys` warning/critical (primary): an expected peer is absent, not
   streaming, silent or behind. The reason names the peer and, for absence,
-  for how long. Confirm with `patronictl list` and the peer's own report.
+  for how long. If replication is configured, confirm with `pg_stat_replication` and the peer's report.
   Critical after 15 min of absence means redundancy has been lost for that
   long; do not treat the peer as a failover target until its own
   `replication` check is ok again.
@@ -242,32 +224,13 @@ taking longer than 3 × 60 s; the only blocking call is `pgbackrest info`
 info` and returns from the loop within one tick. `stop_grace_period: 30s`
 is ample.
 
-## Deployment reference (applied; do not blindly rerun)
+## Deployment
 
-1. Build the overlay on each database host:
-   `docker build -t pointfinder-patroni:16.15-4.1.5-production-monitor-r2 deploy/ha/monitoring`.
-2. Merge `monitoring-sidecar.example.yml` into the host Compose stack. The
-   service reuses the existing `pg-socket` volume, mounts PGDATA read-only and
-   the existing uid-999 `pgbackrest-postgres.conf` copy read-only. `/state` is
-   a named volume. Root filesystem read-only, all capabilities dropped,
-   `/tmp` tmpfs for pgBackRest's lock path.
-   Set `POINTFINDER_MONITOR_EXPECTED_STANDBYS: production-hetzner,production-rainer`
-   on **both** hosts: the monitor drops its own `PATRONI_NAME` from the list,
-   so the primary, whichever node that is, expects the other one. Without it
-   the `standbys` check reports ok with `no expected standbys configured`.
-   No other new value is required; every window and threshold has a default.
-   `/state` must stay a persistent volume (it now holds `monitor-state.json`
-   and the journal); a `tmpfs` there would lose absence timers on restart.
-3. Optionally, on the host that also carries the Mac recovery state, mount the
-   `snapshot-state` directories read-only and set `MAC_RECOVERY_FILES`.
-4. Verify: `docker inspect --format '{{.State.Health.Status}}' <monitor>`
-   and the report contents. Then run the outage tests (owned elsewhere):
-   stop archiving, fill `pg_wal`, pause the standby, stop the backup sidecar
-   for > 36 h equivalent by lowering `BACKUP_MAX_AGE_HOURS`.
+The [operations guide](../OPERATIONS.md) gives the current image build and health commands. A healthy container means a recent report exists; read `/state/health.json` for the database and backup results.
 
 ## Alert integration
 
-Implemented September 10: option 2 below is deployed on both hosts. See
+The alert pusher described in option 2 is deployed. See
 `../alerting/README.md`. Alerts and recovery messages go to
 `mail@davidsbatista.com`, with persistent deduplication, retry backoff and a
 12-email/hour cap per host. The monitor remains credential-free.
@@ -314,15 +277,8 @@ empty), `STANDBY_ABSENT_CRITICAL_SECONDS` 900, `REPLAY_STALL_CRITICAL_SECONDS`
 
 ## Limitations
 
-- Node-local. The primary now knows whether its expected standby is connected
-  and how far behind it is, and the standby knows its distance from the
-  sender, but neither knows whether etcd has quorum or whether HAProxy routes
-  to the right primary. Two reports plus Patroni's own view remain the full
-  picture.
-- `EXPECTED_STANDBYS` relies on Patroni setting `application_name` to the
-  member name in `primary_conninfo`, which it does by default. A standby
-  connected under another name is listed under `unexpected` and does not
-  satisfy the expectation.
+- SQL uses the local socket and does not verify application routing. Test a separate connection through `pointfinder-db-router` after changes.
+- If standby checks are enabled, `EXPECTED_STANDBYS` must match the replication clients' `application_name`. The production default is empty.
 - The `scout` role must see `pg_stat_replication` and `pg_stat_wal_receiver`
   details (superuser or `pg_read_all_stats`); it is the cluster superuser
   today. If the columns come back NULL the checks report `unknown` rather
@@ -334,5 +290,5 @@ empty), `STANDBY_ABSENT_CRITICAL_SECONDS` 900, `REPLAY_STALL_CRITICAL_SECONDS`
   unit-tested; every check, the report, the healthcheck evaluation, transition
   logging, the slow-check cadence, the `info` timeout, stop handling, the
   stabilizer, state persistence across restarts and journal rotation are.
-- Tests ran on Python 3.9 locally; the image runs the Patroni virtualenv's
+- Tests ran on Python 3.9 locally; the production image runs Debian's
   Python 3.13. No 3.10+ syntax is used.

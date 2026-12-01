@@ -13,11 +13,14 @@ import sys
 import time
 import uuid
 
-IMAGE = 'pointfinder-patroni:16.15-4.1.5-production-pgbackrest-r2'
+IMAGE = 'pointfinder-postgres:16.15-pgbackrest2.59.1-r1'
 CONFIG = '/run/pgbackrest/pgbackrest.conf'
 SECRET = '/etc/dokploy/pointfinder/ha-secrets/pgbackrest-postgres.conf'
-target = sys.argv[1]
-datetime.datetime.fromisoformat(target)
+target_time = datetime.datetime.fromisoformat(sys.argv[1])
+if target_time.tzinfo is None:
+    target_time = target_time.replace(tzinfo=datetime.timezone.utc)
+target = target_time.astimezone(datetime.timezone.utc).replace(tzinfo=None).isoformat(sep=' ') + '+00'
+migrations, tables = map(int, sys.argv[2:4])
 name = 'pf-s3-restore-' + uuid.uuid4().hex[:10]
 volume = name + '-data'
 stage = 'prepare'
@@ -58,6 +61,7 @@ try:
     stage = 'recover-wal'
     run(['run', '-d', '--name', name, '--label', 'pointfinder.restore-test=true',
          '--user=999:999', *limits, *mounts, '--entrypoint=postgres', IMAGE,
+         '-c', 'config_file=/etc/pointfinder/postgresql.conf',
          '-c', 'listen_addresses=', '-c', 'primary_conninfo=', '-c', 'primary_slot_name=',
          '-c', 'archive_mode=off', '-c', 'max_connections=100'])
     containers.append(name)
@@ -77,9 +81,9 @@ try:
     sql = "SELECT system_identifier FROM pg_control_system(); SELECT count(*) FROM flyway_schema_history WHERE success; SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'; SHOW archive_mode; SHOW listen_addresses; SHOW primary_conninfo;"
     result = run(['exec','-u','postgres',name,'psql','-v','ON_ERROR_STOP=1','-U','scout',
                   '-d','pointfinder','-Atc',sql]).splitlines()
-    assert result[:4] == ['7605372262247206949','69','46','off'], 'Restored schema/identity mismatch'
+    assert result[:4] == ['7605372262247206949',str(migrations),str(tables),'off'], 'Restored schema/identity mismatch'
     assert all(not value for value in result[4:]), 'Restored database isolation mismatch'
-    print(json.dumps({'result':'passed','target':target,'migrations':69,'tables':46,
+    print(json.dumps({'result':'passed','target':target,'migrations':migrations,'tables':tables,
                       'container':name,'volume':volume}),flush=True)
 except Exception as error:
     print(json.dumps({'result':'failed','stage':stage,'error_type':type(error).__name__,

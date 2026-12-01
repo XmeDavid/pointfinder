@@ -1,17 +1,6 @@
 # Email alert pusher (bounded, transition-only)
 
-Status: **deployed through both production database Dokploy Compose stacks**
-updated September 17, 2026. Local image
-`pointfinder-patroni:16.15-4.1.5-production-alerting-r2`; 41 tests passed locally
-and inside Linux on each host. Recipient: `mail@davidsbatista.com`, using the existing Resend
-credential and sender. The protected host file is `alert-email.json`, mounted
-as `/run/secrets/email.json`. No database/application configuration changed.
-
-**September 17 hardening (deployed on both DB hosts).** Debounce
-for warning/unknown pictures, confirmation before a recovery email, a startup
-grace for a not-yet-running monitor and immediate withdrawal of a queued
-message the picture no longer supports. No new environment value is required.
-The unrelated control-plane backup pusher was not redeployed in this repair.
+The production `alert-pusher` service is defined in [database Compose](../postgres-production.yml). It reads the monitor's state and uses the protected `alert-email.json` mount to send transitions. For live health commands, see [operations](../OPERATIONS.md).
 
 ## What it is
 
@@ -26,7 +15,7 @@ one secret file (`/run/secrets/email.json`).
 | --- | --- |
 | `alert_pusher.py` | The pusher plus `--healthcheck` and `--test-email`. |
 | `test_alert_pusher.py` | Unit tests with fake transport, clock, report and secret files. |
-| `Dockerfile` | Overlay on `pointfinder-patroni:16.15-4.1.5-production-monitor-r2`; adds the script and `/state`. |
+| `../postgres/Dockerfile` | Builds the shared production image with the alert pusher and `/state`. |
 | `alerting-sidecar.example.yml` | Compose shape: `/monitor-state` ro, `/state` rw, secret ro, read-only root, all caps dropped, 64 MiB. |
 
 Run the tests from the repository root:
@@ -124,7 +113,7 @@ failure. TLS uses the default verified context with a 15 s timeout.
 
 ## Settings
 
-All via `POINTFINDER_ALERT_*`: `NODE_NAME` (falls back to `PATRONI_NAME`),
+All via `POINTFINDER_ALERT_*`: `NODE_NAME` (defaults to the container hostname),
 `MONITOR_STATE_DIR`, `STATE_DIR`, `SECRET_PATH`, `SUBJECT_PREFIX`,
 `POLL_SECONDS`, `STALE_SECONDS`, `COALESCE_SECONDS`, `MAX_EMAILS_PER_HOUR`,
 `RETRY_MIN_SECONDS`, `RETRY_MAX_SECONDS`, `HTTP_TIMEOUT_SECONDS`,

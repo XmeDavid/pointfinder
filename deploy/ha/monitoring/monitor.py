@@ -1,9 +1,9 @@
-"""Read-only PostgreSQL/pgBackRest monitoring sidecar for the Patroni production pair.
+"""Read-only PostgreSQL/pgBackRest monitoring sidecar.
 
-Runs next to a Patroni container as uid 999 (postgres) with the shared socket
+Runs next to PostgreSQL as uid 999 (postgres) with the shared socket
 directory, PGDATA mounted read-only and the postgres-readable pgBackRest
 configuration mounted read-only. It never changes anything: no SQL writes, no
-pgBackRest commands other than ``info``, no Patroni API calls, no remediation.
+pgBackRest commands other than ``info``, no remediation.
 
 Every ``FAST_SECONDS`` (60) it checks:
 
@@ -98,7 +98,7 @@ class Settings:
         def read(name, default, convert=str):
             return convert(env.get('POINTFINDER_MONITOR_' + name, default))
 
-        self.node_name = read('NODE_NAME', env.get('PATRONI_NAME', socket.gethostname()))
+        self.node_name = read('NODE_NAME', socket.gethostname())
         self.socket_dir = read('SOCKET_DIR', '/var/run/postgresql')
         self.pg_user = read('PG_USER', 'scout')
         self.pg_dbname = read('PG_DBNAME', 'postgres')
@@ -274,7 +274,7 @@ class Database:
         self.settings = settings
 
     def __enter__(self):
-        import psycopg2  # provided by the Patroni virtualenv
+        import psycopg2
         self.errors = psycopg2.Error
         self.connection = psycopg2.connect(host=self.settings.socket_dir, user=self.settings.pg_user,
                                            dbname=self.settings.pg_dbname,

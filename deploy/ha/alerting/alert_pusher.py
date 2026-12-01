@@ -116,7 +116,7 @@ class Settings:
         def read(name, default, convert=str):
             return convert(env.get('POINTFINDER_ALERT_' + name, default))
 
-        self.node_name = read('NODE_NAME', env.get('PATRONI_NAME', socket.gethostname()))
+        self.node_name = read('NODE_NAME', socket.gethostname())
         self.monitor_state_dir = pathlib.Path(read('MONITOR_STATE_DIR', '/monitor-state'))
         self.health_path = self.monitor_state_dir / 'health.json'
         self.state_dir = pathlib.Path(read('STATE_DIR', '/state'))

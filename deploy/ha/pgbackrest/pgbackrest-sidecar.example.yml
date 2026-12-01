@@ -1,9 +1,4 @@
-# EXAMPLE ONLY — shows how the backup sidecar sits next to a production Patroni
-# service. Merge into the host-specific Dokploy Compose stack by hand
-# (patroni-production-hetzner.yml / patroni-production-rainer.yml); the Patroni
-# service itself must ALSO switch to the pgbackrest image and gain the shared
-# socket volume, otherwise archive_command cannot find /usr/bin/pgbackrest and
-# the sidecar cannot reach the socket.
+# Historical example only. Use ../postgres-production.yml for the live service.
 services:
   patroni-hetzner:
     image: pointfinder-patroni:16.15-4.1.5-production-pgbackrest-r1

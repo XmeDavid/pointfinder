@@ -1,8 +1,10 @@
-# HA rollout assets
+# Infrastructure deployment assets
 
-See [current operations](OPERATIONS.md) and [application acceptance](application-acceptance.md) for the operating arrangement and rollout gates.
+Use [current operations](OPERATIONS.md) for the single-node PostgreSQL deployment, backup checks and public probes. The production definitions are [PostgreSQL Compose](postgres-production.yml) and the [database router stack](database-router.yml).
 
-## Latest incident repair — September 17
+The rollout records below are historical, not instructions to deploy these configurations.
+
+## Historical incident repair: September 17
 
 Rainer's standby recovered a recycled-WAL gap from the encrypted S3 archive
 and is streaming again, with zero lag observed on unchanged timeline 12.

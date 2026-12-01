@@ -229,17 +229,17 @@ class SettingsTest(unittest.TestCase):
                          (900, 900, 120))
         self.assertEqual((conf.journal_max_bytes, conf.journal_backups), (1024 * 1024, 2))
 
-    def test_node_name_falls_back_to_patroni_name(self):
-        conf = mod.Settings({'PATRONI_NAME': 'production-hetzner'})
-        self.assertEqual(conf.node_name, 'production-hetzner')
+    def test_single_node_identity_needs_no_cluster_environment(self):
+        conf = mod.Settings({'POINTFINDER_MONITOR_NODE_NAME': 'production-hetzner'})
+        self.assertEqual((conf.node_name, conf.expected_standbys), ('production-hetzner', []))
 
     def test_expected_standbys_exclude_this_node(self):
-        env = {'PATRONI_NAME': 'production-hetzner',
+        env = {'POINTFINDER_MONITOR_NODE_NAME': 'production-hetzner',
                'POINTFINDER_MONITOR_EXPECTED_STANDBYS': 'production-hetzner, production-rainer'}
         self.assertEqual(mod.Settings(env).expected_standbys, ['production-rainer'])
-        env['PATRONI_NAME'] = 'production-rainer'
+        env['POINTFINDER_MONITOR_NODE_NAME'] = 'production-rainer'
         self.assertEqual(mod.Settings(env).expected_standbys, ['production-hetzner'])
-        env['PATRONI_NAME'] = 'rehearsal'
+        env['POINTFINDER_MONITOR_NODE_NAME'] = 'rehearsal'
         self.assertEqual(mod.Settings(env).expected_standbys, ['production-hetzner', 'production-rainer'])
 
     def test_expected_standbys_reject_bad_names(self):
