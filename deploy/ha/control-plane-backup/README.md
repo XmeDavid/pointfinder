@@ -23,7 +23,7 @@ mounted secret bytes into the encrypted archive.
 | `backup_runner.py` | Stdlib-only runner: `backup`, `prune`, `restore-test`, `restore-cleanup`, `run`, `status`, `healthcheck`. |
 | `s3_upload.py` | Optional boto3 post-backup hook: upload + GET-verify to the private backups bucket. |
 | `test_backup_runner.py` | 61 unit tests; all Docker interactions are faked, `openssl` is real. |
-| `Dockerfile` | Alpine (same pinned base as `Dockerfile.s3-recovery`) + Docker 29 CLI + openssl + py3-boto3. |
+| `Dockerfile` | Pinned Alpine base + Docker 29 CLI + openssl + py3-boto3. |
 | `control-plane-backup.example.yml` | Compose shape for the Dokploy-managed service on the main host. |
 
 Run the tests from the repository root (Python ≥ 3.9, `openssl` on PATH):

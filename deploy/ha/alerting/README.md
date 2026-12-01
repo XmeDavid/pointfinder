@@ -16,7 +16,6 @@ one secret file (`/run/secrets/email.json`).
 | `alert_pusher.py` | The pusher plus `--healthcheck` and `--test-email`. |
 | `test_alert_pusher.py` | Unit tests with fake transport, clock, report and secret files. |
 | `../postgres/Dockerfile` | Builds the shared production image with the alert pusher and `/state`. |
-| `alerting-sidecar.example.yml` | Compose shape: `/monitor-state` ro, `/state` rw, secret ro, read-only root, all caps dropped, 64 MiB. |
 
 Run the tests from the repository root:
 

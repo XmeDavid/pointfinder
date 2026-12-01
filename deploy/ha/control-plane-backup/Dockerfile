@@ -2,7 +2,7 @@
 # never pushed):
 #   docker build -t pointfinder-control-plane-backup:r1 deploy/ha/control-plane-backup
 #
-# Same pinned Alpine base as Dockerfile.s3-recovery. The Docker CLI is copied
+# Pinned Alpine base. The Docker CLI is copied
 # from the official docker:29-cli image so its API version matches the
 # production Docker 29.x engine (Debian bookworm's packaged docker.io CLI is
 # too old for the engine's minimum API); the stdlib runner never needs

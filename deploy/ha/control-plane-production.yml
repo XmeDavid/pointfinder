@@ -30,8 +30,8 @@ services:
     mem_limit: 512m
     cpus: 0.5
   alerts:
-    image: pointfinder-patroni:16.15-4.1.5-production-alerting-r1
-    entrypoint: ["/opt/patroni/bin/python", "/usr/local/bin/pointfinder-alert-pusher"]
+    image: pointfinder-postgres:16.15-pgbackrest2.59.1-r1
+    entrypoint: ["python3", "/opt/pointfinder/alert_pusher.py"]
     # Root only to read root-private backup status. No socket, host config,
     # backup archive or database is mounted into this email-only container.
     user: "0:0"
@@ -44,7 +44,7 @@ services:
       - /var/backups/pointfinder-ha/control-plane-alert-state:/state
       - /etc/dokploy/pointfinder/ha-secrets/control-plane-email.json:/run/secrets/email.json:ro
     healthcheck:
-      test: ["CMD", "/opt/patroni/bin/python", "/usr/local/bin/pointfinder-alert-pusher", "--healthcheck"]
+      test: ["CMD", "python3", "/opt/pointfinder/alert_pusher.py", "--healthcheck"]
       interval: 60s
       timeout: 10s
       retries: 3

@@ -33,6 +33,6 @@ The backup runner takes scheduled full and differential backups; PostgreSQL arch
 
 On December 1 the data directory shut down cleanly before plain PostgreSQL started. The system identifier, 87 successful migrations and 54 public tables matched before and after. The backend's configured `scout` credentials inserted and deleted a temporary row through the live router. The public API probe first timed out at 23:33:21 UTC and its first recovered request began at 23:33:51 UTC. PostgreSQL itself was unavailable from 23:33:19 to 23:33:21 UTC.
 
-The pre-cutover full backup was `20261201-231126F`. The post-cutover archive check passed, and differential `20261201-231126F_20261201-233354D` completed at 23:33:56 UTC. The dated deployment definitions are preserved under `/etc/dokploy/pointfinder/cutover-20261201T2327Z/`. They are historical definitions, not a second live database. Do not start them against active PGDATA.
+The pre-cutover full backup was `20261201-231126F`. The post-cutover archive check passed, and differential `20261201-231126F_20261201-233354D` completed at 23:33:56 UTC. Patroni, etcd, the software watchdog and their images, volumes and credentials were then removed from the server.
 
-For non-database procedures, see the [external monitor](external-monitor/README.md), [control-plane backup](control-plane-backup/README.md), [application acceptance](application-acceptance.md) and [deployment history](README.md).
+For non-database procedures, see the [external monitor](external-monitor/README.md), [control-plane backup](control-plane-backup/README.md) and [application acceptance](application-acceptance.md).
