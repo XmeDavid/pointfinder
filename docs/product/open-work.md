@@ -37,6 +37,7 @@ Check off completed tasks here. Each reference opens the detailed scope below. I
 - [ ] Build quizzes with multiple rich questions and per-question points. [OW-35](#ow-35)
 - [ ] Allow a quiz to be the challenge at a base. [OW-35](#ow-35)
 - [ ] Allow game-wide quizzes that unlock after completing a base. [OW-35](#ow-35)
+- [ ] Define AI reviewer thresholds, audit and data handling; add it as an optional Pro feature for text answers. [OW-41](#ow-41)
 
 ### Joining, discovery and shared documents
 
@@ -296,6 +297,14 @@ Status: Implemented; focused readiness tests and browser/native-artifact smoke c
 Shipped 2026-09-16 (owner chose stage scope): `stages.enforce_base_order` (V82, backfilled from the game flag). A stage is one route numbered from 1; bases without a stage keep the game flag as the default route. Flag and structural route changes are setup-only once any route is enforced. Player data carries `stageId` and `routes[]`; the legacy pair is sent only for a single enforced route. Shipped 2026-09-23: each stage has its own order switch; the base list groups bases by route and the route editor arranges each ordered route; settings only govern bases without a stage when stages exist.
 
 Status: Implemented (component tests for the stage switch and grouped routes; browser/native-artifact smoke covers the default-route editor).
+
+### OW-41
+
+**AI reviewer (optional, Pro).** Owner wants an organizer-toggled "AI reviewer" that reduces manual review of text answers. It judges a submitted text answer against the challenge's accepted answers or an organizer-written rubric and returns a typed verdict with a probability: typos, spelling variants and English/Portuguese/German equivalents that exact matching refuses. Candidate engine: TypeSafe AI's Jev through the Vercel AI Gateway, a text-only decision model returning Boolean/Choice/Score answers; it cannot read images or files, so photo and file submissions stay manual. Single- and multiple-choice answers are already graded deterministically by the server (OW-34) and need no AI; quiz text questions (OW-35) should reuse the same reviewer.
+
+Off by default; enabled per game, with per-challenge opt-out to be decided. Gate through the owning personal or organization plan in QuotaService like OW-37, not a frontend-only check; players never need Pro. Decide: confidence thresholds for auto-approve and auto-reject versus leaving the submission in Review, whether the first slice only suggests a verdict to the operator, and whether rejection is ever automatic. Every AI verdict records the question, answer, verdict, probability and engine version, is labelled as AI in Review, and stays overridable by an operator with the existing audit trail. Runs server-side after the submission is accepted: offline replay, shared team credit and scoring are unchanged, players never wait on it, and an unavailable engine leaves the submission in normal manual review. Keep the engine behind one backend interface so the vendor can be replaced or removed. Send only challenge text and the answer, never player names, team names or locations; many participants are minors, so third-party processing needs a privacy-policy and store-disclosure decision before release. Validate quality on past submissions before building UI.
+
+Status: Missing / Decision.
 
 
 ## Longer-term planned capabilities
