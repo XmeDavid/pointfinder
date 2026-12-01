@@ -48,7 +48,7 @@ public class AccountModerationService {
         User admin = SecurityUtils.getCurrentUser();
         // Account row first: a publish by this account holds it shared until it commits, so the
         // listing query below either sees that publish or the publish sees the block.
-        User user = userRepository.findByIdForUpdate(userId).orElseThrow(() -> new ResourceNotFoundException("User", userId));
+        User user = userRepository.findByIdForBlock(userId).orElseThrow(() -> new ResourceNotFoundException("User", userId));
         if (user.getRole() == UserRole.admin) {
             throw new BadRequestException("Platform administrators cannot be blocked");
         }

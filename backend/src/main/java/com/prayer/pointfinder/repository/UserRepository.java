@@ -20,11 +20,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     /**
      * Account-row locks that serialize a block with that account's in-flight publish.
-     * Lock order is always account row, then game row.
+     * Lock order is always account row, then game row. The block takes FOR NO KEY UPDATE
+     * (what its own row update takes anyway), not FOR UPDATE: inserts referencing the user
+     * take FOR KEY SHARE on this row, and FOR UPDATE would deadlock with a request that
+     * holds a game row and writes an audit row for this account.
      */
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT u FROM User u WHERE u.id = :id")
-    Optional<User> findByIdForUpdate(@Param("id") UUID id);
+    @Query(value = "SELECT * FROM users WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
+    Optional<User> findByIdForBlock(@Param("id") UUID id);
 
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("SELECT u FROM User u WHERE u.id = :id")
