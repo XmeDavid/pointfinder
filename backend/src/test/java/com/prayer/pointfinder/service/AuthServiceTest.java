@@ -419,6 +419,7 @@ class AuthServiceTest {
                     .email("owner@club.test").token("invite-token").status(com.prayer.pointfinder.entity.InviteStatus.pending).build();
             when(inviteRepository.findByToken("invite-token")).thenReturn(Optional.of(invite));
             when(userRepository.findByEmailIgnoreCase("owner@club.test")).thenReturn(Optional.of(parked));
+            when(userRepository.lockParkedAccountState(parked.getId())).thenReturn(Optional.of("parked"));
             when(passwordEncoder.encode("Owner123")).thenReturn("new-hash");
             when(userRepository.save(any(com.prayer.pointfinder.entity.User.class))).thenAnswer(inv -> inv.getArgument(0));
             when(inviteRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -437,6 +438,27 @@ class AuthServiceTest {
             verify(refreshTokenRepository).deleteByUserId(parked.getId());
             verify(playerRepository).unlinkAllForUser(parked.getId());
             verify(userSubRepository, never()).save(any());
+        }
+
+        @Test
+        void inviteRegistrationLosesToABlockThatCommittedAfterTheLookup() {
+            // The unlocked lookup still saw the account unblocked; the locked re-read sees the block.
+            com.prayer.pointfinder.entity.User parked = com.prayer.pointfinder.entity.User.builder()
+                    .id(java.util.UUID.randomUUID()).email("owner@club.test").name("Mallory").passwordHash("old")
+                    .role(com.prayer.pointfinder.entity.UserRole.participant).emailVerified(false).tokenVersion(0).build();
+            com.prayer.pointfinder.entity.OperatorInvite invite = com.prayer.pointfinder.entity.OperatorInvite.builder()
+                    .email("owner@club.test").token("invite-token").status(com.prayer.pointfinder.entity.InviteStatus.pending).build();
+            when(inviteRepository.findByToken("invite-token")).thenReturn(Optional.of(invite));
+            when(userRepository.findByEmailIgnoreCase("owner@club.test")).thenReturn(Optional.of(parked));
+            when(userRepository.lockParkedAccountState(parked.getId())).thenReturn(Optional.of("blocked"));
+            com.prayer.pointfinder.dto.request.RegisterRequest request = new com.prayer.pointfinder.dto.request.RegisterRequest();
+            request.setEmail("owner@club.test"); request.setName("Owner"); request.setPassword("Owner123");
+
+            var thrown = org.junit.jupiter.api.Assertions.assertThrows(com.prayer.pointfinder.exception.ForbiddenException.class,
+                    () -> authService.register("invite-token", request));
+            assertEquals(com.prayer.pointfinder.exception.ErrorCode.ACCOUNT_BLOCKED, thrown.getErrorCode());
+            assertEquals("Mallory", parked.getName());
+            verify(userRepository, never()).save(any(com.prayer.pointfinder.entity.User.class));
         }
 
         @Test

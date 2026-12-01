@@ -215,7 +215,8 @@
       "on": "On",
       "off": "Off",
       "invalid": "Enter a number above zero.",
-      "modeFor": "{{limit}} limit"
+      "modeFor": "{{limit}} limit",
+      "activeGames": "Active games"
     },
     "createdBy": "Created by",
     "invoice": {
@@ -230,6 +231,62 @@
       "termMonthsHint": "What paying this invoice buys.",
       "confirm": "Sends {{amount}}, due in {{days}} days, buying {{months}} months of term.",
       "sendAction": "Issue and send"
+    },
+    "backToGames": "Back to games",
+    "publications": {
+      "tab": "Publications",
+      "intro": "Listed games appear in Explore. Feature the ones to highlight, or remove a listing that should not be public; the organizer keeps the game and its draft summary.",
+      "empty": "No publications yet",
+      "loadError": "Could not load publications.",
+      "listed": "Listed",
+      "draft": "Draft",
+      "featured": "Featured",
+      "feature": "Feature",
+      "unfeature": "Stop featuring",
+      "remove": "Remove from Explore",
+      "removeTitle": "Remove {{title}} from Explore?",
+      "removeDescription": "The listing disappears from Explore and loses its featured place. The game, its players and the organizer's draft summary stay, but the organizer cannot list it again until an administrator allows it.",
+      "actionError": "The change did not go through. Try again.",
+      "meta": "{{organizer}} · published {{date}}",
+      "filterListed": "Listed only",
+      "onHold": "On hold",
+      "release": "Allow listing again"
+    },
+    "reports": {
+      "tab": "Reports",
+      "intro": "Open reports from signed-in accounts, oldest first. Dismiss keeps the listing; Remove takes it out of Explore and keeps the game.",
+      "empty": "No open reports.",
+      "loadError": "Could not load reports.",
+      "count_one": "{{count}} report",
+      "count_other": "{{count}} reports",
+      "notListed": "No longer listed",
+      "reporter": "{{name}}, {{date}}",
+      "dismiss": "Dismiss",
+      "remove": "Remove from Explore",
+      "actionError": "The change did not go through. Try again."
+    },
+    "block": {
+      "title": "Account access",
+      "intro": "Blocking signs the account out everywhere and refuses sign-in. Its Explore listings are removed and held. Its games, teams and players stay.",
+      "reason": "Reason for blocking",
+      "block": "Block account",
+      "confirmTitle": "Block {{name}}?",
+      "confirmDescription": "They are signed out on every device and cannot sign in. Their Explore listings are removed and held until an administrator allows them again.",
+      "blocked": "Blocked on {{date}}: {{reason}}",
+      "unblock": "Unblock account",
+      "unblockHint": "Unblocking restores sign-in only. Held listings stay held until you allow each one again in Publications.",
+      "notForAdmins": "Platform administrators cannot be blocked.",
+      "error": "The change did not go through. Try again.",
+      "badge": "Blocked"
+    },
+    "realtime": {
+      "tab": "Realtime",
+      "intro": "Realtime events a server could not deliver before they expired. Players and operators caught up from their next snapshot, so nothing needs replaying; a steady stream points at a server or network problem.",
+      "empty": "No failed realtime events.",
+      "loadError": "Could not load failed realtime events.",
+      "total_one": "{{count}} failed event kept",
+      "total_other": "{{count}} failed events kept",
+      "meta": "Server {{instance}}, game {{game}}, {{attempts}} attempts, {{when}}"
     }
   },
   "game": {
@@ -320,7 +377,12 @@
       "useLatest": "Use latest",
       "restored": "Recovered your unsaved changes."
     },
-    "saveAria": "Save status: {{label}}"
+    "saveAria": "Save status: {{label}}",
+    "nfc": {
+      "linked": "NFC linked",
+      "missing": "NFC missing"
+    },
+    "nfcAria": "NFC status: {{label}}"
   },
   "lifecycle": {
     "goLive": "Go Live",
@@ -609,7 +671,28 @@
     "unlockOverrideRemoveConfirmDescription": "This will re-hide the base {{base}} for this team. The history row is preserved on the audit trail.",
     "manualCheckInReasonLabel": "Operator reason (optional)",
     "manualCheckInReasonPlaceholder": "e.g. NFC failure, GPS issue, device problem",
-    "hasAccount": "Account"
+    "hasAccount": "Account",
+    "identity": "Team",
+    "name": "Name",
+    "color": "Color",
+    "joinCode": "Join Code",
+    "copyJoinCode": "Copy join code",
+    "showQr": "Show QR code",
+    "membersCount": "Members ({{count}})",
+    "membersOfLimit": "Members ({{count}} of {{max}})",
+    "maxPlayers": "Player limit",
+    "maxPlayersPlaceholder": "No limit",
+    "maxPlayersHint": "A full team refuses new players, including joins from Explore. Nobody already on the team is removed.",
+    "maxPlayersInvalid": "Enter a whole number from 1 to 500, or leave it empty for no limit.",
+    "overLimit": "This team already has {{count}} players. New players are refused until it has fewer than {{max}}.",
+    "full": "Full",
+    "journeyPreview": "Journey Preview",
+    "noJourney": "No assignments yet",
+    "ungrouped": "Ungrouped",
+    "variables": "Team Variables",
+    "saveChanges": "Save Changes",
+    "saveError": "Could not save the team. Your changes are still here; try again.",
+    "deleteTeam": "Delete team"
   },
   "notifications": {
     "description": "Send messages to teams in the field",
@@ -728,7 +811,14 @@
     "viewFullscreen": "View fullscreen",
     "openReview": "Review submission: {{team}} — {{challenge}}",
     "expectedRaw": "Expected (raw)",
-    "expectedAnswer": "Expected answer"
+    "expectedAnswer": "Expected answer",
+    "textAnswer": "Text answer",
+    "choiceAnswer": "Chosen options",
+    "chosen": "Chosen",
+    "correctOption": "Correct",
+    "choiceGraded": "Graded automatically: all or nothing, one attempt per team.",
+    "optionRemoved": "An option chosen here was removed after this answer.",
+    "submittedAs": "Submitted as: {{answer}}"
   },
   "teamDetail": {
     "backToLeaderboard": "Back to Leaderboard",
@@ -765,7 +855,15 @@
     "challengesOfTotal": "{{completed}} of {{total}} challenges",
     "exportExcel": "Export Excel",
     "totalPoints": "Total Points",
-    "maxPoints": "Max Points"
+    "maxPoints": "Max Points",
+    "tabs": {
+      "standings": "Standings",
+      "breakdown": "Breakdown",
+      "statistics": "Statistics"
+    },
+    "exportCsv": "Export CSV",
+    "exportDetailed": "Export Detailed",
+    "auditLog": "Audit Log"
   },
   "settings": {
     "title": "Settings",
@@ -861,8 +959,8 @@
       "title": "Out in the field. Always in the loop.",
       "body": "Place bases, connect challenges and follow your teams from one workspace.",
       "guideAlt": "The PointFinder mascot guide with a backpack and cream T-shirt pointing at the workspace.",
-      "screenshotAlt": "The PointFinder Command workspace: a live map of Costa de Lavos with four numbered bases, team stats, a live activity feed and a leaderboard.",
-      "caption": "The live Command workspace with a fictional game in Costa de Lavos, Portugal.",
+      "screenshotAlt": "The PointFinder Monitor workspace: a live map of Costa de Lavos with four numbered bases, team stats, a live activity feed and a leaderboard.",
+      "caption": "The live Monitor workspace with a fictional game in Costa de Lavos, Portugal.",
       "attribution": "Map data © {{osm}} contributors, © {{carto}}",
       "imageUnavailable": "Screenshot unavailable"
     },
@@ -1094,7 +1192,10 @@
     "UPLOAD_MEDIA_ITEM_KEY_CONFLICT": "A different upload already uses this item key.",
     "CHOICE_OPTIONS_INVALID": "Check the options: at least two, each with text, and the right number of correct ones for the challenge type.",
     "CHOICE_SELECTION_INVALID": "Choose a valid option for this challenge.",
-    "CHOICE_ALREADY_ANSWERED": "Your team already answered this one."
+    "CHOICE_ALREADY_ANSWERED": "Your team already answered this one.",
+    "TEAM_FULL": "This team is full. Ask the organizer for another team's code.",
+    "ACCOUNT_BLOCKED": "This account has been blocked by an administrator. Contact support if you think this is a mistake.",
+    "PUBLICATION_ON_HOLD": "An administrator removed this game from Explore. It cannot be listed again until they allow it."
   },
   "realtimeHealth": {
     "title": "Realtime Health",
@@ -1167,7 +1268,22 @@
   "workspace": {
     "personal": "Personal",
     "createOrg": "Create organization",
-    "orgName": "Organization name"
+    "orgName": "Organization name",
+    "modes": {
+      "build": "Build",
+      "monitor": "Monitor",
+      "review": "Review",
+      "label": "Game modes"
+    },
+    "results": "Results",
+    "resultsHint": "Standings, breakdown and exports",
+    "backToMonitor": "Back to Monitor",
+    "sections": "Content sections",
+    "chooseSection": "Section: {{section}}. Choose another section",
+    "settings": "Settings",
+    "themeLight": "Switch to light mode",
+    "themeDark": "Switch to dark mode",
+    "connectionIssue": "Connection issue: {{error}}"
   },
   "org": {
     "members": "Members",
@@ -1238,7 +1354,18 @@
     "offline": "Connect to add or change documents.",
     "loadError": "Could not load documents.",
     "documentContent": "Document content…",
-    "documentTitle": "Document title"
+    "documentTitle": "Document title",
+    "emptyDocument": "This document is empty. Choose Edit to write it.",
+    "openFile": "Open file",
+    "openFailed": "Could not open the file. Check your connection and try again.",
+    "discardQuestion": "Discard your unsaved changes to this document?",
+    "keepEditing": "Keep editing",
+    "folderName": "Folder name",
+    "renameItem": "Rename {{name}}",
+    "deleteItem": "Delete {{name}}",
+    "deleteFolder": "Delete folder {{name}}",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteFolderTitle": "Delete folder {{name}}?"
   },
   "billing": {
     "title": "Billing & Plan",
@@ -1387,6 +1514,25 @@
       "lastSeenNow": "Last seen just now",
       "lastSeen_one": "Last seen 1 min ago",
       "lastSeen_other": "Last seen {{count}} min ago"
+    },
+    "stats": {
+      "teams": "Teams",
+      "pending": "Pending",
+      "progress": "Progress",
+      "elapsed": "Elapsed",
+      "players": "Players",
+      "notify": "Notify",
+      "activity": "Activity",
+      "results": "Results",
+      "label": "Live game summary"
+    },
+    "uploads": {
+      "summary_one": "{{count}} upload needs attention",
+      "summary_other": "{{count}} uploads need attention",
+      "stalled": "{{file}}: {{percent}}% sent, nothing new for {{minutes}} min.",
+      "unlinked": "{{file}} arrived, but its answer was not sent ({{minutes}} min ago).",
+      "unnamed": "A file",
+      "hint": "The files are safe on the player's phone. Ask the team to open PointFinder with a connection; the upload carries on by itself."
     }
   },
   "review": {
@@ -1633,6 +1779,49 @@
       "saveBaseFirst": "The base could not be saved. Fix it or retry before opening its challenge.",
       "baseInvalid": "Fix the base details before opening its challenge.",
       "resumingChallenge": "Finishing the challenge you started…"
+    },
+    "choice": {
+      "options": "Options",
+      "hintSingle": "Mark the one correct option.",
+      "hintMultiple": "Mark every correct option. A team is correct only when it chooses exactly these.",
+      "optionLabel": "Option {{number}}",
+      "correct": "Correct",
+      "markCorrect": "Correct answer: {{option}}",
+      "remove": "Remove {{option}}",
+      "add": "Add option",
+      "maxReached": "Up to {{max}} options.",
+      "gradedNote": "Checked automatically. Each team gets one attempt at this question.",
+      "problems": {
+        "tooFew": "Add at least {{min}} options.",
+        "tooMany": "Use at most {{max}} options.",
+        "emptyText": "Every option needs text. Fill it in or remove it.",
+        "textTooLong": "Keep each option under {{max}} characters.",
+        "duplicateText": "Two options have the same text.",
+        "singleNeedsOneCorrect": "Mark exactly one option as correct.",
+        "multipleNeedsCorrect": "Mark at least one option as correct."
+      }
+    },
+    "stageEditor": {
+      "identity": "Stage",
+      "transition": "When this stage opens",
+      "transitionType": {
+        "scheduled": "Scheduled",
+        "trigger": "After a base",
+        "manual": "Manual"
+      },
+      "scheduledAt": "Opens at",
+      "triggerBase": "Trigger base (from previous stages)",
+      "noPreviousBases": "No bases available from previous stages",
+      "manualHint": "Activated by operator",
+      "bases": "Bases in this stage ({{count}})",
+      "noBases": "No bases in this stage yet",
+      "addExisting": "Add existing base",
+      "save": "Save changes",
+      "saveError": "Could not save the stage. Your changes are still here; try again.",
+      "delete": "Delete stage",
+      "order": "Base order",
+      "enforceOrder": "Visit this stage's bases in order",
+      "enforceOrderHint": "Teams check in at this stage's bases from 1 onwards. Other stages keep their own setting."
     }
   },
   "command2": {
@@ -1703,7 +1892,8 @@
       "orEnterCode": "Or enter the code manually",
       "cameraDisabled": "Camera access is off. Enable it in settings to scan codes.",
       "practiceFull": "This practice game already has its one player.",
-      "signedInHint": "This phone will get your game back if this account already plays it."
+      "signedInHint": "This phone will get your game back if this account already plays it.",
+      "teamFull": "This team is full. Ask the organizer for another team's code."
     },
     "login": {
       "title": "Operator sign in",
@@ -1761,7 +1951,10 @@
       "CHECK_IN_FIX_TOO_COARSE": "Your GPS signal is too weak. Move into the open and try again.",
       "CHECK_IN_FIX_STALE": "That position is too old. Wait for a fresh GPS reading.",
       "CHECK_IN_OUT_OF_RANGE": "You're about {{distance}} m away. Get within {{allowed}} m of the base.",
-      "CHECK_IN_CLAIM_NOT_DWELLED": "Stay near the base a little longer, then try again."
+      "CHECK_IN_CLAIM_NOT_DWELLED": "Stay near the base a little longer, then try again.",
+      "CHOICE_ALREADY_ANSWERED": "Your team already answered this one.",
+      "CHOICE_SELECTION_INVALID": "Choose a valid option for this question.",
+      "ACCOUNT_BLOCKED": "This account has been blocked by an administrator. Contact support if you think this is a mistake."
     },
     "sync": {
       "pending_one": "{{count}} action waiting to sync",
@@ -1774,7 +1967,11 @@
       "syncFailed": "Some actions couldn't be sent. Tap to see.",
       "retry": "Retry",
       "discard": "Discard",
-      "needsLogin": "Your session expired. Join again to sync."
+      "needsLogin": "Your session expired. Join again to sync.",
+      "uploads": "Uploads",
+      "uploadProgress": "{{name}}: {{percent}}% sent",
+      "uploadWaiting": "Waiting to send",
+      "uploadDone": "Sent"
     },
     "status": {
       "not_visited": "Not visited",
@@ -1898,7 +2095,9 @@
       "saveProgressHint": "Create an account or sign in to get this game back on another phone.",
       "savedTo": "Saved to",
       "emailUnverified": "Email not confirmed yet. Check your inbox.",
-      "manageAccount": "Manage my account"
+      "manageAccount": "Manage my account",
+      "contentLanguage": "Content language",
+      "contentLanguageUnknown": "Not specified"
     },
     "account": {
       "title": "Save my progress",
@@ -1995,7 +2194,9 @@
       "queuedMsg": "Your answer is saved on this phone and will be sent when you're back online.",
       "feedback": "Feedback: {{feedback}}",
       "unlockedInformation": "Unlocked Information",
-      "backToMap": "Back to Map"
+      "backToMap": "Back to Map",
+      "incorrect": "Not correct",
+      "incorrectFinalMsg": "This question allowed one attempt, so it is now closed for your team."
     },
     "solve": {
       "submitPhoto": "Submit Your Media",
@@ -2108,6 +2309,13 @@
         "title": "Your place in this game",
         "body": "See your team and game details, adjust your preferences or save guest progress to your account. Your account profile lives outside the game."
       }
+    },
+    "choice": {
+      "legend": "Answer options",
+      "instructionsSingle": "Choose one answer.",
+      "instructionsMultiple": "Choose every answer that applies.",
+      "oneAttempt": "Your team gets one attempt. Check your choice before sending.",
+      "noOptions": "This question has no options yet. Ask the organizer."
     }
   },
   "baseOrder": {
@@ -2123,7 +2331,15 @@
     "drag": "Drag {{name}} to reorder",
     "routeChanged": "The route changed while you were editing. Cancel and reopen to use the latest route.",
     "baseNumber": "Base {{number}}",
-    "route": "Route"
+    "route": "Route",
+    "noStageRoute": "Bases without a stage",
+    "stageRoutesDescription": "Each ordered stage is its own route, numbered from 1, for all teams. Drag bases or use the arrows, then save.",
+    "anyOrderRoutes": "Any order: {{routes}}",
+    "inOrder": "In order",
+    "anyOrder": "Any order",
+    "enforceUnstaged": "Enforce order for bases without a stage",
+    "stagesHaveOwnOrder": "Each stage sets its own order in the stage editor.",
+    "orderedStages": "Stages in order: {{stages}}"
   },
   "checkIn": {
     "group": "Check-in",
@@ -2181,7 +2397,8 @@
     "checking": "Checking readiness…",
     "unavailable": "Readiness could not be checked.",
     "retry": "Retry",
-    "blockersTitle": "Before going live"
+    "blockersTitle": "Before going live",
+    "legacyChoiceNote": "The legacy iOS and Android apps cannot answer single- or multiple-choice questions."
   },
   "tutorials": {
     "menu": "Tutorials",
@@ -2351,7 +2568,7 @@
       },
       "challenge-points": {
         "title": "Points",
-        "body": "The scoring weight of this challenge. Players never see points or a leaderboard — scoring is yours alone, in Results mode."
+        "body": "The scoring weight of this challenge. Players never see points or a leaderboard — scoring is yours alone, under Results in Monitor."
       },
       "challenge-completion": {
         "title": "After they finish",
@@ -2394,8 +2611,8 @@
         }
       },
       "modes": {
-        "title": "The four modes",
-        "body": "Build is where you have been. Command watches teams live on the map, Review handles submissions waiting for you, and Results holds scoring and the export."
+        "title": "The three modes",
+        "body": "Build is where you have been. Monitor watches teams live on the map and opens Results for scoring and the export. Review handles submissions waiting for you."
       },
       "revert": {
         "title": "Back to setup",
@@ -2830,7 +3047,32 @@
     "organizerSessionDenied": "This account cannot organize games.",
     "continueOrganizing": "Continue organizing",
     "continueOrganizingLoading": "Finding your last organized game…",
-    "continueOrganizingError": "Could not load your last organized game"
+    "continueOrganizingError": "Could not load your last organized game",
+    "contentLanguageLabel": "Content language: {{language}}",
+    "contentLanguageUnknown": "Content language not specified",
+    "teamFull": "The team for new players is full. Ask the organizer for a code.",
+    "report": {
+      "open": "Report this listing",
+      "title": "Report this listing",
+      "intro": "Tell us what is wrong with {{title}}. An administrator reviews every report; the organizer does not see who sent it.",
+      "reasonLegend": "What is wrong?",
+      "reasons": {
+        "inappropriate": "Offensive or inappropriate",
+        "misleading": "Misleading or not a real game",
+        "unsafe": "Unsafe place or activity",
+        "spam": "Spam or advertising",
+        "other": "Something else"
+      },
+      "details": "Details (optional)",
+      "detailsHint_one": "{{count}} character left.",
+      "detailsHint_other": "{{count}} characters left.",
+      "send": "Send report",
+      "back": "Back",
+      "sent": "Thanks. An administrator will review this listing.",
+      "gone": "This listing is no longer in Explore.",
+      "error": "Could not send the report. Try again.",
+      "offline": "Reconnect to send a report."
+    }
   },
   "publication": {
     "heading": "Make it public",
@@ -2865,6 +3107,74 @@
     "saveDraft": "Save without publishing",
     "unpublish": "Remove from Explore",
     "saveError": "The change could not be completed. Your text is still here. Try again.",
-    "offline": "You’re offline. Reconnect to load or save your listing."
+    "offline": "You’re offline. Reconnect to load or save your listing.",
+    "contentLanguage": "Players see the content language: {{language}}. Change it under Game Details.",
+    "contentLanguageUnknown": "Players will see that the content language is not specified. Set it under Game Details so they know whether they can follow your challenges.",
+    "onHold": "An administrator removed this game from Explore. It cannot be listed again until they allow it. Contact support if you think this is a mistake."
+  },
+  "gameSettings": {
+    "title": "Game Settings",
+    "details": "Game Details",
+    "name": "Name",
+    "description": "Description",
+    "noDescription": "No description",
+    "contentLanguage": "Content language",
+    "contentLanguageHint": "The language your bases and challenges are written in. Players see it before joining; nothing is translated.",
+    "contentLanguageUnknown": "Not specified",
+    "contentLanguageError": "Could not save the content language. Try again.",
+    "map": "Map Settings",
+    "tileSource": "Tile Source",
+    "progression": "Progression",
+    "unlockTrigger": "Unlock Trigger",
+    "unlockTriggers": {
+      "CHECK_IN": {
+        "label": "Check-in",
+        "description": "Base unlocks when team checks in"
+      },
+      "SUBMISSION": {
+        "label": "Submission",
+        "description": "Base unlocks when team submits an answer"
+      },
+      "COMPLETED": {
+        "label": "Completed",
+        "description": "Base unlocks when challenge is completed/approved"
+      }
+    },
+    "assignmentMode": "Assignment Mode",
+    "uniformAssignment": "Uniform Assignment",
+    "uniformAssignmentHint": "When enabled, all teams get the same challenge at each base",
+    "broadcast": "Broadcast",
+    "broadcastEnabled": "Broadcast Enabled",
+    "broadcastCode": "Broadcast Code",
+    "broadcastHint": "Share this code for spectators to watch live",
+    "operators": "Operators",
+    "owner": "Owner",
+    "remove": "Remove",
+    "pendingInvitations": "Pending Invitations",
+    "revoke": "Revoke",
+    "inviteEmail": "Operator email",
+    "inviteFailed": "Failed to send invitation.",
+    "sending": "Sending...",
+    "invite": "Invite",
+    "export": "Export",
+    "exportGame": "Export Game",
+    "exporting": "Exporting...",
+    "exportHint": "Download a JSON file with all game configuration that can be imported into a new game.",
+    "dangerZone": "Danger Zone",
+    "deleteGame": "Delete Game",
+    "deleteHint": "Permanently delete this game and all its data.",
+    "deleteConfirm": "Are you sure?",
+    "deleteConfirmBody": "This will permanently delete the game, all bases, challenges, teams, and submissions. This cannot be undone.",
+    "deleting": "Deleting…",
+    "deleteForever": "Delete Forever"
+  },
+  "createGame": {
+    "title": "Create New Game",
+    "name": "Name",
+    "namePlaceholder": "e.g. Scout Rally 2026",
+    "description": "Description",
+    "descriptionPlaceholder": "Optional description",
+    "submit": "Create Game",
+    "creating": "Creating..."
   }
 }

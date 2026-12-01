@@ -31,7 +31,24 @@ export interface AuditExportFilters {
   includeArchived?: boolean;
 }
 
+/** OW-18: an upload an operator should know about; the player's app still holds the bytes. */
+export interface UploadAttentionItem {
+  sessionId: string;
+  /** "stalled": active, nothing received since `since`; "unlinked": finished at `since`, no answer claimed it. */
+  kind: "stalled" | "unlinked";
+  teamId: string;
+  teamName: string;
+  playerName: string;
+  fileName: string | null;
+  totalBytes: number;
+  receivedBytes: number;
+  since: string;
+}
+
 export const monitoringApi = {
+  getUploadAttention: async (gameId: string): Promise<UploadAttentionItem[]> =>
+    (await apiClient.get<UploadAttentionItem[]>(`/games/${gameId}/uploads/attention`)).data,
+
   getActivityEvents: async (gameId: string): Promise<ActivityEvent[]> => {
     const { data } = await apiClient.get(`/games/${gameId}/monitoring/activity`);
     return data;
@@ -156,4 +173,8 @@ export interface RealtimeStats {
   mobileDisconnectsLastHour: number;
   estimatedReconnectsLastHour: number;
   lastUpdated: string;
+  /** OW-24: always "instance": the figures cover only the server that answered, never the fleet. */
+  scope?: "instance";
+  /** The answering server; compare before adding figures from two requests. */
+  instanceId?: string | null;
 }

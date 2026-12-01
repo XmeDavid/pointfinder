@@ -301,6 +301,8 @@ export interface Team {
   name: string
   joinCode?: string | null
   color: string
+  /** OW-05: most players this team takes; null or absent means no limit. Operator-only. */
+  maxPlayers?: number | null
 }
 
 export interface PlayerResponse {
@@ -690,6 +692,10 @@ export interface CreateTeamRequest {
 export interface UpdateTeamRequest {
   name: string
   color?: string | null
+  /** OW-05: 1..500. Omit to keep the current limit. */
+  maxPlayers?: number | null
+  /** Removes the limit; wins over `maxPlayers`. */
+  clearMaxPlayers?: boolean | null
 }
 
 export interface CreateAssignmentRequest {
@@ -851,6 +857,8 @@ export interface GamePublicationResponse {
   featured: boolean
   featuredAt: IsoDateTime | null
   updatedAt: IsoDateTime
+  /** A platform admin removed the listing; it cannot be listed again until an admin releases it. */
+  moderationHold: boolean
 }
 
 /** Bounded Explore query. `lat`/`lng` together; `radiusKm` needs them. */
@@ -908,4 +916,26 @@ export interface ExplorePageResponse {
 export interface ExploreJoinRequest {
   displayName: string
   deviceId: string
+}
+
+/** OW-06: why an account reports a public listing. */
+export type PublicationReportReason = 'inappropriate' | 'misleading' | 'unsafe' | 'spam' | 'other'
+
+export interface PublicationReportRequest {
+  reason: PublicationReportReason
+  /** Up to 1000 characters. */
+  details?: string | null
+}
+
+/** OW-06: an open report as a platform admin reads it. Never sent to publishers. */
+export interface PublicationReportResponse {
+  id: EntityId
+  gameId: EntityId
+  gameName: string
+  /** Whether Explore still lists the game. */
+  listed: boolean
+  reason: PublicationReportReason
+  details: string | null
+  reporterName: string
+  createdAt: IsoDateTime
 }

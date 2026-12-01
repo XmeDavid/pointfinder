@@ -215,7 +215,8 @@
       "on": "An",
       "off": "Aus",
       "invalid": "Geben Sie eine Zahl über null ein.",
-      "modeFor": "Limit für {{limit}}"
+      "modeFor": "Limit für {{limit}}",
+      "activeGames": "Aktive Spiele"
     },
     "createdBy": "Erstellt von",
     "invoice": {
@@ -230,6 +231,62 @@
       "termMonthsHint": "Was die Zahlung dieser Rechnung kauft.",
       "confirm": "Sendet {{amount}}, fällig in {{days}} Tagen, kauft {{months}} Monate Laufzeit.",
       "sendAction": "Stellen und senden"
+    },
+    "backToGames": "Zurück zu den Spielen",
+    "publications": {
+      "tab": "Veröffentlichungen",
+      "intro": "Gelistete Spiele erscheinen in Entdecken. Hebe Spiele hervor oder entferne eine Listung, die nicht öffentlich sein soll; die Organisation behält das Spiel und den Entwurf der Zusammenfassung.",
+      "empty": "Noch keine Veröffentlichungen",
+      "loadError": "Veröffentlichungen konnten nicht geladen werden.",
+      "listed": "Gelistet",
+      "draft": "Entwurf",
+      "featured": "Hervorgehoben",
+      "feature": "Hervorheben",
+      "unfeature": "Nicht mehr hervorheben",
+      "remove": "Aus Entdecken entfernen",
+      "removeTitle": "{{title}} aus Entdecken entfernen?",
+      "removeDescription": "Die Listung verschwindet aus Entdecken und verliert die Hervorhebung. Das Spiel, seine Spieler und der Entwurf der Organisation bleiben, aber die Organisation kann sie erst wieder listen, wenn eine Administratorin oder ein Administrator es erlaubt.",
+      "actionError": "Die Änderung wurde nicht übernommen. Versuche es erneut.",
+      "meta": "{{organizer}} · veröffentlicht am {{date}}",
+      "filterListed": "Nur gelistete",
+      "onHold": "Gesperrt",
+      "release": "Listen wieder erlauben"
+    },
+    "reports": {
+      "tab": "Meldungen",
+      "intro": "Offene Meldungen angemeldeter Konten, älteste zuerst. Verwerfen behält die Listung; Entfernen nimmt sie aus Entdecken und behält das Spiel.",
+      "empty": "Keine offenen Meldungen.",
+      "loadError": "Meldungen konnten nicht geladen werden.",
+      "count_one": "{{count}} Meldung",
+      "count_other": "{{count}} Meldungen",
+      "notListed": "Nicht mehr gelistet",
+      "reporter": "{{name}}, {{date}}",
+      "dismiss": "Verwerfen",
+      "remove": "Aus Entdecken entfernen",
+      "actionError": "Die Änderung wurde nicht übernommen. Versuch es noch einmal."
+    },
+    "block": {
+      "title": "Kontozugang",
+      "intro": "Sperren meldet das Konto überall ab und verweigert die Anmeldung. Seine Listungen in Entdecken werden entfernt und gesperrt. Spiele, Teams und Spieler bleiben.",
+      "reason": "Grund für die Sperre",
+      "block": "Konto sperren",
+      "confirmTitle": "{{name}} sperren?",
+      "confirmDescription": "Das Konto wird auf allen Geräten abgemeldet und kann sich nicht anmelden. Seine Listungen in Entdecken werden entfernt und gesperrt, bis eine Administratorin oder ein Administrator sie wieder erlaubt.",
+      "blocked": "Gesperrt am {{date}}: {{reason}}",
+      "unblock": "Sperre aufheben",
+      "unblockHint": "Das Aufheben stellt nur die Anmeldung wieder her. Gesperrte Listungen bleiben gesperrt, bis du sie unter Veröffentlichungen einzeln wieder erlaubst.",
+      "notForAdmins": "Plattform-Administratoren können nicht gesperrt werden.",
+      "error": "Die Änderung wurde nicht übernommen. Versuch es noch einmal.",
+      "badge": "Gesperrt"
+    },
+    "realtime": {
+      "tab": "Echtzeit",
+      "intro": "Echtzeit-Ereignisse, die ein Server vor ihrem Ablauf nicht zustellen konnte. Spieler und Operatoren haben mit dem nächsten Snapshot aufgeholt, daher muss nichts erneut gesendet werden; ein stetiger Strom deutet auf ein Server- oder Netzwerkproblem hin.",
+      "empty": "Keine fehlgeschlagenen Echtzeit-Ereignisse.",
+      "loadError": "Fehlgeschlagene Echtzeit-Ereignisse konnten nicht geladen werden.",
+      "total_one": "{{count}} fehlgeschlagenes Ereignis gespeichert",
+      "total_other": "{{count}} fehlgeschlagene Ereignisse gespeichert",
+      "meta": "Server {{instance}}, Spiel {{game}}, {{attempts}} Versuche, {{when}}"
     }
   },
   "game": {
@@ -320,7 +377,12 @@
       "useLatest": "Neueste übernehmen",
       "restored": "Deine ungespeicherten Änderungen wurden wiederhergestellt."
     },
-    "saveAria": "Speicherstatus: {{label}}"
+    "saveAria": "Speicherstatus: {{label}}",
+    "nfc": {
+      "linked": "NFC verknüpft",
+      "missing": "NFC fehlt"
+    },
+    "nfcAria": "NFC-Status: {{label}}"
   },
   "lifecycle": {
     "goLive": "Live schalten",
@@ -609,7 +671,28 @@
     "unlockOverrideRemoveConfirmDescription": "Die Station {{base}} wird für dieses Team wieder versteckt. Der Verlauf bleibt im Audit-Log erhalten.",
     "manualCheckInReasonLabel": "Grund (optional)",
     "manualCheckInReasonPlaceholder": "z. B. NFC-Fehler, GPS-Problem, Geräteproblem",
-    "hasAccount": "Konto"
+    "hasAccount": "Konto",
+    "identity": "Team",
+    "name": "Name",
+    "color": "Farbe",
+    "joinCode": "Beitrittscode",
+    "copyJoinCode": "Beitrittscode kopieren",
+    "showQr": "QR-Code anzeigen",
+    "membersCount": "Mitglieder ({{count}})",
+    "membersOfLimit": "Mitglieder ({{count}} von {{max}})",
+    "maxPlayers": "Spielerlimit",
+    "maxPlayersPlaceholder": "Kein Limit",
+    "maxPlayersHint": "Ein volles Team nimmt keine neuen Spieler auf, auch nicht über Entdecken. Niemand, der schon im Team ist, wird entfernt.",
+    "maxPlayersInvalid": "Gib eine ganze Zahl von 1 bis 500 ein oder lass das Feld für kein Limit leer.",
+    "overLimit": "Dieses Team hat schon {{count}} Spieler. Neue Spieler werden abgelehnt, bis es weniger als {{max}} sind.",
+    "full": "Voll",
+    "journeyPreview": "Routenvorschau",
+    "noJourney": "Noch keine Zuweisungen",
+    "ungrouped": "Ohne Etappe",
+    "variables": "Teamvariablen",
+    "saveChanges": "Änderungen speichern",
+    "saveError": "Das Team konnte nicht gespeichert werden. Deine Änderungen sind noch da; versuche es erneut.",
+    "deleteTeam": "Team löschen"
   },
   "notifications": {
     "description": "Nachrichten an Teams im Feld senden",
@@ -728,7 +811,14 @@
     "viewFullscreen": "Vollbild anzeigen",
     "openReview": "Einreichung prüfen: {{team}} — {{challenge}}",
     "expectedRaw": "Erwartet (roh)",
-    "expectedAnswer": "Erwartete Antwort"
+    "expectedAnswer": "Erwartete Antwort",
+    "textAnswer": "Textantwort",
+    "choiceAnswer": "Gewählte Optionen",
+    "chosen": "Gewählt",
+    "correctOption": "Richtig",
+    "choiceGraded": "Automatisch bewertet: alles oder nichts, ein Versuch pro Team.",
+    "optionRemoved": "Eine hier gewählte Option wurde nach dieser Antwort entfernt.",
+    "submittedAs": "Abgegeben als: {{answer}}"
   },
   "teamDetail": {
     "backToLeaderboard": "Zurück zur Rangliste",
@@ -765,7 +855,15 @@
     "challengesOfTotal": "{{completed}} von {{total}} Challenges",
     "exportExcel": "Excel exportieren",
     "totalPoints": "Gesamtpunkte",
-    "maxPoints": "Maximale Punkte"
+    "maxPoints": "Maximale Punkte",
+    "tabs": {
+      "standings": "Rangliste",
+      "breakdown": "Aufschlüsselung",
+      "statistics": "Statistiken"
+    },
+    "exportCsv": "CSV exportieren",
+    "exportDetailed": "Details exportieren",
+    "auditLog": "Prüfprotokoll"
   },
   "settings": {
     "title": "Einstellungen",
@@ -861,8 +959,8 @@
       "title": "Draußen im Gelände. Immer im Bild.",
       "body": "Setze Posten, verknüpfe Aufgaben und verfolge deine Teams aus einem Arbeitsbereich.",
       "guideAlt": "Das PointFinder-Maskottchen mit Rucksack und cremefarbenem T-Shirt zeigt auf den Arbeitsbereich.",
-      "screenshotAlt": "Der PointFinder-Command-Arbeitsbereich: eine Live-Karte von Costa de Lavos mit vier nummerierten Posten, Team-Statistiken, einem Live-Aktivitätsfeed und einer Rangliste.",
-      "caption": "Der Live-Command-Arbeitsbereich mit einem fiktiven Spiel in Costa de Lavos, Portugal.",
+      "screenshotAlt": "Der PointFinder-Modus Überwachen: eine Live-Karte von Costa de Lavos mit vier nummerierten Posten, Team-Statistiken, einem Live-Aktivitätsfeed und einer Rangliste.",
+      "caption": "Der Live-Modus Überwachen mit einem fiktiven Spiel in Costa de Lavos, Portugal.",
       "attribution": "Kartendaten © {{osm}}-Mitwirkende, © {{carto}}",
       "imageUnavailable": "Screenshot nicht verfügbar"
     },
@@ -1094,7 +1192,10 @@
     "UPLOAD_MEDIA_ITEM_KEY_CONFLICT": "Ein anderer Upload verwendet diesen Element-Schlüssel bereits.",
     "CHOICE_OPTIONS_INVALID": "Prüfe die Optionen: mindestens zwei, jede mit Text, und die passende Zahl richtiger Optionen für den Aufgabentyp.",
     "CHOICE_SELECTION_INVALID": "Wähle eine gültige Option für diese Aufgabe.",
-    "CHOICE_ALREADY_ANSWERED": "Dein Team hat diese Aufgabe bereits beantwortet."
+    "CHOICE_ALREADY_ANSWERED": "Dein Team hat diese Aufgabe bereits beantwortet.",
+    "TEAM_FULL": "Dieses Team ist voll. Frag die Organisation nach dem Code eines anderen Teams.",
+    "ACCOUNT_BLOCKED": "Dieses Konto wurde von einer Administratorin oder einem Administrator gesperrt. Wende dich an den Support, wenn du das für einen Fehler hältst.",
+    "PUBLICATION_ON_HOLD": "Eine Administratorin oder ein Administrator hat dieses Spiel aus Entdecken entfernt. Es kann erst wieder gelistet werden, wenn sie oder er es erlaubt."
   },
   "realtimeHealth": {
     "title": "Echtzeit-Status",
@@ -1167,7 +1268,22 @@
   "workspace": {
     "personal": "Persönlich",
     "createOrg": "Organisation erstellen",
-    "orgName": "Name der Organisation"
+    "orgName": "Name der Organisation",
+    "modes": {
+      "build": "Bauen",
+      "monitor": "Überwachen",
+      "review": "Prüfen",
+      "label": "Spielmodi"
+    },
+    "results": "Ergebnisse",
+    "resultsHint": "Rangliste, Aufschlüsselung und Exporte",
+    "backToMonitor": "Zurück zu Überwachen",
+    "sections": "Inhaltsbereiche",
+    "chooseSection": "Bereich: {{section}}. Anderen Bereich wählen",
+    "settings": "Einstellungen",
+    "themeLight": "Zum hellen Modus wechseln",
+    "themeDark": "Zum dunklen Modus wechseln",
+    "connectionIssue": "Verbindungsproblem: {{error}}"
   },
   "org": {
     "members": "Mitglieder",
@@ -1238,7 +1354,18 @@
     "offline": "Verbinde dich mit dem Internet, um Dokumente hinzuzufügen oder zu ändern.",
     "loadError": "Dokumente konnten nicht geladen werden.",
     "documentContent": "Dokumentinhalt…",
-    "documentTitle": "Dokumenttitel"
+    "documentTitle": "Dokumenttitel",
+    "emptyDocument": "Dieses Dokument ist leer. Wähle Bearbeiten, um es zu schreiben.",
+    "openFile": "Datei öffnen",
+    "openFailed": "Die Datei konnte nicht geöffnet werden. Prüfe deine Verbindung und versuche es erneut.",
+    "discardQuestion": "Nicht gespeicherte Änderungen an diesem Dokument verwerfen?",
+    "keepEditing": "Weiter bearbeiten",
+    "folderName": "Ordnername",
+    "renameItem": "{{name}} umbenennen",
+    "deleteItem": "{{name}} löschen",
+    "deleteFolder": "Ordner {{name}} löschen",
+    "deleteTitle": "{{name}} löschen?",
+    "deleteFolderTitle": "Ordner {{name}} löschen?"
   },
   "billing": {
     "title": "Abrechnung & Plan",
@@ -1387,6 +1514,25 @@
       "lastSeenNow": "Zuletzt gesehen: gerade eben",
       "lastSeen_one": "Zuletzt gesehen vor 1 Min.",
       "lastSeen_other": "Zuletzt gesehen vor {{count}} Min."
+    },
+    "stats": {
+      "teams": "Teams",
+      "pending": "Offen",
+      "progress": "Fortschritt",
+      "elapsed": "Verstrichen",
+      "players": "Spieler",
+      "notify": "Benachrichtigen",
+      "activity": "Aktivität",
+      "results": "Ergebnisse",
+      "label": "Live-Spielübersicht"
+    },
+    "uploads": {
+      "summary_one": "{{count}} Upload braucht Aufmerksamkeit",
+      "summary_other": "{{count}} Uploads brauchen Aufmerksamkeit",
+      "stalled": "{{file}}: {{percent}} % gesendet, seit {{minutes}} Min. nichts Neues.",
+      "unlinked": "{{file}} ist angekommen, aber die Antwort wurde nicht gesendet (vor {{minutes}} Min.).",
+      "unnamed": "Eine Datei",
+      "hint": "Die Dateien sind auf dem Handy der Spielerin oder des Spielers sicher. Bitte das Team, PointFinder mit Verbindung zu öffnen; der Upload läuft von selbst weiter."
     }
   },
   "review": {
@@ -1633,6 +1779,49 @@
       "saveBaseFirst": "Die Basis konnte nicht gespeichert werden. Behebe das Problem oder versuche es erneut, bevor du die Aufgabe öffnest.",
       "baseInvalid": "Korrigiere die Basisdaten, bevor du die Aufgabe öffnest.",
       "resumingChallenge": "Die begonnene Aufgabe wird fertiggestellt…"
+    },
+    "choice": {
+      "options": "Optionen",
+      "hintSingle": "Markiere die eine richtige Option.",
+      "hintMultiple": "Markiere alle richtigen Optionen. Ein Team liegt nur richtig, wenn es genau diese wählt.",
+      "optionLabel": "Option {{number}}",
+      "correct": "Richtig",
+      "markCorrect": "Richtige Antwort: {{option}}",
+      "remove": "{{option}} entfernen",
+      "add": "Option hinzufügen",
+      "maxReached": "Bis zu {{max}} Optionen.",
+      "gradedNote": "Wird automatisch geprüft. Jedes Team hat einen Versuch für diese Frage.",
+      "problems": {
+        "tooFew": "Füge mindestens {{min}} Optionen hinzu.",
+        "tooMany": "Verwende höchstens {{max}} Optionen.",
+        "emptyText": "Jede Option braucht einen Text. Fülle sie aus oder entferne sie.",
+        "textTooLong": "Jede Option darf höchstens {{max}} Zeichen haben.",
+        "duplicateText": "Zwei Optionen haben denselben Text.",
+        "singleNeedsOneCorrect": "Markiere genau eine Option als richtig.",
+        "multipleNeedsCorrect": "Markiere mindestens eine Option als richtig."
+      }
+    },
+    "stageEditor": {
+      "identity": "Etappe",
+      "transition": "Wann diese Etappe öffnet",
+      "transitionType": {
+        "scheduled": "Geplant",
+        "trigger": "Nach einer Basis",
+        "manual": "Manuell"
+      },
+      "scheduledAt": "Öffnet um",
+      "triggerBase": "Auslösende Basis (aus vorherigen Etappen)",
+      "noPreviousBases": "Keine Basen aus vorherigen Etappen verfügbar",
+      "manualHint": "Wird vom Operator aktiviert",
+      "bases": "Basen in dieser Etappe ({{count}})",
+      "noBases": "Noch keine Basen in dieser Etappe",
+      "addExisting": "Vorhandene Basis hinzufügen",
+      "save": "Änderungen speichern",
+      "saveError": "Die Etappe konnte nicht gespeichert werden. Deine Änderungen sind noch da; versuche es erneut.",
+      "delete": "Etappe löschen",
+      "order": "Reihenfolge der Basen",
+      "enforceOrder": "Basen dieser Etappe der Reihe nach besuchen",
+      "enforceOrderHint": "Teams checken an den Basen dieser Etappe ab 1 ein. Andere Etappen behalten ihre eigene Einstellung."
     }
   },
   "command2": {
@@ -1703,7 +1892,8 @@
       "orEnterCode": "Oder den Code manuell eingeben",
       "cameraDisabled": "Kamerazugriff ist aus. Aktiviere ihn in den Einstellungen, um Codes zu scannen.",
       "practiceFull": "Dieses Übungsspiel hat seine eine Person schon.",
-      "signedInHint": "Dieses Handy holt dein Spiel zurück, wenn dieses Konto es bereits spielt."
+      "signedInHint": "Dieses Handy holt dein Spiel zurück, wenn dieses Konto es bereits spielt.",
+      "teamFull": "Dieses Team ist voll. Frag die Organisation nach dem Code eines anderen Teams."
     },
     "login": {
       "title": "Operator-Anmeldung",
@@ -1761,7 +1951,10 @@
       "CHECK_IN_FIX_TOO_COARSE": "Dein GPS-Signal ist zu schwach. Geh ins Freie und versuch es erneut.",
       "CHECK_IN_FIX_STALE": "Diese Position ist zu alt. Warte auf eine frische GPS-Messung.",
       "CHECK_IN_OUT_OF_RANGE": "Du bist etwa {{distance}} m entfernt. Komm auf {{allowed}} m an die Station heran.",
-      "CHECK_IN_CLAIM_NOT_DWELLED": "Bleib noch etwas länger in der Nähe der Station und versuch es dann erneut."
+      "CHECK_IN_CLAIM_NOT_DWELLED": "Bleib noch etwas länger in der Nähe der Station und versuch es dann erneut.",
+      "CHOICE_ALREADY_ANSWERED": "Dein Team hat diese Frage schon beantwortet.",
+      "CHOICE_SELECTION_INVALID": "Wähle eine gültige Option für diese Frage.",
+      "ACCOUNT_BLOCKED": "Dieses Konto wurde von einer Administratorin oder einem Administrator gesperrt. Wende dich an den Support, wenn du das für einen Fehler hältst."
     },
     "sync": {
       "pending_one": "{{count}} Aktion wartet auf Synchronisierung",
@@ -1774,7 +1967,11 @@
       "syncFailed": "Einige Aktionen konnten nicht gesendet werden. Tippen zum Anzeigen.",
       "retry": "Erneut versuchen",
       "discard": "Verwerfen",
-      "needsLogin": "Deine Sitzung ist abgelaufen. Tritt erneut bei, um zu synchronisieren."
+      "needsLogin": "Deine Sitzung ist abgelaufen. Tritt erneut bei, um zu synchronisieren.",
+      "uploads": "Uploads",
+      "uploadProgress": "{{name}}: {{percent}} % gesendet",
+      "uploadWaiting": "Wartet auf Senden",
+      "uploadDone": "Gesendet"
     },
     "status": {
       "not_visited": "Nicht besucht",
@@ -1898,7 +2095,9 @@
       "saveProgressHint": "Erstelle ein Konto oder melde dich an, um dieses Spiel auf einem anderen Handy fortzusetzen.",
       "savedTo": "Gespeichert unter",
       "emailUnverified": "E-Mail noch nicht bestätigt. Sieh in deinem Posteingang nach.",
-      "manageAccount": "Mein Konto verwalten"
+      "manageAccount": "Mein Konto verwalten",
+      "contentLanguage": "Sprache der Inhalte",
+      "contentLanguageUnknown": "Nicht angegeben"
     },
     "account": {
       "title": "Fortschritt speichern",
@@ -1995,7 +2194,9 @@
       "queuedMsg": "Deine Antwort ist auf diesem Telefon gespeichert und wird gesendet, sobald du wieder online bist.",
       "feedback": "Feedback: {{feedback}}",
       "unlockedInformation": "Freigeschaltete Information",
-      "backToMap": "Zurück zur Karte"
+      "backToMap": "Zurück zur Karte",
+      "incorrect": "Nicht richtig",
+      "incorrectFinalMsg": "Diese Frage erlaubte nur einen Versuch und ist für dein Team jetzt abgeschlossen."
     },
     "solve": {
       "submitPhoto": "Medien einreichen",
@@ -2108,6 +2309,13 @@
         "title": "Dein Platz im Spiel",
         "body": "Hier findest du Team und Spieldetails, Einstellungen und die Möglichkeit, Gastfortschritt in deinem Konto zu speichern. Dein Kontoprofil liegt außerhalb des Spiels."
       }
+    },
+    "choice": {
+      "legend": "Antwortmöglichkeiten",
+      "instructionsSingle": "Wähle eine Antwort.",
+      "instructionsMultiple": "Wähle alle zutreffenden Antworten.",
+      "oneAttempt": "Dein Team hat einen Versuch. Prüfe deine Auswahl vor dem Senden.",
+      "noOptions": "Diese Frage hat noch keine Optionen. Frag die Organisation."
     }
   },
   "baseOrder": {
@@ -2123,7 +2331,15 @@
     "drag": "{{name}} zum Anordnen ziehen",
     "routeChanged": "Die Route wurde während deiner Bearbeitung geändert. Brich ab und öffne sie erneut, um die aktuelle Route zu verwenden.",
     "baseNumber": "Basis {{number}}",
-    "route": "Route"
+    "route": "Route",
+    "noStageRoute": "Basen ohne Etappe",
+    "stageRoutesDescription": "Jede geordnete Etappe ist eine eigene Route, ab 1 nummeriert, für alle Teams. Ziehe Basen oder nutze die Pfeile und speichere dann.",
+    "anyOrderRoutes": "Beliebige Reihenfolge: {{routes}}",
+    "inOrder": "Der Reihe nach",
+    "anyOrder": "Beliebige Reihenfolge",
+    "enforceUnstaged": "Reihenfolge für Basen ohne Etappe erzwingen",
+    "stagesHaveOwnOrder": "Jede Etappe legt ihre eigene Reihenfolge im Etappen-Editor fest.",
+    "orderedStages": "Geordnete Etappen: {{stages}}"
   },
   "checkIn": {
     "group": "Check-in",
@@ -2181,7 +2397,8 @@
     "checking": "Startbereitschaft wird geprüft…",
     "unavailable": "Die Startbereitschaft konnte nicht geprüft werden.",
     "retry": "Erneut prüfen",
-    "blockersTitle": "Vor dem Livegang"
+    "blockersTitle": "Vor dem Livegang",
+    "legacyChoiceNote": "Die alten iOS- und Android-Apps können keine Einfach- oder Mehrfachauswahlfragen beantworten."
   },
   "tutorials": {
     "menu": "Tutorials",
@@ -2351,7 +2568,7 @@
       },
       "challenge-points": {
         "title": "Punkte",
-        "body": "Das Gewicht dieser Challenge in der Wertung. Spieler sehen weder Punkte noch eine Rangliste – die Wertung gehört dir allein, im Modus Ergebnisse."
+        "body": "Das Gewicht dieser Challenge in der Wertung. Spieler sehen weder Punkte noch eine Rangliste – die Wertung gehört dir allein, unter Ergebnisse im Modus Überwachen."
       },
       "challenge-completion": {
         "title": "Nach dem Abschluss",
@@ -2394,8 +2611,8 @@
         }
       },
       "modes": {
-        "title": "Die vier Modi",
-        "body": "Bauen kennst du jetzt. Kommando verfolgt die Teams live auf der Karte, Prüfen bearbeitet wartende Einreichungen, und Ergebnisse hält Wertung und Export bereit."
+        "title": "Die drei Modi",
+        "body": "Bauen kennst du jetzt. Überwachen verfolgt die Teams live auf der Karte und öffnet Ergebnisse mit Wertung und Export. Prüfen bearbeitet wartende Einreichungen."
       },
       "revert": {
         "title": "Zurück zur Einrichtung",
@@ -2830,7 +3047,32 @@
     "organizerSessionDenied": "Dieses Konto kann keine Spiele organisieren.",
     "continueOrganizing": "Organisation fortsetzen",
     "continueOrganizingLoading": "Dein zuletzt organisiertes Spiel wird gesucht…",
-    "continueOrganizingError": "Dein zuletzt organisiertes Spiel konnte nicht geladen werden"
+    "continueOrganizingError": "Dein zuletzt organisiertes Spiel konnte nicht geladen werden",
+    "contentLanguageLabel": "Sprache der Inhalte: {{language}}",
+    "contentLanguageUnknown": "Sprache der Inhalte nicht angegeben",
+    "teamFull": "Das Team für neue Spieler ist voll. Frag die Organisation nach einem Code.",
+    "report": {
+      "open": "Diese Listung melden",
+      "title": "Diese Listung melden",
+      "intro": "Sag uns, was mit {{title}} nicht stimmt. Eine Administratorin oder ein Administrator prüft jede Meldung; der Veranstalter sieht nicht, wer sie geschickt hat.",
+      "reasonLegend": "Was stimmt nicht?",
+      "reasons": {
+        "inappropriate": "Beleidigend oder unangemessen",
+        "misleading": "Irreführend oder kein echtes Spiel",
+        "unsafe": "Gefährlicher Ort oder gefährliche Aktivität",
+        "spam": "Spam oder Werbung",
+        "other": "Etwas anderes"
+      },
+      "details": "Details (optional)",
+      "detailsHint_one": "Noch {{count}} Zeichen.",
+      "detailsHint_other": "Noch {{count}} Zeichen.",
+      "send": "Meldung senden",
+      "back": "Zurück",
+      "sent": "Danke. Eine Administratorin oder ein Administrator prüft diese Listung.",
+      "gone": "Diese Listung ist nicht mehr in Entdecken.",
+      "error": "Die Meldung konnte nicht gesendet werden. Versuch es noch einmal.",
+      "offline": "Verbinde dich erneut, um eine Meldung zu senden."
+    }
   },
   "publication": {
     "heading": "Öffentlich machen",
@@ -2865,6 +3107,74 @@
     "saveDraft": "Ohne Veröffentlichung speichern",
     "unpublish": "Aus Entdecken entfernen",
     "saveError": "Die Änderung konnte nicht abgeschlossen werden. Dein Text ist noch da. Versuche es erneut.",
-    "offline": "Du bist offline. Verbinde dich, um deinen Eintrag zu laden oder zu speichern."
+    "offline": "Du bist offline. Verbinde dich, um deinen Eintrag zu laden oder zu speichern.",
+    "contentLanguage": "Spieler sehen die Sprache der Inhalte: {{language}}. Ändere sie unter Spieldetails.",
+    "contentLanguageUnknown": "Spieler sehen, dass die Sprache der Inhalte nicht angegeben ist. Lege sie unter Spieldetails fest, damit sie wissen, ob sie deinen Aufgaben folgen können.",
+    "onHold": "Eine Administratorin oder ein Administrator hat dieses Spiel aus Entdecken entfernt. Es kann erst wieder gelistet werden, wenn sie oder er es erlaubt. Wende dich an den Support, wenn du das für einen Fehler hältst."
+  },
+  "gameSettings": {
+    "title": "Spieleinstellungen",
+    "details": "Spieldetails",
+    "name": "Name",
+    "description": "Beschreibung",
+    "noDescription": "Keine Beschreibung",
+    "contentLanguage": "Sprache der Inhalte",
+    "contentLanguageHint": "Die Sprache, in der deine Basen und Aufgaben geschrieben sind. Spieler sehen sie vor dem Beitritt; nichts wird übersetzt.",
+    "contentLanguageUnknown": "Nicht angegeben",
+    "contentLanguageError": "Die Sprache der Inhalte konnte nicht gespeichert werden. Versuche es erneut.",
+    "map": "Karteneinstellungen",
+    "tileSource": "Kartenquelle",
+    "progression": "Fortschritt",
+    "unlockTrigger": "Freischaltung",
+    "unlockTriggers": {
+      "CHECK_IN": {
+        "label": "Check-in",
+        "description": "Die Basis wird beim Check-in des Teams freigeschaltet"
+      },
+      "SUBMISSION": {
+        "label": "Einreichung",
+        "description": "Die Basis wird freigeschaltet, wenn das Team eine Antwort einreicht"
+      },
+      "COMPLETED": {
+        "label": "Abgeschlossen",
+        "description": "Die Basis wird freigeschaltet, wenn die Aufgabe abgeschlossen/freigegeben ist"
+      }
+    },
+    "assignmentMode": "Zuweisungsmodus",
+    "uniformAssignment": "Einheitliche Zuweisung",
+    "uniformAssignmentHint": "Wenn aktiv, erhalten alle Teams an jeder Basis dieselbe Aufgabe",
+    "broadcast": "Übertragung",
+    "broadcastEnabled": "Übertragung aktiv",
+    "broadcastCode": "Übertragungscode",
+    "broadcastHint": "Teile diesen Code, damit Zuschauer live zusehen können",
+    "operators": "Operatoren",
+    "owner": "Eigentümer",
+    "remove": "Entfernen",
+    "pendingInvitations": "Offene Einladungen",
+    "revoke": "Widerrufen",
+    "inviteEmail": "E-Mail des Operators",
+    "inviteFailed": "Die Einladung konnte nicht gesendet werden.",
+    "sending": "Wird gesendet...",
+    "invite": "Einladen",
+    "export": "Export",
+    "exportGame": "Spiel exportieren",
+    "exporting": "Wird exportiert...",
+    "exportHint": "Lade eine JSON-Datei mit der gesamten Spielkonfiguration herunter, die in ein neues Spiel importiert werden kann.",
+    "dangerZone": "Gefahrenbereich",
+    "deleteGame": "Spiel löschen",
+    "deleteHint": "Dieses Spiel und alle seine Daten dauerhaft löschen.",
+    "deleteConfirm": "Bist du sicher?",
+    "deleteConfirmBody": "Dadurch werden das Spiel sowie alle Basen, Aufgaben, Teams und Einreichungen dauerhaft gelöscht. Das kann nicht rückgängig gemacht werden.",
+    "deleting": "Wird gelöscht…",
+    "deleteForever": "Endgültig löschen"
+  },
+  "createGame": {
+    "title": "Neues Spiel erstellen",
+    "name": "Name",
+    "namePlaceholder": "z. B. Pfadfinder-Rallye 2026",
+    "description": "Beschreibung",
+    "descriptionPlaceholder": "Optionale Beschreibung",
+    "submit": "Spiel erstellen",
+    "creating": "Wird erstellt..."
   }
 }

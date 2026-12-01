@@ -74,9 +74,13 @@ class ChunkedUploadS3IntegrationTest extends IntegrationTestBase {
     private static final String BUCKET = "pointfinder-ha-test";
 
     @Container
-    // MinIO no longer publishes to Docker Hub; the same release lives on quay.io.
+    // MinIO's own images (Docker Hub and quay.io) now refuse anonymous pulls. Chainguard
+    // publishes a public build with the same `minio` entrypoint; pinned by digest so CI is
+    // reproducible. It runs as a non-root user, so /data is a world-writable tmpfs.
     static MinIOContainer minio = new MinIOContainer(
-            DockerImageName.parse("quay.io/minio/minio:RELEASE.2023-09-04T19-57-37Z").asCompatibleSubstituteFor("minio/minio"));
+            DockerImageName.parse("cgr.dev/chainguard/minio@sha256:fdbc0d5b977a24ad86a8525f49c6bec64fe869742f92b9009957e67f80729ae4")
+                    .asCompatibleSubstituteFor("minio/minio"))
+            .withTmpFs(java.util.Map.of("/data", "rw,mode=1777"));
 
     static final Path TEMP_ROOT = Paths.get(System.getProperty("java.io.tmpdir"), "pointfinder-ha-assembly-" + UUID.randomUUID());
 

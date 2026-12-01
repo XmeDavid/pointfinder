@@ -114,6 +114,10 @@ public interface GameRepository extends JpaRepository<Game, UUID> {
      * the JPA first-level cache. Useful for snapshot assembly and for tests
      * that need to verify a bump landed.
      */
+    /** Committed status, bypassing a cached entity; read it after taking the row lock. */
+    @Query(value = "SELECT CAST(status AS text) FROM games WHERE id = :gameId", nativeQuery = true)
+    String currentStatus(@Param("gameId") UUID gameId);
+
     @Query(value = "SELECT state_version FROM games WHERE id = :gameId", nativeQuery = true)
     Long findStateVersionById(@Param("gameId") UUID gameId);
 

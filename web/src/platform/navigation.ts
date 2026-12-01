@@ -7,3 +7,14 @@ export async function openExternal(url: string): Promise<void> {
   if (isNative()) await (await import('@tauri-apps/plugin-opener')).openUrl(target.href)
   else window.location.href = target.href
 }
+
+/**
+ * Open an empty browser tab during a user gesture, to be pointed at a URL that is
+ * still being fetched. `noopener` would make `window.open` return null even when the
+ * tab opens, so the opener link is cut by hand instead. Returns null when blocked.
+ */
+export function openPendingTab(): Window | null {
+  const tab = window.open('', '_blank')
+  if (tab) tab.opener = null
+  return tab
+}

@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { adminApi } from '@/lib/api/admin'
+import { adminApi, ADMIN_REPORTS_QUERY_KEY } from '@/lib/api/admin'
 import { AdminUserDetail } from './AdminUserDetail'
 import { AdminOrgDetail } from './AdminOrgDetail'
 import { NewClubDialog } from './NewClubDialog'
@@ -14,8 +14,13 @@ import { Button } from '@/components/ui/button'
 import { LoadingState } from '@/components/feedback/LoadingState'
 import { EmptyState } from '@/components/feedback/EmptyState'
 import { formatClubDate } from '@/lib/clubBilling'
+import { Link } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import { AdminPublications } from './AdminPublications'
+import { AdminReports } from './AdminReports'
+import { AdminRealtime } from './AdminRealtime'
 
-type Tab = 'users' | 'orgs'
+type Tab = 'users' | 'orgs' | 'publications' | 'reports' | 'realtime'
 type Detail = { type: 'user'; id: string } | { type: 'org'; id: string } | null
 
 const PAGE_SIZE = 50
@@ -110,10 +115,23 @@ export function AdminPanel() {
     enabled: tab === 'orgs',
   })
 
+  // OW-06: the open-report count on the tab keeps new reports visible from any tab.
+  const { data: reports } = useQuery({ queryKey: ADMIN_REPORTS_QUERY_KEY, queryFn: adminApi.listReports })
+  const openReports = reports?.length ?? 0
+
   const handleBack = useCallback(() => setDetail(null), [])
 
   return (
-    <div className="h-screen bg-background p-8 overflow-auto">
+    <div className="h-screen bg-background p-4 md:p-8 overflow-auto">
+      {/* The admin panel is reached from the organizer rail; this is the way back. */}
+      <Link
+        to="/dashboard?view=organize"
+        className="mb-4 inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+        data-testid="admin-back-to-games"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden />
+        {t('admin.backToGames')}
+      </Link>
       <h1 className="text-2xl font-bold text-foreground mb-6">
         {t('admin.title', 'Admin Panel')}
       </h1>
@@ -132,6 +150,16 @@ export function AdminPanel() {
               <TabsList>
                 <TabsTrigger value="users">{t('admin.users', 'Users')}</TabsTrigger>
                 <TabsTrigger value="orgs">{t('admin.organizations', 'Organizations')}</TabsTrigger>
+                <TabsTrigger value="publications" data-testid="admin-tab-publications">{t('admin.publications.tab')}</TabsTrigger>
+                <TabsTrigger value="reports" data-testid="admin-tab-reports">
+                  {t('admin.reports.tab')}
+                  {openReports > 0 && (
+                    <span className="ml-1.5 rounded-full bg-warning/15 px-1.5 text-xs text-warning" data-testid="admin-reports-count">
+                      {openReports}
+                    </span>
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="realtime" data-testid="admin-tab-realtime">{t('admin.realtime.tab')}</TabsTrigger>
               </TabsList>
             </Tabs>
 
@@ -164,6 +192,7 @@ export function AdminPanel() {
                         <div className="flex items-center gap-2 ml-4 shrink-0">
                           <AdminBadge value={u.subscriptionTier} toneMap={TIER_TONES} />
                           <AdminBadge value={u.subscriptionStatus} toneMap={STATUS_TONES} />
+                          {u.blockedAt && <StatusBadge tone="destructive" label={t('admin.block.badge')} />}
                           <span className="text-xs text-muted-foreground">→</span>
                         </div>
                       </li>
@@ -181,6 +210,12 @@ export function AdminPanel() {
                 )}
               </div>
             )}
+
+            {tab === 'publications' && <AdminPublications />}
+
+            {tab === 'reports' && <AdminReports />}
+
+            {tab === 'realtime' && <AdminRealtime />}
 
             {/* Orgs tab */}
             {tab === 'orgs' && (

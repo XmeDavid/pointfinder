@@ -58,7 +58,9 @@ public class UserService {
 
     @Transactional(timeout = 10)
     public void deleteAccount(UUID userId) {
-        User user = userRepository.findById(userId)
+        // Account row first, the same order a block uses, so the two never deadlock over the
+        // refresh-token rows each would otherwise hold while waiting for the other.
+        User user = userRepository.findByIdForBlock(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", userId));
 
         // Block deletion if the user owns any non-ended games

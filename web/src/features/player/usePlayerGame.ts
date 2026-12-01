@@ -5,6 +5,7 @@ import { baseRoute, missingPreviousBase, type CheckInProof, type PendingAction, 
 import { useAuth, useServices } from '@/app/player/services'
 import { gameCache } from '@/platform'
 import { buildLogbook, newlyUnlocked, type Logbook } from '@/features/player/logbook'
+import { isDocumentsChange } from '@/features/player/usePlayerDocuments'
 
 /** Realtime events that change what the player sees. Everything else is operator-only. */
 const SNAPSHOT_EVENTS = new Set(['activity', 'game_status', 'stage_unlock', 'submission_status'])
@@ -134,6 +135,7 @@ export function usePlayerGame() {
       if (SNAPSHOT_EVENTS.has(e.type)) void qc.invalidateQueries({ queryKey: ['snapshot', gameId] })
       if (DATA_EVENTS.has(e.type)) void qc.invalidateQueries({ queryKey: ['gameData', gameId] })
       if (e.type === 'notification') void qc.invalidateQueries({ queryKey: ['notifications'] })
+      if (isDocumentsChange(e)) void qc.invalidateQueries({ queryKey: ['documents', gameId] })
     })
     const offReconnect = client.realtime.onReconnect(() => { invalidate(); void sync() })
     return () => { offEvent(); offReconnect(); client.realtime.disconnect() }
@@ -179,9 +181,10 @@ export function usePlayerGame() {
     return r.state === 'synced' ? { state: 'synced', response: r.response as CheckInResponse | undefined } : r
   }, [gameId, queue, sync, route.enabled, snapshot, data.data])
 
-  const submit = useCallback(async (baseId: string, challengeId: string, answer: string, fileUrls?: string[]): Promise<ActionResult> => {
+  /** A text, check-in-only or choice answer; a choice answer carries the chosen option ids. */
+  const submit = useCallback(async (baseId: string, challengeId: string, answer: string, selectedOptionIds?: string[]): Promise<ActionResult> => {
     if (!gameId) return { state: 'auth' }
-    const action = await queue.enqueueSubmission({ id: crypto.randomUUID(), gameId, baseId, challengeId, answer, fileUrls: fileUrls ?? null })
+    const action = await queue.enqueueSubmission({ id: crypto.randomUUID(), gameId, baseId, challengeId, answer, selectedOptionIds: selectedOptionIds?.length ? selectedOptionIds : null, fileUrls: null })
     const report = await sync()
     const r = fromOutcome(report.outcomes.find((o) => o.id === action.id))
     return r.state === 'synced' ? { state: 'synced', response: r.response as SubmissionResponse | undefined } : r

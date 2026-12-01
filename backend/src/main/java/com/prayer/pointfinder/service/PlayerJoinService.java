@@ -49,6 +49,16 @@ public class PlayerJoinService {
         // joined a team, rejoining is only idempotent for the SAME team. A different
         // team code means a different identity and would enable stealth takeover
         // of another team's score/history.
+        // A limited team serializes joins on the game row before looking the device up, so a
+        // retry from the same phone waits for its first request and is then seen as a rejoin
+        // rather than refused because that first request took the last seat.
+        if (team.getMaxPlayers() != null) {
+            gameRepository.findByIdForUpdate(game.getId());
+            // The game may have ended while this join waited for the lock; the entity is cached.
+            if (GameStatus.ended.name().equals(gameRepository.currentStatus(game.getId()))) {
+                throw new BadRequestException("Game has ended");
+            }
+        }
         Player player = playerRepository.findFirstByDeviceIdAndTeamGameIdOrderByCreatedAtDesc(request.getDeviceId(), game.getId())
                 .orElse(null);
 
@@ -57,6 +67,7 @@ public class PlayerJoinService {
             // Enforce player limits only for new players (not rejoins)
             quotaService.enforcePracticeGamePlayerLimit(game);
             quotaService.enforcePlayersPerGameLimit(game);
+            enforceTeamCapacity(team);
             player = Player.builder()
                     .team(team)
                     .game(game)
@@ -111,5 +122,20 @@ public class PlayerJoinService {
         String jwt = tokenProvider.generatePlayerToken(player.getId(), team.getId(), game.getId());
 
         return PlayerAuthResponse.of(jwt, player, team, game);
+    }
+
+    /**
+     * OW-05: a limited team takes new players only while below its limit.
+     * Joins to it serialize on the game row, the lock every admission path
+     * takes first (Explore joins already hold it), so two phones cannot both
+     * take the last seat. Retired guest rows do not count.
+     */
+    private void enforceTeamCapacity(Team team) {
+        Integer max = team.getMaxPlayers();
+        if (max == null) return;
+        // The caller already holds the game row lock.
+        if (playerRepository.countByTeamId(team.getId()) >= max) {
+            throw new BadRequestException("This team is full", ErrorCode.TEAM_FULL);
+        }
     }
 }

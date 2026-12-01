@@ -12,8 +12,64 @@ import type {
 import type { Organization } from '@/types/organization'
 import type { OrgInvoice } from '@/types/billing'
 import type { Game } from '../../types'
+import type { GamePublicationResponse, PublicationReportResponse } from '@pointfinder/api'
+
+/** OW-23: events are refresh signals; clients converge on a snapshot, so these are inspected, never replayed. */
+export interface RealtimeDeadLetters {
+  total: number
+  items: Array<{
+    outboxId: number
+    instanceId: string
+    gameId: string
+    audience: string
+    teamId: string | null
+    eventType: string
+    payload: string
+    attempts: number
+    lastError: string | null
+    createdAt: string
+    deadLetteredAt: string
+  }>
+}
+
+/** Shared by the Reports tab and its count in the admin panel. */
+export const ADMIN_REPORTS_QUERY_KEY = ['admin', 'publication-reports'] as const
 
 export const adminApi = {
+  // PF-07/OW-06: curation of Explore listings. Removal is the ordinary unpublish, which admins may use.
+  listPublications: () =>
+    apiClient.get<GamePublicationResponse[]>('/admin/publications').then(r => r.data),
+
+  setFeatured: (gameId: string, featured: boolean) =>
+    apiClient.post<GamePublicationResponse>(`/admin/publications/${gameId}/${featured ? 'feature' : 'unfeature'}`).then(r => r.data),
+
+  // Owner decision 2026-09-24: an admin removal holds the listing until an admin allows it again.
+  removeFromExplore: (gameId: string) =>
+    apiClient.post<GamePublicationResponse>(`/admin/publications/${gameId}/remove`).then(r => r.data),
+
+  releaseListing: (gameId: string) =>
+    apiClient.post<GamePublicationResponse>(`/admin/publications/${gameId}/release`).then(r => r.data),
+
+  blockUser: (userId: string, reason: string) =>
+    apiClient.post<AdminUserDetail>(`/admin/users/${userId}/block`, { reason }).then(r => r.data),
+
+  unblockUser: (userId: string) =>
+    apiClient.post<AdminUserDetail>(`/admin/users/${userId}/unblock`).then(r => r.data),
+
+  // OW-23: realtime events an instance could not deliver; read-only by design.
+  realtimeDeadLetters: (limit = 50) =>
+    apiClient.get<RealtimeDeadLetters>('/admin/realtime/dead-letters', { params: { limit } }).then(r => r.data),
+
+  // OW-06: reports from signed-in accounts about listed games, oldest first.
+  listReports: () =>
+    apiClient.get<PublicationReportResponse[]>('/admin/publications/reports').then(r => r.data),
+
+  dismissReports: (gameId: string) =>
+    apiClient.post(`/admin/publications/${gameId}/reports/dismiss`).then(() => undefined),
+
+  removeReported: (gameId: string) =>
+    apiClient.post<GamePublicationResponse>(`/admin/publications/${gameId}/reports/remove`).then(r => r.data),
+
   listUsers: (params?: { search?: string; page?: number; size?: number }) =>
     apiClient.get<{ content: AdminUser[]; totalElements: number }>('/admin/users', { params }).then(r => r.data),
 

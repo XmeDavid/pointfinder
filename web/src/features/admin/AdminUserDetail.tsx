@@ -3,11 +3,23 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { adminApi } from '@/lib/api/admin'
+import type { AdminUserDetail as AdminUserDetailModel } from '@/types/admin'
 import { Spinner } from '@/components/feedback/Spinner'
 import { Button } from '@/components/ui/button'
 import { SurfacePanel } from '@/components/layout/SurfacePanel'
 import { ResultsStat, ResultsSummary } from '@/components/results/ResultsSummary'
 import { EmptyState } from '@/components/feedback/EmptyState'
+import { ClubLimitsFields } from './ClubLimitsFields'
+import { Textarea } from '@/components/ui/textarea'
+import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
+import {
+  PERSONAL_LIMIT_FIELDS,
+  invalidLimitKeys,
+  limitsFromOverrides,
+  limitsToOverrides,
+  unmanagedOverrides,
+  type LimitState,
+} from './clubLimits'
 
 const USER_TIERS = ['free', 'pro']
 const SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period', 'frozen', 'cancelled']
@@ -35,9 +47,10 @@ export function AdminUserDetail({ userId, onBack }: Props) {
 
   const [tier, setTier] = useState('')
   const [status, setStatus] = useState('')
-  const [quotaJson, setQuotaJson] = useState('')
+  const [limits, setLimits] = useState<LimitState>({})
+  const [blockReason, setBlockReason] = useState('')
+  const [confirmBlock, setConfirmBlock] = useState(false)
   const [adminNote, setAdminNote] = useState('')
-  const [jsonError, setJsonError] = useState('')
   const [saved, setSaved] = useState(false)
 
   // Initialise form once data loads
@@ -45,7 +58,7 @@ export function AdminUserDetail({ userId, onBack }: Props) {
   if (user && !formInit) {
     setTier(user.subscriptionTier)
     setStatus(user.subscriptionStatus)
-    setQuotaJson(user.quotaOverrides ? JSON.stringify(user.quotaOverrides, null, 2) : '')
+    setLimits(limitsFromOverrides(user.quotaOverrides, PERSONAL_LIMIT_FIELDS))
     setAdminNote(user.adminNote ?? '')
     setFormInit(true)
   }
@@ -61,18 +74,24 @@ export function AdminUserDetail({ userId, onBack }: Props) {
     },
   })
 
+  // Owner decision 2026-09-24: admins can block abusive accounts.
+  const accountChanged = (next: AdminUserDetailModel) => {
+    queryClient.setQueryData(['admin', 'user', userId], next)
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'publications'] })
+    setBlockReason('')
+  }
+  const block = useMutation({ mutationFn: (reason: string) => adminApi.blockUser(userId, reason), onSuccess: accountChanged })
+  const unblock = useMutation({ mutationFn: () => adminApi.unblockUser(userId), onSuccess: accountChanged })
+
+  // Keys the form cannot show (set by hand before it existed) survive a save.
+  const invalidLimits = invalidLimitKeys(limits, PERSONAL_LIMIT_FIELDS)
   const handleSave = () => {
-    setJsonError('')
-    let quotaOverrides: Record<string, unknown> | null = null
-    if (quotaJson.trim()) {
-      try {
-        quotaOverrides = JSON.parse(quotaJson)
-      } catch {
-        setJsonError('Invalid JSON')
-        return
-      }
-    }
-    override.mutate({ tier, status, quotaOverrides, adminNote: adminNote || null })
+    if (invalidLimits.length > 0) return
+    // Always send the map: the server reads null as "leave unchanged", so resetting the last
+    // override to the tier default needs an explicit empty map.
+    const merged = { ...unmanagedOverrides(user?.quotaOverrides, PERSONAL_LIMIT_FIELDS), ...limitsToOverrides(limits, PERSONAL_LIMIT_FIELDS) }
+    override.mutate({ tier, status, quotaOverrides: merged, adminNote: adminNote || null })
   }
 
   const formatBytes = (bytes: number) => {
@@ -167,17 +186,15 @@ export function AdminUserDetail({ userId, onBack }: Props) {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-foreground mb-1">
-              {t('admin.quotaOverrides', 'Quota Overrides (JSON)')}
-            </label>
-            <textarea
-              value={quotaJson}
-              onChange={e => { setQuotaJson(e.target.value); setJsonError('') }}
-              rows={4}
-              placeholder="{}"
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
+            <p className="block text-sm font-medium text-foreground mb-2">{t('admin.limits.title')}</p>
+            <ClubLimitsFields
+              value={limits}
+              onChange={setLimits}
+              invalidKeys={invalidLimits}
+              disabled={override.isPending}
+              fields={PERSONAL_LIMIT_FIELDS}
+              data-testid="user-limits"
             />
-            {jsonError && <p className="text-xs text-destructive mt-1">{jsonError}</p>}
           </div>
 
           <div>
@@ -195,7 +212,7 @@ export function AdminUserDetail({ userId, onBack }: Props) {
           <div className="flex items-center gap-3">
             <Button
               onClick={handleSave}
-              disabled={override.isPending}
+              disabled={override.isPending || invalidLimits.length > 0}
               loading={override.isPending}
             >
               {override.isPending ? t('common.saving', 'Saving...') : t('admin.saveOverrides', 'Save Overrides')}
@@ -208,6 +225,66 @@ export function AdminUserDetail({ userId, onBack }: Props) {
             )}
           </div>
         </div>
+      </SurfacePanel>
+
+      {/* Account access: blocking (owner decision 2026-09-24) */}
+      <SurfacePanel padding="lg" className="mb-6">
+        <h3 className="font-semibold text-foreground mb-2">{t('admin.block.title')}</h3>
+        {user.role === 'admin' ? (
+          <p className="text-sm text-muted-foreground">{t('admin.block.notForAdmins')}</p>
+        ) : user.blockedAt ? (
+          <div className="space-y-3" data-testid="admin-user-blocked">
+            <p className="text-sm text-foreground break-words">
+              {t('admin.block.blocked', {
+                date: new Date(user.blockedAt).toLocaleDateString(i18n.language),
+                reason: user.blockedReason ?? '',
+              })}
+            </p>
+            <p className="text-xs text-muted-foreground">{t('admin.block.unblockHint')}</p>
+            <Button variant="outline" className="min-h-11" onClick={() => unblock.mutate()} loading={unblock.isPending} disabled={unblock.isPending}>
+              {t('admin.block.unblock')}
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">{t('admin.block.intro')}</p>
+            <div>
+              <label htmlFor="admin-block-reason" className="block text-sm font-medium text-foreground mb-1">{t('admin.block.reason')}</label>
+              <Textarea
+                id="admin-block-reason"
+                value={blockReason}
+                maxLength={500}
+                rows={2}
+                onChange={(e) => setBlockReason(e.target.value)}
+                disabled={block.isPending}
+              />
+            </div>
+            <Button
+              variant="destructive"
+              className="min-h-11"
+              disabled={!blockReason.trim() || block.isPending}
+              loading={block.isPending}
+              onClick={() => setConfirmBlock(true)}
+              data-testid="admin-user-block"
+            >
+              {t('admin.block.block')}
+            </Button>
+          </div>
+        )}
+        {(block.isError || unblock.isError) && (
+          <p role="alert" className="mt-2 text-sm text-destructive">{t('admin.block.error')}</p>
+        )}
+        <ConfirmDeleteDialog
+          open={confirmBlock}
+          title={t('admin.block.confirmTitle', { name: user.name })}
+          description={t('admin.block.confirmDescription')}
+          confirmLabel={t('admin.block.block')}
+          onCancel={() => setConfirmBlock(false)}
+          onConfirm={() => {
+            setConfirmBlock(false)
+            block.mutate(blockReason.trim())
+          }}
+        />
       </SurfacePanel>
 
       {/* Games list */}
