@@ -45,7 +45,7 @@ Every 300 s (`SLOW_SECONDS`):
 | Check | Source | ok / warning / critical |
 | --- | --- | --- |
 | `backup` | `pgbackrest … --output=json info` (60 s timeout) | stanza status ≠ 0 → critical; no successful backup → critical; newest successful backup older than 36 h (`BACKUP_MAX_AGE_HOURS`) → critical; `info` failing or unparseable → unknown |
-| `mac_recovery_<label>` (optional) | mtime of a mounted `last-success.json` written by `s3-recovery-runner.py` | missing or older than 2 h (`MAC_RECOVERY_MAX_AGE_SECONDS`) → warning |
+| `mac_recovery_<label>` (optional) | mtime of a mounted `last-success.json` file (not configured in production) | missing or older than 2 h (`MAC_RECOVERY_MAX_AGE_SECONDS`) → warning |
 
 The pgBackRest output is parsed in memory and dropped; nothing from it other
 than timestamps and the stanza status code reaches the report or the log.
