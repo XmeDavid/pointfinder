@@ -41,9 +41,13 @@ heartbeat and Hetzner database stacks equal the files in this directory.
 The Arthur/Rainer Swarm services were removed. Dokploy still lists the
 retired remote servers and their Rainer stacks; do not deploy those.
 
-Open items: redeploy the external monitor Worker from the operator Mac
-(`python3 deploy/ha/deploy-external-monitor.py deploy`) so it stops expecting
-Arthur/Rainer heartbeats; add an off-Hetzner backup copy to replace Garage
+The external monitor Worker was redeployed from the operator Mac on December 1.
+It checks the four public probes and the `hetzner` heartbeat, and the stale
+Arthur/Rainer rows were deleted from D1. Its deploy and `status` commands reach
+Hetzner at `internal.davidsbatista.com`, a Tailscale address, so the Mac must be
+on Tailscale to run them.
+
+Open items: add an off-Hetzner backup copy to replace Garage
 (deferred by the owner while there are no users); optionally replace single-member
 Patroni/etcd with plain PostgreSQL. `/root/pf-etcd.py` on Hetzner lists and
 removes etcd members without printing credentials.
