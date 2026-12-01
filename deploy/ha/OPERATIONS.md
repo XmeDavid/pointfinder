@@ -35,10 +35,18 @@ On December 1 the owner chose to run everything on the Hetzner server:
   22 remains Tailscale-only.
 
 There is no automatic failover. Host loss means restoring from the encrypted
-S3 pgBackRest repository. Open items: Dokploy saved configuration still lists
-two replicas and the retired services; the Cloudflare external monitor still
-expects the Arthur/Rainer heartbeats; a later step may replace single-member
-Patroni/etcd with plain PostgreSQL.
+S3 pgBackRest repository. Dokploy's saved configuration matches this state:
+backend and frontend have one replica, and the saved quorum, tunnel,
+heartbeat and Hetzner database stacks equal the files in this directory.
+The Arthur/Rainer Swarm services were removed. Dokploy still lists the
+retired remote servers and their Rainer stacks; do not deploy those.
+
+Open items: redeploy the external monitor Worker from the operator Mac
+(`python3 deploy/ha/deploy-external-monitor.py deploy`) so it stops expecting
+Arthur/Rainer heartbeats; add an off-Hetzner backup copy to replace Garage;
+decide when to delete the stopped VM disks; optionally replace single-member
+Patroni/etcd with plain PostgreSQL. `/root/pf-etcd.py` on Hetzner lists and
+removes etcd members without printing credentials.
 
 ## September 17 replication and monitoring repair
 
