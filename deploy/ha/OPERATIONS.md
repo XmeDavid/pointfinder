@@ -43,9 +43,9 @@ retired remote servers and their Rainer stacks; do not deploy those.
 
 The external monitor Worker was redeployed from the operator Mac on December 1.
 It checks the four public probes and the `hetzner` heartbeat, and the stale
-Arthur/Rainer rows were deleted from D1. Its deploy and `status` commands reach
-Hetzner at `internal.davidsbatista.com`, a Tailscale address, so the Mac must be
-on Tailscale to run them.
+Arthur/Rainer rows were deleted from D1. The deploy command reaches Hetzner at
+`internal.davidsbatista.com`, a Tailscale address, so the Mac must be on
+Tailscale to run it; `status` only calls the Cloudflare API.
 
 Open items: add an off-Hetzner backup copy to replace Garage
 (deferred by the owner while there are no users); optionally replace single-member
