@@ -54,6 +54,10 @@ public class PlayerJoinService {
         // rather than refused because that first request took the last seat.
         if (team.getMaxPlayers() != null) {
             gameRepository.findByIdForUpdate(game.getId());
+            // The game may have ended while this join waited for the lock; the entity is cached.
+            if (GameStatus.ended.name().equals(gameRepository.currentStatus(game.getId()))) {
+                throw new BadRequestException("Game has ended");
+            }
         }
         Player player = playerRepository.findFirstByDeviceIdAndTeamGameIdOrderByCreatedAtDesc(request.getDeviceId(), game.getId())
                 .orElse(null);

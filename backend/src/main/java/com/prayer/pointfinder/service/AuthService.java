@@ -510,8 +510,17 @@ public class AuthService {
      * with the account, which now belongs to the mailbox owner.
      */
     private User takeOverUnverifiedParticipant(User parked, String name, String password, UserRole role) {
-        // A blocked account stays blocked: an invite must not mint a fresh session for it.
-        ensureNotBlocked(parked);
+        // Decide on the locked, committed row: a block (or a verification) that landed after the
+        // unlocked lookup must win, or saving the stale entity below would write it back unblocked.
+        String state = userRepository.lockParkedAccountState(parked.getId()).orElse("claimed");
+        if ("blocked".equals(state)) {
+            throw new ForbiddenException("This account has been blocked", ErrorCode.ACCOUNT_BLOCKED);
+        }
+        if (!"parked".equals(state)) {
+            throw new BadRequestException("Email is already taken", ErrorCode.EMAIL_ALREADY_TAKEN);
+        }
+        // The entity may predate a version bump that committed before the lock; bump from the row.
+        parked.setTokenVersion(userRepository.currentTokenVersion(parked.getId()));
         parked.setName(name);
         parked.setPasswordHash(passwordEncoder.encode(password));
         parked.setRole(role);

@@ -154,3 +154,11 @@ export const useWorkspaceStore = create<WorkspaceState & WorkspaceActions>()((se
   clearRouteEditorRequest: () => set({ routeEditorRequested: false }),
   reset: () => set(initialState),
 }))
+
+// A route-editor request lives only while the Bases tab is open in the drawer: closing the
+// drawer, switching tab or mode, or resetting drops it, so it cannot reopen the editor later.
+useWorkspaceStore.subscribe((state) => {
+  if (state.routeEditorRequested && !(state.drawerOpen && state.drawerTab === 'bases')) {
+    useWorkspaceStore.setState({ routeEditorRequested: false })
+  }
+})

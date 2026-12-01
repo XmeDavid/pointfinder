@@ -152,4 +152,23 @@ describe('workspace store', () => {
     useWorkspaceStore.getState().reset()
     expect(useWorkspaceStore.getState().readinessExpanded).toBe(false)
   })
+
+  it('keeps a route-editor request while the Bases tab stays open, and drops it on leave', () => {
+    const store = useWorkspaceStore.getState()
+    store.openRouteEditor()
+    // Opening the editor swaps the list for it; nothing about that may drop the request.
+    store.selectBase(null)
+    expect(useWorkspaceStore.getState().routeEditorRequested).toBe(true)
+
+    store.setDrawerTab('teams')
+    expect(useWorkspaceStore.getState().routeEditorRequested).toBe(false)
+
+    store.openRouteEditor()
+    store.closeDrawer()
+    expect(useWorkspaceStore.getState().routeEditorRequested).toBe(false)
+
+    store.openRouteEditor()
+    store.setMode('command')
+    expect(useWorkspaceStore.getState().routeEditorRequested).toBe(false)
+  })
 })
