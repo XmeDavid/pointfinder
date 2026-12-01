@@ -27,8 +27,6 @@ On December 1 the owner chose to run everything on the Hetzner server:
 - Backups: Hetzner's backup sidecar was recreated (it still pointed at the
   renamed stale directory) and took full backup `20261201-202701F`; an
   isolated S3 PITR restore to 20:29 UTC matched production identity and schema.
-  The Mac Garage archive no longer receives copies; an off-Hetzner backup copy
-  is an open item.
 - Monitor: `POINTFINDER_MONITOR_EXPECTED_STANDBYS` is `production-hetzner`
   (no standby expected).
 - SSH: port 2222 accepts key-only logins from the owner's home IP (ufw); port
@@ -38,8 +36,7 @@ There is no automatic failover. Host loss means restoring from the encrypted
 S3 pgBackRest repository. Dokploy's saved configuration matches this state:
 backend and frontend have one replica, and the saved quorum, tunnel,
 heartbeat and Hetzner database stacks equal the files in this directory.
-The Arthur/Rainer Swarm services were removed. Dokploy still lists the
-retired remote servers and their Rainer stacks; do not deploy those.
+The Arthur/Rainer Swarm services were removed.
 
 The external monitor Worker was redeployed from the operator Mac on December 1.
 It checks the four public probes and the `hetzner` heartbeat, and the stale
@@ -47,10 +44,8 @@ Arthur/Rainer rows were deleted from D1. The deploy command reaches Hetzner at
 `internal.davidsbatista.com`, a Tailscale address, so the Mac must be on
 Tailscale to run it; `status` only calls the Cloudflare API.
 
-Open items: add an off-Hetzner backup copy to replace Garage
-(deferred by the owner while there are no users); optionally replace single-member
-Patroni/etcd with plain PostgreSQL. `/root/pf-etcd.py` on Hetzner lists and
-removes etcd members without printing credentials.
+`/root/pf-etcd.py` on Hetzner lists and removes etcd members without printing
+credentials.
 
 ## September 17 replication and monitoring repair
 
