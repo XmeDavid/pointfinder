@@ -22,8 +22,8 @@ On December 1 the owner chose to run everything on the Hetzner server:
 - Swarm: `davidsbatista` is the only node and manager. Backend, frontend and
   database router run one replica on Hetzner; Arthur's tunnel connectors and
   the Arthur/Rainer heartbeat clients are scaled to 0.
-- VMs 102 (`pointfinder-ha`) and 200 (`arthur`) on Rainer are shut down with
-  `onboot: 0`. Their disks, including the Garage recovery archive, are kept.
+- VMs 102 (`pointfinder-ha`) and 200 (`arthur`) on Rainer were shut down and
+  then destroyed with their disks, including the Garage recovery archive.
 - Backups: Hetzner's backup sidecar was recreated (it still pointed at the
   renamed stale directory) and took full backup `20261201-202701F`; an
   isolated S3 PITR restore to 20:29 UTC matched production identity and schema.
@@ -43,8 +43,8 @@ retired remote servers and their Rainer stacks; do not deploy those.
 
 Open items: redeploy the external monitor Worker from the operator Mac
 (`python3 deploy/ha/deploy-external-monitor.py deploy`) so it stops expecting
-Arthur/Rainer heartbeats; add an off-Hetzner backup copy to replace Garage;
-decide when to delete the stopped VM disks; optionally replace single-member
+Arthur/Rainer heartbeats; add an off-Hetzner backup copy to replace Garage
+(deferred by the owner while there are no users); optionally replace single-member
 Patroni/etcd with plain PostgreSQL. `/root/pf-etcd.py` on Hetzner lists and
 removes etcd members without printing credentials.
 
