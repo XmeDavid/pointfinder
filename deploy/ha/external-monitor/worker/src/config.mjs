@@ -2,7 +2,7 @@
 // Nothing here is user input: hosts and probes are a closed list, and the
 // Worker never accepts a URL, host name or address from a request.
 
-export const HOSTS = Object.freeze(['hetzner', 'arthur', 'rainer']);
+export const HOSTS = Object.freeze(['hetzner']);
 
 export const PROBES = Object.freeze([
   { id: 'web-ch', url: 'https://pointfinder.ch', kind: 'http' },

@@ -29,16 +29,6 @@ services:
       resources:
         limits: {memory: 128M, cpus: "0.50"}
       update_config: {order: start-first, failure_action: rollback}
-  arthur:
-    <<: *connector
-    networks: [arthur_tunnel]
-    deploy:
-      replicas: 1
-      placement:
-        constraints: ["node.hostname == arthur", "node.role == manager"]
-      resources:
-        limits: {memory: 128M, cpus: "0.50"}
-      update_config: {order: start-first, failure_action: rollback}
   proxy_hetzner:
     image: haproxy@sha256:6343ce34a132a5dceaa24767d739df2bd519f8f7c1079ae39e4821334e8eb42e
     environment: {PF_EDGE_NODE: hetzner}
@@ -55,28 +45,8 @@ services:
       resources:
         limits: {memory: 64M, cpus: "0.25"}
       update_config: {order: start-first, failure_action: rollback}
-  proxy_arthur:
-    image: haproxy@sha256:6343ce34a132a5dceaa24767d739df2bd519f8f7c1079ae39e4821334e8eb42e
-    environment: {PF_EDGE_NODE: arthur}
-    configs:
-      - source: ingress_proxy
-        target: /usr/local/etc/haproxy/haproxy.cfg
-    networks:
-      arthur_tunnel: {aliases: [origin]}
-      application: {}
-    deploy:
-      replicas: 1
-      placement:
-        constraints: ["node.hostname == arthur", "node.role == manager"]
-      resources:
-        limits: {memory: 64M, cpus: "0.25"}
-      update_config: {order: start-first, failure_action: rollback}
 networks:
   hetzner_tunnel:
-    driver: overlay
-    driver_opts:
-      com.docker.network.driver.mtu: "1200"
-  arthur_tunnel:
     driver: overlay
     driver_opts:
       com.docker.network.driver.mtu: "1200"

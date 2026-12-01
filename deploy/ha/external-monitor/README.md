@@ -28,9 +28,9 @@ stop responding. It adds no inbound port at home, no paid service and no
 dependency on the infrastructure it watches.
 
 ```
-hetzner  ─┐  outbound POST /heartbeat/hetzner (bearer)      every 5 min
-arthur   ─┼──────────────────────────────────────▶  Worker  ─▶  D1 (state)
-rainer   ─┘                                            │
+hetzner  ──  outbound POST /heartbeat/hetzner (bearer)      every 5 min
+         ───────────────────────────────────────▶  Worker  ─▶  D1 (state)
+                                                       │
                                                        │ cron */5: probe
               https://pointfinder.ch  ◀────────────────┤   pointfinder.ch/.pt
               https://api.pointfinder.ch/actuator/health ◀┤   api.pointfinder.ch/.pt
@@ -74,8 +74,8 @@ proven Resend credential.
 ## Behaviour
 
 **Checks.** Seven fixed checks: four public probes (`web-ch`, `web-pt`,
-`api-ch`, `api-pt`) and three host heartbeats (`hetzner`, `arthur`,
-`rainer`). Nothing in a request can add, rename or redirect a check.
+`api-ch`, `api-pt`) and one host heartbeat (`hetzner`; Arthur and Rainer were retired
+December 1, 2026). Nothing in a request can add, rename or redirect a check.
 
 | Check | Passes when | Fails when |
 | --- | --- | --- |
@@ -143,7 +143,7 @@ is not a dependency of the package.
 npx wrangler@4 login
 npx wrangler@4 d1 create pointfinder-monitor            # put the id into wrangler.toml
 npx wrangler@4 d1 execute pointfinder-monitor --remote --file=schema.sql
-npx wrangler@4 secret put HEARTBEAT_TOKENS               # {"hetzner":"…","arthur":"…","rainer":"…"}
+npx wrangler@4 secret put HEARTBEAT_TOKENS               # {"hetzner":"…"}
 npx wrangler@4 secret put RESEND_API_KEY                 # existing Resend key
 npx wrangler@4 secret put ALERT_FROM                     # e.g. PointFinder uptime <info@pointfinder.pt>
 npx wrangler@4 secret put ALERT_TO                       # mail@davidsbatista.com
@@ -167,7 +167,7 @@ secret-free JSON log lines (`cycle`, `mail`, `mail-held`, `heartbeat-rejected`).
    `{"token": "…"}`, owner uid 999, mode 0400 (see the comment block in
    `heartbeat-sidecar.example.yml` for a stdin-only installer).
 3. Create a Compose stack from `heartbeat-sidecar.example.yml` with
-   `POINTFINDER_HEARTBEAT_HOST` set to `hetzner`, `arthur` or `rainer`.
+   `POINTFINDER_HEARTBEAT_HOST` set to `hetzner`.
 4. Check `docker compose ps` shows `healthy` after the first beat, and that
    `wrangler tail` shows no `heartbeat-rejected` for that host.
 

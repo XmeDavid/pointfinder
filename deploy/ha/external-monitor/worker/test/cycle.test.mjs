@@ -81,7 +81,7 @@ function harness() {
       return runCycle(env, overrides, deps);
     },
     async beatAll() {
-      for (const host of ['hetzner', 'arthur', 'rainer']) await recordHeartbeat(db, host, state.nowMs);
+      for (const host of ['hetzner']) await recordHeartbeat(db, host, state.nowMs);
     },
     async beat(host) {
       await recordHeartbeat(db, host, state.nowMs);
@@ -104,7 +104,7 @@ test('first healthy run sends nothing, creates all rows and releases the lease',
   const result = await h.run();
   assert.deepEqual(result, { transitions: [], fingerprint: '', mail: null });
   assert.equal(h.state.mails.length, 0);
-  assert.equal(Object.keys(h.checks()).length, 7);
+  assert.equal(Object.keys(h.checks()).length, 5);
   assert.ok(Object.values(h.checks()).every((c) => c.state === 'ok'));
   assert.deepEqual(h.db.row('SELECT first_run_ms, last_run_ms, run_count FROM meta'), { first_run_ms: T0, last_run_ms: T0, run_count: 1 });
   assert.deepEqual(h.db.row('SELECT owner, expires_ms FROM lease'), { owner: 'run-1', expires_ms: 0 });
@@ -181,22 +181,18 @@ test('a host missing for more than 15 minutes alerts and recovers on the next he
   await h.beatAll();
   await h.run();
   for (let i = 0; i < 3; i += 1) {
-    await h.beat('hetzner');
-    await h.beat('rainer');
     const result = await h.runAfter(5 * MINUTE_MS);
     assert.deepEqual(result.transitions, [], `run ${i}`);
   }
-  await h.beat('hetzner');
-  await h.beat('rainer');
   const result = await h.runAfter(5 * MINUTE_MS);
-  assert.deepEqual(result.transitions, [{ id: 'host:arthur', to: 'down' }]);
-  assert.equal(h.state.mails[0].body.subject, '[PointFinder uptime] DOWN: arthur');
-  assert.match(h.state.mails[0].body.text, /arthur heartbeat since .* - no heartbeat for 20 min/);
+  assert.deepEqual(result.transitions, [{ id: 'host:hetzner', to: 'down' }]);
+  assert.equal(h.state.mails[0].body.subject, '[PointFinder uptime] DOWN: hetzner');
+  assert.match(h.state.mails[0].body.text, /hetzner heartbeat since .* - no heartbeat for 20 min/);
 
   await h.beatAll();
   const recovered = await h.runAfter(5 * MINUTE_MS);
-  assert.deepEqual(recovered.transitions, [{ id: 'host:arthur', to: 'ok' }]);
-  assert.equal(h.state.mails[1].body.subject, '[PointFinder uptime] recovered: arthur');
+  assert.deepEqual(recovered.transitions, [{ id: 'host:hetzner', to: 'ok' }]);
+  assert.equal(h.state.mails[1].body.subject, '[PointFinder uptime] recovered: hetzner');
 });
 
 test('never-seen hosts stay silent during the 15-minute deployment grace, then alert together', async () => {
@@ -206,9 +202,9 @@ test('never-seen hosts stay silent during the 15-minute deployment grace, then a
   await h.runAfter(10 * MINUTE_MS);
   assert.equal(h.state.mails.length, 0);
   const result = await h.runAfter(6 * MINUTE_MS);
-  assert.deepEqual(result.transitions.map((t) => t.id).sort(), ['host:arthur', 'host:hetzner', 'host:rainer']);
+  assert.deepEqual(result.transitions.map((t) => t.id).sort(), ['host:hetzner']);
   assert.equal(h.state.mails.length, 1);
-  assert.equal(h.state.mails[0].body.subject, '[PointFinder uptime] DOWN: arthur, hetzner, rainer');
+  assert.equal(h.state.mails[0].body.subject, '[PointFinder uptime] DOWN: hetzner');
   assert.match(h.state.mails[0].body.text, /no heartbeat received since deployment/);
 });
 

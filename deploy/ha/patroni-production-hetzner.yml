@@ -35,7 +35,7 @@ services:
     user: "999:999"
     environment:
       PATRONI_NAME: production-hetzner
-      POINTFINDER_MONITOR_EXPECTED_STANDBYS: "production-hetzner,production-rainer"
+      POINTFINDER_MONITOR_EXPECTED_STANDBYS: "production-hetzner"
     volumes:
       - /mnt/HC_Volume_105155434/pgdata:/var/lib/postgresql/data:ro
       - pg-socket:/var/run/postgresql

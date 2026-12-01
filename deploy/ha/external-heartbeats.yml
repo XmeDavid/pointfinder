@@ -33,25 +33,5 @@ services:
       resources: *resources
       placement:
         constraints: ["node.id == zdpvsx98cfjlztq43pbkhvbe3"]
-  arthur:
-    <<: *heartbeat
-    environment:
-      POINTFINDER_HEARTBEAT_HOST: arthur
-      POINTFINDER_HEARTBEAT_WORKER_HOST: pointfinder-infra-monitor.xmedavid.workers.dev
-    deploy:
-      replicas: 1
-      resources: *resources
-      placement:
-        constraints: ["node.id == 7qxoduthfxa34mup7u99xfjhl"]
-  rainer:
-    <<: *heartbeat
-    environment:
-      POINTFINDER_HEARTBEAT_HOST: rainer
-      POINTFINDER_HEARTBEAT_WORKER_HOST: pointfinder-infra-monitor.xmedavid.workers.dev
-    deploy:
-      replicas: 1
-      resources: *resources
-      placement:
-        constraints: ["node.id == jlr7o5jkbozspm5bu31vu761d"]
 volumes:
   heartbeat-state:
