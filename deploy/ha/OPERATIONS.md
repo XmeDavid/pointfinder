@@ -2,6 +2,56 @@
 
 Baseline verified September 10, 2026, after the authorized maintenance window.
 
+## Current arrangement — December 1: Hetzner only, home hosts retired
+
+**This section supersedes the multi-host arrangement described below.**
+The Rainer Mac mini (Proxmox node `rainer`) repeatedly froze from late
+October. Both home VMs ran on it, so each freeze removed two of three etcd and
+Swarm votes and stopped the site. Hetzner's own Patroni container had also
+been missing since its October 23 reboot (cause not found), leaving the only
+live database at home with no replica.
+
+On December 1 the owner chose to run everything on the Hetzner server:
+
+- PostgreSQL: Hetzner was reseeded from Rainer with `pg_basebackup` (stale
+  October data kept at `/mnt/HC_Volume_105155434/pgdata.stale-20261022`), then
+  became leader by controlled switchover (timeline 35). Patroni now has one
+  member, `production-hetzner`. Rainer's Patroni stack was stopped.
+- etcd: `arthur` and `rainer` members were removed while running; the cluster
+  is the single `etcd-hetzner` member. Their services are scaled to 0.
+- Swarm: `davidsbatista` is the only node and manager. Backend, frontend and
+  database router run one replica on Hetzner; Arthur's tunnel connectors and
+  the Arthur/Rainer heartbeat clients are scaled to 0.
+- VMs 102 (`pointfinder-ha`) and 200 (`arthur`) on Rainer were shut down and
+  then destroyed with their disks, including the Garage recovery archive.
+- Backups: Hetzner's backup sidecar was recreated (it still pointed at the
+  renamed stale directory) and took full backup `20261201-202701F`; an
+  isolated S3 PITR restore to 20:29 UTC matched production identity and schema.
+  The Mac Garage archive no longer receives copies; an off-Hetzner backup copy
+  is an open item.
+- Monitor: `POINTFINDER_MONITOR_EXPECTED_STANDBYS` is `production-hetzner`
+  (no standby expected).
+- SSH: port 2222 accepts key-only logins from the owner's home IP (ufw); port
+  22 remains Tailscale-only.
+
+There is no automatic failover. Host loss means restoring from the encrypted
+S3 pgBackRest repository. Dokploy's saved configuration matches this state:
+backend and frontend have one replica, and the saved quorum, tunnel,
+heartbeat and Hetzner database stacks equal the files in this directory.
+The Arthur/Rainer Swarm services were removed. Dokploy still lists the
+retired remote servers and their Rainer stacks; do not deploy those.
+
+The external monitor Worker was redeployed from the operator Mac on December 1.
+It checks the four public probes and the `hetzner` heartbeat, and the stale
+Arthur/Rainer rows were deleted from D1. The deploy command reaches Hetzner at
+`internal.davidsbatista.com`, a Tailscale address, so the Mac must be on
+Tailscale to run it; `status` only calls the Cloudflare API.
+
+Open items: add an off-Hetzner backup copy to replace Garage
+(deferred by the owner while there are no users); optionally replace single-member
+Patroni/etcd with plain PostgreSQL. `/root/pf-etcd.py` on Hetzner lists and
+removes etcd members without printing credentials.
+
 ## September 17 replication and monitoring repair
 
 The standby's missing archive-retrieval setting was corrected in Patroni DCS.

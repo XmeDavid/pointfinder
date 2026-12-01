@@ -18,8 +18,6 @@ ROOT=Path(__file__).parent/'external-monitor'
 PRIVATE=Path('/Users/xmedavid/.codex/pointfinder-ha-recovery/external-monitor-secrets.json')
 SSH={
  'hetzner':['ssh','-o','BatchMode=yes','-o','IdentitiesOnly=yes','-i','/Users/xmedavid/.ssh/id_ed25519','root@internal.davidsbatista.com'],
- 'arthur':['ssh','-o','BatchMode=yes','-o','IdentitiesOnly=yes','-o','HostKeyAlias=arthur.tailae61a2.ts.net','-i','/Users/xmedavid/.ssh/vectr','root@arthur'],
- 'rainer':['ssh','-o','BatchMode=yes','-o','IdentitiesOnly=yes','-i','/Users/xmedavid/.ssh/vectr','debian@192.168.0.236'],
 }
 
 def main():
