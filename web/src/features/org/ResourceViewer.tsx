@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { SaveStatusIndicator } from '@/components/status'
-import { RichTextEditor } from '@/components/editor/RichTextEditor'
+import { LazyRichTextEditor } from '@/components/editor/LazyRichTextEditor'
 import { RichContent } from '@/features/player/components/RichContent'
 import { draftKey } from '@/features/build/drafts/draftStore'
 import { useEntityDraft } from '@/features/build/drafts/useEntityDraft'
@@ -156,7 +156,7 @@ export function ResourceViewer({
         <div className="min-h-0 flex-1 overflow-y-auto" data-testid="resource-viewer-body">
           {isDocument && editing && fields ? (
             <div className="p-4">
-              <RichTextEditor
+              <LazyRichTextEditor
                 key={`doc-${resource.id}-${draft.generation}`}
                 content={fields.content}
                 onChange={(content) => draft.update({ content })}

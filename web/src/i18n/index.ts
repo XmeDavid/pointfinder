@@ -1,7 +1,7 @@
-import i18n from "i18next";
+import i18n, { type BackendModule } from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
-import { resources } from '@pointfinder/i18n';
+import en from '@pointfinder/i18n/locales/en.json';
 
 const languageByHost: Record<string, string> = {
   "pointfinder.pt": "pt",
@@ -25,12 +25,28 @@ const hostLanguageDetector = {
 const languageDetector = new LanguageDetector();
 languageDetector.addDetector(hostLanguageDetector);
 
-i18n
+const catalogs = {
+  pt: () => import('@pointfinder/i18n/locales/pt.json'),
+  de: () => import('@pointfinder/i18n/locales/de.json'),
+};
+
+const catalogBackend: BackendModule = {
+  type: 'backend',
+  init() {},
+  read(language, _namespace, done) {
+    if (language !== 'pt' && language !== 'de') return done(new Error(`Unsupported language: ${language}`), false);
+    void catalogs[language]().then(({ default: catalog }) => done(null, catalog), (error) => done(error, false));
+  },
+};
+
+export const languageReady = i18n
+  .use(catalogBackend)
   .use(languageDetector)
   .use(initReactI18next)
   .init({
-    resources,
-    fallbackLng: ["en", "pt"],
+    resources: { en: { translation: en } },
+    partialBundledLanguages: true,
+    fallbackLng: 'en',
     supportedLngs: ["en", "pt", "de"],
     interpolation: {
       escapeValue: false,

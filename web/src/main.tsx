@@ -2,7 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import './styles/variable-tag.css'
-import i18n from './i18n'
+import i18n, { languageReady } from './i18n'
 import { restoreNativeOperator } from './lib/auth/store'
 import { getServices } from './app/player/client'
 import { isNative, kv } from './platform'
@@ -31,8 +31,9 @@ const safeAreaReady = initializeSafeArea().catch((error) => {
 })
 if (import.meta.hot) import.meta.hot.dispose(() => { void safeAreaReady.then((stop) => stop?.()) })
 async function start() {
-  root.render(<LoadingState label={i18n.t('common.loading')} />)
   try {
+    await languageReady
+    root.render(<LoadingState label={i18n.t('common.loading')} />)
     if (isNative()) {
       document.documentElement.classList.add('native-app')
       configureNativeViewport()
