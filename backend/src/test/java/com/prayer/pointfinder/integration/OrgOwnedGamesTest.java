@@ -23,6 +23,7 @@ import org.springframework.test.context.TestPropertySource;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -186,6 +187,21 @@ class OrgOwnedGamesTest extends IntegrationTestBase {
                 GAMES + "?orgId=" + org.getId(), null, String.class);
 
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+    }
+
+    @Test
+    void adminPersonalGamesAreScopedButUserInspectionStillOpensOtherGames() {
+        User admin = createAdmin("admin-" + UUID.randomUUID() + "@test.com", "password");
+        User other = createOperator("other-" + UUID.randomUUID() + "@test.com", "password");
+        Game own = createGame(admin, "My game", GameStatus.setup);
+        Game operated = createGame(other, "Shared game", GameStatus.setup);
+        operated.getOperators().add(admin);
+        gameRepository.save(operated);
+        Game foreign = createGame(other, "Their game", GameStatus.setup);
+
+        assertEquals(Set.of(own.getId(), operated.getId()), Set.copyOf(list(admin, GAMES).stream().map(GameResponse::id).toList()));
+        assertEquals(Set.of(operated.getId(), foreign.getId()), Set.copyOf(list(admin, "/api/admin/users/" + other.getId() + "/games").stream().map(GameResponse::id).toList()));
+        assertEquals(foreign.getId(), call(admin, HttpMethod.GET, GAMES + "/" + foreign.getId(), null, GameResponse.class).getBody().id());
     }
 
     @Test

@@ -1859,6 +1859,14 @@
     "loadFailed": "Could not load live data."
   },
   "billingProgress": {
+    "usedOf": "{{used}} of {{limit}} used",
+    "usedUnlimited": "{{used}} used · unlimited",
+    "near": "Near limit",
+    "at": "At limit",
+    "over": "Over limit",
+    "empty": "No quota information is available for this workspace.",
+    "error": "Could not load workspace quotas.",
+    "cycle": { "monthly": "Monthly", "annual": "Yearly", "lifetime": "Lifetime" },
     "used": "used",
     "of": "of",
     "unlimited": "unlimited",

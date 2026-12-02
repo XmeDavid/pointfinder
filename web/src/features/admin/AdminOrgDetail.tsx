@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { adminApi } from '@/lib/api/admin'
+import { workspacesApi } from '@/lib/api/workspaces'
 import { getApiErrorMessage } from '@/lib/api/errors'
 import { formatClubDate, fromDateInputValue, toDateInputValue } from '@/lib/clubBilling'
 import { Spinner } from '@/components/feedback/Spinner'
@@ -11,7 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { FormLabel } from '@/components/ui/form-label'
-import { Collapsible } from '@/components/ui/collapsible'
+import { QuotaSummary } from '@/components/billing/QuotaSummary'
 import { SurfacePanel } from '@/components/layout/SurfacePanel'
 import { ResultsStat, ResultsSummary } from '@/components/results/ResultsSummary'
 import { EmptyState } from '@/components/feedback/EmptyState'
@@ -86,6 +87,13 @@ export function AdminOrgDetail({ orgId, onBack }: Props) {
     enabled: !!org,
   })
 
+  const quota = useQuery({
+    queryKey: ['quota', orgId],
+    queryFn: () => workspacesApi.getOrgQuota(orgId),
+    enabled: !!org,
+    retry: false,
+  })
+
   const [form, setForm] = useState<FormState | null>(null)
   const [saved, setSaved] = useState(false)
   const [issuing, setIssuing] = useState(false)
@@ -104,6 +112,7 @@ export function AdminOrgDetail({ orgId, onBack }: Props) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'org', orgId] })
       queryClient.invalidateQueries({ queryKey: ['admin', 'orgs'] })
+      queryClient.invalidateQueries({ queryKey: ['quota', orgId] })
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
     },
@@ -199,6 +208,10 @@ export function AdminOrgDetail({ orgId, onBack }: Props) {
         </div>
       </SurfacePanel>
 
+      <QuotaSummary query={quota} testId="admin-org-overrides-json" className="mb-6 max-w-2xl">
+        {org.termEnd && <p className="mb-3 text-sm text-muted-foreground">{t('club.paidUntil', { date: formatClubDate(org.termEnd, i18n.language) })}</p>}
+      </QuotaSummary>
+
       {/* The deal */}
       <SurfacePanel padding="lg" className="mb-6">
         <h3 className="font-semibold text-foreground mb-4">{t('admin.club.dealTitle')}</h3>
@@ -275,16 +288,6 @@ export function AdminOrgDetail({ orgId, onBack }: Props) {
               disabled={save.isPending}
             />
           </section>
-
-          <Collapsible title={t('admin.club.advancedJson')}>
-            <p className="mb-2 text-xs text-muted-foreground">{t('admin.club.advancedJsonHint')}</p>
-            <pre
-              data-testid="admin-org-overrides-json"
-              className="overflow-x-auto rounded-lg border border-border bg-muted/40 p-3 text-xs font-mono text-foreground"
-            >
-              {JSON.stringify(resolvedOverrides, null, 2)}
-            </pre>
-          </Collapsible>
 
           <div className="flex items-center gap-3">
             <Button onClick={handleSave} disabled={!canSave} loading={save.isPending} data-testid="admin-org-save">

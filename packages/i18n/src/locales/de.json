@@ -1859,6 +1859,14 @@
     "loadFailed": "Live-Daten konnten nicht geladen werden."
   },
   "billingProgress": {
+    "usedOf": "{{used}} von {{limit}} genutzt",
+    "usedUnlimited": "{{used}} genutzt · unbegrenzt",
+    "near": "Fast am Limit",
+    "at": "Limit erreicht",
+    "over": "Limit überschritten",
+    "empty": "Für diesen Arbeitsbereich liegen keine Angaben zu den Limits vor.",
+    "error": "Die Limits für diesen Arbeitsbereich konnten nicht geladen werden.",
+    "cycle": { "monthly": "Monatlich", "annual": "Jährlich", "lifetime": "Lebenslang" },
     "used": "verbraucht",
     "of": "von",
     "unlimited": "unbegrenzt",
