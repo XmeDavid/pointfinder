@@ -377,6 +377,19 @@ class AuthServiceTest {
         }
 
         @Test
+        void retryDuringGraceKeepsThePredecessorsEarlierExpiry() {
+            Instant now = Instant.now();
+            Instant expiry = now.plusSeconds(15);
+            RefreshToken parent = RefreshToken.builder().user(testUser).token("parent").createdAt(now)
+                    .sessionStartedAt(now.minus(5, ChronoUnit.DAYS)).expiresAt(expiry).build();
+            when(refreshTokenRepository.findByToken("parent")).thenReturn(Optional.of(parent));
+            stubTokenGeneration();
+
+            assertNotNull(authService.refreshToken("parent").refreshToken());
+            assertEquals(expiry, parent.getExpiresAt());
+        }
+
+        @Test
         void enforcesMaxConcurrentTokens() {
             // Setup: user already has 5 tokens, refreshing creates a 6th
             RefreshToken storedToken = RefreshToken.builder()
