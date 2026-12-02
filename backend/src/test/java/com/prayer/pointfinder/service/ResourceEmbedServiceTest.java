@@ -1,10 +1,12 @@
 package com.prayer.pointfinder.service;
 
+import com.prayer.pointfinder.controller.PlayerResourceController;
 import com.prayer.pointfinder.dto.response.ResourceResponse;
 import com.prayer.pointfinder.entity.Base;
 import com.prayer.pointfinder.entity.Challenge;
 import com.prayer.pointfinder.entity.CheckIn;
 import com.prayer.pointfinder.entity.Game;
+import com.prayer.pointfinder.entity.Player;
 import com.prayer.pointfinder.entity.Resource;
 import com.prayer.pointfinder.entity.ResourceType;
 import com.prayer.pointfinder.entity.Submission;
@@ -17,6 +19,7 @@ import com.prayer.pointfinder.repository.CheckInRepository;
 import com.prayer.pointfinder.repository.ResourceEmbedRepository;
 import com.prayer.pointfinder.repository.ResourceRepository;
 import com.prayer.pointfinder.repository.SubmissionRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +28,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.List;
 import java.util.Optional;
@@ -38,6 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
  * The player list and the player download must agree on what a team may see:
@@ -62,6 +68,7 @@ class ResourceEmbedServiceTest {
     private final UUID teamId = UUID.randomUUID();
     private Game game;
     private Team team;
+    private Player player;
     private Resource sharedMap;
     private Resource baseClue;
     private Resource staffRota;
@@ -73,6 +80,8 @@ class ResourceEmbedServiceTest {
     void setUp() {
         game = Game.builder().id(gameId).name("Camp").build();
         team = Team.builder().id(teamId).game(game).name("Falcons").build();
+        player = Player.builder().id(UUID.randomUUID()).team(team).game(game).build();
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(player, null, List.of()));
         Game otherGame = Game.builder().id(UUID.randomUUID()).name("Elsewhere").build();
 
         sharedMap = file("Site map.pdf", game, true);
@@ -108,6 +117,25 @@ class ResourceEmbedServiceTest {
     private static Resource file(String name, Game game, boolean shared) {
         return Resource.builder().id(UUID.randomUUID()).game(game).type(ResourceType.file).name(name)
                 .contentType("application/octet-stream").s3Key("k/" + name).sizeBytes(1234L).sharedWithPlayers(shared).build();
+    }
+
+    @AfterEach
+    void signOut() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void listingRequiresThePlayersOwnGameBeforeLoadingResources() {
+        var controller = new PlayerResourceController(service, null, null, null);
+        assertThrows(ForbiddenException.class, () -> controller.getPlayerFiles(otherGameFile.getGame().getId()));
+        verifyNoInteractions(resourceRepository, checkInRepository, submissionRepository, resourceEmbedRepository, objectStorageService);
+    }
+
+    @Test
+    void downloadRequiresThePlayersOwnGameBeforeLoadingOrSigning() {
+        var controller = new PlayerResourceController(service, null, null, null);
+        assertThrows(ForbiddenException.class, () -> controller.downloadResource(otherGameFile.getGame().getId(), otherGameFile.getId()));
+        verifyNoInteractions(resourceRepository, checkInRepository, submissionRepository, resourceEmbedRepository, objectStorageService);
     }
 
     @Test
