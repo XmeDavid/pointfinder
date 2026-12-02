@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import i18n from '@/i18n'
 import { adminStore, createAdminOrgDetail, createOrgInvoice } from '@/test/msw/handlers/admin'
 import { AdminOrgDetail } from './AdminOrgDetail'
+import { createQuota, workspacesStore } from '@/test/msw/handlers/workspaces'
 import { GIB } from './clubLimits'
 
 // These forms type through many fields with user-event; on a loaded CI host that
@@ -101,14 +102,19 @@ describe('Admin club detail', () => {
     })
   })
 
-  it('shows the resolved JSON read-only rather than an editable textarea', async () => {
-    adminStore.seedOrgDetail(createAdminOrgDetail({ quotaOverrides: { max_members: 15 } }))
+  it('shows saved usage and limits for the inspected club rather than raw overrides', async () => {
+    const quota = createQuota({ context: 'org', orgId: 'org-1', termEnd: '2027-07-31T00:00:00Z' })
+    workspacesStore.seedOrgQuota({ ...quota, limits: { ...quota.limits, maxMembers: 15, maxLiveGames: 3 },
+      usage: { ...quota.usage, currentMembers: 14, currentLiveGames: 4 } })
     renderDetail()
 
-    const json = await screen.findByTestId('admin-org-overrides-json')
-    expect(json.tagName).toBe('PRE')
-    expect(JSON.parse(json.textContent ?? '{}')).toEqual({ max_members: 15 })
-    expect(screen.queryByRole('textbox', { name: /Quota Overrides/i })).not.toBeInTheDocument()
+    const panel = await screen.findByRole('region', { name: 'Usage & Limits' })
+    expect(await within(panel).findByText('14 of 15 used')).toBeVisible()
+    expect(within(panel).getByText('Near limit')).toBeVisible()
+    expect(within(panel).getByText('4 of 3 used')).toBeVisible()
+    expect(within(panel).getByText('Over limit')).toBeVisible()
+    expect(panel).toHaveTextContent('Paid until July 31, 2027')
+    expect(panel.querySelector('pre')).toBeNull()
   })
 
   it('clears the term and the note when the admin empties them', async () => {
