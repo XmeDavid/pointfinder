@@ -50,9 +50,19 @@ class ResourceWriteAccessTest {
         SecurityContextHolder.clearContext();
     }
 
-    private ResourceFolder folder(Organization owner) {
-        ResourceFolder folder = ResourceFolder.builder().id(UUID.randomUUID()).organization(owner).name("Folder").build();
+    private ResourceFolder storedFolder(Organization owner) {
+        return ResourceFolder.builder().id(UUID.randomUUID()).organization(owner).name("Folder").build();
+    }
+
+    private ResourceFolder parentFolder(Organization owner) {
+        ResourceFolder folder = storedFolder(owner);
         when(folders.findById(folder.getId())).thenReturn(Optional.of(folder));
+        return folder;
+    }
+
+    private ResourceFolder targetFolder(Organization owner) {
+        ResourceFolder folder = storedFolder(owner);
+        when(folders.findByIdForUpdate(folder.getId())).thenReturn(Optional.of(folder));
         return folder;
     }
 
@@ -95,7 +105,7 @@ class ResourceWriteAccessTest {
 
     @Test
     void folderOwnerDeterminesPermissionForRenameMoveAndDelete() {
-        ResourceFolder foreign = folder(otherOrg);
+        ResourceFolder foreign = targetFolder(otherOrg);
         denyManagement(otherOrg);
         UpdateFolderRequest edit = new UpdateFolderRequest();
         edit.setName("Changed");
@@ -111,8 +121,8 @@ class ResourceWriteAccessTest {
 
     @Test
     void authorizedWritesCannotLinkDifferentWorkspaces() {
-        ResourceFolder parent = folder(otherOrg);
-        ResourceFolder own = folder(org);
+        ResourceFolder parent = parentFolder(otherOrg);
+        ResourceFolder own = targetFolder(org);
         when(organizations.findOrgOrThrow(org.getId())).thenReturn(org);
         CreateFolderRequest create = new CreateFolderRequest();
         create.setParentId(parent.getId());
@@ -135,9 +145,9 @@ class ResourceWriteAccessTest {
 
     @Test
     void cannotMoveIntoDescendant() {
-        ResourceFolder root = folder(org);
+        ResourceFolder root = targetFolder(org);
         ResourceFolder middle = ResourceFolder.builder().id(UUID.randomUUID()).organization(org).parent(root).build();
-        ResourceFolder leaf = folder(org);
+        ResourceFolder leaf = parentFolder(org);
         leaf.setParent(middle);
         UpdateFolderRequest move = new UpdateFolderRequest();
         move.setParentId(leaf.getId());
@@ -148,8 +158,8 @@ class ResourceWriteAccessTest {
 
     @Test
     void managerCanMoveFolderWithinWorkspaceAndRemoveFile() {
-        ResourceFolder parent = folder(org);
-        ResourceFolder child = folder(org);
+        ResourceFolder parent = parentFolder(org);
+        ResourceFolder child = targetFolder(org);
         when(folders.save(child)).thenReturn(child);
         UpdateFolderRequest move = new UpdateFolderRequest();
         move.setParentId(parent.getId());
@@ -160,5 +170,34 @@ class ResourceWriteAccessTest {
         verify(organizations, times(2)).ensureCurrentUserHasPermission(org.getId(), OrgPermission.MANAGE_RESOURCES);
         verify(storage).delete(file.getS3Key());
         verify(resources).delete(file);
+    }
+
+    @Test
+    void gameAndItsOrganizationAreDistinctFolderScopes() {
+        Game game = Game.builder().id(UUID.randomUUID()).organization(org).build();
+        when(games.getAccessibleGame(game.getId())).thenReturn(game);
+        ResourceFolder parent = parentFolder(org);
+        CreateFolderRequest folder = new CreateFolderRequest();
+        folder.setParentId(parent.getId());
+        assertThrows(ResourceNotFoundException.class, () -> folderService.createGameFolder(game.getId(), folder));
+        CreateResourceRequest doc = new CreateResourceRequest();
+        doc.setType("document");
+        doc.setFolderId(parent.getId());
+        assertThrows(ResourceNotFoundException.class, () -> resourceService.createGameResource(game.getId(), doc, null));
+        verify(folders, never()).save(any());
+        verifyNoInteractions(resources, storage);
+    }
+
+    @Test
+    void deletingFolderWithMixedContentsLeavesEveryResourceInPlace() {
+        ResourceFolder folder = targetFolder(org);
+        Resource own = Resource.builder().organization(org).folder(folder).build();
+        Resource foreign = Resource.builder().organization(otherOrg).folder(folder).build();
+        when(resources.findByFolderId(folder.getId())).thenReturn(List.of(own, foreign));
+        assertThrows(BadRequestException.class, () -> folderService.deleteFolder(folder.getId()));
+        assertSame(folder, own.getFolder());
+        assertSame(folder, foreign.getFolder());
+        verify(resources, never()).save(any());
+        verify(folders, never()).delete(any());
     }
 }

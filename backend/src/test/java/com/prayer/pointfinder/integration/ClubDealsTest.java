@@ -5,6 +5,8 @@ import com.prayer.pointfinder.dto.response.AdminCreateOrgResponse;
 import com.prayer.pointfinder.dto.response.InviteTokenResponse;
 import com.prayer.pointfinder.dto.response.OrgResponse;
 import com.prayer.pointfinder.dto.response.QuotaResponse;
+import com.prayer.pointfinder.dto.response.ResourceFolderResponse;
+import com.prayer.pointfinder.dto.response.ResourceResponse;
 import com.prayer.pointfinder.dto.response.WorkspaceResponse;
 import com.prayer.pointfinder.entity.*;
 import com.prayer.pointfinder.repository.OrgInviteRepository;
@@ -33,6 +35,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
@@ -956,6 +961,70 @@ class ClubDealsTest extends IntegrationTestBase {
 
         ResponseEntity<String> allowed = uploadOrgResource(owner, orgId, "Past the default");
         assertEquals(HttpStatus.CREATED, allowed.getStatusCode(), allowed.getBody());
+    }
+
+    @Test
+    void aClubMemberCanReadButOnlyAManagerCanChangeTheLibrary() {
+        User owner = createOperator("library-" + UUID.randomUUID() + "@test.com", "password");
+        User reader = createOperator("reader-" + UUID.randomUUID() + "@test.com", "password");
+        Organization org = reload(createClub("Club library", owner.getEmail()).org().id());
+        membershipRepository.save(OrgMembership.builder().organization(org).user(reader).permissions(0).build());
+        Resource document = resourceRepository.save(Resource.builder().organization(org).createdBy(owner)
+                .name("Club map").type(ResourceType.document).contentType("text/html").content("Meeting point").build());
+        String path = "/api/resources/" + document.getId();
+
+        assertEquals("Meeting point", as(reader, HttpMethod.GET, path, null, ResourceResponse.class).getBody().content());
+        assertEquals(HttpStatus.FORBIDDEN, as(reader, HttpMethod.PUT, path, Map.of("name", "Field map"), String.class).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, as(reader, HttpMethod.DELETE, path, null, String.class).getStatusCode());
+        assertEquals("Club map", resourceRepository.findById(document.getId()).orElseThrow().getName());
+        assertEquals(HttpStatus.NO_CONTENT, as(owner, HttpMethod.DELETE, path, null, String.class).getStatusCode());
+        assertFalse(resourceRepository.existsById(document.getId()));
+    }
+
+    @Test
+    void leafDeletionDetachesOnlyContentsFromTheSameWorkspace() {
+        User owner = createOperator("folder-" + UUID.randomUUID() + "@test.com", "password");
+        Organization org = reload(createClub("Club folders", owner.getEmail()).org().id());
+        Game game = createGame(owner, "Club game", GameStatus.setup);
+        ResourceFolderResponse folder = as(owner, HttpMethod.POST, "/api/orgs/" + org.getId() + "/folders",
+                Map.of("name", "Field notes"), ResourceFolderResponse.class).getBody();
+        Resource own = resourceRepository.save(Resource.builder().organization(org).createdBy(owner)
+                .name("Club notes").type(ResourceType.document).contentType("text/html").build());
+        Resource gameDoc = resourceRepository.save(Resource.builder().game(game).createdBy(owner)
+                .name("Game notes").type(ResourceType.document).contentType("text/html").build());
+        jdbcTemplate.update("update resources set folder_id = ? where id in (?, ?)", folder.id(), own.getId(), gameDoc.getId());
+        String path = "/api/folders/" + folder.id();
+        assertEquals(HttpStatus.BAD_REQUEST, as(owner, HttpMethod.DELETE, path, null, String.class).getStatusCode());
+        assertEquals(2, resourceRepository.findByFolderId(folder.id()).size());
+
+        jdbcTemplate.update("update resources set folder_id = null where id = ?", gameDoc.getId());
+        assertEquals(HttpStatus.NO_CONTENT, as(owner, HttpMethod.DELETE, path, null, String.class).getStatusCode());
+        assertNull(resourceRepository.findById(own.getId()).orElseThrow().getFolder());
+    }
+
+    @Test
+    void concurrentFolderMovesKeepAnAcyclicTree() throws Exception {
+        User owner = createOperator("tree-" + UUID.randomUUID() + "@test.com", "password");
+        UUID orgId = createClub("Folder tree", owner.getEmail()).org().id();
+        String path = "/api/orgs/" + orgId + "/folders";
+        UUID first = as(owner, HttpMethod.POST, path, Map.of("name", "First"), ResourceFolderResponse.class).getBody().id();
+        UUID second = as(owner, HttpMethod.POST, path, Map.of("name", "Second"), ResourceFolderResponse.class).getBody().id();
+        var barrier = new CyclicBarrier(2);
+        try (var workers = Executors.newFixedThreadPool(2)) {
+            var firstMove = workers.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return as(owner, HttpMethod.PUT, "/api/folders/" + first, Map.of("parentId", second), String.class).getStatusCode();
+            });
+            var secondMove = workers.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                return as(owner, HttpMethod.PUT, "/api/folders/" + second, Map.of("parentId", first), String.class).getStatusCode();
+            });
+            var outcomes = List.of(firstMove.get(30, TimeUnit.SECONDS), secondMove.get(30, TimeUnit.SECONDS));
+            assertEquals(1, outcomes.stream().filter(HttpStatus.OK::equals).count(), outcomes.toString());
+            assertTrue(outcomes.contains(HttpStatus.BAD_REQUEST) || outcomes.contains(HttpStatus.CONFLICT), outcomes.toString());
+        }
+        assertEquals(1, jdbcTemplate.queryForObject("select count(*) from resource_folders where org_id = ? and parent_id is null",
+                Integer.class, orgId));
     }
 
     // ── fixtures ─────────────────────────────────────────────────────

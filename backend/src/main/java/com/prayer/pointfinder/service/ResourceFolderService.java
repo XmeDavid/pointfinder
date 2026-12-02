@@ -126,7 +126,7 @@ public class ResourceFolderService {
     // --- Helpers ---
 
     private ResourceFolder findWritableFolder(UUID folderId) {
-        ResourceFolder folder = resourceFolderRepository.findById(folderId)
+        ResourceFolder folder = resourceFolderRepository.findByIdForUpdate(folderId)
                 .orElseThrow(() -> new ResourceNotFoundException("ResourceFolder", folderId));
         ResourceScope.of(folder.getOrganization(), folder.getGame())
                 .authorize(ResourceScope.Access.WRITE, organizationService, gameAccessService);

@@ -2,9 +2,11 @@ package com.prayer.pointfinder.controller;
 
 import com.prayer.pointfinder.dto.request.*;
 import com.prayer.pointfinder.dto.response.*;
+import com.prayer.pointfinder.exception.ConflictException;
 import com.prayer.pointfinder.service.ResourceFolderService;
 import com.prayer.pointfinder.service.ResourceService;
 import jakarta.validation.Valid;
+import org.springframework.dao.ConcurrencyFailureException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -112,7 +114,11 @@ public class ResourceController {
     @PutMapping("/api/folders/{folderId}")
     public ResponseEntity<ResourceFolderResponse> updateFolder(
             @PathVariable UUID folderId, @RequestBody @Valid UpdateFolderRequest request) {
-        return ResponseEntity.ok(folderService.updateFolder(folderId, request));
+        try {
+            return ResponseEntity.ok(folderService.updateFolder(folderId, request));
+        } catch (ConcurrencyFailureException ex) {
+            throw new ConflictException("Folder changed concurrently; retry the update");
+        }
     }
 
     @DeleteMapping("/api/folders/{folderId}")
