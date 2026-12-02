@@ -38,6 +38,14 @@ public class Game {
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
 
+    @Column(name = "creator_explicitly_invited", nullable = false)
+    private boolean creatorExplicitlyInvited;
+
+    public void grantOperator(User operator) {
+        operators.add(operator);
+        if (createdBy != null && createdBy.getId().equals(operator.getId())) creatorExplicitlyInvited = true;
+    }
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "org_id")
     private Organization organization;

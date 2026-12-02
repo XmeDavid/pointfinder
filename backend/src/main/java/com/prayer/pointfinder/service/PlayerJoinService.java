@@ -16,11 +16,9 @@ import com.prayer.pointfinder.repository.PlayerRepository;
 import com.prayer.pointfinder.repository.TeamRepository;
 import com.prayer.pointfinder.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -32,77 +30,49 @@ public class PlayerJoinService {
     private final PlayerRepository playerRepository;
     private final GameRepository gameRepository;
     private final ActivityEventRepository activityEventRepository;
-    private final GameAccessService gameAccessService;
 
     @Transactional(timeout = 10)
     public PlayerAuthResponse joinTeam(PlayerJoinRequest request) {
-        Team team = teamRepository.findByJoinCode(request.getJoinCode())
-                .orElseThrow(() -> new BadRequestException("Invalid join code"));
-
-        Game game = team.getGame();
-        if (game.getStatus() == GameStatus.ended) {
-            throw new BadRequestException("Game has ended");
-        }
-
-        // Find existing player by device ID in this game, or create a new one.
-        // Device->team switching within the same game is rejected: once a device has
-        // joined a team, rejoining is only idempotent for the SAME team. A different
-        // team code means a different identity and would enable stealth takeover
-        // of another team's score/history.
-        // A limited team serializes joins on the game row before looking the device up, so a
-        // retry from the same phone waits for its first request and is then seen as a rejoin
-        // rather than refused because that first request took the last seat.
-        if (team.getMaxPlayers() != null) {
-            gameRepository.findByIdForUpdate(game.getId());
-            // The game may have ended while this join waited for the lock; the entity is cached.
-            if (GameStatus.ended.name().equals(gameRepository.currentStatus(game.getId()))) {
-                throw new BadRequestException("Game has ended");
+        String joinCode = request.getJoinCode();
+        boolean operatorCode = GuestProof.isCode(joinCode);
+        Player player = null;
+        Team team;
+        if (operatorCode) {
+            player = playerRepository.findByRejoinCodeHash(GuestProof.hash(joinCode))
+                    .filter(candidate -> candidate.getUser() == null && candidate.participates()
+                            && candidate.getRejoinCodeExpiresAt() != null && candidate.getRejoinCodeExpiresAt().isAfter(java.time.Instant.now()))
+                    .orElseThrow(() -> new BadRequestException("Rejoin code invalid or expired", ErrorCode.REJOIN_CODE_INVALID_OR_EXPIRED));
+            team = player.getTeam();
+        } else {
+            team = teamRepository.findByJoinCode(joinCode).orElseThrow(() -> new BadRequestException("Invalid join code"));
+            if (request.getResumeSecret() != null) {
+                player = playerRepository.findByResumeHash(GuestProof.hash(request.getResumeSecret()))
+                        .filter(candidate -> candidate.getUser() == null && candidate.participates() && candidate.getTeam().getId().equals(team.getId()))
+                        .orElseThrow(() -> new BadRequestException("Guest resume unavailable", ErrorCode.GUEST_RESUME_INVALID));
             }
         }
-        Player player = playerRepository.findFirstByDeviceIdAndTeamGameIdOrderByCreatedAtDesc(request.getDeviceId(), game.getId())
-                .orElse(null);
-
+        Game game = team.getGame();
+        if (game.getStatus() == GameStatus.ended) throw new BadRequestException("Game has ended");
         boolean firstJoin = player == null;
-        if (player == null) {
-            // Enforce player limits only for new players (not rejoins)
+        if (firstJoin) {
+            if (team.getMaxPlayers() != null) {
+                gameRepository.findByIdForUpdate(game.getId());
+                if (GameStatus.ended.name().equals(gameRepository.currentStatus(game.getId()))) throw new BadRequestException("Game has ended");
+            }
             quotaService.enforcePracticeGamePlayerLimit(game);
             quotaService.enforcePlayersPerGameLimit(game);
             enforceTeamCapacity(team);
-            player = Player.builder()
-                    .team(team)
-                    .game(game)
-                    .deviceId(request.getDeviceId())
-                    .displayName(request.getDisplayName())
-                    .build();
-        } else {
-            // Existing device in this game -- must match the team they originally
-            // joined. Force initialization of the lazy team proxy before comparing.
-            UUID existingTeamId = player.getTeam() != null ? player.getTeam().getId() : null;
-            if (existingTeamId != null && !existingTeamId.equals(team.getId())) {
-                throw new BadRequestException(
-                        "This device has already joined a different team in this game",
-                        ErrorCode.DEVICE_ALREADY_IN_DIFFERENT_TEAM);
-            }
-            player.setDisplayName(request.getDisplayName());
+            player = Player.builder().team(team).game(game).build();
         }
-
-        try {
-            player = playerRepository.save(player);
-        } catch (DataIntegrityViolationException ex) {
-            // Concurrent join with same deviceId -- re-fetch the winner; it wrote the team_join row.
-            firstJoin = false;
-            player = playerRepository.findFirstByDeviceIdAndTeamGameIdOrderByCreatedAtDesc(
-                    request.getDeviceId(), game.getId())
-                    .orElseThrow(() -> new BadRequestException("Join failed, please try again"));
-            UUID existingTeamId = player.getTeam() != null ? player.getTeam().getId() : null;
-            if (existingTeamId != null && !existingTeamId.equals(team.getId())) {
-                throw new BadRequestException(
-                        "This device has already joined a different team in this game",
-                        ErrorCode.DEVICE_ALREADY_IN_DIFFERENT_TEAM);
-            }
-            player.setDisplayName(request.getDisplayName());
-            player = playerRepository.save(player);
+        String secret = request.getResumeSecret();
+        if (firstJoin || operatorCode) {
+            secret = GuestProof.secret();
+            player.clearGuestProofs();
+            player.setResumeHash(GuestProof.hash(secret));
         }
+        player.setDisplayName(request.getDisplayName());
+        player.setDeviceId(request.getDeviceId());
+        player = playerRepository.save(player);
 
         if (firstJoin) {
             // Membership history: the first join of a device is an audit event like a team switch.
@@ -118,10 +88,15 @@ public class PlayerJoinService {
                     .sourceSurface("player_app")
                     .build());
         }
-        // Generate JWT token using the persisted player ID
+        if (operatorCode) {
+            activityEventRepository.save(ActivityEvent.builder().game(game).team(team).type(ActivityEventType.team_join)
+                    .actorPlayer(player).actorDisplayNameSnapshot(player.getDisplayName()).sourceSurface("player_app")
+                    .message("Guest rejoined with an operator code").metadata(java.util.Map.of("action", "guest_rejoin_redeem")).build());
+        }
         String jwt = tokenProvider.generatePlayerToken(player.getId(), team.getId(), game.getId());
 
-        return PlayerAuthResponse.of(jwt, player, team, game);
+        var session = PlayerAuthResponse.of(jwt, player, team, game);
+        return new PlayerAuthResponse(jwt, session.player(), session.team(), session.game(), new PlayerAuthResponse.GuestResume(team.getJoinCode(), secret));
     }
 
     /**

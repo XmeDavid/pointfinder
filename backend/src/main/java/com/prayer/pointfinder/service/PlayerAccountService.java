@@ -69,7 +69,7 @@ public class PlayerAccountService {
      */
     @Transactional(timeout = 10)
     public PlayerAccountResponse link(Player authPlayer, PlayerAccountLinkRequest request, String requestHost) {
-        Player player = load(authPlayer);
+        Player player = lock(authPlayer);
         UUID gameId = player.getGame().getId();
         User user;
         if (request.getAccountAccessToken() != null && !request.getAccountAccessToken().isBlank()) {
@@ -94,6 +94,7 @@ public class PlayerAccountService {
             throw alreadyInGame(existing, player);
         });
 
+        player.clearGuestProofs();
         player.setUser(user);
         try {
             playerRepository.saveAndFlush(player);
@@ -111,11 +112,15 @@ public class PlayerAccountService {
 
     /** The row becomes a guest again. Progress stays with the team; the phone keeps playing. */
     @Transactional(timeout = 10)
-    public PlayerAccountResponse unlink(Player authPlayer) {
-        Player player = load(authPlayer);
+    public PlayerAccountResponse unlink(Player authPlayer, String accountToken) {
+        Player player = lock(authPlayer);
         if (player.getUser() != null) {
+            if (accountToken == null || accountToken.isBlank() || !userFromAccessToken(accountToken).getId().equals(player.getUser().getId())) {
+                throw new BadRequestException("Sign in to the linked account", ErrorCode.INVALID_CREDENTIALS);
+            }
             log.info("[ACCOUNT] operation=unlink playerId={} userId={}", player.getId(), player.getUser().getId());
             player.setUser(null);
+            player.clearGuestProofs();
             playerRepository.save(player);
             xpService.reassignPlayer(player.getId(), null);
         }
@@ -160,6 +165,7 @@ public class PlayerAccountService {
             throw new BadRequestException("This device already belongs to another account's participation in this game",
                     ErrorCode.DEVICE_ALREADY_IN_DIFFERENT_TEAM);
         }
+        player.clearGuestProofs();
         player.setUser(user);
         try {
             playerRepository.saveAndFlush(player);
@@ -168,7 +174,7 @@ public class PlayerAccountService {
         }
         xpService.reassignPlayer(player.getId(), user.getId());
         log.info("[ACCOUNT] operation=joinForAccount playerId={} userId={} gameId={}", player.getId(), user.getId(), game.getId());
-        return joined;
+        return new PlayerAuthResponse(joined.token(), joined.player(), joined.team(), joined.game());
     }
 
     // --- helpers ---
@@ -230,6 +236,11 @@ public class PlayerAccountService {
 
     private Player load(Player authPlayer) {
         return playerRepository.findById(authPlayer.getId())
+                .orElseThrow(() -> new BadRequestException("Player not found"));
+    }
+
+    private Player lock(Player authPlayer) {
+        return playerRepository.lockById(authPlayer.getId()).filter(Player::participates)
                 .orElseThrow(() -> new BadRequestException("Player not found"));
     }
 

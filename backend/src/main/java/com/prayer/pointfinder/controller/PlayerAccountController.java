@@ -56,8 +56,8 @@ public class PlayerAccountController {
 
     /** The row becomes a guest again; the phone keeps playing. */
     @org.springframework.web.bind.annotation.DeleteMapping("/link")
-    public ResponseEntity<PlayerAccountResponse> unlink() {
-        return ResponseEntity.ok(playerAccountService.unlink(SecurityUtils.getCurrentPlayer()));
+    public ResponseEntity<PlayerAccountResponse> unlink(@RequestBody(required = false) PlayerAccountLinkRequest proof) {
+        return ResponseEntity.ok(playerAccountService.unlink(SecurityUtils.getCurrentPlayer(), proof == null ? null : proof.getAccountAccessToken()));
     }
 
     private static String resolveClientIp(HttpServletRequest request) {

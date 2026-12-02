@@ -161,6 +161,7 @@ public class MobileWebSocketAuthHandshakeInterceptor implements HandshakeInterce
 
         Game game = gameOpt.get();
         UUID userId = user.getId();
+        if (gameRepository.isDepartedImplicitCreator(gameId, userId)) return false;
         if (game.getCreatedBy() != null && userId.equals(game.getCreatedBy().getId())) {
             return true;
         }

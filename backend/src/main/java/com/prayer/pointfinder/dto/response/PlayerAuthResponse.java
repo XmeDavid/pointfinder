@@ -6,8 +6,16 @@ public record PlayerAuthResponse(
         String token,
         PlayerInfo player,
         TeamInfo team,
-        GameInfo game
+        GameInfo game,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) GuestResume guestResume
 ) {
+    public PlayerAuthResponse(String token, PlayerInfo player, TeamInfo team, GameInfo game) {
+        this(token, player, team, game, null);
+    }
+
+    public record GuestResume(String joinCode, String secret) {
+        @Override public String toString() { return "GuestResume[redacted]"; }
+    }
     /** The one shape every player session starts from: join today, recover since PF-01. */
     public static PlayerAuthResponse of(String token, com.prayer.pointfinder.entity.Player player,
                                         com.prayer.pointfinder.entity.Team team,

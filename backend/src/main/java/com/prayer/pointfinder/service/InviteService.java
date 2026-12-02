@@ -169,7 +169,7 @@ public class InviteService {
         inviteRepository.save(invite);
 
         // Add user to the game's operators
-        invite.getGame().getOperators().add(currentUser);
+        invite.getGame().grantOperator(currentUser);
     }
 
     @Transactional(timeout = 10)

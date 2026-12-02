@@ -232,6 +232,8 @@ public enum ErrorCode {
     // ── Team capacity (OW-05) ────────────────────────────────────────────
     /** The team has as many players as its limit allows; existing members are unaffected. */
     TEAM_FULL,
+    GUEST_RESUME_INVALID,
+    REJOIN_CODE_INVALID_OR_EXPIRED,
 
     // ── Resumable uploads ────────────────────────────────────────────────
     // Raised by ChunkedUploadService through UploadSessionException; the

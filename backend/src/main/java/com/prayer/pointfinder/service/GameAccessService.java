@@ -46,6 +46,9 @@ public class GameAccessService {
         }
 
         UUID currentUserId = currentUser.getId();
+        if (game.getOrganization() != null && gameRepository.isDepartedImplicitCreator(game.getId(), currentUserId)) {
+            throw new ForbiddenException("You do not have access to this game");
+        }
         if (game.getCreatedBy() != null && game.getCreatedBy().getId().equals(currentUserId)) {
             return;
         }

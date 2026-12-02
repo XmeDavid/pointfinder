@@ -300,6 +300,9 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         }
 
         UUID userId = principal.userId();
+        if (gameRepository.isDepartedImplicitCreator(gameId, userId)) {
+            throw new AccessDeniedException("User cannot subscribe to this game topic");
+        }
 
         // Use a COUNT query to avoid lazy-loading the operators collection
         // (loading it outside a transaction causes LazyInitializationException

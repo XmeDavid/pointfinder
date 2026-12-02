@@ -369,7 +369,7 @@ public class GameService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", userId));
         quotaService.enforceOperatorsPerGameLimit(game);
-        game.getOperators().add(user);
+        game.grantOperator(user);
         gameRepository.save(game);
     }
 
