@@ -34,7 +34,7 @@ test('saved photos survive offline reload and a lost upload completion response'
     if (path.endsWith('/uploads/sessions/upload')) return route.fulfill({ json: session() })
     if (path.endsWith('/submissions') && route.request().method() === 'POST') {
       submissions.push(route.request().postDataJSON())
-      return route.fulfill({ json: { id: 'submission', status: 'submitted' } })
+      return route.fulfill({ json: { ...route.request().postDataJSON(), id: 'submission', teamId: 't', status: 'pending', submittedAt: new Date().toISOString() } })
     }
     if (path.endsWith('/data')) return route.fulfill({ json: {
       bases: [{ id: 'b', name: 'Base', fixedChallengeId: 'c', nfcLinked: true }],
@@ -59,6 +59,10 @@ test('saved photos survive offline reload and a lost upload completion response'
   await expect(page.getByTestId('player-submission-status')).toHaveText('Saved offline')
   await page.reload()
   await expect(page.getByText('1 action waiting to sync').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Retry now' }).first()).toBeVisible()
+  const screenshot = info.outputPath('pending-photo-recovery.png')
+  await page.screenshot({ path: screenshot })
+  await info.attach('pending-photo-recovery', { path: screenshot, contentType: 'image/png' })
   await page.waitForTimeout(2200)
   online = true
   await context.setOffline(false)
@@ -78,7 +82,7 @@ test('saved photos survive offline reload and a lost upload completion response'
   expect(chunks).toBe(1)
   await expect(page.getByText('1 action waiting to sync')).toHaveCount(0)
   const mediaCount = await page.evaluate(() => new Promise<number>((resolve, reject) => {
-    const request = indexedDB.open('pointfinder', 2)
+    const request = indexedDB.open('pointfinder')
     request.onsuccess = () => {
       const db = request.result
       const count = db.transaction('media').objectStore('media').count()

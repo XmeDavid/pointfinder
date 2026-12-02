@@ -4,6 +4,32 @@ const player = { kind: 'player', token: 'header.eyJ0ZWFtSWQiOiJ0In0.signature', 
 const snapshot = { stateVersion: 1, serverTime: '2026-09-05T00:00:00Z', game: { id: 'g', name: 'Forest game', status: 'live' }, team: { id: 't', name: 'Falcons' }, progress: [{ baseId: 'b', status: 'checked_in', challengeTitle: 'Oak tree', lat: 40, lng: -8, nfcLinked: true }], submissions: [], uploadSessions: [] }
 const data = { bases: [{ id: 'b', name: 'Oak tree', lat: 40, lng: -8, nfcLinked: true, fixedChallengeId: 'c' }], challenges: [{ id: 'c', title: 'Find the clue', description: 'Look near the roots', answerType: 'text', content: '<div data-type="file-embed" data-resource-name="Clue.pdf" data-resource-url="https://files.example.test/clue.pdf">Clue.pdf</div>', completionContent: '' }], assignments: [], progress: [] }
 
+for (const [language, guidance] of Object.entries({ en: 'Close other PointFinder tabs', pt: 'Feche os outros separadores do PointFinder', de: 'Schließe die anderen PointFinder-Tabs' })) {
+  test(`blocked offline upgrade explains how to recover in ${language}`, async ({ context, page }, info) => {
+    test.skip(info.project.name !== 'browser', 'Only browser storage uses IndexedDB.')
+    await context.route('**/old-tab.html', route => route.fulfill({ contentType: 'text/html', body: '<p>Previous version</p>' }))
+    await page.goto('/old-tab.html')
+    await page.evaluate(language => new Promise<void>((resolve, reject) => {
+      localStorage.setItem('pointfinder-lang', language)
+      const request = indexedDB.open('pointfinder', 2)
+      request.onupgradeneeded = () => { for (const name of ['queue', 'snapshots', 'settings', 'media']) request.result.createObjectStore(name) }
+      request.onsuccess = () => { request.result.onversionchange = () => {}; resolve() }
+      request.onerror = () => reject(request.error)
+    }), language)
+    const app = await context.newPage()
+    await app.goto('/join')
+    const alert = app.getByRole('alert')
+    await expect(alert).toContainText(guidance)
+    await app.screenshot({ path: info.outputPath('upgrade-guidance.png') })
+    await alert.getByRole('button').click()
+    await expect(alert.getByRole('button')).toBeDisabled()
+    await expect(alert.getByRole('button')).toHaveAttribute('aria-busy', 'true')
+    await expect(alert).toContainText(guidance)
+    await page.close()
+    await expect(app.locator('form input').first()).toBeVisible()
+  })
+}
+
 test('both targets expose the same operator login and player join screens', async ({ page }, info) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -61,7 +87,7 @@ test('browser player submissions survive an offline reload and sync after reconn
     if (!online) return route.abort('internetdisconnected')
     if (route.request().method() === 'POST') {
       submissions.push(route.request().postDataJSON())
-      return route.fulfill({ json: { id: 'submission', status: 'submitted' } })
+      return route.fulfill({ json: { ...route.request().postDataJSON(), id: 'submission', teamId: 't', status: 'pending', submittedAt: new Date().toISOString() } })
     }
     return route.fulfill({ json: route.request().url().endsWith('/data') ? data : snapshot })
   })

@@ -2009,6 +2009,8 @@
       "uploads": "Uploads",
       "uploadProgress": "{{name}}: {{percent}}% sent",
       "uploadWaiting": "Waiting to send",
+      "retryNow": "Retry now",
+      "upgradeBlocked": "Close other PointFinder tabs, then retry to finish updating offline storage.",
       "uploadDone": "Sent"
     },
     "status": {

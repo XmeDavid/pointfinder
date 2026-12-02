@@ -2009,6 +2009,8 @@
       "uploads": "Envios",
       "uploadProgress": "{{name}}: {{percent}}% enviado",
       "uploadWaiting": "À espera de envio",
+      "retryNow": "Tentar de novo agora",
+      "upgradeBlocked": "Feche os outros separadores do PointFinder e tente novamente para concluir a atualização do armazenamento offline.",
       "uploadDone": "Enviado"
     },
     "status": {
