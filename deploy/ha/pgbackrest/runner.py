@@ -1,6 +1,6 @@
-"""Primary-only scheduled pgBackRest backup runner for the Patroni production pair.
+"""Scheduled pgBackRest backups for PostgreSQL.
 
-Runs as a sidecar next to the Patroni container, sharing PGDATA and the
+Runs as a sidecar next to PostgreSQL, sharing PGDATA and the
 PostgreSQL socket directory. Every tick it:
 
 1. merges the local success record with what the shared repository reports
@@ -216,7 +216,7 @@ class Runner:
         return code
 
     def _query_primary(self):
-        import psycopg2  # provided by the Patroni virtualenv
+        import psycopg2
         try:
             with psycopg2.connect(host=self.settings.socket_dir, user=self.settings.pg_user,
                                   dbname='postgres', connect_timeout=5) as connection:

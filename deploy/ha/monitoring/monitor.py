@@ -1,36 +1,25 @@
-"""Read-only PostgreSQL/pgBackRest monitoring sidecar for the Patroni production pair.
+"""Read-only PostgreSQL/pgBackRest monitoring sidecar.
 
-Runs next to a Patroni container as uid 999 (postgres) with the shared socket
+Runs next to PostgreSQL as uid 999 (postgres) with the shared socket
 directory, PGDATA mounted read-only and the postgres-readable pgBackRest
 configuration mounted read-only. It never changes anything: no SQL writes, no
-pgBackRest commands other than ``info``, no Patroni API calls, no remediation.
+pgBackRest commands other than ``info``, no remediation.
 
 Every ``FAST_SECONDS`` (60) it checks:
 
-* SQL connectivity over the socket and the node role (primary/standby);
+* SQL connectivity over the socket; the database must be a primary (not in
+  recovery);
 * client connections versus ``max_connections``;
 * free space on the PGDATA filesystem;
 * bytes held in ``pg_wal``;
-* on the primary: whether ``archive_command`` is *currently* failing
+* whether ``archive_command`` is *currently* failing
   (``pg_stat_archiver.last_failed_time`` newer than ``last_archived_time``;
-  historical ``failed_count`` is ignored on purpose), and whether every
-  *expected* standby (``EXPECTED_STANDBYS``: the cluster member names, this
-  node excluded automatically) is connected in ``pg_stat_replication`` and
-  how far its replay position is behind the primary's current WAL position;
-* on a standby: the WAL receiver state, the replay position measured against
-  the WAL end the sender last reported (``pg_stat_wal_receiver.latest_end_lsn``,
-  which is the primary's position, not the local receive position), whether
-  the replay LSN keeps advancing while WAL is pending, and whether the sender
-  keeps talking (keepalives arrive even on a quiet primary). The receive-minus-
-  replay difference is reported but never decides the status: it goes negative
-  on every reconnect and a reconnect is not a recovery.
+  historical ``failed_count`` is ignored on purpose).
 
 Every ``SLOW_SECONDS`` (300) it checks:
 
 * backup freshness from ``pgbackrest info --output=json`` (newest successful
-  backup must be younger than ``BACKUP_MAX_AGE_HOURS``, default 36);
-* optionally, freshness of mounted Mac recovery ``last-success.json`` files
-  (``MAC_RECOVERY_FILES``), default limit two hours.
+  backup must be younger than ``BACKUP_MAX_AGE_HOURS``, default 36).
 
 Persistence and recovery confirmation
 =====================================
@@ -38,22 +27,17 @@ Persistence and recovery confirmation
 Raw observations pass through a stabilizer before they are reported. A check
 that gets worse is reported only after the degraded observation has held for a
 persistence window (``PERSIST_SECONDS`` 180; ``WAL_PERSIST_SECONDS`` 600 for
-``wal``; ``SLOW_PERSIST_SECONDS`` 360 for ``backup``/``mac_recovery_*``), except
-for observations the check itself marks *prompt*: SQL unreachable, disk
-critical, WAL critical, connections critical, ``archive_mode`` off, replay lag
-at or above ``LAG_CRITICAL_BYTES``, a standby absent or a receiver not
-streaming for ``STANDBY_ABSENT_CRITICAL_SECONDS``, and replay stalled for
-``REPLAY_STALL_CRITICAL_SECONDS``. A check that gets better is reported only
-after the improvement has held for ``RECOVERY_CONFIRM_SECONDS`` (180;
-``REPLICATION_RECOVERY_SECONDS`` 300 for ``replication``/``standbys``). While a
+``wal``; ``SLOW_PERSIST_SECONDS`` 360 for ``backup``), except for observations
+the check itself marks *prompt*: SQL unreachable or in recovery, disk critical,
+WAL critical, connections critical and ``archive_mode`` off. A check that gets
+better is reported only after the improvement has held for
+``RECOVERY_CONFIRM_SECONDS`` (180). While a
 change is being confirmed the reported check keeps its previous status and
 carries the raw observation as ``observed_status`` with the reason annotated
 ``[unconfirmed 1m]`` or ``[recovering 2m]``.
 
-The stabilizer state, the last replay position and the per-standby absence
-timers live in ``/state/monitor-state.json`` and survive restarts, so a
-restarted monitor neither re-announces an old problem nor forgets how long a
-peer has been missing. Every observed and reported transition is appended to
+The stabilizer state lives in ``/state/monitor-state.json`` and survives
+restarts, so a restarted monitor does not re-announce an old problem. Every observed and reported transition is appended to
 ``/state/transitions.log`` (JSON lines, rotated at ``JOURNAL_MAX_BYTES`` with
 ``JOURNAL_BACKUPS`` older files kept), which is the bounded incident history
 that outlives container logs.
@@ -64,7 +48,7 @@ unparseable, older than ``HEALTH_MAX_AGE_SECONDS`` or reports ``critical`` or
 ``unknown``. Invalid status and excessively future timestamps also fail.
 
 Logging is transition-only: a check is logged when its reported status
-changes. Log lines carry status names, counts, node names and ages only. Raw
+changes. Log lines carry status names, counts and ages only. Raw
 subprocess output, SQL exception text, connection strings and pgBackRest
 configuration never reach the log, the journal or the report.
 """
@@ -86,7 +70,6 @@ LOG = logging.getLogger('pointfinder.monitor')
 OK, WARNING, UNKNOWN, CRITICAL = 'ok', 'warning', 'unknown', 'critical'
 SEVERITY = {OK: 0, WARNING: 1, UNKNOWN: 2, CRITICAL: 3}
 GIB = 1024 ** 3
-MAX_NAME_LENGTH = 64
 
 
 class Settings:
@@ -98,7 +81,7 @@ class Settings:
         def read(name, default, convert=str):
             return convert(env.get('POINTFINDER_MONITOR_' + name, default))
 
-        self.node_name = read('NODE_NAME', env.get('PATRONI_NAME', socket.gethostname()))
+        self.node_name = read('NODE_NAME', socket.gethostname())
         self.socket_dir = read('SOCKET_DIR', '/var/run/postgresql')
         self.pg_user = read('PG_USER', 'scout')
         self.pg_dbname = read('PG_DBNAME', 'postgres')
@@ -121,26 +104,13 @@ class Settings:
         self.disk_critical_free_bytes = read('DISK_CRITICAL_FREE_BYTES', str(2 * GIB), int)
         self.wal_warn_bytes = read('WAL_WARN_BYTES', str(2 * GIB), int)
         self.wal_critical_bytes = read('WAL_CRITICAL_BYTES', str(8 * GIB), int)
-        self.lag_warn_bytes = read('LAG_WARN_BYTES', str(64 * 1024 ** 2), int)
-        self.lag_critical_bytes = read('LAG_CRITICAL_BYTES', str(1 * GIB), int)
-        self.lag_warn_seconds = read('LAG_WARN_SECONDS', '300', int)
         self.backup_max_age_hours = read('BACKUP_MAX_AGE_HOURS', '36', float)
-        self.mac_recovery_files = parse_recovery_files(read('MAC_RECOVERY_FILES', ''))
-        self.mac_recovery_max_age = read('MAC_RECOVERY_MAX_AGE_SECONDS', '7200', int)
         self.health_max_age = read('HEALTH_MAX_AGE_SECONDS', str(3 * self.fast_seconds), int)
-        # Replication topology and escalation. EXPECTED_STANDBYS lists every
-        # cluster member; this node is excluded, so both nodes share one value.
-        self.expected_standbys = [name for name in parse_names(read('EXPECTED_STANDBYS', ''))
-                                  if name != self.node_name]
-        self.standby_absent_critical = read('STANDBY_ABSENT_CRITICAL_SECONDS', '900', int)
-        self.replay_stall_critical = read('REPLAY_STALL_CRITICAL_SECONDS', '900', int)
-        self.receiver_silence_warn = read('RECEIVER_SILENCE_WARN_SECONDS', '120', int)
         # Persistence (degradation must hold this long) and recovery confirmation.
         self.persist_seconds = read('PERSIST_SECONDS', '180', int)
         self.wal_persist_seconds = read('WAL_PERSIST_SECONDS', '600', int)
         self.slow_persist_seconds = read('SLOW_PERSIST_SECONDS', '360', int)
         self.recovery_confirm_seconds = read('RECOVERY_CONFIRM_SECONDS', '180', int)
-        self.replication_recovery_seconds = read('REPLICATION_RECOVERY_SECONDS', '300', int)
         self.journal_max_bytes = read('JOURNAL_MAX_BYTES', str(1024 * 1024), int)
         self.journal_backups = read('JOURNAL_BACKUPS', '2', int)
         if self.fast_seconds <= 0 or self.slow_seconds <= 0 or self.health_max_age <= 0:
@@ -150,64 +120,19 @@ class Settings:
         if not 0 <= self.disk_critical_free_ratio <= self.disk_warn_free_ratio < 1:
             raise ValueError('Invalid disk thresholds')
         if min(self.persist_seconds, self.wal_persist_seconds, self.slow_persist_seconds,
-               self.recovery_confirm_seconds, self.replication_recovery_seconds,
-               self.standby_absent_critical, self.replay_stall_critical, self.receiver_silence_warn,
-               self.journal_backups) < 0 or self.journal_max_bytes <= 0:
+               self.recovery_confirm_seconds, self.journal_backups) < 0 or self.journal_max_bytes <= 0:
             raise ValueError('Invalid persistence settings')
 
     def persist_window(self, name):
         if name == 'wal':
             return self.wal_persist_seconds
-        if name == 'backup' or name.startswith('mac_recovery_'):
+        if name == 'backup':
             return self.slow_persist_seconds
         return self.persist_seconds
 
-    def recovery_window(self, name):
-        if name in ('replication', 'standbys'):
-            return self.replication_recovery_seconds
-        return self.recovery_confirm_seconds
-
     def longest_window(self):
         return max(self.persist_seconds, self.wal_persist_seconds, self.slow_persist_seconds,
-                   self.recovery_confirm_seconds, self.replication_recovery_seconds)
-
-
-def parse_recovery_files(text):
-    """``label=/path,label2=/path2`` -> ordered list of (label, Path)."""
-    files = []
-    for item in filter(None, (part.strip() for part in text.split(','))):
-        if '=' not in item:
-            raise ValueError('MAC_RECOVERY_FILES entries must be label=path')
-        label, path = item.split('=', 1)
-        label, path = label.strip(), path.strip()
-        if not label or not path or not label.replace('-', '').replace('_', '').isalnum():
-            raise ValueError('MAC_RECOVERY_FILES entries must be label=path')
-        files.append((label, pathlib.Path(path)))
-    return files
-
-
-def parse_names(text):
-    """Comma-separated Patroni member names -> ordered, de-duplicated list."""
-    names = []
-    for item in filter(None, (part.strip() for part in str(text).split(','))):
-        if len(item) > MAX_NAME_LENGTH or not item.replace('-', '').replace('_', '').replace('.', '').isalnum():
-            raise ValueError('member names must be short and alphanumeric')
-        if item not in names:
-            names.append(item)
-    return names
-
-
-def lsn_int(text):
-    """``'22/D50018B8'`` -> integer WAL position. ``None`` stays ``None``."""
-    if text is None:
-        return None
-    high, low = str(text).split('/')
-    return (int(high, 16) << 32) | int(low, 16)
-
-
-def _clean_name(text):
-    text = ''.join(ch if ch.isprintable() else '?' for ch in str(text))
-    return text[:MAX_NAME_LENGTH]
+                   self.recovery_confirm_seconds)
 
 
 # --------------------------------------------------------------------------- #
@@ -274,7 +199,7 @@ class Database:
         self.settings = settings
 
     def __enter__(self):
-        import psycopg2  # provided by the Patroni virtualenv
+        import psycopg2
         self.errors = psycopg2.Error
         self.connection = psycopg2.connect(host=self.settings.socket_dir, user=self.settings.pg_user,
                                            dbname=self.settings.pg_dbname,
@@ -307,48 +232,23 @@ SQL_ARCHIVER = ("SELECT current_setting('archive_mode'), "
                 "EXTRACT(EPOCH FROM now() - last_failed_time), "
                 "last_failed_time IS NOT NULL AND (last_archived_time IS NULL OR last_failed_time > last_archived_time) "
                 "FROM pg_stat_archiver")
-# Primary side: every connected standby with its replay distance from the
-# primary's *current* WAL position (the true primary-to-replay lag).
-SQL_STANDBYS = ("SELECT application_name, state, sync_state, "
-                "pg_wal_lsn_diff(pg_current_wal_lsn(), sent_lsn), "
-                "pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn), "
-                "EXTRACT(EPOCH FROM replay_lag), EXTRACT(EPOCH FROM write_lag), "
-                "EXTRACT(EPOCH FROM now() - reply_time) "
-                "FROM pg_stat_replication")
-# Standby side: local positions plus what the sender last reported. latest_end_lsn
-# is the WAL end on the sender (walEnd in every data/keepalive message), so
-# latest_end_lsn - replay_lsn is the primary-to-replay lag as seen from here.
-SQL_STANDBY = ("SELECT pg_last_wal_receive_lsn()::text, pg_last_wal_replay_lsn()::text, "
-               "EXTRACT(EPOCH FROM now() - pg_last_xact_replay_timestamp()), "
-               "(SELECT status FROM pg_stat_wal_receiver), "
-               "(SELECT latest_end_lsn::text FROM pg_stat_wal_receiver), "
-               "(SELECT EXTRACT(EPOCH FROM now() - latest_end_time) FROM pg_stat_wal_receiver), "
-               "(SELECT EXTRACT(EPOCH FROM now() - last_msg_receipt_time) FROM pg_stat_wal_receiver)")
-SQL_ARCHIVE_RESTORE = "SELECT current_setting('restore_command') <> ''"
 
 
-def check_database(settings, database_factory, now, memory=None):
+def check_database(settings, database_factory, now):
     """Return the SQL-derived checks and the role ('primary', 'standby', None).
-    ``memory`` is the persisted dict holding replay/absence continuity."""
-    memory = {} if memory is None else memory
-    checks = []
+    The database must be a primary; one in recovery is reported critical."""
     try:
         with database_factory(settings) as db:
             in_recovery = bool(db.one(SQL_ROLE)[0])
             role = 'standby' if in_recovery else 'primary'
-            checks.append(Check('sql', OK, 'reachable', now, role=role))
+            if in_recovery:
+                checks = [Check('sql', CRITICAL, 'in recovery, expected a primary', now, prompt=True, role=role)]
+            else:
+                checks = [Check('sql', OK, 'reachable', now, role=role)]
             used, maximum = db.one(SQL_CONNECTIONS)
             checks.append(connections_check(settings, int(used), int(maximum), now))
-            if role == 'primary':
+            if not in_recovery:
                 checks.append(archiver_check(settings, db.one(SQL_ARCHIVER), now))
-                checks.append(standbys_check(settings, db.all(SQL_STANDBYS), now, memory.setdefault('standbys', {})))
-            else:
-                checks.append(replication_check(settings, db.one(SQL_STANDBY), now,
-                                                memory.setdefault('replication', {})))
-                configured = bool(db.one(SQL_ARCHIVE_RESTORE)[0])
-                checks.append(Check('archive_restore', OK if configured else CRITICAL,
-                    'standby archive retrieval configured' if configured else 'standby archive restore command missing',
-                    now, prompt=not configured, configured=configured))
             return checks, role
     except Exception as error:  # psycopg2.Error or an unexpected driver problem
         # Only the exception class is kept: messages can quote hosts and SQL.
@@ -385,176 +285,6 @@ def archiver_check(settings, row, now):
         # instance right after restart. Not a failure; the WAL-bytes check covers growth.
         return Check('archiver', OK, 'archiving on, no segment archived yet', now, **details)
     return Check('archiver', OK, 'archiving, last success %s ago' % _fmt_age(archived_age), now, **details)
-
-
-def standbys_check(settings, rows, now, memory):
-    """Primary side: is every expected standby connected and how far behind is
-    its replay? Absence is timed in ``memory['absent_since']`` (persisted) and
-    escalates to critical after ``STANDBY_ABSENT_CRITICAL_SECONDS``."""
-    expected = settings.expected_standbys
-    present = {}
-    for row in rows or []:
-        if row and isinstance(row[0], str):
-            present[_clean_name(row[0])] = row
-    absent_since = memory.setdefault('absent_since', {})
-    for name in list(absent_since):
-        if name not in expected:
-            del absent_since[name]
-    if not expected:
-        return Check('standbys', OK, 'no expected standbys configured; %d connected' % len(present), now,
-                     expected=[], connected=sorted(present))
-    per_standby = {}
-    verdicts = []  # (status, prompt, reason)
-    for name in expected:
-        row = present.get(name)
-        if row is None:
-            since = _parse(absent_since.get(name)) or now
-            absent_since[name] = _iso(since)
-            absent_for = (now - since).total_seconds()
-            per_standby[name] = {'state': 'absent', 'absent_seconds': int(absent_for)}
-            if absent_for >= settings.standby_absent_critical:
-                verdicts.append((CRITICAL, True, '%s absent for %s' % (name, _fmt_age(absent_for))))
-            else:
-                verdicts.append((WARNING, False, '%s absent' % name))
-            continue
-        _name, state, sync_state, sent_lag, replay_lag, replay_lag_s, write_lag_s, reply_age = row
-        state = _clean_name(state) if state is not None else None
-        replay_lag = None if replay_lag is None else int(replay_lag)
-        sent_lag = None if sent_lag is None else int(sent_lag)
-        replay_lag_s = None if replay_lag_s is None else float(replay_lag_s)
-        write_lag_s = None if write_lag_s is None else float(write_lag_s)
-        reply_age = None if reply_age is None else float(reply_age)
-        usable = (state == 'streaming' and replay_lag is not None
-                  and (reply_age is None or reply_age < settings.receiver_silence_warn))
-        if usable:
-            absent_since.pop(name, None)
-            unavailable_for = 0
-        else:
-            since = _parse(absent_since.get(name)) or now
-            absent_since[name] = _iso(since)
-            unavailable_for = (now - since).total_seconds()
-        per_standby[name] = {'state': state, 'sync_state': _clean_name(sync_state) if sync_state else None,
-                             'replay_lag_bytes': replay_lag, 'sent_lag_bytes': sent_lag,
-                             'replay_lag_seconds': replay_lag_s, 'write_lag_seconds': write_lag_s,
-                             'reply_age_seconds': reply_age}
-        if replay_lag is not None and replay_lag >= settings.lag_critical_bytes:
-            verdicts.append((CRITICAL, True, '%s %d bytes behind' % (name, replay_lag)))
-        elif not usable and unavailable_for >= settings.standby_absent_critical:
-            verdicts.append((CRITICAL, True, '%s unavailable for %s' % (name, _fmt_age(unavailable_for))))
-        elif replay_lag is None:
-            verdicts.append((UNKNOWN, False, '%s connected, positions not visible' % name))
-        elif state != 'streaming':
-            verdicts.append((WARNING, False, '%s %s' % (name, state or 'unknown state')))
-        elif reply_age is not None and reply_age >= settings.receiver_silence_warn:
-            verdicts.append((WARNING, False, '%s silent for %s' % (name, _fmt_age(reply_age))))
-        elif replay_lag >= settings.lag_warn_bytes or (replay_lag_s or 0) >= settings.lag_warn_seconds:
-            verdicts.append((WARNING, False, '%s %d bytes behind' % (name, replay_lag)))
-        else:
-            verdicts.append((OK, False, '%s %d bytes behind' % (name, replay_lag)))
-    status = worst(v[0] for v in verdicts)
-    prompt = any(v[1] for v in verdicts if v[0] == status)
-    if status == OK:
-        reason = '%d of %d expected standbys streaming; %s' % (
-            len(expected), len(expected), ', '.join(v[2] for v in verdicts))
-    else:
-        reason = '; '.join(v[2] for v in verdicts if v[0] != OK)
-    return Check('standbys', status, reason, now, prompt=prompt, expected=list(expected), standbys=per_standby,
-                 unexpected=sorted(name for name in present if name not in expected))
-
-
-def replication_check(settings, row, now, memory):
-    """Standby side. Status is decided by (a) receiver streaming, (b) the
-    sender-reported WAL end minus the local replay position, (c) replay LSN
-    advancement while WAL is pending and (d) sender keepalive continuity.
-    ``memory`` (persisted) carries the last replay LSN, when it last advanced
-    and since when the receiver has not been streaming."""
-    receive_lsn, replay_lsn, replay_age, receiver_status, upstream_lsn, upstream_age, last_msg_age = row
-    try:
-        receive, replay, upstream = lsn_int(receive_lsn), lsn_int(replay_lsn), lsn_int(upstream_lsn)
-    except (ValueError, AttributeError):
-        return Check('replication', UNKNOWN, 'wal positions unparseable', now, receiver_status=receiver_status)
-    replay_age = None if replay_age is None else float(replay_age)
-    upstream_age = None if upstream_age is None else float(upstream_age)
-    last_msg_age = None if last_msg_age is None else float(last_msg_age)
-    receiver_status = _clean_name(receiver_status) if receiver_status is not None else None
-
-    # Replay advancement: any change of the replay LSN counts (a timeline switch
-    # or a rewind moves it too). Equality across a monitor restart is evidence
-    # of no progress, which is why the previous position is persisted.
-    previous = memory.get('replay_lsn')
-    advanced_at = _parse(memory.get('replay_advanced_at'))
-    if replay is not None and (advanced_at is None or previous is None or lsn_int(previous) != replay):
-        advanced_at = now
-        memory['replay_lsn'] = replay_lsn
-        memory['replay_advanced_at'] = _iso(now)
-    stalled_for = None if advanced_at is None else (now - advanced_at).total_seconds()
-
-    streaming = receiver_status == 'streaming'
-    if streaming:
-        memory['not_streaming_since'] = None
-        not_streaming_for = 0.0
-    else:
-        since = _parse(memory.get('not_streaming_since')) or now
-        memory['not_streaming_since'] = _iso(since)
-        not_streaming_for = (now - since).total_seconds()
-
-    receive_lag = None if receive is None or replay is None else receive - replay
-    # latest_end_lsn is 0/0 until the first message of a session arrives.
-    upstream_lag = None if not upstream or replay is None else upstream - replay
-    # Idle time is not replay-stall time. Start the clock only when there is
-    # confirmed pending WAL, while retaining continuity across reconnects.
-    if upstream_lag == 0:
-        memory['pending_since'] = None
-    elif upstream_lag is not None and upstream_lag > 0:
-        pending_since = _parse(memory.get('pending_since')) or now
-        memory['pending_since'] = _iso(pending_since)
-        stalled_for = (now - max(pending_since, advanced_at or now)).total_seconds()
-    usable = (streaming and upstream_lag is not None and upstream_lag >= 0
-              and last_msg_age is not None and last_msg_age < settings.receiver_silence_warn)
-    if usable:
-        memory['unusable_since'] = None
-        unavailable_for = 0
-    else:
-        since = (_parse(memory.get('unusable_since'))
-                 or _parse(memory.get('not_streaming_since')) or now)
-        memory['unusable_since'] = _iso(since)
-        unavailable_for = (now - since).total_seconds()
-    details = dict(receiver_status=receiver_status, lag_bytes=upstream_lag, receive_lag_bytes=receive_lag,
-                   replay_lsn=replay_lsn, upstream_lsn=upstream_lsn if upstream else None,
-                   replay_stalled_seconds=None if stalled_for is None else int(stalled_for),
-                   last_message_age_seconds=last_msg_age, not_streaming_seconds=int(not_streaming_for),
-                   unavailable_seconds=int(unavailable_for),
-                   replay_delay_seconds=replay_age if (upstream_lag or 0) > 0 else 0.0)
-    if upstream_lag is not None and upstream_lag >= settings.lag_critical_bytes:
-        return Check('replication', CRITICAL, 'streaming, %d bytes behind sender' % upstream_lag, now,
-                     prompt=True, **details)
-    if not usable and unavailable_for >= settings.standby_absent_critical:
-        return Check('replication', CRITICAL, 'usable WAL stream unavailable for %s' % _fmt_age(unavailable_for),
-                     now, prompt=True, **details)
-    if not streaming:
-        label = 'wal receiver ' + (receiver_status or 'absent')
-        if not_streaming_for >= settings.standby_absent_critical:
-            return Check('replication', CRITICAL, '%s for %s' % (label, _fmt_age(not_streaming_for)), now,
-                         prompt=True, **details)
-        return Check('replication', WARNING, label, now, **details)
-    if upstream_lag is None or upstream_lag < 0:
-        # No (or an older-than-replay) sender position yet: a reconnect in
-        # progress, or a session that never received a message. Not ok.
-        return Check('replication', WARNING, 'streaming, sender position not confirmed', now, **details)
-    if last_msg_age is None:
-        return Check('replication', WARNING, 'streaming, sender message not confirmed', now, **details)
-    if last_msg_age >= settings.receiver_silence_warn:
-        return Check('replication', WARNING, 'streaming, no message from sender for %s' % _fmt_age(last_msg_age),
-                     now, **details)
-    if upstream_lag > 0 and stalled_for is not None and stalled_for >= settings.replay_stall_critical:
-        return Check('replication', CRITICAL, 'replay stalled for %s with %d bytes pending'
-                     % (_fmt_age(stalled_for), upstream_lag), now, prompt=True, **details)
-    if upstream_lag >= settings.lag_warn_bytes:
-        return Check('replication', WARNING, 'streaming, %d bytes behind sender' % upstream_lag, now, **details)
-    if upstream_lag > 0 and stalled_for is not None and stalled_for >= settings.lag_warn_seconds:
-        return Check('replication', WARNING, 'replay stalled for %s with %d bytes pending'
-                     % (_fmt_age(stalled_for), upstream_lag), now, **details)
-    return Check('replication', OK, 'streaming, %d bytes behind sender' % upstream_lag, now, **details)
 
 
 def check_disk(settings, now, disk_usage=shutil.disk_usage):
@@ -605,7 +335,7 @@ def check_wal(settings, now, size=wal_bytes):
 
 
 # --------------------------------------------------------------------------- #
-# Slow checks (pgBackRest info, Mac recovery files)
+# Slow checks (pgBackRest info)
 # --------------------------------------------------------------------------- #
 
 
@@ -651,17 +381,6 @@ def backup_check(settings, code, output, now):
     status = CRITICAL if age > limit else OK
     return Check('backup', status, 'newest backup %s ago' % _fmt_age(age), now, stanza_status=0,
                  newest_backup_at=newest.isoformat(), age_seconds=int(age))
-
-
-def recovery_file_check(label, path, max_age, now, stat=os.stat):
-    name = 'mac_recovery_' + label
-    try:
-        mtime = stat(str(path)).st_mtime
-    except OSError:
-        return Check(name, WARNING, 'last-success file missing', now)
-    age = now.timestamp() - mtime
-    status = WARNING if age > max_age else OK
-    return Check(name, status, 'last success %s ago' % _fmt_age(age), now, age_seconds=int(age))
 
 
 # --------------------------------------------------------------------------- #
@@ -763,7 +482,7 @@ class Stabilizer:
             since = _parse(entry.get('better_since')) or now
             entry['better_since'] = _iso(since)
             held = (now - since).total_seconds()
-            if held >= self.settings.recovery_window(raw.name):
+            if held >= self.settings.recovery_confirm_seconds:
                 return self.promote(raw, entry, now)
             return self.hold(raw, entry, 'recovering', held)
         entry['worse_since'] = entry['better_since'] = None
@@ -793,13 +512,11 @@ class Stabilizer:
 
 def load_state(path, now, settings):
     """Persisted monitor state or a fresh one. Malformed files start fresh;
-    a stale file keeps reported statuses and continuity data but drops the
-    pending-change timers."""
-    fresh = {'schema': 1, 'checks': {}, 'memory': {}, 'saved_at': None}
+    a stale file keeps reported statuses but drops the pending-change timers."""
+    fresh = {'schema': 1, 'checks': {}, 'saved_at': None}
     try:
         data = json.loads(pathlib.Path(path).read_text())
-        if not isinstance(data, dict) or not isinstance(data.get('checks'), dict) \
-                or not isinstance(data.get('memory'), dict):
+        if not isinstance(data, dict) or not isinstance(data.get('checks'), dict):
             raise ValueError('bad shape')
         for entry in data['checks'].values():
             if not isinstance(entry, dict) or entry.get('reported') not in SEVERITY \
@@ -813,7 +530,7 @@ def load_state(path, now, settings):
     saved_at = _parse(data.get('saved_at'))
     if saved_at is None or (now - saved_at).total_seconds() > settings.health_max_age:
         Stabilizer(settings, data['checks'], None).reset_timers()
-    return {'schema': 1, 'checks': data['checks'], 'memory': data['memory'], 'saved_at': data.get('saved_at')}
+    return {'schema': 1, 'checks': data['checks'], 'saved_at': data.get('saved_at')}
 
 
 # --------------------------------------------------------------------------- #
@@ -881,14 +598,13 @@ def healthcheck(settings, clock=None):
 
 class Monitor:
     def __init__(self, settings, database_factory=Database, popen=subprocess.Popen, clock=None,
-                 disk_usage=shutil.disk_usage, wal_size=wal_bytes, stat=os.stat, sleep=None):
+                 disk_usage=shutil.disk_usage, wal_size=wal_bytes, sleep=None):
         self.settings = settings
         self.database_factory = database_factory
         self.popen = popen
         self.clock = clock or (lambda: datetime.datetime.now(UTC))
         self.disk_usage = disk_usage
         self.wal_size = wal_size
-        self.stat = stat
         self.stop = threading.Event()
         self._sleep = sleep or self.stop.wait
         self.child = None
@@ -931,7 +647,7 @@ class Monitor:
     # -- ticks --------------------------------------------------------------- #
 
     def fast_tick(self, now):
-        checks, role = check_database(self.settings, self.database_factory, now, self.state['memory'])
+        checks, role = check_database(self.settings, self.database_factory, now)
         if role != self.role:
             LOG.info('Role: %s', role or 'unknown')
             self.journal.write(at=_iso(now), event='role', role=role)
@@ -945,8 +661,6 @@ class Monitor:
         code, output = self.run_info()
         checks.append(backup_check(self.settings, code, output, now))
         del output  # parsed above; never logged or stored
-        for label, path in self.settings.mac_recovery_files:
-            checks.append(recovery_file_check(label, path, self.settings.mac_recovery_max_age, now, self.stat))
         return checks
 
     def tick(self):
@@ -993,9 +707,8 @@ class Monitor:
             child.terminate()
 
     def loop(self):
-        LOG.info('Monitoring %s every %ss (backups every %ss); expected standbys: %s', self.settings.node_name,
-                 self.settings.fast_seconds, self.settings.slow_seconds,
-                 ', '.join(self.settings.expected_standbys) or 'none')
+        LOG.info('Monitoring %s every %ss (backups every %ss)', self.settings.node_name,
+                 self.settings.fast_seconds, self.settings.slow_seconds)
         while not self.stop.is_set():
             try:
                 self.tick()

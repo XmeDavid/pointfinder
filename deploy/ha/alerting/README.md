@@ -1,17 +1,6 @@
 # Email alert pusher (bounded, transition-only)
 
-Status: **deployed through both production database Dokploy Compose stacks**
-updated September 17, 2026. Local image
-`pointfinder-patroni:16.15-4.1.5-production-alerting-r2`; 41 tests passed locally
-and inside Linux on each host. Recipient: `mail@davidsbatista.com`, using the existing Resend
-credential and sender. The protected host file is `alert-email.json`, mounted
-as `/run/secrets/email.json`. No database/application configuration changed.
-
-**September 17 hardening (deployed on both DB hosts).** Debounce
-for warning/unknown pictures, confirmation before a recovery email, a startup
-grace for a not-yet-running monitor and immediate withdrawal of a queued
-message the picture no longer supports. No new environment value is required.
-The unrelated control-plane backup pusher was not redeployed in this repair.
+The production `alert-pusher` service is defined in [database Compose](../postgres-production.yml). It reads the monitor's state and uses the protected `alert-email.json` mount to send transitions. For live health commands, see [operations](../OPERATIONS.md).
 
 ## What it is
 
@@ -26,8 +15,7 @@ one secret file (`/run/secrets/email.json`).
 | --- | --- |
 | `alert_pusher.py` | The pusher plus `--healthcheck` and `--test-email`. |
 | `test_alert_pusher.py` | Unit tests with fake transport, clock, report and secret files. |
-| `Dockerfile` | Overlay on `pointfinder-patroni:16.15-4.1.5-production-monitor-r2`; adds the script and `/state`. |
-| `alerting-sidecar.example.yml` | Compose shape: `/monitor-state` ro, `/state` rw, secret ro, read-only root, all caps dropped, 64 MiB. |
+| `../postgres/Dockerfile` | Builds the shared production image with the alert pusher and `/state`. |
 
 Run the tests from the repository root:
 
@@ -60,18 +48,17 @@ critical archiver that stays critical is one email, not one per minute.
 
 The monitor (`../monitoring/README.md`) already holds ordinary degradations
 for 180 s (600 s for `wal`, 360 s for `backup`) and confirms improvements for
-180 s (300 s for replication), and reports prompt criticals at once. The
+180 s, and reports prompt criticals at once. The
 pusher's windows are deliberately shorter than the monitor's so the two do
 not double the delay:
 
 | Event | Monitor | Pusher | Inbox after about |
 | --- | --- | --- | --- |
-| PostgreSQL down, disk/WAL critical, stale replica far behind | ≤ 60 s | ≤ 30 s poll, no debounce | 1–1.5 min |
-| Ordinary warning (standby absent, connection pressure) | 180 s | 90 s | roughly 5 min |
+| PostgreSQL down or in recovery, disk/WAL critical | ≤ 60 s | ≤ 30 s poll, no debounce | 1–1.5 min |
+| Ordinary warning (connection pressure, WAL growth) | 180 s | 90 s | roughly 5 min |
 | Sustained archiver failure (critical) | 180 s | no added debounce | roughly 3–4 min |
-| Stale Mac recovery copy (warning) | 360 s | 90 s | roughly 8 min from first observation |
 | `backup` unknown after two failed `info` polls | ≈ 360 s | 90 s | ≈ 8 min |
-| Recovery | 180 s (300 s replication) | 180 s | 6–8 min |
+| Recovery | 180 s | 180 s | 6 min |
 | Monitor dead (report stale) | — | 180 s stale + 0 s | ≈ 3.5 min; ≈ 5 min if the pusher itself just restarted |
 
 A one-minute ok gap inside a longer problem never produces a recovery, and a
@@ -124,7 +111,7 @@ failure. TLS uses the default verified context with a 15 s timeout.
 
 ## Settings
 
-All via `POINTFINDER_ALERT_*`: `NODE_NAME` (falls back to `PATRONI_NAME`),
+All via `POINTFINDER_ALERT_*`: `NODE_NAME` (defaults to the container hostname),
 `MONITOR_STATE_DIR`, `STATE_DIR`, `SECRET_PATH`, `SUBJECT_PREFIX`,
 `POLL_SECONDS`, `STALE_SECONDS`, `COALESCE_SECONDS`, `MAX_EMAILS_PER_HOUR`,
 `RETRY_MIN_SECONDS`, `RETRY_MAX_SECONDS`, `HTTP_TIMEOUT_SECONDS`,

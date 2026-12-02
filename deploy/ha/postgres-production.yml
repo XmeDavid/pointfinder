@@ -1,24 +1,29 @@
+x-image: &image pointfinder-postgres:16.15-pgbackrest2.59.1-r2
 services:
-  patroni-hetzner:
-    image: pointfinder-patroni:16.15-4.1.5-production-pgbackrest-r2
-    environment:
-      PATRONI_NAME: production-hetzner
-    devices: ["/dev/watchdog0:/dev/watchdog"]
-    ports: ["100.113.30.54:15432:5432", "100.113.30.54:18008:8008"]
+  postgres:
+    image: *image
+    user: "999:999"
+    entrypoint: ["sh", "/opt/pointfinder/start.sh"]
+    ports: ["100.113.30.54:15432:5432"]
     volumes:
       - /mnt/HC_Volume_105155434/pgdata:/var/lib/postgresql/data
-      - /etc/dokploy/pointfinder/ha-secrets/patroni-auth.json:/run/secrets/patroni_auth:ro
-      - /etc/dokploy/pointfinder/ha-secrets/etcd-auth.json:/run/secrets/etcd_auth:ro
       - pg-socket:/var/run/postgresql
       - /etc/dokploy/pointfinder/ha-secrets/pgbackrest-postgres.conf:/run/pgbackrest/pgbackrest.conf:ro
-    networks: [quorum]
-    stop_grace_period: 60s
+    networks:
+      database:
+        aliases: [pointfinder-postgres]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "scout", "-d", "pointfinder"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    stop_grace_period: 120s
     restart: unless-stopped
     mem_limit: 768m
     cpus: 1.0
   backup:
-    image: pointfinder-patroni:16.15-4.1.5-production-pgbackrest-r2
-    entrypoint: ["/opt/patroni/bin/python", "/usr/local/bin/pointfinder-pgbackrest-runner"]
+    image: *image
+    entrypoint: ["python3", "/opt/pointfinder/runner.py"]
     volumes:
       - /mnt/HC_Volume_105155434/pgdata:/var/lib/postgresql/data:ro
       - pg-socket:/var/run/postgresql
@@ -30,19 +35,18 @@ services:
     mem_limit: 384m
     cpus: 0.5
   monitor:
-    image: pointfinder-patroni:16.15-4.1.5-production-monitor-r2
-    entrypoint: ["/opt/patroni/bin/python", "/usr/local/bin/pointfinder-monitor"]
+    image: *image
+    entrypoint: ["python3", "/opt/pointfinder/monitor.py"]
     user: "999:999"
     environment:
-      PATRONI_NAME: production-hetzner
-      POINTFINDER_MONITOR_EXPECTED_STANDBYS: "production-hetzner"
+      POINTFINDER_MONITOR_NODE_NAME: production-hetzner
     volumes:
       - /mnt/HC_Volume_105155434/pgdata:/var/lib/postgresql/data:ro
       - pg-socket:/var/run/postgresql
       - monitor-state:/state
       - /etc/dokploy/pointfinder/ha-secrets/pgbackrest-postgres.conf:/run/pgbackrest/pgbackrest.conf:ro
     healthcheck:
-      test: ["CMD", "/opt/patroni/bin/python", "/usr/local/bin/pointfinder-monitor", "--healthcheck"]
+      test: ["CMD", "python3", "/opt/pointfinder/monitor.py", "--healthcheck"]
       interval: 60s
       timeout: 10s
       retries: 3
@@ -56,17 +60,17 @@ services:
     mem_limit: 128m
     cpus: 0.25
   alert-pusher:
-    image: pointfinder-patroni:16.15-4.1.5-production-alerting-r2
-    entrypoint: ["/opt/patroni/bin/python", "/usr/local/bin/pointfinder-alert-pusher"]
+    image: *image
+    entrypoint: ["python3", "/opt/pointfinder/alert_pusher.py"]
     user: "999:999"
     environment:
-      PATRONI_NAME: production-hetzner
+      POINTFINDER_ALERT_NODE_NAME: production-hetzner
     volumes:
       - monitor-state:/monitor-state:ro
       - alert-state:/state
       - /etc/dokploy/pointfinder/ha-secrets/alert-email.json:/run/secrets/email.json:ro
     healthcheck:
-      test: ["CMD", "/opt/patroni/bin/python", "/usr/local/bin/pointfinder-alert-pusher", "--healthcheck"]
+      test: ["CMD", "python3", "/opt/pointfinder/alert_pusher.py", "--healthcheck"]
       interval: 60s
       timeout: 10s
       retries: 3
@@ -79,7 +83,7 @@ services:
     mem_limit: 64m
     cpus: 0.1
 networks:
-  quorum:
+  database:
     external: true
     name: pointfinder-ha-clients
 volumes:

@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Isolated pgBackRest point-in-time-recovery rehearsal for the production Patroni image.
+"""Isolated pgBackRest point-in-time-recovery rehearsal for the production image.
 
 Runs as root on a database host and drives the Docker CLI only. Nothing here
 touches production: every container runs with ``--network none``, every volume
 is a fresh uniquely named volume created by this run, and no host path is
 mounted. The image under test is the exact production image
-(``pointfinder-patroni:16.15-4.1.5-production-pgbackrest-r2``), started with
-the inherited official ``docker-entrypoint.sh`` instead of Patroni so a
+started with the official ``docker-entrypoint.sh`` so a
 synthetic PostgreSQL 16 cluster can be initialised with the ``scout``
 superuser, just as the production pg_hba/socket layout expects.
 
@@ -42,7 +41,7 @@ import subprocess
 import sys
 import time
 
-DEFAULT_IMAGE = 'pointfinder-patroni:16.15-4.1.5-production-pgbackrest-r2'
+DEFAULT_IMAGE = 'pointfinder-postgres:16.15-pgbackrest2.59.1-r2'
 STANZA = 'pitr-test'
 PG_USER = 'scout'
 PGDATA = '/var/lib/postgresql/data'

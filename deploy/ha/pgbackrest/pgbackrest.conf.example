@@ -1,12 +1,5 @@
-# pgBackRest configuration for the PointFinder production Patroni pair.
-# PLACEHOLDER FILE: copy to a root-owned secrets location on BOTH database hosts,
-# replace every REPLACE_* value, and never commit the filled-in copy.
-# Option names verified against https://pgbackrest.org/configuration.html (2.59.1).
-#
-# One repository shared by both hosts: the versioned, private Hetzner backups
-# bucket. Both the primary (archive-push, backups) and the standby (archive-get,
-# possible future restores) read the same stanza, so a failover keeps one
-# continuous archive timeline history.
+# Template for the PointFinder database host. Keep the filled configuration
+# in the protected host mounts described by ../postgres-production.yml.
 
 [global]
 repo1-type=s3
@@ -46,7 +39,7 @@ archive-check=y
 archive-header-check=y
 
 [pointfinder-production]
-# Same path in the Patroni container and in the sidecar (shared PGDATA volume).
+# Same path in the PostgreSQL container and in the sidecar (shared PGDATA volume).
 pg1-path=/var/lib/postgresql/data
 pg1-port=5432
 # Shared socket directory volume; pg_hba has "local all all trust".

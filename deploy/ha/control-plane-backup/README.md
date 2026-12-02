@@ -23,7 +23,7 @@ mounted secret bytes into the encrypted archive.
 | `backup_runner.py` | Stdlib-only runner: `backup`, `prune`, `restore-test`, `restore-cleanup`, `run`, `status`, `healthcheck`. |
 | `s3_upload.py` | Optional boto3 post-backup hook: upload + GET-verify to the private backups bucket. |
 | `test_backup_runner.py` | 61 unit tests; all Docker interactions are faked, `openssl` is real. |
-| `Dockerfile` | Alpine (same pinned base as `Dockerfile.s3-recovery`) + Docker 29 CLI + openssl + py3-boto3. |
+| `Dockerfile` | Pinned Alpine base + Docker 29 CLI + openssl + py3-boto3. |
 | `control-plane-backup.example.yml` | Compose shape for the Dokploy-managed service on the main host. |
 
 Run the tests from the repository root (Python ≥ 3.9, `openssl` on PATH):
@@ -162,16 +162,9 @@ jobs from overlapping the loop. Every tick (60 s) rewrites `/state/health.json`:
 
 `healthcheck` mirrors the database monitor's rule: missing, unparseable,
 stale (> 5 ticks), future-dated, critical or unknown → exit 1; warnings pass.
-Two mtime files let the existing monitoring sidecar consume the runner
-without changes, through `POINTFINDER_MONITOR_MAC_RECOVERY_FILES`:
-
-- `/state/last-success.json` — touched only when a backup and **all enabled
-  copies** succeeded and verified;
-- `/state/last-healthy.json` — touched every tick while overall status is ok
-  or warning (a heartbeat that still embeds the 36 h freshness rule).
-
-The monitor's shared 2 h default for those files suits the heartbeat; a
-per-label age would be needed to watch `last-success.json` directly.
+The runner also touches two mtime files: `/state/last-success.json` when a
+backup and all enabled copies succeeded and verified, and
+`/state/last-healthy.json` on every tick while overall status is ok or warning.
 
 ## Off-host copy (optional)
 
