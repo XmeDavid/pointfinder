@@ -6,6 +6,8 @@ import lombok.Data;
 
 @Data
 public class AccountRecoverRequest {
+    @lombok.ToString.Exclude @Size(max = 4096)
+    private String guestToken;
     @NotBlank
     @Size(max = 128, message = "Device ID must not exceed 128 characters")
     // "retired:" marks rows retired by account recovery; a client must not be able to mint one.

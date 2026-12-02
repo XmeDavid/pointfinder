@@ -59,6 +59,10 @@ public class PlayerJoinService {
                 gameRepository.findByIdForUpdate(game.getId());
                 if (GameStatus.ended.name().equals(gameRepository.currentStatus(game.getId()))) throw new BadRequestException("Game has ended");
             }
+            playerRepository.findFirstByDeviceIdAndTeamGameIdOrderByCreatedAtDesc(request.getDeviceId(), game.getId())
+                    .filter(previous -> !team.getId().equals(previous.getTeam().getId())).ifPresent(previous -> {
+                        throw new BadRequestException("This device already joined another team", ErrorCode.DEVICE_ALREADY_IN_DIFFERENT_TEAM);
+                    });
             quotaService.enforcePracticeGamePlayerLimit(game);
             quotaService.enforcePlayersPerGameLimit(game);
             enforceTeamCapacity(team);

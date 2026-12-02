@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { QrCode } from 'lucide-react'
@@ -14,7 +15,7 @@ import { PermissionDisclosure } from '@/features/player/components/PermissionDis
 import { QrScannerOverlay } from '@/features/player/components/QrScannerOverlay'
 import { useAuthStore } from '@/lib/auth/store'
 import apiClient from '@/lib/api/client'
-import type { PlayerAuthResponse } from '@pointfinder/api'
+import { ApiError, type PlayerAuthResponse } from '@pointfinder/api'
 import { parseJoinCode } from '@/features/player/joinCode'
 
 const DISCLOSURE_KEY = 'disclosureSeen'
@@ -23,7 +24,7 @@ type ScanError = { code: string; message: string }
 
 export default function Join() {
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
-  const { client, account } = useServices()
+  const { client, account, guestResume } = useServices()
   const session = useAccountSession()
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -33,21 +34,14 @@ export default function Join() {
   const [error, setError] = useState<string | null>(null)
   const [scanError, setScanError] = useState<ScanError | null>(null)
   const [scanning, setScanning] = useState(false)
-  const [disclosure, setDisclosure] = useState<'unknown' | 'show' | 'done'>(() => (isNative() ? 'unknown' : 'done'))
+  const [accepted, setAccepted] = useState(false)
+  const [staleCode, setStaleCode] = useState<string | null>(null)
+  const disclosure = useQuery({ queryKey: ['join', DISCLOSURE_KEY], queryFn: () => kv.get(DISCLOSURE_KEY), enabled: isNative(), retry: false })
   const scanAbort = useRef<AbortController | null>(null)
-
-  // Phones see the permission explanation once, before any system prompt can appear.
-  useEffect(() => {
-    if (disclosure !== 'unknown') return
-    let alive = true
-    kv.get(DISCLOSURE_KEY).then((v) => alive && setDisclosure(v ? 'done' : 'show')).catch(() => alive && setDisclosure('done'))
-    return () => { alive = false }
-  }, [disclosure])
-
-  useEffect(() => () => scanAbort.current?.abort(), [])
+  const scannerRef = useCallback((node: HTMLDivElement | null) => node ? () => scanAbort.current?.abort() : undefined, [])
 
   async function acceptDisclosure() {
-    setDisclosure('done')
+    setAccepted(true)
     await kv.set(DISCLOSURE_KEY, new Date().toISOString()).catch(() => {})
   }
 
@@ -79,24 +73,31 @@ export default function Join() {
     e.preventDefault()
     setBusy(true)
     setError(null)
+    setStaleCode(null)
     try {
       const deviceId = await getDeviceId()
-      const body = { joinCode: joinCode.trim().toUpperCase(), displayName: displayName.trim(), deviceId }
+      const code = joinCode.trim().toUpperCase()
+      const body = { joinCode: code, displayName: displayName.trim(), deviceId, resumeSecret: await guestResume.read(code) ?? undefined }
       // A signed-in phone joins as its account: it gets its own participation back
       // if the account already plays this game, and never becomes a second competitor.
-      const res = session.kind === 'operator' ? await account.api.account.join(body) : useAuthStore.getState().isAuthenticated ? (await apiClient.post<PlayerAuthResponse>('/account/join',body)).data : await client.api.auth.playerJoin(body)
-      await client.session.setPlayer(res)
+      let res: PlayerAuthResponse
+      if (/^RJ[A-F0-9]{16}$/.test(code)) res = await client.api.auth.playerJoin(body)
+      else if (session.kind === 'operator') res = await account.api.account.join(body)
+      else if (useAuthStore.getState().isAuthenticated) res = (await apiClient.post<PlayerAuthResponse>('/account/join', body)).data
+      else res = await client.api.auth.playerJoin(body)
+      try { await guestResume.remember(res) } finally { await client.session.setPlayer(res) }
       navigate('/map', { replace: true })
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'GUEST_RESUME_INVALID') setStaleCode(joinCode.trim().toUpperCase())
       setError(describeError(err, t))
     } finally {
       setBusy(false)
     }
   }
 
-  if (disclosure === 'unknown') return <Screen>{null}</Screen>
-  if (disclosure === 'show') return <PermissionDisclosure onContinue={() => void acceptDisclosure()} />
-  if (scanning) return <QrScannerOverlay onBack={() => scanAbort.current?.abort()} caption={t('join.scanQr')} />
+  if (isNative() && !accepted && disclosure.isPending) return <Screen>{null}</Screen>
+  if (isNative() && !accepted && disclosure.isSuccess && !disclosure.data) return <PermissionDisclosure onContinue={() => void acceptDisclosure()} />
+  if (scanning) return <div ref={scannerRef}><QrScannerOverlay onBack={() => scanAbort.current?.abort()} caption={t('join.scanQr')} /></div>
 
   return (
     <Screen>
@@ -129,6 +130,7 @@ export default function Join() {
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <div className="flex flex-col gap-2">
           <Label htmlFor="f-codeLabel">{t('join.codeLabel')}</Label>
+          <p className="text-sm text-muted-foreground">{t('join.rejoinHint')}</p>
           <Input id="f-codeLabel" className="h-12 text-base uppercase" value={joinCode} onChange={(e) => setJoinCode(e.target.value)} autoCapitalize="characters" autoCorrect="off" autoComplete="off" inputMode="text" required data-testid="player-join-code-input" />
         </div>
         <div className="flex flex-col gap-2">
@@ -136,7 +138,8 @@ export default function Join() {
           <Input id="f-nameLabel" className="h-12 text-base" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required maxLength={40} autoComplete="name" data-testid="player-join-name-input" />
         </div>
         {error && <Alert variant="destructive" role="alert">{error}</Alert>}
-        <Button size="lg" type="submit" className="text-base" disabled={busy || !joinCode.trim() || !displayName.trim()} data-testid="player-join-submit-btn">{t('join.join')}</Button>
+        {staleCode && <Button type="button" variant="outline" onClick={async () => { await guestResume.forget(staleCode); setStaleCode(null); setError(null) }}>{t('join.startFresh')}</Button>}
+        <Button size="lg" type="submit" className="text-base" disabled={busy || !joinCode.trim() || !displayName.trim()} data-testid="player-join-submit-btn">{t(busy ? 'common.loading' : 'join.join')}</Button>
       </form>
       {session.kind === 'operator' ? (
         <>

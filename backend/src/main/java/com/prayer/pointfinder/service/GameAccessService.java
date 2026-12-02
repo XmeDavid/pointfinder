@@ -81,6 +81,11 @@ public class GameAccessService {
         }
     }
 
+    public boolean isCurrentCreator(Game game, User user) {
+        return game.getCreatedBy() != null && game.getCreatedBy().getId().equals(user.getId())
+                && (game.getOrganization() == null || orgMembershipRepository.existsByOrganizationIdAndUserId(game.getOrganization().getId(), user.getId()));
+    }
+
     public void ensurePlayerBelongsToGame(Player player, UUID gameId) {
         UUID playerGameId = player.getTeam().getGame().getId();
         if (!playerGameId.equals(gameId)) {

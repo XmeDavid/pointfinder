@@ -379,11 +379,11 @@ public class GameService {
         User currentUser = SecurityUtils.getCurrentUser();
 
         if (currentUser.getRole() != UserRole.admin
-                && !game.getCreatedBy().getId().equals(currentUser.getId())) {
+                && !gameAccessService.isCurrentCreator(game, currentUser)) {
             throw new ForbiddenException("Only the game owner or an admin can remove operators");
         }
 
-        if (game.getCreatedBy().getId().equals(userId)) {
+        if (gameAccessService.isCurrentCreator(game, User.builder().id(userId).build())) {
             throw new BadRequestException("Cannot remove the game creator as operator");
         }
         game.getOperators().removeIf(u -> u.getId().equals(userId));
