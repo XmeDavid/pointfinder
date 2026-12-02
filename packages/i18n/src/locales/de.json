@@ -2013,6 +2013,8 @@
       "uploads": "Uploads",
       "uploadProgress": "{{name}}: {{percent}} % gesendet",
       "uploadWaiting": "Wartet auf Senden",
+      "retryNow": "Jetzt erneut versuchen",
+      "upgradeBlocked": "Schließe die anderen PointFinder-Tabs und versuche es erneut, um den Offline-Speicher zu aktualisieren.",
       "uploadDone": "Gesendet"
     },
     "status": {

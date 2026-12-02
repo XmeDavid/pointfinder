@@ -84,44 +84,31 @@ export class HttpClient {
     const timer = setTimeout(() => controller.abort(new DOMException('timeout', 'TimeoutError')), timeoutMs)
     const onOuterAbort = () => controller.abort(o.signal?.reason)
     o.signal?.addEventListener('abort', onOuterAbort, { once: true })
-    if (o.signal?.aborted) controller.abort(o.signal.reason)
-
-    let response: Response
+    const interrupted = new Promise<never>((_, reject) => {
+      controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true })
+    })
+    if (o.signal?.aborted) onOuterAbort()
     try {
-      response = await this.fetchImpl(url, { method, headers, body, signal: controller.signal })
+      return await Promise.race([
+        interrupted,
+        this.fetchImpl(url, { method, headers, body, signal: controller.signal }).then(readResponse<T>),
+      ])
     } catch (cause) {
-      clearTimeout(timer)
       if (controller.signal.aborted) {
         const reason = controller.signal.reason
         if (reason instanceof DOMException && reason.name === 'TimeoutError') throw ApiError.timeout()
         throw ApiError.aborted()
       }
+      if (cause instanceof ApiError) {
+        if (cause.status === 401 && !retried && !o.anonymous && this.options.onUnauthorized) {
+          if (await this.options.onUnauthorized(cause, headers.Authorization?.replace(/^Bearer /, ''))) return this.request<T>(method, path, o, true)
+        }
+        throw cause
+      }
       throw ApiError.network(cause)
     } finally {
       clearTimeout(timer)
       o.signal?.removeEventListener('abort', onOuterAbort)
-    }
-
-    if (response.status === 401 && !retried && !o.anonymous && this.options.onUnauthorized) {
-      const err = ApiError.fromResponse(401, await safeJson(response))
-      const retry = await this.options.onUnauthorized(err, headers.Authorization?.replace(/^Bearer /, ''))
-      if (retry) return this.request<T>(method, path, o, true)
-      throw err
-    }
-
-    if (!response.ok) {
-      throw ApiError.fromResponse(response.status, await safeJson(response))
-    }
-    if (response.status === 204) return undefined as T
-    const contentType = response.headers.get('content-type') ?? ''
-    if (!contentType.includes('json')) {
-      const text = await response.text()
-      return (text === '' ? undefined : text) as T
-    }
-    try {
-      return (await response.json()) as T
-    } catch (cause) {
-      throw new ApiError({ status: response.status, message: 'Invalid JSON in response', code: 'INVALID_RESPONSE', cause })
     }
   }
 
@@ -137,11 +124,20 @@ export class HttpClient {
   }
 }
 
-async function safeJson(response: Response): Promise<unknown> {
-  try {
+async function readResponse<T>(response: Response): Promise<T> {
+  if (!response.ok) throw ApiError.fromResponse(response.status, parseErrorBody(await response.text()))
+  if (response.status === 204) return undefined as T
+  if (!response.headers.get('content-type')?.includes('json')) {
     const text = await response.text()
-    return text ? JSON.parse(text) : {}
-  } catch {
-    return {}
+    return (text || undefined) as T
   }
+  try {
+    return await response.json() as T
+  } catch (cause) {
+    throw new ApiError({ status: response.status, message: 'Invalid JSON in response', code: 'INVALID_RESPONSE', body: { retryable: true }, cause })
+  }
+}
+
+function parseErrorBody(text: string): unknown {
+  try { return JSON.parse(text) } catch { return {} }
 }

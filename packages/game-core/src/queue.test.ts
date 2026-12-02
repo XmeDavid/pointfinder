@@ -1,23 +1,228 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError, type CheckInResponse } from '@pointfinder/api'
+import { ApiError, HttpClient, createApi, type CheckInResponse, type PlayerSnapshotResponse, type SubmissionResponse } from '@pointfinder/api'
+import { overlayReceipts } from './receipts'
 import type { CheckInProof } from './proof'
-import { MemoryQueueStore, OfflineQueue, backoffMs, sortForSync, type PendingAction, type PendingCheckIn, type QueueExecutor } from './queue'
+import { MemoryQueueStore, OfflineQueue, backoffMs, sortForSync, type PendingAction, type PendingCheckIn, type PendingSubmission, type QueueExecutor } from './queue'
 
 const nfc = (token = 't'): CheckInProof => ({ type: 'nfc', token })
-const receipt = (baseId = 'b'): CheckInResponse => ({ checkInId: 'c', baseId, checkedInAt: 'x', method: 'NFC', verification: 'VERIFIED' })
+const receipt = (baseId = 'b'): CheckInResponse => ({ checkInId: 'c', baseId, checkedInAt: '2026-12-02T12:00:00Z', method: 'NFC', verification: 'VERIFIED' })
+const accepted = (action: PendingSubmission): SubmissionResponse => ({ id: `server-${action.id}`, baseId: action.baseId, challengeId: action.challengeId, teamId: 't', answer: action.answer, status: 'pending', submittedAt: '2026-12-02T12:00:00Z' })
 
 function make(executor: Partial<QueueExecutor> = {}, nowMs = 1_000_000) {
   const store = new MemoryQueueStore()
   let now = nowMs
   const exec: QueueExecutor = {
-    checkIn: executor.checkIn ?? vi.fn(async () => receipt()),
-    submit: executor.submit ?? vi.fn(async () => ({}) as never),
+    checkIn: executor.checkIn ?? vi.fn(async (action) => receipt(action.baseId)),
+    submit: executor.submit ?? vi.fn(async (action) => accepted(action)),
   }
   const queue = new OfflineQueue({ store, executor: exec, now: () => now })
   return { queue, store, exec, tick: (ms: number) => (now += ms) }
 }
 
 describe('OfflineQueue', () => {
+  it.each([
+    ['other file', ['/api/games/g/files/other.jpg']],
+    ['other game', ['/api/games/other/files/mine.jpg']],
+    ['different order', ['/api/games/g/files/mine.jpg', '/api/games/g/files/first.jpg']],
+    ['duplicate file', ['/api/games/g/files/first.jpg', '/api/games/g/files/first.jpg']],
+  ] as const)('retains queued media when the receipt has %s', async (_, urls) => {
+    const cleanup = vi.fn()
+    const queue = new OfflineQueue({ store: new MemoryQueueStore(), onRemoved: cleanup, executor: {
+      checkIn: vi.fn(), submit: async action => ({ ...accepted(action), fileUrls: [...urls] }),
+    } })
+    await queue.enqueueSubmission({ id: 'original', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '',
+      fileUrls: urls.length > 1 ? ['/uploads/g/first.jpg'] : [],
+      media: [{ id: 'photo', name: 'mine.jpg', size: 4, uploadedBytes: 4, contentType: 'image/jpeg', fileUrl: '/api/player/files/g/mine.jpg' }] })
+    expect((await queue.sync()).outcomes[0]?.result).toBe('retry_later')
+    expect(await queue.list()).toMatchObject([{ id: 'original', media: [{ id: 'photo' }] }])
+    expect(cleanup).not.toHaveBeenCalled()
+  })
+
+  it('accepts a canonical single file for a legacy URL and empty file list', async () => {
+    const { queue } = make({ submit: async action => ({ ...accepted(action), fileUrl: '/api/games/g/files/mine.jpg', fileUrls: [] }) })
+    await queue.enqueueSubmission({ id: 'original', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '', fileUrls: ['/uploads/g/mine.jpg'] })
+    expect((await queue.sync()).outcomes[0]?.result).toBe('synced')
+  })
+
+  it.each([['red'], ['blue', 'blue']])('rejects mismatching player choice IDs (%s)', async (...selectedOptionIds) => {
+    const { queue } = make({ submit: async action => ({ ...accepted(action), answer: 'Blue, Yellow', selectedOptionIds: ['blue', 'yellow'] }) })
+    await queue.enqueueSubmission({ id: 'original', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '', selectedOptionIds })
+    expect((await queue.sync()).outcomes[0]?.result).toBe('retry_later')
+  })
+
+  it('accepts the Java-normalized choice set from a restored queue row', async () => {
+    const { store, exec } = make({ submit: async action => ({ ...accepted(action), selectedOptionIds: ['blue', 'red'] }) })
+    await store.insert({ type: 'submission', id: 'old', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '',
+      selectedOptionIds: ['red', ' blue ', '', 'red'], state: 'pending', attempts: 0, nextAttemptAt: 0, createdAt: '' })
+    const queue = new OfflineQueue({ store, executor: exec })
+    expect((await queue.sync()).outcomes).toMatchObject([{ id: 'old', result: 'synced' }])
+    expect(await queue.list()).toEqual([])
+  })
+
+  it('returns the reset despite a failed coverage write, then retries only the captured receipt at the original version', async () => {
+    const store = new MemoryQueueStore()
+    const queue = new OfflineQueue({ store, owner: () => 'player', executor: { checkIn: vi.fn(), submit: async action => accepted(action) } })
+    const input = { gameId: 'g', baseId: 'b', challengeId: 'c', answer: '42' }
+    await queue.enqueueSubmission({ ...input, id: 'before' })
+    await queue.sync()
+    const prior = (await queue.view('g')).receipts
+    const reset = { stateVersion: 12, game: { id: 'g' }, team: { id: 't' }, progress: [], submissions: [] } as unknown as PlayerSnapshotResponse
+    const fresh = await queue.readSnapshot('g', 'player', async () => {
+      await queue.enqueueSubmission({ ...input, id: 'during' })
+      await queue.sync()
+      vi.spyOn(store, 'replace').mockRejectedValueOnce(new Error('Storage full'))
+      return reset
+    })
+    expect(overlayReceipts(fresh, prior).submissions).toEqual([])
+    const { receipts } = await queue.view('g')
+    expect(overlayReceipts(fresh, receipts).submissions.map(row => row.id)).toEqual(['server-during'])
+    expect(receipts.every(row => row.coveredAtVersion === undefined)).toBe(true)
+    await queue.sync()
+    expect((await queue.view('g')).receipts.map(row => [row.id, row.coveredAtVersion])).toEqual([['before', 12], ['during', undefined]])
+  })
+
+  it.each([['00Z', '00.100Z'], ['00.100Z', '00.100001Z']])('keeps the newer verdict across precision changes (%s, %s)', async (earlier, later) => {
+    const { queue } = make({ submit: async action => ({ ...accepted(action), status: 'rejected', submittedAt: `2026-12-02T10:00:${earlier}` }) })
+    await queue.enqueueSubmission({ id: 'old', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '42' })
+    await queue.sync()
+    const snapshot = { game: { id: 'g' }, team: { id: 't' }, progress: [{ baseId: 'b', status: 'completed' }], submissions: [
+      { id: 'new', baseId: 'b', submittedAt: `2026-12-02T10:00:${later}`, status: 'correct' },
+    ] } as PlayerSnapshotResponse
+    expect(overlayReceipts(snapshot, (await queue.view('g')).receipts).progress[0]?.status).toBe('completed')
+  })
+
+  it('retries eligible backoffs without changing a dependent or a refused proof', async () => {
+    const { queue, exec } = make({ checkIn: async () => { throw ApiError.fromResponse(400, { code: 'PREVIOUS_BASE_REQUIRED' }) },
+      submit: vi.fn(async () => { throw ApiError.network(null) }) })
+    await queue.enqueueCheckIn({ id: 'refused', gameId: 'g', baseId: 'b', proof: nfc() })
+    for (const id of ['blocked', 'eligible', 'also-eligible']) await queue.enqueueSubmission({ id, gameId: 'g', baseId: id === 'blocked' ? 'b' : id, challengeId: 'c', answer: '' })
+    await queue.sync()
+    const blocked = (await queue.list()).filter(action => ['blocked', 'refused'].includes(action.id))
+    await queue.retryPending('g')
+    expect((await queue.sync()).outcomes.map(outcome => outcome.id)).toEqual(['eligible', 'also-eligible'])
+    expect(exec.submit).toHaveBeenCalledTimes(4)
+    expect((await queue.list()).filter(action => ['blocked', 'refused'].includes(action.id))).toEqual(blocked)
+  })
+
+  it('keeps a covered receipt for stale tabs but never overlays a newer canonical verdict or reset', async () => {
+    const store = new MemoryQueueStore()
+    const queue = new OfflineQueue({ store, owner: () => 'player', teamId: () => 't', executor: { checkIn: vi.fn(), submit: async action => accepted(action) } })
+    await queue.enqueueSubmission({ gameId: 'g', id: 'original', baseId: 'b', challengeId: 'c', answer: '42' })
+    await queue.sync()
+    const stale = { stateVersion: 1, game: { id: 'g' }, team: { id: 't' }, progress: [{ baseId: 'b', status: 'checked_in' }], submissions: [] } as unknown as PlayerSnapshotResponse
+    const reviewed = { ...stale, stateVersion: 2, submissions: [{ id: 'server-original', status: 'approved' }] }
+    await queue.readSnapshot('g', 'player', async () => reviewed)
+    const { pending, receipts } = await queue.view('g')
+    expect(pending).toEqual([])
+    expect(overlayReceipts(stale, receipts)).toMatchObject({ progress: [{ status: 'submitted' }] })
+    expect(overlayReceipts(reviewed, receipts)).toBe(reviewed)
+    const reset = { ...stale, stateVersion: 3 }
+    expect(overlayReceipts(reset, receipts)).toBe(reset)
+  })
+
+  it('keeps media and retries the original action when the receipt write fails', async () => {
+    const store = new MemoryQueueStore()
+    const replace = store.replace.bind(store)
+    let now = 1, rejectWrite = true
+    vi.spyOn(store, 'replace').mockImplementation(async (current, next) => {
+      if (rejectWrite && next?.state === 'acknowledged') throw new Error('Storage unavailable')
+      return replace(current, next)
+    })
+    const cleanup = vi.fn(async () => {})
+    const submit = vi.fn(async (action: PendingSubmission) => ({ ...accepted(action), fileUrls: ['/files/clip'] }))
+    const queue = new OfflineQueue({ store, now: () => now, onRemoved: cleanup, executor: { checkIn: vi.fn(), submit } })
+    await queue.enqueueSubmission({ gameId: 'g', id: 'original', baseId: 'b', challengeId: 'c', answer: '', media: [{ id: 'clip', name: 'clip', contentType: 'video/mp4', size: 8, uploadedBytes: 8, fileUrl: '/files/clip' }] })
+    await expect(queue.sync()).rejects.toThrow('Storage unavailable')
+    expect(cleanup).not.toHaveBeenCalled()
+    expect(await queue.list()).toMatchObject([{ id: 'original', media: [{ id: 'clip' }] }])
+    rejectWrite = false
+    now += 600_000
+    expect((await queue.sync()).outcomes).toMatchObject([{ id: 'original', result: 'synced' }])
+    expect(submit.mock.calls.map(([action]) => action.id)).toEqual(['original', 'original'])
+  })
+  it.each([undefined, 'gateway', {}, { id: '' }, { idempotencyKey: 'different' }, { challengeId: 'different' }, { baseId: 'different' }, { teamId: 'different' }, { answer: 'different' }, { status: 'submitted' }])('retries an ambiguous receipt with the original key (%j)', async override => {
+    const store = new MemoryQueueStore()
+    let duringCleanup: unknown
+    const cleanup = vi.fn(async () => { duringCleanup = (await store.records())[0] })
+    let valid = false
+    const submit = vi.fn(async (action: PendingSubmission) => {
+      const good = accepted(action)
+      return valid ? good : (typeof override === 'object' && Object.keys(override).length ? { ...good, ...override } : override) as typeof good
+    })
+    const queue = new OfflineQueue({ store, executor: { submit, checkIn: vi.fn() }, teamId: () => 't', onRemoved: cleanup })
+    await queue.enqueueSubmission({ id: 'original', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '' })
+    expect((await queue.sync()).outcomes[0]).toMatchObject({ id: 'original', result: 'retry_later' })
+    expect(cleanup).not.toHaveBeenCalled()
+    valid = true
+    await queue.retry('original')
+    expect((await queue.sync()).outcomes[0]).toMatchObject({ id: 'original', result: 'synced' })
+    expect(submit.mock.calls.map(([action]) => action.id)).toEqual(['original', 'original'])
+    expect(cleanup).toHaveBeenCalledTimes(1)
+    expect(duringCleanup).toMatchObject({ state: 'acknowledged', submission: { id: 'server-original' } })
+  })
+
+  it.each([{ baseId: 'other' }, { checkInId: '' }, { checkedInAt: 'invalid' }])('keeps an unconfirmed check-in (%j)', async override => {
+    const { queue } = make({ checkIn: async () => ({ ...receipt(), ...override }) })
+    await queue.enqueueCheckIn({ id: 'scan', gameId: 'g', baseId: 'b', proof: nfc('saved') })
+    expect((await queue.sync()).outcomes[0]).toMatchObject({ result: 'retry_later' })
+    expect(await queue.list()).toMatchObject([{ id: 'scan', proof: nfc('saved') }])
+  })
+
+  it('releases the runner after a response-body timeout', async () => {
+    const stalled = new ReadableStream<Uint8Array>({ start() {} })
+    const http = new HttpClient({ baseUrl: 'https://api.test', defaultTimeoutMs: 10, fetch: async () => new Response(stalled, { headers: { 'content-type': 'application/json' } }) })
+    const submit = vi.fn(async (action: PendingSubmission) => accepted(action)).mockImplementationOnce(action => createApi(http).player.submit(action.gameId, { ...action, idempotencyKey: action.id }))
+    const { queue, tick } = make({ submit })
+    await queue.enqueueSubmission({ id: 'original', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '' })
+    expect((await queue.sync()).outcomes[0]).toMatchObject({ result: 'retry_later' })
+    tick(2001)
+    expect((await queue.sync()).outcomes[0]).toMatchObject({ result: 'synced' })
+  })
+
+  it('keeps enqueue order across equal timestamps, rollback and restore, but resolves prerequisites first', async () => {
+    const { queue, store, exec, tick } = make()
+    await queue.enqueueCheckIn({ id: 'z-first', gameId: 'g', baseId: '1', proof: nfc(), prerequisiteCheckInIds: ['a-third'] })
+    await queue.enqueueCheckIn({ id: 'p-second', gameId: 'g', baseId: '2', proof: nfc() })
+    tick(-60_000)
+    await queue.enqueueCheckIn({ id: 'a-third', gameId: 'g', baseId: '3', proof: nfc() })
+    await queue.enqueueCheckIn({ id: 'b-fourth', gameId: 'g', baseId: '4', proof: nfc() })
+    const restored = new OfflineQueue({ store, executor: exec })
+    expect((await restored.sync()).outcomes.map(outcome => outcome.id)).toEqual(['a-third', 'z-first', 'p-second', 'b-fourth'])
+  })
+
+  it('does not extend an active backoff when the wall clock slips within the cap', async () => {
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(150)
+    try {
+      const { queue, tick } = make({ checkIn: async () => { throw ApiError.network(null) } })
+      await queue.enqueueCheckIn({ id: 'scan', gameId: 'g', baseId: 'b', proof: nfc() })
+      await queue.sync()
+      tick(-5000)
+      clock.mockReturnValue(2149)
+      expect((await queue.sync()).outcomes).toEqual([])
+      clock.mockReturnValue(2150)
+      expect((await queue.sync()).outcomes[0]).toMatchObject({ result: 'retry_later' })
+    } finally { clock.mockRestore() }
+  })
+  it('keeps the original submission and media through an HTML success response', async () => {
+    const http = new HttpClient({ baseUrl: 'https://api.test', fetch: async () => new Response('<html>Network sign-in</html>', { headers: { 'content-type': 'text/html' } }) })
+    const submit = createApi(http).player.submit
+    const cleanup = vi.fn(async () => {})
+    const queue = new OfflineQueue({ store: new MemoryQueueStore(), onRemoved: cleanup, executor: { checkIn: vi.fn(), submit: action => submit(action.gameId, { ...action, idempotencyKey: action.id }) } })
+    await queue.enqueueSubmission({ id: 'original', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '', media: [{ id: 'file', name: 'clip', contentType: 'video/mp4', size: 8, uploadedBytes: 8, fileUrl: '/saved/file' }] })
+    expect((await queue.sync()).outcomes[0]).toMatchObject({ result: 'retry_later' })
+    expect(await queue.list()).toMatchObject([{ id: 'original', state: 'pending', media: [{ id: 'file' }] }])
+    expect(cleanup).not.toHaveBeenCalled()
+  })
+
+  it('retries within the cap after a one-hour backward clock correction', async () => {
+    const submit = vi.fn().mockRejectedValue(ApiError.network(null))
+    const { queue, tick } = make({ submit }, 7_200_000)
+    await queue.enqueueSubmission({ id: 'original', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '' })
+    await queue.sync()
+    tick(-3_600_000 + 61_000)
+    await queue.sync()
+    expect(submit).toHaveBeenCalledTimes(2)
+  })
   it('holds a submission behind its failed check-in without sending it', async () => {
     const { queue, exec } = make({ checkIn: async () => { throw ApiError.fromResponse(400, { code: 'CHECK_IN_TOKEN_INVALID' }) } })
     await queue.enqueueCheckIn({ id: 'check-in', gameId: 'g', baseId: 'b', proof: nfc('proof') })
@@ -32,7 +237,7 @@ describe('OfflineQueue', () => {
     const store = new MemoryQueueStore()
     store.list = async () => { owner = 'bob'; return [] }
     const queue = new OfflineQueue({ store, owner: () => owner, executor: { checkIn: vi.fn(), submit: vi.fn() } })
-    const write = vi.spyOn(store, 'upsert')
+    const write = vi.spyOn(store, 'insert')
     await expect(queue.enqueueSubmission({ id: 'submit', gameId: 'g', baseId: 'b', challengeId: 'c', answer: 'Alice’s answer' })).rejects.toMatchObject({ status: 401 })
     expect(write).not.toHaveBeenCalled()
   })
@@ -62,7 +267,7 @@ describe('OfflineQueue', () => {
     const calls: string[] = []
     const { queue } = make({
       checkIn: vi.fn(async (a) => { calls.push(`ci:${a.baseId}`); return receipt(a.baseId) }),
-      submit: vi.fn(async (a) => { calls.push(`sub:${a.baseId}:${a.id}`); return {} as never }),
+      submit: vi.fn(async (a) => { calls.push(`sub:${a.baseId}:${a.id}`); return accepted(a) }),
     })
     await queue.enqueueSubmission({ id: 's1', gameId: 'g', baseId: 'b1', challengeId: 'ch', answer: '42' })
     await queue.enqueueCheckIn({ id: 'c1', gameId: 'g', baseId: 'b1', proof: nfc() })
@@ -166,7 +371,7 @@ describe('typed proofs', () => {
 
   it('reads a row written before proofs were typed as an nfc proof', async () => {
     const store = new MemoryQueueStore()
-    await store.upsert({ type: 'check_in', id: 'legacy', gameId: 'g', baseId: 'b', nfcToken: 'ab12cd34', createdAt: '2026-09-05T09:00:00Z', attempts: 0, nextAttemptAt: 0, state: 'pending' } as unknown as PendingAction)
+    await store.insert({ type: 'check_in', id: 'legacy', gameId: 'g', baseId: 'b', nfcToken: 'ab12cd34', createdAt: '2026-09-05T09:00:00Z', attempts: 0, nextAttemptAt: 0, state: 'pending' } as unknown as PendingAction)
     const seen: CheckInProof[] = []
     const queue = new OfflineQueue({ store, executor: { checkIn: vi.fn(async (a) => { seen.push(a.proof); return receipt(a.baseId) }), submit: vi.fn() } })
     expect(await queue.list()).toMatchObject([{ id: 'legacy', proof: { type: 'nfc', token: 'ab12cd34' } }])
@@ -177,7 +382,7 @@ describe('typed proofs', () => {
 
   it('leaves a stored proof alone when both fields somehow exist', async () => {
     const store = new MemoryQueueStore()
-    await store.upsert({ type: 'check_in', id: 'both', gameId: 'g', baseId: 'b', nfcToken: 'old', proof: nfc('new'), createdAt: '', attempts: 0, nextAttemptAt: 0, state: 'pending' } as unknown as PendingAction)
+    await store.insert({ type: 'check_in', id: 'both', gameId: 'g', baseId: 'b', nfcToken: 'old', proof: nfc('new'), createdAt: '', attempts: 0, nextAttemptAt: 0, state: 'pending' } as unknown as PendingAction)
     const queue = new OfflineQueue({ store, executor: { checkIn: vi.fn(async () => receipt()), submit: vi.fn() } })
     expect((await queue.list())[0] as PendingCheckIn).toMatchObject({ proof: { type: 'nfc', token: 'new' } })
   })
@@ -185,7 +390,7 @@ describe('typed proofs', () => {
 
 describe('ordered offline check-ins', () => {
   it('holds later check-ins behind a network failure and syncs them in order after recovery', async () => {
-    const checkIn = vi.fn().mockRejectedValueOnce(ApiError.network(null)).mockResolvedValue(receipt())
+    const checkIn = vi.fn(async (action: PendingCheckIn) => receipt(action.baseId)).mockRejectedValueOnce(ApiError.network(null))
     const { queue, tick } = make({ checkIn })
     await queue.enqueueCheckIn({ id: 'q1', gameId: 'g', baseId: 'b1', proof: nfc() })
     await queue.enqueueCheckIn({ id: 'q2', gameId: 'g', baseId: 'b2', proof: nfc(), prerequisiteCheckInIds: ['q1'] })
