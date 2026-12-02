@@ -26,6 +26,7 @@ describe('Standings', () => {
     ])))
     render(<Standings gameId="tie" />, { wrapper: createWrapper() })
     await screen.findByText('First team')
+    expect(screen.getByText(/Provisional standings include all teams/)).toBeInTheDocument()
     expect(screen.getAllByText('#1')).toHaveLength(2)
     expect(screen.getByTestId('standing-row-3')).toHaveTextContent('#3')
     expect(screen.getByTestId('standing-row-3')).toHaveTextContent('Third team')
