@@ -8,6 +8,31 @@ import { vi } from 'vitest'
 import Join from './Join'
 
 describe('Join', () => {
+  it('stores the server proof under the team code after a one-time rejoin', async () => {
+    const issued = 'RJ1234567890ABCDEF'
+    server.use(http.post('/api/auth/player/join', async ({ request }) => {
+      const body = await request.json() as { joinCode: string }
+      expect(body.joinCode).toBe(issued)
+      return HttpResponse.json({ token: 'session', player: { id: 'guest', displayName: 'Scout' }, team: { id: 'team', name: 'Falcons' }, game: { id: 'g', status: 'live' }, guestResume: { joinCode: 'FOREST', secret: 'test-proof' } })
+    }))
+    const { services } = await renderPlayer(<Join />, { auth: null, route: '/join' })
+    await userEvent.type(await screen.findByTestId('player-join-code-input'), issued)
+    await userEvent.type(screen.getByTestId('player-join-name-input'), 'Scout')
+    await userEvent.click(screen.getByTestId('player-join-submit-btn'))
+    await waitFor(async () => expect(await services.guestResume.read('FOREST')).toBe('test-proof'))
+    expect(await services.guestResume.read(issued)).toBeNull()
+  })
+
+  it('explains an expired or used code without creating a player', async () => {
+    server.use(http.post('/api/auth/player/join', () => HttpResponse.json({ code: 'REJOIN_CODE_INVALID_OR_EXPIRED' }, { status: 400 })))
+    const { services } = await renderPlayer(<Join />, { auth: null, route: '/join' })
+    await userEvent.type(await screen.findByTestId('player-join-code-input'), 'RJ1234567890ABCDEF')
+    await userEvent.type(screen.getByTestId('player-join-name-input'), 'Scout')
+    await userEvent.click(screen.getByTestId('player-join-submit-btn'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ask the organizer for another')
+    expect(services.client.session.current.kind).toBe('none')
+  })
+
   it('joins with a typed code and name, then holds a player session', async () => {
     const { services } = await renderPlayer(<Join />, { auth: null, route: '/join' })
     await userEvent.type(await screen.findByTestId('player-join-code-input'), 'falcons1')

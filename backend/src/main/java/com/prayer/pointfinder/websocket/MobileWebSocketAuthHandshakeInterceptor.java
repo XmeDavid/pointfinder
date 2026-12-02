@@ -138,7 +138,7 @@ public class MobileWebSocketAuthHandshakeInterceptor implements HandshakeInterce
             response.setStatusCode(HttpStatus.UNAUTHORIZED);
             return false;
         }
-        if (!canAccessGame(user, gameId)) {
+        if (!canAccessGame(user, gameId, attributes)) {
             response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;
         }
@@ -149,7 +149,7 @@ public class MobileWebSocketAuthHandshakeInterceptor implements HandshakeInterce
         return true;
     }
 
-    private boolean canAccessGame(User user, UUID gameId) {
+    private boolean canAccessGame(User user, UUID gameId, Map<String, Object> attributes) {
         if (user.getRole() == UserRole.admin) {
             return gameRepository.existsById(gameId);
         }
@@ -161,12 +161,15 @@ public class MobileWebSocketAuthHandshakeInterceptor implements HandshakeInterce
 
         Game game = gameOpt.get();
         UUID userId = user.getId();
-        if (gameRepository.isDepartedImplicitCreator(gameId, userId)) return false;
         if (game.getCreatedBy() != null && userId.equals(game.getCreatedBy().getId())) {
+            if (game.getOrganization() != null) {
+                if (gameRepository.isDepartedImplicitCreator(gameId, userId)) return false;
+                attributes.put("orgCreator", userId);
+            }
             return true;
         }
 
-        return game.getOperators().stream().anyMatch(op -> userId.equals(op.getId()));
+        return gameRepository.isUserOperator(gameId, userId);
     }
 
     private String resolveToken(ServerHttpRequest request) {

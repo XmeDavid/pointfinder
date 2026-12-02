@@ -80,8 +80,9 @@ class OrgLeaveAndDeclineTest extends IntegrationTestBase {
 
     // ── leaving ──────────────────────────────────────────────────────
 
-    @Test
-    void aMemberWhoIsNotTheCreatorLeavesTheirOwnOrg() {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void aDepartingMemberKeepsOnlyExplicitGameGrants(boolean removed) {
         User owner = operator("owner");
         User member = operator("member");
         UUID orgId = createOrg(owner, "Leaving Club");
@@ -92,9 +93,24 @@ class OrgLeaveAndDeclineTest extends IntegrationTestBase {
                         .getStatusCode());
         assertTrue(membershipRepository.existsByOrganizationIdAndUserId(orgId, member.getId()));
 
-        ResponseEntity<Void> left = as(member, HttpMethod.POST, "/api/orgs/" + orgId + "/leave", null, Void.class);
+        var org = orgRepository.findById(orgId).orElseThrow();
+        var implicit = createGame(member, "Created here", com.prayer.pointfinder.entity.GameStatus.live);
+        implicit.setOrganization(org);
+        gameRepository.save(implicit);
+        var explicit = createGame(owner, "Invited here", com.prayer.pointfinder.entity.GameStatus.live);
+        explicit.setOrganization(org);
+        gameRepository.save(explicit);
+        ResponseEntity<Map> invited = as(owner, HttpMethod.POST, "/api/invites", Map.of("gameId", explicit.getId(), "email", member.getEmail()), Map.class);
+        assertEquals(HttpStatus.CREATED, invited.getStatusCode());
+        assertTrue(as(member, HttpMethod.POST, "/api/invites/" + invited.getBody().get("id") + "/accept", null, Void.class).getStatusCode().is2xxSuccessful());
+        assertEquals(HttpStatus.OK, as(member, HttpMethod.GET, "/api/games/" + implicit.getId(), null, String.class).getStatusCode());
+
+        ResponseEntity<Void> left = removed ? as(owner, HttpMethod.DELETE, "/api/orgs/" + orgId + "/members/" + member.getId(), null, Void.class)
+                : as(member, HttpMethod.POST, "/api/orgs/" + orgId + "/leave", null, Void.class);
         assertEquals(HttpStatus.NO_CONTENT, left.getStatusCode());
         assertFalse(membershipRepository.existsByOrganizationIdAndUserId(orgId, member.getId()));
+        assertEquals(HttpStatus.FORBIDDEN, as(member, HttpMethod.GET, "/api/games/" + implicit.getId(), null, String.class).getStatusCode());
+        assertEquals(HttpStatus.OK, as(member, HttpMethod.GET, "/api/games/" + explicit.getId(), null, String.class).getStatusCode());
 
         // The org itself and its owner are untouched.
         assertTrue(membershipRepository.existsByOrganizationIdAndUserId(orgId, owner.getId()));

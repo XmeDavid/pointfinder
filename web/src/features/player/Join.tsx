@@ -77,11 +77,12 @@ export default function Join() {
     try {
       const deviceId = await getDeviceId()
       const code = joinCode.trim().toUpperCase()
-      const body = { joinCode: code, displayName: displayName.trim(), deviceId, resumeSecret: await guestResume.read(code) ?? undefined }
+      const operatorCode = /^RJ[A-F0-9]{16}$/.test(code)
+      const body = { joinCode: code, displayName: displayName.trim(), deviceId, resumeSecret: operatorCode ? undefined : await guestResume.read(code) ?? undefined }
       // A signed-in phone joins as its account: it gets its own participation back
       // if the account already plays this game, and never becomes a second competitor.
       let res: PlayerAuthResponse
-      if (/^RJ[A-F0-9]{16}$/.test(code)) res = await client.api.auth.playerJoin(body)
+      if (operatorCode) res = await client.api.auth.playerJoin(body)
       else if (session.kind === 'operator') res = await account.api.account.join(body)
       else if (useAuthStore.getState().isAuthenticated) res = (await apiClient.post<PlayerAuthResponse>('/account/join', body)).data
       else res = await client.api.auth.playerJoin(body)

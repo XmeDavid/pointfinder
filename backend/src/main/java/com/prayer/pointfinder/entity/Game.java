@@ -46,6 +46,11 @@ public class Game {
         if (createdBy != null && createdBy.getId().equals(operator.getId())) creatorExplicitlyInvited = true;
     }
 
+    public boolean hasImplicitCreatorSlot(UUID userId) {
+        return organization != null && createdBy != null && createdBy.getId().equals(userId) && !creatorExplicitlyInvited
+                && operators.stream().anyMatch(operator -> operator.getId().equals(userId));
+    }
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "org_id")
     private Organization organization;

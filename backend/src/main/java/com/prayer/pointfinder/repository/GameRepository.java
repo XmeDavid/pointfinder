@@ -84,6 +84,8 @@ public interface GameRepository extends JpaRepository<Game, UUID> {
         """)
     boolean isDepartedImplicitCreator(UUID gameId, UUID userId);
 
+    boolean existsByIdAndCreatedByIdAndOrganizationIsNotNull(UUID gameId, UUID userId);
+
     boolean existsByCreatedByIdAndStatusNot(@Param("createdById") UUID createdById, @Param("status") GameStatus status);
 
     /**

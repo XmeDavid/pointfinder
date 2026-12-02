@@ -17,7 +17,13 @@ function CodeForm({ gameId, playerId }: Props) {
   const deadline = issued ? Date.parse(issued.expiresAt) : Infinity
   const subscribe = useCallback((notify: () => void) => {
     if (!Number.isFinite(deadline)) return () => {}
-    const timer = setTimeout(notify, Math.max(0, deadline - Date.now()))
+    let timer: ReturnType<typeof setTimeout>
+    const checkDeadline = () => {
+      const remaining = deadline - Date.now()
+      if (remaining > 0) timer = setTimeout(checkDeadline, remaining)
+      else notify()
+    }
+    checkDeadline()
     return () => clearTimeout(timer)
   }, [deadline])
   const expired = useSyncExternalStore(subscribe, () => Date.now() >= deadline)

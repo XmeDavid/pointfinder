@@ -368,7 +368,11 @@ public class GameService {
         Game game = gameAccessService.getAccessibleGame(gameId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", userId));
-        quotaService.enforceOperatorsPerGameLimit(game);
+        if (game.hasImplicitCreatorSlot(userId)) {
+            if (SecurityUtils.getCurrentUser().getId().equals(userId)) throw new BadRequestException("Another operator must grant access");
+        } else {
+            quotaService.enforceOperatorsPerGameLimit(game);
+        }
         game.grantOperator(user);
         gameRepository.save(game);
     }
@@ -379,14 +383,15 @@ public class GameService {
         User currentUser = SecurityUtils.getCurrentUser();
 
         if (currentUser.getRole() != UserRole.admin
-                && !gameAccessService.isCurrentCreator(game, currentUser)) {
+                && !gameAccessService.isCurrentCreator(game, currentUser.getId())) {
             throw new ForbiddenException("Only the game owner or an admin can remove operators");
         }
 
-        if (gameAccessService.isCurrentCreator(game, User.builder().id(userId).build())) {
+        if (gameAccessService.isCurrentCreator(game, userId)) {
             throw new BadRequestException("Cannot remove the game creator as operator");
         }
         game.getOperators().removeIf(u -> u.getId().equals(userId));
+        if (game.getCreatedBy().getId().equals(userId)) game.setCreatorExplicitlyInvited(false);
         gameRepository.save(game);
     }
 

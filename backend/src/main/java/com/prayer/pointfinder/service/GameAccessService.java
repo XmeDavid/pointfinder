@@ -46,10 +46,10 @@ public class GameAccessService {
         }
 
         UUID currentUserId = currentUser.getId();
-        if (game.getOrganization() != null && gameRepository.isDepartedImplicitCreator(game.getId(), currentUserId)) {
-            throw new ForbiddenException("You do not have access to this game");
-        }
         if (game.getCreatedBy() != null && game.getCreatedBy().getId().equals(currentUserId)) {
+            if (game.getOrganization() != null && gameRepository.isDepartedImplicitCreator(game.getId(), currentUserId)) {
+                throw new ForbiddenException("You do not have access to this game");
+            }
             return;
         }
 
@@ -81,9 +81,9 @@ public class GameAccessService {
         }
     }
 
-    public boolean isCurrentCreator(Game game, User user) {
-        return game.getCreatedBy() != null && game.getCreatedBy().getId().equals(user.getId())
-                && (game.getOrganization() == null || orgMembershipRepository.existsByOrganizationIdAndUserId(game.getOrganization().getId(), user.getId()));
+    public boolean isCurrentCreator(Game game, UUID userId) {
+        return game.getCreatedBy() != null && game.getCreatedBy().getId().equals(userId)
+                && (game.getOrganization() == null || orgMembershipRepository.existsByOrganizationIdAndUserId(game.getOrganization().getId(), userId));
     }
 
     public void ensurePlayerBelongsToGame(Player player, UUID gameId) {

@@ -30,7 +30,7 @@ class MobileRealtimeHubMetricsTest {
     @BeforeEach
     void setUp() {
         metrics = mock(RealtimeMetricsService.class);
-        hub = new MobileRealtimeHub(new ObjectMapper(), metrics);
+        hub = new MobileRealtimeHub(new ObjectMapper(), metrics, mock(com.prayer.pointfinder.repository.GameRepository.class));
     }
 
     @Test

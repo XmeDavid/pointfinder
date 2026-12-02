@@ -110,11 +110,12 @@ public class InviteService {
             // Check if already an operator on this game
             boolean alreadyOperator = game.getOperators().stream()
                     .anyMatch(operator -> operator.getId().equals(targetUser.getId()));
-            if (alreadyOperator) {
+            boolean existingSlot = game.hasImplicitCreatorSlot(targetUser.getId()) && !targetUser.getId().equals(currentUser.getId());
+            if (alreadyOperator && !existingSlot) {
                 throw new BadRequestException("This operator is already assigned to the game.");
             }
 
-            quotaService.enforceOperatorsPerGameLimit(game);
+            if (!existingSlot) quotaService.enforceOperatorsPerGameLimit(game);
         } else {
             gameAccessService.ensureCurrentUserIsAdmin();
         }
@@ -163,7 +164,7 @@ public class InviteService {
         // Checked again here, not only at invite time: an invite sent while
         // the game had room can otherwise be accepted after other operators
         // have filled it.
-        quotaService.enforceOperatorsPerGameLimit(invite.getGame());
+        if (!invite.getGame().hasImplicitCreatorSlot(currentUser.getId())) quotaService.enforceOperatorsPerGameLimit(invite.getGame());
 
         invite.setStatus(InviteStatus.accepted);
         inviteRepository.save(invite);
