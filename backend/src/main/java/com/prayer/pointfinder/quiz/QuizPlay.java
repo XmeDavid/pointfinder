@@ -95,7 +95,7 @@ public class QuizPlay {
         if (slot!=latest && slot!=1 && !catalog.exists("select 1 from base_quiz_actions where run_id=? and team_id=? and quiz_id=? and slot=? and opens_slot",
                 request.runId(),team.getId(),quiz.quizId(),slot-1)) throw conflict(QUIZ_SLOT_STALE);
         boolean duplicate = slot!=latest || state.attemptsRemaining()==0;
-        if (!duplicate || game.getStatus()!=GameStatus.ended) live(game);
+        if (!duplicate) live(game);
         var grade = QuizGrading.grade(quiz,request.answers());
         open(game,team,quiz);
         UUID id = UUID.randomUUID(), completion = null;

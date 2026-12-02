@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.stream.StreamSupport;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.http.HttpMethod.*;
 
@@ -119,6 +120,37 @@ class QuizIntegrationTest extends IntegrationTestBase {
         assertEquals(1,sql("select count(*) from base_quiz_attempts where team_id=?"));
     }
 
+    @ParameterizedTest @ValueSource(booleans={false,true}) void retainedSetupKeepsAnswersWithoutCountingThem(boolean retryGranted) {
+        var counted = finalizeBody(false,1);
+        var offline = finalizeBody(true,1);
+        var receipt = expect(201,call(POST,playerQuiz+"/attempts",phone,counted));
+        if (retryGranted) expect(201,call(POST,teamQuiz+"/retry-grants",operator,action(2)));
+        long latest = field().at("/team/slotVersion").asLong();
+        expect(200,call(PATCH,gamePath+"/status",operator,Map.of("status","ended")));
+        expect(200,call(PATCH,gamePath+"/status",operator,Map.of("status","setup","resetProgress",false)));
+
+        if (retryGranted) assertEquals("QUIZ_CLOSED",expect(409,call(POST,playerQuiz+"/attempts",phone,finalizeBody(true,latest))).get("code").asText());
+        assertEquals(receipt,expect(200,call(POST,playerQuiz+"/attempts",phone,counted)));
+        var late = expect(201,call(POST,playerQuiz+"/attempts",secondPhone,offline));
+        assertTrue(late.get("duplicate").asBoolean());
+        assertTrue(late.get("completionSubmissionId").isNull());
+        assertEquals(late,expect(200,call(POST,playerQuiz+"/attempts",secondPhone,offline)));
+        var attempts = expect(200,call(GET,teamQuiz+"/attempts",operator,null)).get("items");
+        assertEquals(2,attempts.size());
+        var stored = StreamSupport.stream(attempts.spliterator(),false)
+                .filter(attempt -> late.get("attemptId").equals(attempt.get("attemptId"))).findFirst().orElseThrow();
+        assertFalse(stored.get("counted").asBoolean());
+        assertTrue(stored.get("passed").asBoolean());
+        var answers = stored.get("questions");
+        assertEquals(Set.of(first.toString(),second.toString()),new HashSet<>(answers.findValuesAsText("questionId")));
+        for (var answer : answers) {
+            assertEquals(1,answer.get("selectedOptionIds").size());
+            assertEquals("a",answer.at("/selectedOptionIds/0").asText());
+        }
+        assertEquals(1,sql("select used from base_quiz_runs where team_id=?"));
+        rewards(false);
+    }
+
     @Test void informationalEditKeepsTheIssuedRetryButAdvancesTheOperatorVersion() {
         expect(201,call(POST,playerQuiz+"/attempts",phone,finalizeBody(false,1)));
         var duplicate = expect(201,call(POST,playerQuiz+"/attempts",secondPhone,finalizeBody(false,1)));
@@ -199,11 +231,50 @@ class QuizIntegrationTest extends IntegrationTestBase {
         file.put("exportVersion","1.0");
         expect(400,call(POST,"/api/games/import",operator,Map.of("gameData",file)));
         file.put("exportVersion","1.1");
-        ((ObjectNode)file.at("/challenges/0")).remove("quiz");
-        var error = expect(400,call(POST,"/api/games/import",operator,Map.of("gameData",file)));
-        assertTrue(error.path("message").asText().toLowerCase(Locale.ROOT).contains("export"));
+        assertNotNull(((ObjectNode)file.at("/challenges/0")).remove("quiz"));
+        assertQuizBackupRejected(file);
+        assertNotNull(file.remove("quizHostChallengeTempIds"));
+        assertQuizBackupRejected(file);
         file.put("exportVersion","1.0");
-        expect(201,call(POST,"/api/games/import",operator,Map.of("gameData",file)));
+        var restored = expect(201,call(POST,"/api/games/import",operator,Map.of("gameData",file)));
+        var legacy = expect(200,call(GET,"/api/games/"+restored.get("id").asText()+"/export",operator,null));
+        assertEquals("1.0",legacy.get("exportVersion").asText());
+        assertFalse(legacy.has("quizHostChallengeTempIds"));
+    }
+
+    @Test void twoQuizHostsCannotBeRestoredWithOneDefinition() {
+        var source = createGame(game.getCreatedBy(),"Two quizzes",GameStatus.setup);
+        String root = "/api/games/"+source.getId();
+        var create = new HttpHeaders(); create.putAll(operator); create.setIfNoneMatch("*");
+        for (String title : List.of("North","South")) {
+            var station = createBase(source,title);
+            var host = createChallenge(source,title,AnswerType.text,4);
+            station.setFixedChallenge(host); baseRepository.save(station);
+            expect(201,call(PUT,root+"/bases/"+station.getId()+"/quiz",create,Map.of("challengeId",host.getId(),
+                    "minPassMarks",2,"questions",List.of(question(first),question(second)))));
+        }
+        createChallenge(source,"Ordinary text",AnswerType.text,1);
+        var file = (ObjectNode)expect(200,call(GET,root+"/export",operator,null));
+        var hosts = file.get("challenges").findParents("quiz");
+        assertEquals(2,hosts.size());
+        String north = hosts.get(0).get("tempId").asText(), south = hosts.get(1).get("tempId").asText();
+        var marker = file.get("quizHostChallengeTempIds");
+        assertEquals(Set.of(north,south),Set.of(marker.get(0).asText(),marker.get(1).asText()));
+        assertEquals(2,marker.size());
+        file.putArray("quizHostChallengeTempIds").add(south).add(north);
+        var restored = expect(201,call(POST,"/api/games/import",operator,Map.of("gameData",file)));
+        var intact = expect(200,call(GET,"/api/games/"+restored.get("id").asText()+"/export",operator,null));
+        assertEquals(2,intact.get("challenges").findValues("quiz").size());
+
+        ((ObjectNode)hosts.get(0)).remove("quiz");
+        assertQuizBackupRejected(file);
+    }
+
+    private void assertQuizBackupRejected(ObjectNode file) {
+        long gamesBefore = gameRepository.count();
+        var error = expect(400,call(POST,"/api/games/import",operator,Map.of("gameData",file)));
+        assertTrue(error.get("message").asText().contains("Export the original game again"));
+        assertEquals(gamesBefore,gameRepository.count());
     }
 
     @ParameterizedTest @ValueSource(strings={"weight","minPassMarks"}) void fractionalMarksRejectedOnBothWireBoundaries(String field) {

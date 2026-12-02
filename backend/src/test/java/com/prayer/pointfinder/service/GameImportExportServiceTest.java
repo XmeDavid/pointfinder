@@ -1004,6 +1004,25 @@ class GameImportExportServiceTest {
     // ── Import: version validation ────────────────────────────────────
 
     @Test
+    void incompleteQuizHostMarkerIsRejectedBeforeCreatingAnything() {
+        when(userRepository.findById(authenticatedUser.getId())).thenReturn(Optional.of(authenticatedUser));
+        var request = buildMinimalRequest();
+        var data = request.getGameData();
+        data.setExportVersion("1.1");
+        for (String host : List.of("north", "south")) {
+            data.getChallenges().add(ChallengeExportDto.builder().tempId(host).title(host).answerType(AnswerType.text).points(1)
+                    .quiz(new com.prayer.pointfinder.quiz.QuizTypes.Portable(host, 1, List.of())).build());
+        }
+        for (List<String> marker : java.util.Arrays.<List<String>>asList(null, List.of(), List.of("north"),
+                List.of("north", "north"), List.of("north", "other"), List.of("north", "south", "other"))) {
+            data.setQuizHostChallengeTempIds(marker);
+            var error = assertThrows(BadRequestException.class, () -> service.importGame(request));
+            assertTrue(error.getMessage().contains("Export the original game again"));
+        }
+        verifyNoInteractions(gameRepository, baseRepository, challengeRepository, teamRepository);
+    }
+
+    @Test
     void importGame_rejectsUnsupportedExportVersion() {
         when(userRepository.findById(authenticatedUser.getId())).thenReturn(Optional.of(authenticatedUser));
 
