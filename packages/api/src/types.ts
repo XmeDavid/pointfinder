@@ -385,7 +385,7 @@ export interface PlayerSubmissionRequest {
   idempotencyKey?: string | null
 }
 
-export interface SubmissionResponse {
+export interface PlayerSubmissionResponse {
   id: EntityId
   teamId: EntityId
   challengeId: EntityId
@@ -395,10 +395,14 @@ export interface SubmissionResponse {
   fileUrls?: string[] | null
   status: SubmissionStatus
   submittedAt: IsoDateTime
-  reviewedBy?: EntityId | null
   feedback?: string | null
-  points?: number | null
   completionContent?: string | null
+  selectedOptionIds?: string[] | null
+}
+
+export interface SubmissionResponse extends PlayerSubmissionResponse {
+  reviewedBy?: EntityId | null
+  points?: number | null
 }
 
 export interface LocationUpdateRequest {

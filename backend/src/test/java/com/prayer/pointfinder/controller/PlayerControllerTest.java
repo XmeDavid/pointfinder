@@ -219,7 +219,7 @@ class PlayerControllerTest {
         request.setChallengeId(challengeId);
         request.setAnswer("42");
 
-        SubmissionResponse response = new SubmissionResponse(
+        PlayerSubmissionResponse response = new PlayerSubmissionResponse(
                 submissionId,
                 UUID.randomUUID(),
                 challengeId,
@@ -229,7 +229,6 @@ class PlayerControllerTest {
                 null,
                 "pending",
                 Instant.now(),
-                null,
                 null,
                 null,
                 null);
@@ -272,11 +271,11 @@ class PlayerControllerTest {
         request.setAnswer("my answer");
 
         when(playerService.submitAnswer(eq(gameId), any(PlayerSubmissionRequest.class), any(Player.class)))
-                .thenReturn(new SubmissionResponse(
+                .thenReturn(new PlayerSubmissionResponse(
                         UUID.randomUUID(), UUID.randomUUID(),
                         challengeId, baseId,
                         "my answer", null, null, "pending", Instant.now(),
-                        null, null, null, null));
+                        null, null, null));
 
         mockMvc.perform(post("/api/player/games/" + gameId + "/submissions")
                         .contentType(MediaType.APPLICATION_JSON)

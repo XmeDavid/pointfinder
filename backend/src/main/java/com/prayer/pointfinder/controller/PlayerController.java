@@ -70,15 +70,15 @@ public class PlayerController {
     }
 
     @PostMapping("/games/{gameId}/submissions")
-    public ResponseEntity<SubmissionResponse> submitAnswer(@PathVariable UUID gameId,
-                                                            @Valid @RequestBody PlayerSubmissionRequest request) {
+    public ResponseEntity<PlayerSubmissionResponse> submitAnswer(@PathVariable UUID gameId,
+                                                                 @Valid @RequestBody PlayerSubmissionRequest request) {
         Player player = SecurityUtils.getCurrentPlayer();
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(playerService.submitAnswer(gameId, request, player));
     }
 
     @PostMapping(value = "/games/{gameId}/submissions/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<SubmissionResponse> submitAnswerWithFile(
+    public ResponseEntity<PlayerSubmissionResponse> submitAnswerWithFile(
             @PathVariable UUID gameId,
             @RequestParam("file") MultipartFile file,
             @RequestParam("baseId") UUID baseId,

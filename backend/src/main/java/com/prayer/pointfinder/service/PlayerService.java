@@ -529,12 +529,12 @@ public class PlayerService {
     }
 
     @Transactional(timeout = 10)
-    public SubmissionResponse submitAnswer(UUID gameId, PlayerSubmissionRequest request, Player authPlayer) {
+    public PlayerSubmissionResponse submitAnswer(UUID gameId, PlayerSubmissionRequest request, Player authPlayer) {
         return submitAnswer(gameId, request, authPlayer, null);
     }
 
     @Transactional(timeout = 10)
-    public SubmissionResponse submitAnswer(UUID gameId, PlayerSubmissionRequest request, Player authPlayer, MultipartFile upload) {
+    public PlayerSubmissionResponse submitAnswer(UUID gameId, PlayerSubmissionRequest request, Player authPlayer, MultipartFile upload) {
         Player player = loadPlayer(authPlayer);
 
         Team team = player.getTeam();
@@ -589,12 +589,8 @@ public class PlayerService {
 
         // Resolve {{variables}} in completionContent for this team
         String resolvedContent = templateVariableService.resolveTemplate(
-                response.completionContent(), gameId, request.getChallengeId(), team.getId());
-        return new SubmissionResponse(
-                response.id(), response.teamId(), response.challengeId(), response.baseId(),
-                response.answer(), response.fileUrl(), response.fileUrls(), response.status(),
-                response.submittedAt(), response.reviewedBy(), response.feedback(), response.points(),
-                resolvedContent);
+                response.completionContent(), gameId, response.challengeId(), team.getId());
+        return PlayerSubmissionResponse.from(response, resolvedContent);
     }
 
     /**
