@@ -1,10 +1,6 @@
 package com.prayer.pointfinder.websocket;
 
-import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.entity.User;
-import com.prayer.pointfinder.entity.UserRole;
-import com.prayer.pointfinder.repository.GameRepository;
-import com.prayer.pointfinder.repository.PlayerRepository;
 import com.prayer.pointfinder.repository.UserRepository;
 import com.prayer.pointfinder.security.JwtTokenProvider;
 import io.jsonwebtoken.Claims;
@@ -42,8 +38,7 @@ public class MobileWebSocketAuthHandshakeInterceptor implements HandshakeInterce
     private static final String QUERY_GAME_ID = "gameId";
     private final JwtTokenProvider tokenProvider;
     private final UserRepository userRepository;
-    private final GameRepository gameRepository;
-    private final PlayerRepository playerRepository;
+    private final RealtimeAccess access;
 
     @Override
     public boolean beforeHandshake(
@@ -80,9 +75,6 @@ public class MobileWebSocketAuthHandshakeInterceptor implements HandshakeInterce
         String gameIdValue = claims.get("gameId", String.class);
         String teamIdValue = claims.get("teamId", String.class);
         if (!StringUtils.hasText(gameIdValue) || !StringUtils.hasText(teamIdValue)) {
-            // Team scope is required so the realtime hub can restrict
-            // team-scoped broadcasts (e.g. submission_status) to the
-            // owning team without a round-trip to the player table.
             response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;
         }
@@ -90,11 +82,13 @@ public class MobileWebSocketAuthHandshakeInterceptor implements HandshakeInterce
             UUID gameId = UUID.fromString(gameIdValue);
             UUID teamId = UUID.fromString(teamIdValue);
             UUID playerId = tokenProvider.getUserIdFromToken(token);
-            if (playerRepository.findActiveAuthPlayerById(playerId).isEmpty()) {
+            var grant = new RealtimeGrant.Player(playerId, gameId, teamId, claims.getExpiration().toInstant());
+            if (!access.current(grant, gameId)) {
                 response.setStatusCode(HttpStatus.UNAUTHORIZED);
                 return false;
             }
             attributes.put(MobileRealtimeWebSocketHandler.ATTR_GAME_ID, gameId);
+            attributes.put(RealtimeGrant.ATTRIBUTE, grant);
             attributes.put("principalType", "player");
             attributes.put("principalId", playerId);
             attributes.put("teamId", teamId);
@@ -138,34 +132,18 @@ public class MobileWebSocketAuthHandshakeInterceptor implements HandshakeInterce
             response.setStatusCode(HttpStatus.UNAUTHORIZED);
             return false;
         }
-        if (!canAccessGame(user, gameId)) {
+        var grant = new RealtimeGrant.Operator(userId, tokenProvider.getTokenVersion(token),
+                tokenProvider.getClaims(token).getExpiration().toInstant());
+        if (!access.current(grant, gameId)) {
             response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;
         }
 
         attributes.put(MobileRealtimeWebSocketHandler.ATTR_GAME_ID, gameId);
+        attributes.put(RealtimeGrant.ATTRIBUTE, grant);
         attributes.put("principalType", "user");
         attributes.put("principalId", userId);
         return true;
-    }
-
-    private boolean canAccessGame(User user, UUID gameId) {
-        if (user.getRole() == UserRole.admin) {
-            return gameRepository.existsById(gameId);
-        }
-
-        Optional<Game> gameOpt = gameRepository.findById(gameId);
-        if (gameOpt.isEmpty()) {
-            return false;
-        }
-
-        Game game = gameOpt.get();
-        UUID userId = user.getId();
-        if (game.getCreatedBy() != null && userId.equals(game.getCreatedBy().getId())) {
-            return true;
-        }
-
-        return game.getOperators().stream().anyMatch(op -> userId.equals(op.getId()));
     }
 
     private String resolveToken(ServerHttpRequest request) {

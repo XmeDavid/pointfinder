@@ -590,13 +590,26 @@ class BroadcastServiceTest {
 
         when(gameRepository.findByBroadcastCodeAndBroadcastEnabledTrue(BROADCAST_CODE))
                 .thenReturn(Optional.of(liveGame));
-        when(monitoringService.computeLocations(gameId)).thenReturn(List.of(location));
+        var older = new TeamLocationResponse(teamId, UUID.randomUUID(), "Scout B", 60.0, 5.0,
+                location.updatedAt().minusSeconds(10));
+        when(monitoringService.computeLocations(gameId)).thenReturn(List.of(location, older));
 
         List<TeamLocationResponse> result = broadcastService.getLocations(BROADCAST_CODE);
 
         assertEquals(1, result.size());
         assertEquals(teamId, result.get(0).teamId());
-        assertEquals("Scout A", result.get(0).displayName());
+        assertNull(result.get(0).displayName());
+        assertNull(result.get(0).playerId());
+        assertEquals(location.lat(), result.get(0).lat());
+    }
+
+    @Test
+    void standaloneLocationsDoNotReadFixesAfterTheGameEnds() {
+        liveGame.setStatus(GameStatus.ended);
+        when(gameRepository.findByBroadcastCodeAndBroadcastEnabledTrue(BROADCAST_CODE))
+                .thenReturn(Optional.of(liveGame));
+        assertTrue(broadcastService.getLocations(BROADCAST_CODE).isEmpty());
+        verify(monitoringService, never()).computeLocations(any());
     }
 
     @Test

@@ -4,6 +4,8 @@ import com.prayer.pointfinder.websocket.MobileRealtimeHub;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
+import org.springframework.messaging.simp.SimpMessageType;
 import org.springframework.stereotype.Component;
 
 /**
@@ -24,11 +26,12 @@ public class RealtimeDispatcher {
     public void dispatch(RealtimeEvent event) {
         String destination = event.destination();
         log.debug("Dispatching {} ({}) to {}", event.type(), event.audience(), destination);
-        messagingTemplate.convertAndSend(destination, event.envelope());
-        switch (event.audience()) {
-            case ALL -> mobileRealtimeHub.broadcast(event.gameId(), event.envelope());
-            case OPERATOR -> mobileRealtimeHub.broadcastToOperators(event.gameId(), event.envelope());
-            case TEAM -> mobileRealtimeHub.broadcastToTeam(event.gameId(), event.teamId(), event.envelope());
+        for (var delivery : RealtimeDelivery.project(event)) {
+            var headers = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
+            headers.setHeader(RealtimeDelivery.Recipients.HEADER, delivery.recipients());
+            headers.setLeaveMutable(true);
+            messagingTemplate.convertAndSend(destination, delivery.envelope(), headers.getMessageHeaders());
+            mobileRealtimeHub.deliver(delivery);
         }
     }
 }

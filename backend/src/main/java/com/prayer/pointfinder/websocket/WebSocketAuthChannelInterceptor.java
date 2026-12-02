@@ -100,6 +100,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
             throw new AccessDeniedException("Invalid broadcast code");
         }
         var game = gameOpt.get();
+        accessor.getSessionAttributes().put(RealtimeGrant.ATTRIBUTE, new RealtimeGrant.Viewer(game.getId(), code));
         broadcastCodeThrottle.recordSuccess(remoteIp);
         WebSocketPrincipals.BroadcastPrincipal principal = new WebSocketPrincipals.BroadcastPrincipal(game.getId());
         var authorities = List.of(new SimpleGrantedAuthority("ROLE_BROADCAST_VIEWER"));
@@ -117,6 +118,8 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         }
 
         WebSocketPrincipals.UserPrincipal principal = new WebSocketPrincipals.UserPrincipal(user.getId(), user.getRole());
+        accessor.getSessionAttributes().put(RealtimeGrant.ATTRIBUTE, new RealtimeGrant.Operator(userId,
+                tokenProvider.getTokenVersion(token), tokenProvider.getClaims(token).getExpiration().toInstant()));
         var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name().toUpperCase()));
         UsernamePasswordAuthenticationToken authentication =
                 new UsernamePasswordAuthenticationToken(principal, null, authorities);
@@ -125,10 +128,6 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
 
     private void authenticatePlayer(String token, StompHeaderAccessor accessor) {
         UUID playerId = tokenProvider.getUserIdFromToken(token);
-        if (playerRepository.findActiveAuthPlayerById(playerId).isEmpty()) {
-            throw new AccessDeniedException("WebSocket player not found");
-        }
-
         Claims claims = tokenProvider.getClaims(token);
         String gameIdClaim = claims.get("gameId", String.class);
         if (!StringUtils.hasText(gameIdClaim)) {
@@ -156,6 +155,11 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
             throw new AccessDeniedException("Invalid player team scope in token");
         }
         WebSocketPrincipals.PlayerPrincipal principal = new WebSocketPrincipals.PlayerPrincipal(playerId, gameId, teamId);
+        if (!playerRepository.hasRealtimeParticipation(playerId, gameId, teamId)) {
+            throw new AccessDeniedException("WebSocket participation is not current");
+        }
+        accessor.getSessionAttributes().put(RealtimeGrant.ATTRIBUTE, new RealtimeGrant.Player(playerId, gameId, teamId,
+                claims.getExpiration().toInstant()));
         var authorities = List.of(new SimpleGrantedAuthority("ROLE_PLAYER"));
         UsernamePasswordAuthenticationToken authentication =
                 new UsernamePasswordAuthenticationToken(principal, null, authorities);

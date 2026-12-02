@@ -2,6 +2,7 @@ package com.prayer.pointfinder.config;
 
 import com.prayer.pointfinder.security.RateLimitClientAddress;
 import com.prayer.pointfinder.websocket.StompAuthErrorHandler;
+import com.prayer.pointfinder.websocket.StompDeliveryGate;
 import com.prayer.pointfinder.websocket.WebSocketAuthChannelInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,6 +12,7 @@ import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
 
 @Configuration
 @EnableWebSocketMessageBroker
@@ -21,6 +23,17 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private String allowedOrigins;
     private final WebSocketAuthChannelInterceptor webSocketAuthChannelInterceptor;
     private final StompAuthErrorHandler stompAuthErrorHandler;
+    private final StompDeliveryGate deliveryGate;
+
+    @Override
+    public void configureWebSocketTransport(WebSocketTransportRegistration registration) {
+        registration.addDecoratorFactory(deliveryGate);
+    }
+
+    @Override
+    public void configureClientOutboundChannel(ChannelRegistration registration) {
+        registration.interceptors(deliveryGate);
+    }
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
