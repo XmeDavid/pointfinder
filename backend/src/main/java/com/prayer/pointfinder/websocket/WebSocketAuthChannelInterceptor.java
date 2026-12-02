@@ -321,4 +321,6 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         }
         return bearerToken;
     }
+
+
 }

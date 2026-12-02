@@ -36,5 +36,4 @@ public class PublicationRateLimiter {
             throw new RateLimitStoreUnavailableException("Publication limiter unavailable", ex);
         }
     }
-
 }

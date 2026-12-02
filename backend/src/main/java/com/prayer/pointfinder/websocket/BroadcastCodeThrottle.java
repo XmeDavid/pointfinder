@@ -1,6 +1,8 @@
 package com.prayer.pointfinder.websocket;
 
+import com.prayer.pointfinder.exception.RateLimitExceededException;
 import com.prayer.pointfinder.service.ratelimit.RateLimitStore;
+import com.prayer.pointfinder.service.ratelimit.RateLimitStoreUnavailableException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.access.AccessDeniedException;
@@ -10,13 +12,13 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * Per-IP brute-force throttle for broadcast-code STOMP authentication.
+ * Shared per-peer throttle for HTTP broadcast lookups and STOMP authentication.
  *
  * <p>Broadcast codes are short tokens with a reduced alphabet. Without a
  * throttle an attacker could try the address space in minutes. An IP is
  * locked out for {@link #LOCKOUT_DURATION} once it fails
  * {@link #MAX_FAILED_ATTEMPTS} times inside {@link #ATTEMPT_WINDOW}; a
- * successful code clears the record. Every failure logs at WARN so the rate
+ * successful STOMP connection clears the record. Every failure logs at WARN so the rate
  * shows up in observability.
  *
  * <p>Counters live in the shared {@link RateLimitStore}, so alternating
@@ -40,18 +42,25 @@ public class BroadcastCodeThrottle {
 
     /** Throws {@link AccessDeniedException} when the IP is currently locked out. */
     public void enforce(String remoteIp) {
+        try {
+            checkAllowed(remoteIp);
+        } catch (RateLimitExceededException | RateLimitStoreUnavailableException ex) {
+            throw new AccessDeniedException(ex.getMessage());
+        }
+    }
+
+    public void checkAllowed(String remoteIp) {
         Instant now = Instant.now();
         RateLimitStore.Bucket state;
         try {
             state = store.get(SCOPE, remoteIp).orElse(null);
         } catch (DataAccessException ex) {
-            log.error("Broadcast-code throttle store unavailable for ip={}: {}", remoteIp, ex.getMessage());
-            throw new AccessDeniedException("Broadcast-code authentication temporarily unavailable");
+            throw new RateLimitStoreUnavailableException("Broadcast-code authentication temporarily unavailable", ex);
         }
         if (state != null && state.locked(now)) {
             log.warn("Broadcast-code auth blocked: ip={} locked_until={} (attempts={})",
                     remoteIp, state.lockedUntil(), state.count());
-            throw new AccessDeniedException("Too many invalid broadcast-code attempts");
+            throw new RateLimitExceededException("Too many invalid broadcast-code attempts");
         }
     }
 
@@ -60,8 +69,7 @@ public class BroadcastCodeThrottle {
         try {
             updated = store.hit(SCOPE, remoteIp, ATTEMPT_WINDOW, MAX_FAILED_ATTEMPTS, LOCKOUT_DURATION, Instant.now());
         } catch (DataAccessException ex) {
-            log.error("Broadcast-code throttle store unavailable for ip={}: {}", remoteIp, ex.getMessage());
-            return;
+            throw new RateLimitStoreUnavailableException("Broadcast-code authentication temporarily unavailable", ex);
         }
         // Never log the attempted code: it could be valid for another game.
         log.warn("Broadcast-code auth failed: ip={} attempts={} locked_until={}",
