@@ -13,6 +13,7 @@ import com.prayer.pointfinder.entity.UserRole;
 import com.prayer.pointfinder.exception.BadRequestException;
 import com.prayer.pointfinder.exception.ConflictException;
 import com.prayer.pointfinder.exception.ErrorCode;
+import com.prayer.pointfinder.exception.ForbiddenException;
 import com.prayer.pointfinder.repository.GameRepository;
 import com.prayer.pointfinder.repository.PlayerRepository;
 import com.prayer.pointfinder.repository.TeamRepository;
@@ -29,6 +30,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -319,7 +321,32 @@ class PlayerAccountServiceTest {
         when(tokenProvider.getTokenType(token)).thenReturn("user");
         when(tokenProvider.getUserIdFromToken(token)).thenReturn(user.getId());
         when(tokenProvider.getTokenVersion(token)).thenReturn(0);
+        when(tokenProvider.isCurrentFor(token, user)).thenCallRealMethod();
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+    }
+
+    @Test
+    void passwordLinkAndRecoveryCheckTheBlockOnlyAfterThePassword() {
+        ana.setBlockedAt(Instant.now());
+        assertEquals(ErrorCode.INVALID_CREDENTIALS, assertThrows(BadRequestException.class,
+                () -> service.link(authPlayer(), login(ana.getEmail(), "wrong"), null)).getErrorCode());
+        assertEquals(ErrorCode.ACCOUNT_BLOCKED, assertThrows(ForbiddenException.class,
+                () -> service.link(authPlayer(), login(ana.getEmail(), "Secret123"), null)).getErrorCode());
+        assertEquals(ErrorCode.ACCOUNT_BLOCKED, assertThrows(ForbiddenException.class,
+                () -> service.recover(recover("FALC01", "device-b"))).getErrorCode());
+        assertNull(guest.getUser());
+        verify(tokenProvider, never()).generatePlayerToken(any(), any(), any());
+    }
+
+    @Test
+    void secondarySessionOfBlockedAccountCannotLink() {
+        ana.setBlockedAt(Instant.now());
+        sessionToken("access-ana", ana);
+        PlayerAccountLinkRequest request = new PlayerAccountLinkRequest();
+        request.setAccountAccessToken("access-ana");
+        assertEquals(ErrorCode.INVALID_CREDENTIALS, assertThrows(BadRequestException.class,
+                () -> service.link(authPlayer(), request, null)).getErrorCode());
+        assertNull(guest.getUser());
     }
 
     @Test
