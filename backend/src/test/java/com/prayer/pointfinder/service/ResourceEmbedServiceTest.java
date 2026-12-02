@@ -24,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -61,6 +62,7 @@ class ResourceEmbedServiceTest {
     @Mock private CheckInRepository checkInRepository;
     @Mock private SubmissionRepository submissionRepository;
     @Mock private ObjectStorageService objectStorageService;
+    @Mock(answer = Answers.CALLS_REAL_METHODS) private GameAccessService gameAccessService;
 
     @InjectMocks private ResourceEmbedService service;
 
@@ -140,7 +142,7 @@ class ResourceEmbedServiceTest {
 
     @Test
     void listsSharedResourcesWithoutOperatorFields() {
-        List<ResourceResponse> visible = service.getPlayerVisibleResources(gameId, teamId);
+        List<ResourceResponse> visible = service.getPlayerVisibleResources(gameId, player);
 
         assertEquals(List.of(sharedMap.getId(), sharedDocument.getId()), visible.stream().map(ResourceResponse::id).toList());
         ResourceResponse map = visible.get(0);
@@ -153,7 +155,7 @@ class ResourceEmbedServiceTest {
 
     @Test
     void enrichesDocumentContentSoEmbeddedFilesResolve() {
-        ResourceResponse rules = service.getPlayerVisibleResources(gameId, teamId).get(1);
+        ResourceResponse rules = service.getPlayerVisibleResources(gameId, player).get(1);
 
         assertTrue(rules.content().contains("data-resource-url=\"https://s3/k/Site map.pdf\""), rules.content());
         assertTrue(rules.content().contains("data-resource-name=\"Site map.pdf\""), rules.content());
@@ -169,8 +171,8 @@ class ResourceEmbedServiceTest {
         when(resourceEmbedRepository.findResourceIdsByBaseIdIn(List.of(mill.getId()))).thenReturn(List.of(baseClue.getId()));
         when(checkInRepository.findByGameIdAndTeamId(gameId, teamId)).thenReturn(List.of());
 
-        assertTrue(service.getPlayerVisibleResources(gameId, teamId).stream().noneMatch(r -> r.id().equals(baseClue.getId())));
-        assertThrows(ForbiddenException.class, () -> service.getDownloadUrlForPlayer(gameId, teamId, baseClue.getId()));
+        assertTrue(service.getPlayerVisibleResources(gameId, player).stream().noneMatch(r -> r.id().equals(baseClue.getId())));
+        assertThrows(ForbiddenException.class, () -> service.getDownloadUrlForPlayer(gameId, player, baseClue.getId()));
     }
 
     @Test
@@ -181,15 +183,15 @@ class ResourceEmbedServiceTest {
         when(resourceEmbedRepository.findResourceIdsByBaseIdIn(List.of(mill.getId())))
                 .thenReturn(List.of(orgFile.getId(), otherGameFile.getId(), baseClue.getId()));
 
-        List<UUID> ids = service.getPlayerVisibleResources(gameId, teamId).stream().map(ResourceResponse::id).toList();
+        List<UUID> ids = service.getPlayerVisibleResources(gameId, player).stream().map(ResourceResponse::id).toList();
 
         assertEquals(List.of(sharedMap.getId(), sharedDocument.getId(), baseClue.getId()), ids);
-        assertThrows(ForbiddenException.class, () -> service.getDownloadUrlForPlayer(gameId, teamId, orgFile.getId()));
+        assertThrows(ForbiddenException.class, () -> service.getDownloadUrlForPlayer(gameId, player, orgFile.getId()));
     }
 
     @Test
     void downloadAnswersAnUnknownIdLikeAForbiddenOne() {
-        assertThrows(ForbiddenException.class, () -> service.getDownloadUrlForPlayer(gameId, teamId, UUID.randomUUID()));
+        assertThrows(ForbiddenException.class, () -> service.getDownloadUrlForPlayer(gameId, player, UUID.randomUUID()));
     }
 
     @Test
@@ -199,10 +201,10 @@ class ResourceEmbedServiceTest {
                 .thenReturn(List.of(CheckIn.builder().game(game).team(team).base(mill).build()));
         when(resourceEmbedRepository.findResourceIdsByBaseIdIn(List.of(mill.getId()))).thenReturn(List.of(baseClue.getId()));
 
-        List<UUID> ids = service.getPlayerVisibleResources(gameId, teamId).stream().map(ResourceResponse::id).toList();
+        List<UUID> ids = service.getPlayerVisibleResources(gameId, player).stream().map(ResourceResponse::id).toList();
 
         assertEquals(List.of(sharedMap.getId(), sharedDocument.getId(), baseClue.getId()), ids);
-        assertEquals("https://s3/k/Clue at the mill.jpg", service.getDownloadUrlForPlayer(gameId, teamId, baseClue.getId()));
+        assertEquals("https://s3/k/Clue at the mill.jpg", service.getDownloadUrlForPlayer(gameId, player, baseClue.getId()));
     }
 
     @Test
@@ -212,7 +214,7 @@ class ResourceEmbedServiceTest {
                 .thenReturn(List.of(Submission.builder().team(team).challenge(riddle).build()));
         when(resourceEmbedRepository.findResourceIdsByChallengeIdIn(List.of(riddle.getId()))).thenReturn(List.of(baseClue.getId()));
 
-        assertTrue(service.getPlayerVisibleResources(gameId, teamId).stream().anyMatch(r -> r.id().equals(baseClue.getId())));
+        assertTrue(service.getPlayerVisibleResources(gameId, player).stream().anyMatch(r -> r.id().equals(baseClue.getId())));
     }
 
     @Test
@@ -224,26 +226,26 @@ class ResourceEmbedServiceTest {
                 .thenReturn(List.of(Submission.builder().team(sameTeamElsewhere).challenge(riddle).build()));
         when(resourceEmbedRepository.findResourceIdsByChallengeIdIn(anyList())).thenReturn(List.of(baseClue.getId()));
 
-        assertTrue(service.getPlayerVisibleResources(gameId, teamId).stream().noneMatch(r -> r.id().equals(baseClue.getId())));
+        assertTrue(service.getPlayerVisibleResources(gameId, player).stream().noneMatch(r -> r.id().equals(baseClue.getId())));
     }
 
     @Test
     void downloadAllowsSharedFiles() {
-        assertEquals("https://s3/k/Site map.pdf", service.getDownloadUrlForPlayer(gameId, teamId, sharedMap.getId()));
+        assertEquals("https://s3/k/Site map.pdf", service.getDownloadUrlForPlayer(gameId, player, sharedMap.getId()));
     }
 
     @Test
     void downloadDeniesUnsharedUnlockedFiles() {
-        assertThrows(ForbiddenException.class, () -> service.getDownloadUrlForPlayer(gameId, teamId, staffRota.getId()));
+        assertThrows(ForbiddenException.class, () -> service.getDownloadUrlForPlayer(gameId, player, staffRota.getId()));
     }
 
     @Test
     void downloadDeniesAnotherGamesFileEvenWhenShared() {
-        assertThrows(ForbiddenException.class, () -> service.getDownloadUrlForPlayer(gameId, teamId, otherGameFile.getId()));
+        assertThrows(ForbiddenException.class, () -> service.getDownloadUrlForPlayer(gameId, player, otherGameFile.getId()));
     }
 
     @Test
     void downloadRejectsDocumentsBecauseTheyHaveNoFile() {
-        assertThrows(BadRequestException.class, () -> service.getDownloadUrlForPlayer(gameId, teamId, sharedDocument.getId()));
+        assertThrows(BadRequestException.class, () -> service.getDownloadUrlForPlayer(gameId, player, sharedDocument.getId()));
     }
 }

@@ -34,6 +34,7 @@ public class ResourceEmbedService {
     private final CheckInRepository checkInRepository;
     private final SubmissionRepository submissionRepository;
     private final ObjectStorageService objectStorageService;
+    private final GameAccessService gameAccessService;
 
     /**
      * Extracts all resource UUIDs referenced by data-resource-id attributes in the given HTML.
@@ -154,8 +155,8 @@ public class ResourceEmbedService {
      * rule so a player can never download what the list would not show.
      */
     @Transactional(readOnly = true)
-    public List<ResourceResponse> getPlayerVisibleResources(UUID gameId, UUID teamId) {
-        Map<UUID, Resource> visible = visibleResources(gameId, teamId);
+    public List<ResourceResponse> getPlayerVisibleResources(UUID gameId, Player player) {
+        Map<UUID, Resource> visible = visibleResources(gameId, player);
         return visible.values().stream().map(r -> toPlayerResponse(r, visible)).toList();
     }
 
@@ -164,9 +165,9 @@ public class ResourceEmbedService {
      * Used by player-facing endpoints where operator auth is unavailable.
      */
     @Transactional(readOnly = true)
-    public String getDownloadUrlForPlayer(UUID gameId, UUID teamId, UUID resourceId) {
+    public String getDownloadUrlForPlayer(UUID gameId, Player player, UUID resourceId) {
         // One answer for missing, other-game and not-visible: a player must not be able to enumerate ids.
-        Resource resource = visibleResources(gameId, teamId).get(resourceId);
+        Resource resource = visibleResources(gameId, player).get(resourceId);
         if (resource == null) {
             throw new ForbiddenException("Resource is not available to this team");
         }
@@ -179,7 +180,9 @@ public class ResourceEmbedService {
         return objectStorageService.generatePresignedUrl(resource.getS3Key());
     }
 
-    private Map<UUID, Resource> visibleResources(UUID gameId, UUID teamId) {
+    private Map<UUID, Resource> visibleResources(UUID gameId, Player player) {
+        gameAccessService.ensurePlayerBelongsToGame(player, gameId);
+        UUID teamId = player.getTeam().getId();
         Map<UUID, Resource> resources = new LinkedHashMap<>();
 
         for (Resource r : resourceRepository.findByGameIdAndSharedWithPlayersTrue(gameId)) {
