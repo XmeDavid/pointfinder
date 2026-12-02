@@ -8,6 +8,7 @@ import com.prayer.pointfinder.service.ratelimit.RateLimitStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 
 import java.util.List;
 import java.util.Map;
@@ -20,6 +21,7 @@ class GuestRecoveryIntegrationTest extends IntegrationTestBase {
     @Autowired RateLimitStore rateLimits;
 
     @Test void onlyOneConcurrentRedemptionReceivesTheSavedParticipation() {
+        restTemplate.getRestTemplate().setRequestFactory(new JdkClientHttpRequestFactory());
         rateLimits.deleteStale(java.time.Instant.now().plusSeconds(3600), Integer.MAX_VALUE);
         var owner = createOperator("rejoin-" + UUID.randomUUID() + "@example.test", "Password1");
         var game = createGame(owner, "Camp", GameStatus.live);
@@ -31,8 +33,16 @@ class GuestRecoveryIntegrationTest extends IntegrationTestBase {
         assertEquals(HttpStatus.FORBIDDEN, restTemplate.exchange(path, HttpMethod.POST,
                 new HttpEntity<>(Map.of("reason", "Replacement phone"), headersWithAuth(operatorAuthHeader(other))), Map.class).getStatusCode());
         assertEquals(HttpStatus.BAD_REQUEST, restTemplate.exchange(path, HttpMethod.POST, new HttpEntity<>(Map.of("reason", " "), headers), Map.class).getStatusCode());
-        var issued = restTemplate.exchange(path, HttpMethod.POST, new HttpEntity<>(Map.of("reason", "Replacement phone"), headers), IssuedCode.class);
+        var request = new HttpEntity<>(Map.of("reason", "Replacement phone"), headers);
+        for (int count = 0; count < 2; count++) {
+            assertEquals(HttpStatus.OK, restTemplate.exchange(path, HttpMethod.POST, request, IssuedCode.class).getStatusCode());
+        }
+        var issued = restTemplate.exchange(path, HttpMethod.POST, request, IssuedCode.class);
         assertEquals(HttpStatus.OK, issued.getStatusCode());
+        var refused = restTemplate.exchange(path, HttpMethod.POST, request, Map.class);
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, refused.getStatusCode());
+        assertEquals("RATE_LIMITED", refused.getBody().get("code"));
+        assertTrue(Long.parseLong(refused.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)) > 0);
         String code = issued.getBody().code();
         var requests = List.of("phone-a", "phone-b").stream().map(device -> CompletableFuture.supplyAsync(() ->
                 restTemplate.postForEntity("/api/auth/player/join", Map.of("joinCode", code, "deviceId", device, "displayName", "Scout"), PlayerAuthResponse.class))).toList();

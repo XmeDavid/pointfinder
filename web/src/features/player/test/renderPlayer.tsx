@@ -73,6 +73,7 @@ export async function memoryPlatform(auth: StoredAuth | null = playerAuth, pendi
 }
 
 export interface RenderPlayerOptions {
+  platform?: PlatformServices
   auth?: StoredAuth | null
   pending?: PendingAction[]
   route?: string
@@ -83,7 +84,7 @@ export interface RenderPlayerOptions {
 }
 
 export async function renderPlayer(ui: ReactNode, options: RenderPlayerOptions = {}): Promise<{ services: AppServices; queryClient: QueryClient }> {
-  const services = await createServices(await memoryPlatform(options.auth === undefined ? playerAuth : options.auth, options.pending, options.account ?? null))
+  const services = await createServices(options.platform ?? await memoryPlatform(options.auth === undefined ? playerAuth : options.auth, options.pending, options.account ?? null))
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   render(
     <QueryClientProvider client={queryClient}>

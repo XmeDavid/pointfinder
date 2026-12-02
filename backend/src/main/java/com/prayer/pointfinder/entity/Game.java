@@ -3,11 +3,13 @@ package com.prayer.pointfinder.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 import java.util.*;
 
 @Entity
+@DynamicUpdate
 @Table(name = "games")
 @Getter @Setter
 @NoArgsConstructor @AllArgsConstructor

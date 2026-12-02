@@ -15,6 +15,7 @@ import { Screen } from '@/features/player/components/Screen'
 import { PermissionDisclosure } from '@/features/player/components/PermissionDisclosure'
 import { QrScannerOverlay } from '@/features/player/components/QrScannerOverlay'
 import { useAuthStore } from '@/lib/auth/store'
+import { useToast } from '@/hooks/useToast'
 import apiClient from '@/lib/api/client'
 import { ApiError, type PlayerAuthResponse } from '@pointfinder/api'
 import { parseJoinCode } from '@/features/player/joinCode'
@@ -27,11 +28,13 @@ export default function Join() {
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
   const { client, account, guestResume } = useServices()
   const session = useAccountSession()
+  const toast = useToast()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [joinCode, setJoinCode] = useState(() => parseJoinCode(params.get('code')) ?? params.get('code') ?? '')
   const [displayName, setDisplayName] = useState('')
   const [busy, setBusy] = useState(false)
+  const [joined, setJoined] = useState<PlayerAuthResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [scanError, setScanError] = useState<ScanError | null>(null)
   const [scanning, setScanning] = useState(false)
@@ -70,8 +73,23 @@ export default function Join() {
     }
   }
 
+  async function saveJoined(response: PlayerAuthResponse) {
+    setBusy(true)
+    try {
+      const saved = await guestResume.remember(response)
+      await client.session.setPlayer(response)
+      if (!saved) toast.info(t('join.savingGuestAccess'))
+      navigate('/map', { replace: true })
+    } catch {
+      setJoined(response)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (busy || joined) return
     setBusy(true)
     setError(null)
     setStaleCode(null)
@@ -79,16 +97,18 @@ export default function Join() {
       const deviceId = await getDeviceId()
       const code = joinCode.trim().toUpperCase()
       const operatorCode = /^RJ[A-F0-9]{16}$/.test(code)
+      if (operatorCode && (session.kind === 'operator' || useAuthStore.getState().isAuthenticated)) {
+        setError(t('join.signedInGuestCode'))
+        return
+      }
       const body = { joinCode: code, displayName: displayName.trim(), deviceId, resumeSecret: operatorCode ? undefined : await guestResume.read(code) ?? undefined }
       // A signed-in phone joins as its account: it gets its own participation back
       // if the account already plays this game, and never becomes a second competitor.
       let res: PlayerAuthResponse
-      if (operatorCode) res = await client.api.auth.playerJoin(body)
-      else if (session.kind === 'operator') res = await account.api.account.join(body)
+      if (session.kind === 'operator') res = await account.api.account.join(body)
       else if (useAuthStore.getState().isAuthenticated) res = (await apiClient.post<PlayerAuthResponse>('/account/join', body)).data
       else res = await client.api.auth.playerJoin(body)
-      try { await guestResume.remember(res) } finally { await client.session.setPlayer(res) }
-      navigate('/map', { replace: true })
+      await saveJoined(res)
     } catch (cause) {
       const err = isAxiosError(cause) && cause.response ? ApiError.fromResponse(cause.response.status, cause.response.data) : cause
       if (err instanceof ApiError && err.code === 'GUEST_RESUME_INVALID') setStaleCode(joinCode.trim().toUpperCase())
@@ -98,6 +118,10 @@ export default function Join() {
     }
   }
 
+  if (joined) return <Screen>
+    <Alert variant="warning" role="alert">{t('join.retryLocalSave')}</Alert>
+    <Button disabled={busy} onClick={() => void saveJoined(joined)}>{t('common.retry')}</Button>
+  </Screen>
   if (isNative() && !accepted && disclosure.isPending) return <Screen>{null}</Screen>
   if (isNative() && !accepted && disclosure.isSuccess && !disclosure.data) return <PermissionDisclosure onContinue={() => void acceptDisclosure()} />
   if (scanning) return <div ref={scannerRef}><QrScannerOverlay onBack={() => scanAbort.current?.abort()} caption={t('join.scanQr')} /></div>

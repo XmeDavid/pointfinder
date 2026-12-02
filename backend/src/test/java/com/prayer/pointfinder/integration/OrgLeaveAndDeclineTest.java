@@ -3,13 +3,13 @@ package com.prayer.pointfinder.integration;
 import com.prayer.pointfinder.IntegrationTestBase;
 import com.prayer.pointfinder.dto.response.OrgInviteResponse;
 import com.prayer.pointfinder.dto.response.OrgResponse;
-import com.prayer.pointfinder.entity.InviteStatus;
-import com.prayer.pointfinder.entity.OrgInvite;
-import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.repository.OrgInviteRepository;
 import com.prayer.pointfinder.repository.OrgMembershipRepository;
 import com.prayer.pointfinder.repository.OrganizationRepository;
 import com.prayer.pointfinder.service.EmailService;
+import com.prayer.pointfinder.service.OperatorPushNotificationService;
+import com.prayer.pointfinder.service.FcmPushService;
+import com.prayer.pointfinder.entity.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,11 +20,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 /**
  * The two ways out of an organization: a member leaves one they are in, and an
@@ -38,6 +42,15 @@ class OrgLeaveAndDeclineTest extends IntegrationTestBase {
 
     /** Outbound mail is a side effect, not the thing under test. */
     @MockitoBean private EmailService emailService;
+    @MockitoBean private FcmPushService pushSender;
+    @Autowired private OperatorPushNotificationService pushes;
+
+    private void sendPendingSubmission(Game game) {
+        pushes.notifyOperatorsForSubmission(Submission.builder().id(UUID.randomUUID()).status(SubmissionStatus.pending)
+                .team(Team.builder().id(UUID.randomUUID()).name("Team").game(game).build())
+                .base(Base.builder().id(UUID.randomUUID()).name("Base").build())
+                .challenge(Challenge.builder().title("Challenge").build()).build());
+    }
 
     @BeforeEach
     void resetOrgs() {
@@ -85,6 +98,9 @@ class OrgLeaveAndDeclineTest extends IntegrationTestBase {
     void aDepartingMemberKeepsOnlyExplicitGameGrants(boolean removed) {
         User owner = operator("owner");
         User member = operator("member");
+        member.setPushPlatform(PushPlatform.android);
+        member.setPushToken("member-device");
+        userRepository.save(member);
         UUID orgId = createOrg(owner, "Leaving Club");
 
         UUID inviteId = invite(owner, orgId, member.getEmail());
@@ -112,6 +128,20 @@ class OrgLeaveAndDeclineTest extends IntegrationTestBase {
         assertFalse(membershipRepository.existsByOrganizationIdAndUserId(orgId, member.getId()));
         assertEquals(HttpStatus.FORBIDDEN, as(member, HttpMethod.GET, "/api/games/" + implicit.getId(), null, String.class).getStatusCode());
         assertEquals(HttpStatus.OK, as(member, HttpMethod.GET, "/api/games/" + explicit.getId(), null, String.class).getStatusCode());
+
+        User admin = createAdmin("push-admin-" + UUID.randomUUID() + "@test.com", "password");
+        admin.setPushPlatform(PushPlatform.android);
+        admin.setPushToken("admin-device");
+        userRepository.save(admin);
+        Game adminGame = createGame(admin, "Admin game", GameStatus.live);
+        adminGame.setOrganization(org);
+        gameRepository.save(adminGame);
+        sendPendingSubmission(implicit);
+        sendPendingSubmission(explicit);
+        sendPendingSubmission(adminGame);
+        verify(pushSender).sendPush(eq(List.of("member-device")), eq(explicit.getName()), anyString(), anyMap());
+        verify(pushSender).sendPush(eq(List.of("admin-device")), eq(adminGame.getName()), anyString(), anyMap());
+        verifyNoMoreInteractions(pushSender);
 
         // The org itself and its owner are untouched.
         assertTrue(membershipRepository.existsByOrganizationIdAndUserId(orgId, owner.getId()));

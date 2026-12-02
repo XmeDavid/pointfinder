@@ -4,13 +4,16 @@ import com.prayer.pointfinder.dto.request.PlayerJoinRequest;
 import com.prayer.pointfinder.entity.*;
 import com.prayer.pointfinder.exception.BadRequestException;
 import com.prayer.pointfinder.exception.ErrorCode;
+import com.prayer.pointfinder.exception.RateLimitExceededException;
 import com.prayer.pointfinder.repository.*;
 import com.prayer.pointfinder.security.JwtTokenProvider;
+import com.prayer.pointfinder.service.ratelimit.InMemoryRateLimitStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,7 +25,7 @@ class GuestRecoveryServiceTest {
     private final TeamRepository teams = mock(TeamRepository.class);
     private final ActivityEventRepository events = mock(ActivityEventRepository.class);
     private final GameAccessService access = mock(GameAccessService.class);
-    private final GuestRecoveryService recovery = new GuestRecoveryService(players, access, events);
+    private final GuestRecoveryService recovery = new GuestRecoveryService(players, access, events, new InMemoryRateLimitStore());
     private final PlayerJoinService join = new PlayerJoinService(teams, mock(JwtTokenProvider.class), mock(QuotaService.class), players, mock(GameRepository.class), events);
     private final Game game = Game.builder().id(UUID.randomUUID()).status(GameStatus.live).build();
     private final Team team = Team.builder().id(UUID.randomUUID()).game(game).joinCode("FALC01").build();
@@ -58,6 +61,29 @@ class GuestRecoveryServiceTest {
         var resumed = join.joinTeam(request(team.getJoinCode(), secret));
         assertEquals(guest.getId(), resumed.player().id());
         assertEquals("replacement", resumed.player().deviceId());
+    }
+
+    @Test void enrollmentComparesDigestBytesRatherThanHexSpelling() {
+        String secret = GuestProof.secret();
+        guest.setResumeHash(GuestProof.hash(secret).toUpperCase(Locale.ROOT));
+        assertEquals(team.getJoinCode(), recovery.enroll(guest.getId(), secret));
+        assertNull(recovery.enroll(guest.getId(), GuestProof.secret()));
+    }
+
+    @Test void refusedReplacementPreservesTheLastCodeAndAudit() {
+        for (int count = 0; count < 3; count++) recovery.issue(game.getId(), guest.getId(), operator, "Replacement");
+        String hash = guest.getRejoinCodeHash();
+        Instant expiry = guest.getRejoinCodeExpiresAt();
+        assertThrows(RateLimitExceededException.class,
+                () -> recovery.issue(game.getId(), guest.getId(), operator, "Replacement"));
+        assertEquals(hash, guest.getRejoinCodeHash());
+        assertEquals(expiry, guest.getRejoinCodeExpiresAt());
+        verify(events, times(3)).save(any());
+        var other = User.builder().id(UUID.randomUUID()).name("Other").build();
+        assertNotNull(recovery.issue(game.getId(), guest.getId(), other, "Replacement"));
+        var teammate = Player.builder().id(UUID.randomUUID()).game(game).team(team).deviceId("second").build();
+        when(players.lockById(teammate.getId())).thenReturn(Optional.of(teammate));
+        assertNotNull(recovery.issue(game.getId(), teammate.getId(), operator, "Replacement"));
     }
 
     @Test void accountParticipationIsNotAResumeTarget() {

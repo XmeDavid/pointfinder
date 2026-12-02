@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { accountAuth, renderPlayer } from '@/features/player/test/renderPlayer'
+import { accountAuth, memoryPlatform, renderPlayer } from '@/features/player/test/renderPlayer'
+import { useToastStore } from '@/hooks/useToast'
+import { createServices } from '@/app/player/client'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/msw/server'
 import { vi } from 'vitest'
@@ -51,6 +53,45 @@ describe('Join', () => {
     expect(services.client.session.current.kind).toBe('none')
   })
 
+  it.each(['FOREST', 'RJ1234567890ABCDEF'])('keeps the issued proof after a local write failure joining with %s', async (code) => {
+    const platform = await memoryPlatform(null)
+    const writes = vi.spyOn(platform.secrets!, 'set').mockRejectedValueOnce(new Error('storage busy'))
+    const join = vi.fn(() => HttpResponse.json({ token: 'session', player: { id: 'guest', displayName: 'Scout' }, team: { id: 'team', name: 'Falcons' }, game: { id: 'g', status: 'live' }, guestResume: { joinCode: 'FOREST', secret: 'issued-proof' } }))
+    const enroll = vi.fn(async ({ request }: { request: Request }) => {
+      const { secret } = await request.json()
+      return HttpResponse.json({ joinCode: secret === 'issued-proof' ? 'FOREST' : null })
+    })
+    server.use(http.post('/api/auth/player/join', join), http.post('/api/player/guest-resume', enroll))
+    const { services } = await renderPlayer(<Join />, { platform, route: '/join', path: '/join' })
+    await userEvent.type(await screen.findByTestId('player-join-code-input'), code)
+    await userEvent.type(screen.getByTestId('player-join-name-input'), 'Scout')
+    await userEvent.click(screen.getByTestId('player-join-submit-btn'))
+    await waitFor(() => expect(services.client.session.current.kind).toBe('player'))
+    const next = code === 'FOREST' ? services : await createServices(platform)
+    await next.client.api.player.account()
+    await waitFor(async () => expect(await services.guestResume.read('FOREST')).toBe('issued-proof'))
+    expect(useToastStore.getState().toasts.some(toast => toast.message.includes('joined'))).toBe(true)
+    expect(writes.mock.calls.every(([, value]) => value === 'issued-proof')).toBe(true)
+    expect(join).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries only the local save when neither secret write succeeds', async () => {
+    const platform = await memoryPlatform(null)
+    vi.spyOn(platform.secrets!, 'set').mockRejectedValueOnce(new Error('busy')).mockRejectedValueOnce(new Error('busy'))
+    const join = vi.fn(() => HttpResponse.json({ token: 'session', player: { id: 'guest', displayName: 'Scout' }, team: { id: 'team', name: 'Falcons' }, game: { id: 'g', status: 'live' }, guestResume: { joinCode: 'FOREST', secret: 'issued-proof' } }))
+    server.use(http.post('/api/auth/player/join', join))
+    const { services } = await renderPlayer(<Join />, { platform, route: '/join', path: '/join' })
+    await userEvent.type(await screen.findByTestId('player-join-code-input'), 'RJ1234567890ABCDEF')
+    await userEvent.type(screen.getByTestId('player-join-name-input'), 'Scout')
+    await userEvent.click(screen.getByTestId('player-join-submit-btn'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/joined/i)
+    expect(screen.queryByTestId('player-join-submit-btn')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(services.client.session.current.kind).toBe('player'))
+    expect(await services.guestResume.read('FOREST')).toBe('issued-proof')
+    expect(join).toHaveBeenCalledTimes(1)
+  })
+
   it('joins with a typed code and name, then holds a player session', async () => {
     const { services } = await renderPlayer(<Join />, { auth: null, route: '/join' })
     await userEvent.type(await screen.findByTestId('player-join-code-input'), 'falcons1')
@@ -85,8 +126,16 @@ describe('Join', () => {
     const { services } = await renderPlayer(<Join />, { auth: null, route: '/join', account: accountAuth })
     expect(await screen.findByTestId('join-signed-in')).toHaveTextContent('ana@example.com')
     expect(screen.queryByTestId('player-join-sign-in-link')).not.toBeInTheDocument()
-    await userEvent.type(screen.getByTestId('player-join-code-input'), 'owls01')
+    const redeem = vi.fn(() => HttpResponse.json({}, { status: 400 }))
+    server.use(http.post('/api/auth/player/join', redeem))
+    await userEvent.type(screen.getByTestId('player-join-code-input'), 'RJ1234567890ABCDEF')
     await userEvent.type(screen.getByTestId('player-join-name-input'), 'Ana')
+    await userEvent.click(screen.getByTestId('player-join-submit-btn'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/guest.*sign out/i)
+    expect(redeem).not.toHaveBeenCalled()
+    expect(body).not.toHaveBeenCalled()
+    await userEvent.clear(screen.getByTestId('player-join-code-input'))
+    await userEvent.type(screen.getByTestId('player-join-code-input'), 'owls01')
     await userEvent.click(screen.getByTestId('player-join-submit-btn'))
     await waitFor(() => expect(services.client.session.current).toMatchObject({ kind: 'player', playerId: 'p9', teamName: 'Owls' }))
     expect(body).toHaveBeenCalledWith(expect.objectContaining({ joinCode: 'OWLS01', displayName: 'Ana' }))

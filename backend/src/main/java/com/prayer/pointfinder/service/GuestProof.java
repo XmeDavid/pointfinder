@@ -30,5 +30,9 @@ final class GuestProof {
         }
     }
 
+    static boolean equalDigests(String expected, String stored) {
+        return MessageDigest.isEqual(HexFormat.of().parseHex(expected), HexFormat.of().parseHex(stored));
+    }
+
     private GuestProof() {}
 }

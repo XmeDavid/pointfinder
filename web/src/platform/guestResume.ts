@@ -13,10 +13,17 @@ export class GuestResumeStore {
   reset(playerId: string) { this.checked.delete(playerId) }
 
   async remember(response: PlayerAuthResponse) {
-    if (!response.guestResume) return
+    if (!response.guestResume) return true
     const { joinCode, secret } = response.guestResume
-    await this.store.set(`guest-resume.team.${joinCode}`, secret)
+    try {
+      await this.store.set(`guest-resume.team.${joinCode}`, secret)
+    } catch {
+      await this.store.set(`guest-resume.pending.${response.player.id}`, secret)
+      this.reset(response.player.id)
+      return false
+    }
     this.checked.add(response.player.id)
+    return true
   }
 
   observe(session: () => AuthState): typeof fetch {
