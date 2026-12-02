@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
@@ -72,10 +72,30 @@ it("uses the game title, omits a pinpoint and preserves entered details after a 
   expect(payload).toMatchObject({
     title: "River adventure",
     summary: "A public description.",
-    lat: null,
-    lng: null,
   });
+  expect(payload).not.toHaveProperty("lat");
+  expect(payload).not.toHaveProperty("lng");
   expect(save).toHaveBeenCalledOnce();
+});
+it("omits coordinates when editing a published listing that already has a position", async () => {
+  const listing = { listed: true, summary: "Old trail", place: "Lavos", lat: 40.0797, lng: -8.8708 };
+  let payload: unknown;
+  server.use(
+    http.get("/api/games/game-1/publication", () => HttpResponse.json(listing)),
+    http.put("/api/games/game-1/publication", async ({ request }) => {
+      payload = await request.json();
+      return HttpResponse.json({ ...listing, summary: "New trail" });
+    }),
+  );
+  renderSection();
+  const user = userEvent.setup();
+  const description = await screen.findByLabelText("Description");
+  await user.clear(description);
+  await user.type(description, "New trail");
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(payload).toMatchObject({ summary: "New trail" }));
+  expect(payload).not.toHaveProperty("lat");
+  expect(payload).not.toHaveProperty("lng");
 });
 it("switching off a published game saves through the unpublish endpoint", async () => {
   server.use(

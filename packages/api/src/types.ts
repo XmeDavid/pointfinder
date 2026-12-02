@@ -830,7 +830,7 @@ export interface GamePublicationRequest {
   title: string
   summary: string
   place: string
-  /** Approximate public location, entered on purpose. Both or neither. */
+  /** Send both coordinates to set the public location; omit both or send two nulls to keep it. */
   lat?: number | null
   lng?: number | null
   category: PublicationCategory
