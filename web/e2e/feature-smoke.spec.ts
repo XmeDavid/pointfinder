@@ -117,13 +117,18 @@ test('a document opens to be read, then edits and saves back to reading', async 
   expect(state.documentSaves).toEqual([expect.objectContaining({ name: 'Safety briefing v2' })])
 })
 
-test('Results open from Monitor and return to it', async ({ page }) => {
+test('Results open from Monitor and return to it', async ({ page }, info) => {
   await operatorFixture(page, 'live')
   const monitor = page.locator('[data-testid="icon-rail-mobile"]:visible, [data-testid="icon-rail-desktop"]:visible').getByRole('button', { name: 'Monitor', exact: true })
   await monitor.click()
   await page.getByTestId('mode-results').click()
   await expect(page.getByTestId('results-overlay')).toBeVisible()
   await expect(monitor).toHaveAttribute('aria-pressed', 'true')
+  await page.getByTestId('tab-statistics').click()
+  const statistics = page.getByTestId('game-statistics')
+  await expect(statistics.getByText('Teams checked in')).toBeVisible()
+  await expect(statistics.getByText('Average Time')).toHaveCount(0)
+  await page.getByTestId('results-overlay').screenshot({ path: info.outputPath('results-statistics.png') })
   await page.getByTestId('results-back-to-monitor').click()
   await expect(page.getByTestId('results-overlay')).toHaveCount(0)
   await expect(page.getByTestId('stats-bar')).toBeVisible()

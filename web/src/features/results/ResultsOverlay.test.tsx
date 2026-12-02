@@ -1,9 +1,15 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/test/msw/server'
+import { exportFile } from '@/lib/exportFile'
+import i18n from '@/i18n'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createElement, type ReactNode } from 'react'
 import ResultsOverlay from './ResultsOverlay'
+
+vi.mock('@/lib/exportFile', () => ({ exportFile: vi.fn() }))
 
 function createWrapper() {
   const queryClient = new QueryClient({
@@ -17,6 +23,45 @@ function createWrapper() {
 }
 
 describe('ResultsOverlay', () => {
+  it('exports tied scores as 1, 1, 3 in the standings CSV', async () => {
+    server.use(http.get('/api/games/:gameId/monitoring/leaderboard', () => HttpResponse.json([
+      { teamId: 'three', teamName: 'Third team', points: 5, completedChallenges: 1 },
+      { teamId: 'one', teamName: 'First team', points: 10, completedChallenges: 2 },
+      { teamId: 'two', teamName: 'Second team', points: 10, completedChallenges: 1 },
+    ])))
+    render(<ResultsOverlay gameId="tie" />, { wrapper: createWrapper() })
+    await screen.findByText('First team')
+    await userEvent.click(screen.getByTestId('export-csv'))
+    expect(exportFile).toHaveBeenCalledWith(expect.any(Blob), 'standings.csv')
+    const [blob] = vi.mocked(exportFile).mock.lastCall!
+    const text = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsText(blob)
+    })
+    expect(text.split('\n')).toEqual([
+      '"Provisional rank","Team","Score","Completed Challenges"',
+      '1,"First team",10,2', '1,"Second team",10,1', '3,"Third team",5,1',
+    ])
+  })
+
+  it.each([
+    ['pt', 'Pontuação', 'Equipas com check-in'],
+    ['de', 'Punktzahl', 'Eingecheckte Teams'],
+  ])('shows standings and check-in labels in %s', async (language, score, checkedIn) => {
+    const previous = i18n.language
+    await i18n.changeLanguage(language)
+    try {
+      render(<ResultsOverlay gameId="game-1" />, { wrapper: createWrapper() })
+      expect(await screen.findByText(score)).toBeInTheDocument()
+      await userEvent.click(screen.getByTestId('tab-statistics'))
+      expect(await screen.findByText(checkedIn)).toBeInTheDocument()
+    } finally {
+      await i18n.changeLanguage(previous)
+    }
+  })
+
   it('renders all three tabs', async () => {
     render(createElement(ResultsOverlay, { gameId: 'game-1' }), {
       wrapper: createWrapper(),
