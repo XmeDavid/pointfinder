@@ -32,7 +32,7 @@ public class RefreshToken {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    public boolean isExpired() {
-        return Instant.now().isAfter(expiresAt);
-    }
+    @Setter(AccessLevel.NONE)
+    @Column(name = "session_started_at", nullable = false, updatable = false)
+    private Instant sessionStartedAt;
 }

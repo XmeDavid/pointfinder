@@ -128,7 +128,7 @@ public class TeamService {
         gameAccessService.ensureBelongsToGame("Team", team.getGame().getId(), gameId);
 
         return playerRepository.findByTeamId(teamId).stream()
-                .filter(p -> !p.getDeviceId().startsWith(PlayerAccountService.RETIRED_DEVICE_PREFIX))
+                .filter(Player::participates)
                 .map(p -> PlayerResponse.builder()
                         .id(p.getId())
                         .teamId(p.getTeam().getId())

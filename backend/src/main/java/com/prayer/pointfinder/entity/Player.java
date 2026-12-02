@@ -14,6 +14,12 @@ import java.util.UUID;
 @Builder
 public class Player {
 
+    public static final String RETIRED_DEVICE_PREFIX = "retired:";
+
+    public boolean participates() {
+        return deviceId != null && !deviceId.startsWith(RETIRED_DEVICE_PREFIX);
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;

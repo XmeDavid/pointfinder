@@ -207,6 +207,11 @@ class SecurityRulesTest {
         when(tokenProvider.getTokenType(PLAYER_TOKEN)).thenReturn("player");
         when(tokenProvider.getUserIdFromToken(PLAYER_TOKEN)).thenReturn(playerId);
         when(playerRepository.findAuthPlayerById(playerId)).thenReturn(Optional.of(player));
+
+        // Use the real account-state and participation rules over the stubs above.
+        when(tokenProvider.isCurrentFor(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any()))
+                .thenCallRealMethod();
+        when(playerRepository.findActiveAuthPlayerById(org.mockito.ArgumentMatchers.any())).thenCallRealMethod();
     }
 
     // ── PF-01 account routes ──────────────────────────────────────────

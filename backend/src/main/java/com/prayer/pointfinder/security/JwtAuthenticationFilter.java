@@ -70,15 +70,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return false;
         }
 
-        // Token-version check: tokens minted before a password reset or role
-        // change carry a lower {@code tv} claim than the user's current value.
-        // Reject them so the old credential material cannot re-enter once the
-        // user's state has moved forward.
-        int tokenVersion = tokenProvider.getTokenVersion(jwt);
-        int currentVersion = user.getTokenVersion() != null ? user.getTokenVersion() : 0;
-        if (tokenVersion < currentVersion) {
-            log.warn("[AUTH] operation=validateToken result=rejected reason=stale_token_version userId={} tokenTv={} currentTv={}",
-                    userId, tokenVersion, currentVersion);
+        if (!tokenProvider.isCurrentFor(jwt, user)) {
+            log.warn("[AUTH] operation=validateToken result=rejected reason=account_state userId={}", userId);
             return false;
         }
 
@@ -96,10 +89,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private boolean authenticatePlayer(String jwt, HttpServletRequest request) {
         UUID playerId = tokenProvider.getUserIdFromToken(jwt);
-        Player player = playerRepository.findAuthPlayerById(playerId).orElse(null);
+        Player player = playerRepository.findActiveAuthPlayerById(playerId).orElse(null);
 
         if (player == null) {
-            log.warn("JWT references deleted or non-existent player with id {}", playerId);
+            log.warn("JWT has no active participation for player id {}", playerId);
             return false;
         }
 

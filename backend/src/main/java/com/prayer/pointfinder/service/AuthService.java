@@ -232,14 +232,15 @@ public class AuthService {
         RefreshToken storedToken = refreshTokenRepository.findByToken(refreshTokenStr)
                 .orElseThrow(() -> new BadRequestException("Invalid refresh token"));
 
-        if (storedToken.isExpired()) {
+        Instant now = Instant.now();
+        if (!now.isBefore(storedToken.getExpiresAt())) {
             refreshTokenRepository.delete(storedToken);
             throw new BadRequestException("Refresh token expired");
         }
 
-        // Absolute session lifetime: reject tokens created more than 30 days ago
-        if (storedToken.getCreatedAt() != null &&
-                Instant.now().isAfter(storedToken.getCreatedAt().plus(ABSOLUTE_SESSION_LIFETIME))) {
+        Instant sessionStart = storedToken.getSessionStartedAt();
+        Instant deadline = sessionStart.plus(ABSOLUTE_SESSION_LIFETIME);
+        if (!now.isBefore(deadline)) {
             refreshTokenRepository.delete(storedToken);
             throw new BadRequestException("Session expired. Please log in again.");
         }
@@ -249,10 +250,10 @@ public class AuthService {
         // the browser before the new token response is processed — the client
         // retries with the old token on reload and it still works.
         ensureNotBlocked(storedToken.getUser());
-        storedToken.setExpiresAt(Instant.now().plusSeconds(30));
+        storedToken.setExpiresAt(earlier(storedToken.getExpiresAt(), earlier(now.plusSeconds(30), deadline)));
         refreshTokenRepository.save(storedToken);
 
-        return generateAuthResponse(storedToken.getUser());
+        return generateAuthResponse(storedToken.getUser(), sessionStart);
     }
 
     /**
@@ -345,7 +346,7 @@ public class AuthService {
      * default) to a fresh counter of 1.
      */
     /** A platform admin blocked this account: no sign-in and no refreshed session. */
-    private static void ensureNotBlocked(User user) {
+    static void ensureNotBlocked(User user) {
         if (user.isBlocked()) {
             throw new ForbiddenException("This account has been blocked", ErrorCode.ACCOUNT_BLOCKED);
         }
@@ -534,16 +535,26 @@ public class AuthService {
     }
 
     private AuthResponse generateAuthResponse(User user) {
+        return generateAuthResponse(user, Instant.now());
+    }
+
+    private static Instant earlier(Instant first, Instant second) {
+        return first.isBefore(second) ? first : second;
+    }
+
+    private AuthResponse generateAuthResponse(User user, Instant sessionStart) {
+        Instant deadline = sessionStart.plus(ABSOLUTE_SESSION_LIFETIME);
         int tokenVersion = user.getTokenVersion() != null ? user.getTokenVersion() : 0;
         String accessToken = tokenProvider.generateAccessToken(
-                user.getId(), user.getEmail(), user.getRole().name(), tokenVersion);
+                user.getId(), user.getEmail(), user.getRole().name(), tokenVersion, deadline);
 
         String refreshTokenStr = tokenProvider.generateRefreshTokenString();
 
         RefreshToken refreshToken = RefreshToken.builder()
                 .user(user)
                 .token(refreshTokenStr)
-                .expiresAt(Instant.now().plusMillis(tokenProvider.getRefreshTokenExpirationMs()))
+                .sessionStartedAt(sessionStart)
+                .expiresAt(earlier(Instant.now().plusMillis(tokenProvider.getRefreshTokenExpirationMs()), deadline))
                 .build();
         refreshTokenRepository.save(refreshToken);
 

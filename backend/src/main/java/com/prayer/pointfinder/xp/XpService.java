@@ -7,7 +7,6 @@ import com.prayer.pointfinder.entity.*;
 import com.prayer.pointfinder.repository.*;
 import com.prayer.pointfinder.service.AssignmentResolver;
 import com.prayer.pointfinder.service.MonitoringService;
-import com.prayer.pointfinder.service.PlayerAccountService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -175,7 +174,7 @@ public class XpService {
         Map<UUID, List<Player>> rosters = new HashMap<>();
         for (Team team : teams) rosters.put(team.getId(), new ArrayList<>());
         for (Player p : playerRepository.findByTeamGameId(game.getId())) {
-            if (!isRetired(p) && rosters.containsKey(p.getTeam().getId())) rosters.get(p.getTeam().getId()).add(p);
+            if (p.participates() && rosters.containsKey(p.getTeam().getId())) rosters.get(p.getTeam().getId()).add(p);
         }
         List<Team> field = teams.stream().filter(t -> !rosters.get(t.getId()).isEmpty()).toList();
         String reason = ineligibilityReason(game, field, rosters);
@@ -332,13 +331,9 @@ public class XpService {
         return cycle.getFactor().multiply(cycle.getFeaturedMultiplier());
     }
 
-    static boolean isRetired(Player p) {
-        return p.getDeviceId() != null && p.getDeviceId().startsWith(PlayerAccountService.RETIRED_DEVICE_PREFIX);
-    }
-
     /** Non-retired rows on the team. Retired guest rows earn nothing and are counted nowhere. */
     List<Player> eligibleMembers(Team team) {
-        return playerRepository.findByTeamId(team.getId()).stream().filter(p -> !isRetired(p)).toList();
+        return playerRepository.findByTeamId(team.getId()).stream().filter(Player::participates).toList();
     }
 
     private boolean creatorPlays(Game game) {

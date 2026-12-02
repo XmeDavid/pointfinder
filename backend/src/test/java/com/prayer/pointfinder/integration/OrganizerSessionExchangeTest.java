@@ -7,8 +7,10 @@ import com.prayer.pointfinder.dto.response.AuthResponse;
 import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.entity.GameStatus;
 import com.prayer.pointfinder.entity.Player;
+import com.prayer.pointfinder.entity.RefreshToken;
 import com.prayer.pointfinder.entity.Team;
 import com.prayer.pointfinder.entity.User;
+import com.prayer.pointfinder.repository.RefreshTokenRepository;
 import com.prayer.pointfinder.service.AuthService;
 import com.prayer.pointfinder.service.EmailService;
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -40,6 +44,7 @@ class OrganizerSessionExchangeTest extends IntegrationTestBase {
     private static final String PASSWORD = "Password1";
 
     @Autowired private AuthService authService;
+    @Autowired private RefreshTokenRepository refreshTokens;
     @MockitoBean private EmailService emailService;
 
     private ResponseEntity<AuthResponse> exchange(String bearer) {
@@ -99,6 +104,24 @@ class OrganizerSessionExchangeTest extends IntegrationTestBase {
         ResponseEntity<AuthResponse> accountRefresh = refresh(account.refreshToken());
         assertEquals(HttpStatus.OK, accountRefresh.getStatusCode());
         assertNotNull(accountRefresh.getBody().accessToken());
+        assertEquals(refreshTokens.findByToken(account.refreshToken()).orElseThrow().getSessionStartedAt(),
+                refreshTokens.findByToken(accountRefresh.getBody().refreshToken()).orElseThrow().getSessionStartedAt());
+    }
+
+    @Test
+    void aRecentlyIssuedRowCannotRefreshBeyondItsFamilyLifetime() {
+        User operator = createOperator("refresh-" + UUID.randomUUID() + "@test.com", PASSWORD);
+        Instant now = Instant.now();
+        RefreshToken row = refreshTokens.saveAndFlush(RefreshToken.builder().user(operator)
+                .token(UUID.randomUUID().toString()).sessionStartedAt(now.minus(31, ChronoUnit.DAYS))
+                .expiresAt(now.plus(1, ChronoUnit.DAYS)).build());
+
+        RefreshTokenRequest request = new RefreshTokenRequest();
+        request.setRefreshToken(row.getToken());
+        ResponseEntity<Map> response = restTemplate.postForEntity("/api/auth/refresh", request, Map.class);
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals("Session expired. Please log in again.", response.getBody().get("message"));
+        assertTrue(response.getHeaders().getOrEmpty(HttpHeaders.SET_COOKIE).isEmpty());
     }
 
     @Test

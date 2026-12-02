@@ -134,7 +134,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
 
     private void authenticatePlayer(String token, StompHeaderAccessor accessor) {
         UUID playerId = tokenProvider.getUserIdFromToken(token);
-        if (!playerRepository.existsById(playerId)) {
+        if (playerRepository.findActiveAuthPlayerById(playerId).isEmpty()) {
             throw new AccessDeniedException("WebSocket player not found");
         }
 

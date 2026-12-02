@@ -36,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -77,7 +78,7 @@ class AuthServiceTest {
     // --- Helper methods ---
 
     private void stubTokenGeneration() {
-        when(tokenProvider.generateAccessToken(any(), anyString(), anyString(), anyInt())).thenReturn("access-token");
+        when(tokenProvider.generateAccessToken(any(), anyString(), anyString(), anyInt(), any(Instant.class))).thenReturn("access-token");
         when(tokenProvider.generateRefreshTokenString()).thenReturn("refresh-token");
         when(tokenProvider.getRefreshTokenExpirationMs()).thenReturn(604800000L);
         when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -98,9 +99,12 @@ class AuthServiceTest {
             request.setEmail("operator@example.com");
             request.setPassword("Password1");
 
+            Instant before = Instant.now();
             AuthResponse response = authService.login(request);
 
             assertNotNull(response);
+            verify(refreshTokenRepository).save(argThat(row -> row.getSessionStartedAt() != null
+                    && !row.getSessionStartedAt().isBefore(before) && !row.getSessionStartedAt().isAfter(Instant.now())));
             verify(loginAttemptService).recordSuccess("operator@example.com");
         }
 
@@ -318,7 +322,8 @@ class AuthServiceTest {
                     .user(testUser)
                     .token("old-token")
                     .expiresAt(Instant.now().plus(7, ChronoUnit.DAYS))
-                    .createdAt(Instant.now().minus(31, ChronoUnit.DAYS)) // older than 30 days
+                    .createdAt(Instant.now())
+                    .sessionStartedAt(Instant.now().minus(31, ChronoUnit.DAYS))
                     .build();
 
             when(refreshTokenRepository.findByToken("old-token")).thenReturn(Optional.of(storedToken));
@@ -331,19 +336,57 @@ class AuthServiceTest {
 
         @Test
         void refreshTokenAcceptsRecentSession() {
+            Instant familyStart = Instant.now().minus(5, ChronoUnit.DAYS);
             RefreshToken storedToken = RefreshToken.builder()
                     .id(UUID.randomUUID())
                     .user(testUser)
                     .token("recent-token")
                     .expiresAt(Instant.now().plus(7, ChronoUnit.DAYS))
-                    .createdAt(Instant.now().minus(5, ChronoUnit.DAYS)) // within 30 days
+                    .createdAt(Instant.now())
+                    .sessionStartedAt(familyStart)
                     .build();
 
             when(refreshTokenRepository.findByToken("recent-token")).thenReturn(Optional.of(storedToken));
             stubTokenGeneration();
 
+            Instant before = Instant.now();
             AuthResponse response = authService.refreshToken("recent-token");
             assertNotNull(response);
+            assertTrue(!storedToken.getExpiresAt().isBefore(before.plusSeconds(30))
+                    && !storedToken.getExpiresAt().isAfter(Instant.now().plusSeconds(30)));
+            verify(refreshTokenRepository).save(argThat(row -> row != storedToken && familyStart.equals(row.getSessionStartedAt())
+                    && !row.getExpiresAt().isBefore(before.plus(7, ChronoUnit.DAYS))
+                    && !row.getExpiresAt().isAfter(Instant.now().plus(7, ChronoUnit.DAYS))));
+        }
+
+        @Test
+        void theFinalRotationAndGraceCannotExtendTheFamilyDeadline() {
+            Instant deadline = Instant.now().plusSeconds(20);
+            Instant start = deadline.minus(30, ChronoUnit.DAYS);
+            RefreshToken parent = RefreshToken.builder().user(testUser).token("parent").createdAt(Instant.now())
+                    .sessionStartedAt(start).expiresAt(Instant.now().plusSeconds(600)).build();
+            when(refreshTokenRepository.findByToken("parent")).thenReturn(Optional.of(parent));
+            stubTokenGeneration();
+
+            authService.refreshToken("parent");
+
+            assertEquals(deadline, parent.getExpiresAt());
+            verify(tokenProvider).generateAccessToken(testUser.getId(), testUser.getEmail(), testUser.getRole().name(), 0, deadline);
+            verify(refreshTokenRepository).save(argThat(row -> row != parent && start.equals(row.getSessionStartedAt())
+                    && deadline.equals(row.getExpiresAt())));
+        }
+
+        @Test
+        void retryDuringGraceKeepsThePredecessorsEarlierExpiry() {
+            Instant now = Instant.now();
+            Instant expiry = now.plusSeconds(15);
+            RefreshToken parent = RefreshToken.builder().user(testUser).token("parent").createdAt(now)
+                    .sessionStartedAt(now.minus(5, ChronoUnit.DAYS)).expiresAt(expiry).build();
+            when(refreshTokenRepository.findByToken("parent")).thenReturn(Optional.of(parent));
+            stubTokenGeneration();
+
+            assertNotNull(authService.refreshToken("parent").refreshToken());
+            assertEquals(expiry, parent.getExpiresAt());
         }
 
         @Test
@@ -355,10 +398,11 @@ class AuthServiceTest {
                     .token("current-token")
                     .expiresAt(Instant.now().plus(7, ChronoUnit.DAYS))
                     .createdAt(Instant.now().minus(1, ChronoUnit.DAYS))
+                    .sessionStartedAt(Instant.now().minus(2, ChronoUnit.DAYS))
                     .build();
 
             when(refreshTokenRepository.findByToken("current-token")).thenReturn(Optional.of(storedToken));
-            when(tokenProvider.generateAccessToken(any(), anyString(), anyString(), anyInt())).thenReturn("access");
+            when(tokenProvider.generateAccessToken(any(), anyString(), anyString(), anyInt(), any(Instant.class))).thenReturn("access");
             when(tokenProvider.generateRefreshTokenString()).thenReturn("new-refresh");
             when(tokenProvider.getRefreshTokenExpirationMs()).thenReturn(604800000L);
             when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -395,7 +439,7 @@ class AuthServiceTest {
             when(passwordEncoder.encode("Secret123")).thenReturn("hash");
             when(userRepository.saveAndFlush(any(com.prayer.pointfinder.entity.User.class))).thenAnswer(inv -> { var u = (com.prayer.pointfinder.entity.User) inv.getArgument(0); if (u.getId() == null) u.setId(java.util.UUID.randomUUID()); return u; });
             when(emailChangeTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            when(tokenProvider.generateAccessToken(any(), any(), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn("access");
+            when(tokenProvider.generateAccessToken(any(), any(), any(), anyInt(), any(Instant.class))).thenReturn("access");
             when(tokenProvider.generateRefreshTokenString()).thenReturn("refresh");
 
             var response = authService.registerParticipant("ana@example.com", "Ana", "Secret123", "app.example.test");
@@ -423,7 +467,7 @@ class AuthServiceTest {
             when(passwordEncoder.encode("Owner123")).thenReturn("new-hash");
             when(userRepository.save(any(com.prayer.pointfinder.entity.User.class))).thenAnswer(inv -> inv.getArgument(0));
             when(inviteRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            when(tokenProvider.generateAccessToken(any(), any(), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn("access");
+            when(tokenProvider.generateAccessToken(any(), any(), any(), anyInt(), any(Instant.class))).thenReturn("access");
             when(tokenProvider.generateRefreshTokenString()).thenReturn("refresh");
             com.prayer.pointfinder.dto.request.RegisterRequest request = new com.prayer.pointfinder.dto.request.RegisterRequest();
             request.setEmail("owner@club.test"); request.setName("Owner"); request.setPassword("Owner123");
