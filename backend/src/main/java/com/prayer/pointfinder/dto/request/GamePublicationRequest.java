@@ -32,7 +32,7 @@ public class GamePublicationRequest {
     @Size(max = 120, message = "Place must not exceed 120 characters")
     private String place;
 
-    /** Approximate public location, entered on purpose. Both or neither; never a base. */
+    /** Approximate public location, never a base. Omit both or send two nulls to keep the saved location. */
     @DecimalMin(value = "-90.0") @DecimalMax(value = "90.0")
     private Double lat;
 
