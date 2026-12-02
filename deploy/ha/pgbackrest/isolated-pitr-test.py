@@ -41,7 +41,7 @@ import subprocess
 import sys
 import time
 
-DEFAULT_IMAGE = 'pointfinder-postgres:16.15-pgbackrest2.59.1-r1'
+DEFAULT_IMAGE = 'pointfinder-postgres:16.15-pgbackrest2.59.1-r2'
 STANZA = 'pitr-test'
 PG_USER = 'scout'
 PGDATA = '/var/lib/postgresql/data'

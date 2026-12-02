@@ -13,7 +13,7 @@ import sys
 import time
 import uuid
 
-IMAGE = 'pointfinder-postgres:16.15-pgbackrest2.59.1-r1'
+IMAGE = 'pointfinder-postgres:16.15-pgbackrest2.59.1-r2'
 CONFIG = '/run/pgbackrest/pgbackrest.conf'
 SECRET = '/etc/dokploy/pointfinder/ha-secrets/pgbackrest-postgres.conf'
 target_time = datetime.datetime.fromisoformat(sys.argv[1])

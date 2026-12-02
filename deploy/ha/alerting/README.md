@@ -48,18 +48,17 @@ critical archiver that stays critical is one email, not one per minute.
 
 The monitor (`../monitoring/README.md`) already holds ordinary degradations
 for 180 s (600 s for `wal`, 360 s for `backup`) and confirms improvements for
-180 s (300 s for replication), and reports prompt criticals at once. The
+180 s, and reports prompt criticals at once. The
 pusher's windows are deliberately shorter than the monitor's so the two do
 not double the delay:
 
 | Event | Monitor | Pusher | Inbox after about |
 | --- | --- | --- | --- |
-| PostgreSQL down, disk/WAL critical, stale replica far behind | ≤ 60 s | ≤ 30 s poll, no debounce | 1–1.5 min |
-| Ordinary warning (standby absent, connection pressure) | 180 s | 90 s | roughly 5 min |
+| PostgreSQL down or in recovery, disk/WAL critical | ≤ 60 s | ≤ 30 s poll, no debounce | 1–1.5 min |
+| Ordinary warning (connection pressure, WAL growth) | 180 s | 90 s | roughly 5 min |
 | Sustained archiver failure (critical) | 180 s | no added debounce | roughly 3–4 min |
-| Stale Mac recovery copy (warning) | 360 s | 90 s | roughly 8 min from first observation |
 | `backup` unknown after two failed `info` polls | ≈ 360 s | 90 s | ≈ 8 min |
-| Recovery | 180 s (300 s replication) | 180 s | 6–8 min |
+| Recovery | 180 s | 180 s | 6 min |
 | Monitor dead (report stale) | — | 180 s stale + 0 s | ≈ 3.5 min; ≈ 5 min if the pusher itself just restarted |
 
 A one-minute ok gap inside a longer problem never produces a recovery, and a

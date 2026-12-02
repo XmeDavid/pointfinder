@@ -4,7 +4,7 @@
 
 `davidsbatista` is the single Docker Swarm node. The backend, frontend and database router each run one replica. The backend connects to `pointfinder-db-router:5432`. The router reaches `pointfinder-postgres:5432` over the private `pointfinder-ha-clients` network. PostgreSQL is also bound to `100.113.30.54:15432`. There is no automatic failover.
 
-Dokploy manages the database as `pointfinder-pg-hetzner-vv3yw0` and the router as `pointfinder-db-routing-ucqtbw`. The database, backup runner, monitor and alert pusher share one [image definition](postgres/Dockerfile). Build it with `docker build -f deploy/ha/postgres/Dockerfile -t pointfinder-postgres:16.15-pgbackrest2.59.1-r1 deploy/ha` from the repo root. The current image ID begins `6a37cd9bdd82`.
+Dokploy manages the database as `pointfinder-pg-hetzner-vv3yw0` and the router as `pointfinder-db-routing-ucqtbw`. The database, backup runner, monitor and alert pusher share one [image definition](postgres/Dockerfile). Build it with `docker build -f deploy/ha/postgres/Dockerfile -t pointfinder-postgres:16.15-pgbackrest2.59.1-r2 deploy/ha` from the repo root. The current image ID begins `65cab847a401`.
 
 - [Database Compose](postgres-production.yml) mounts `/mnt/HC_Volume_105155434/pgdata`. PostgreSQL 16 starts only on an existing primary data directory with system identifier `7605372262247206949`. It never initializes an empty directory or opens a watchdog device.
 - [Router stack](database-router.yml) uses the external Swarm config `pointfinder-db-haproxy-v3`, whose bytes must equal [database-haproxy.cfg](database-haproxy.cfg). Use a new config name when changing it.
