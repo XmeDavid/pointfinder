@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { QueryClient } from '@tanstack/react-query'
+import type { PlayerSnapshotResponse } from '@pointfinder/api'
 import { server } from '@/test/msw/server'
 import { memoryPlatform } from '@/features/player/test/renderPlayer'
 import { createServices, type AppServices } from './client'
@@ -34,6 +35,45 @@ afterEach(() => {
 })
 
 describe('startArrivalDetector', () => {
+  it('skips a discovered hidden base without a progress row until an authoritative reset', async () => {
+    const posted: string[] = []
+    server.use(http.post('/api/player/games/:gameId/bases/:baseId/check-in', ({ params }) => {
+      posted.push(String(params.baseId))
+      return HttpResponse.json({ checkInId: `visit-${params.baseId}`, baseId: params.baseId, checkedInAt: '2026-09-05T10:45:00Z' })
+    }))
+    await services.queue.enqueueCheckIn({ id: 'original', gameId: 'g1', baseId: HIDDEN.id, proof: { type: 'geo', lat: HIDDEN.lat, lng: HIDDEN.lng, accuracy: 2, capturedAt: new Date().toISOString(), claimed: false } })
+    await services.queue.sync()
+    seed(queries, [HIDDEN, { ...HIDDEN, id: 'new' }], [])
+    const locate = () => useLocationStore.setState({ fix: { lat: HIDDEN.lat, lng: HIDDEN.lng, accuracy: 2, capturedAt: Date.now() } })
+    let off = startArrivalDetector(services, queries)
+    try {
+      locate()
+      await vi.waitFor(() => expect(posted).toEqual([HIDDEN.id, 'new']))
+      off()
+      const reset = { ...queries.getQueryData<PlayerSnapshotResponse>(['snapshot', 'g1'])!, stateVersion: 2 }
+      queries.setQueryData(['snapshot', 'g1'], await services.queue.readSnapshot('g1', 'p1', async () => reset))
+      off = startArrivalDetector(services, queries)
+      locate()
+      await vi.waitFor(() => expect(posted).toEqual([HIDDEN.id, 'new', HIDDEN.id, 'new']))
+    } finally { off() }
+  })
+  it('skips a background check-in when the cached snapshot still shows it unvisited', async () => {
+    const posted: string[] = []
+    server.use(http.post('/api/player/games/:gameId/bases/:baseId/check-in', ({ params }) => {
+      posted.push(String(params.baseId))
+      return HttpResponse.json({ checkInId: `visit-${params.baseId}`, baseId: params.baseId, checkedInAt: '2026-09-05T10:45:00Z' })
+    }))
+    await services.queue.enqueueCheckIn({ id: 'original', gameId: 'g1', baseId: 'b1', proof: { type: 'nfc', token: 'tag' } })
+    expect((await services.queue.sync()).outcomes[0].result).toBe('synced')
+    seed(queries, [BASE, { ...BASE, id: 'b2' }], [PROGRESS, { ...PROGRESS, baseId: 'b2' }])
+    const off = startArrivalDetector(services, queries)
+    try {
+      useLocationStore.setState({ fix: { lat: BASE.lat, lng: BASE.lng, accuracy: 2, capturedAt: Date.now() } })
+      await vi.waitFor(() => expect(posted).toContain('b2'))
+      expect(posted).toEqual(['b1', 'b2'])
+    } finally { off() }
+  })
+
   it('checks in once when a fix lands inside the radius and announces the base', async () => {
     const posted: string[] = []
     server.use(http.post('/api/player/games/:gameId/bases/:baseId/check-in', async ({ params, request }) => {

@@ -1,11 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { PendingAction } from '@pointfinder/game-core'
 import { SyncBanner } from './SyncBanner'
 
 const base = { gameId: 'g1', baseId: 'b1', createdAt: '2026-09-05T10:00:00Z', attempts: 0, nextAttemptAt: 0 }
 
 describe('SyncBanner', () => {
+  it('lets the player retry pending work immediately', () => {
+    const onRetry = vi.fn()
+    render(<SyncBanner fromCache={false} pending={[{ ...base, id: 'retry-me', type: 'submission', state: 'pending', challengeId: 'c', answer: '' }]} needsAuth={false} onRetry={onRetry} onDiscard={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }))
+    expect(onRetry).toHaveBeenCalledWith()
+  })
   it('shows how much of each queued photo or video has been sent (OW-10)', () => {
     const pending: PendingAction[] = [{
       ...base, id: 's1', type: 'submission', state: 'pending', challengeId: 'c1', answer: '',
