@@ -11,6 +11,7 @@ import com.prayer.pointfinder.repository.ResourceRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -40,7 +41,7 @@ public class ResourceFolderService {
         Organization org = organizationService.findOrgOrThrow(orgId);
         organizationService.ensureCurrentUserHasPermission(orgId, OrgPermission.MANAGE_RESOURCES);
 
-        ResourceFolder parent = resolveParent(request.getParentId());
+        ResourceFolder parent = ResourceScope.of(org, null).resolveParent(resourceFolderRepository, request.getParentId(), null);
 
         ResourceFolder folder = ResourceFolder.builder()
                 .organization(org)
@@ -66,7 +67,7 @@ public class ResourceFolderService {
     public ResourceFolderResponse createGameFolder(UUID gameId, CreateFolderRequest request) {
         Game game = gameAccessService.getAccessibleGame(gameId);
 
-        ResourceFolder parent = resolveParent(request.getParentId());
+        ResourceFolder parent = ResourceScope.of(null, game).resolveParent(resourceFolderRepository, request.getParentId(), null);
 
         ResourceFolder folder = ResourceFolder.builder()
                 .game(game)
@@ -81,20 +82,17 @@ public class ResourceFolderService {
 
     // --- Update / delete ---
 
-    @Transactional
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public ResourceFolderResponse updateFolder(UUID folderId, UpdateFolderRequest request) {
-        ResourceFolder folder = findOrThrow(folderId);
+        ResourceFolder folder = findWritableFolder(folderId);
+
+        if (request.getParentId() != null) {
+            folder.setParent(ResourceScope.of(folder.getOrganization(), folder.getGame())
+                    .resolveParent(resourceFolderRepository, request.getParentId(), folderId));
+        }
 
         if (request.getName() != null) {
             folder.setName(request.getName());
-        }
-
-        if (request.getParentId() != null) {
-            if (request.getParentId().equals(folderId)) {
-                throw new BadRequestException("A folder cannot be its own parent");
-            }
-            ResourceFolder newParent = findOrThrow(request.getParentId());
-            folder.setParent(newParent);
         }
 
         folder = resourceFolderRepository.save(folder);
@@ -104,21 +102,16 @@ public class ResourceFolderService {
 
     @Transactional
     public void deleteFolder(UUID folderId) {
-        ResourceFolder folder = findOrThrow(folderId);
+        ResourceFolder folder = findWritableFolder(folderId);
 
         if (resourceFolderRepository.existsByParentId(folderId)) {
             throw new BadRequestException("Cannot delete folder that contains subfolders");
         }
 
-        // Move contained resources to root (null folder)
-        List<Resource> contained;
-        if (folder.getOrganization() != null) {
-            contained = resourceRepository.findByOrganizationIdAndGameIdIsNullAndFolderId(
-                    folder.getOrganization().getId(), folderId);
-        } else if (folder.getGame() != null) {
-            contained = resourceRepository.findByGameIdAndFolderId(folder.getGame().getId(), folderId);
-        } else {
-            contained = List.of();
+        ResourceScope scope = ResourceScope.of(folder.getOrganization(), folder.getGame());
+        List<Resource> contained = resourceRepository.findByFolderId(folderId);
+        if (contained.stream().anyMatch(resource -> !scope.equals(ResourceScope.of(resource.getOrganization(), resource.getGame())))) {
+            throw new BadRequestException("Cannot delete folder containing resources from another workspace");
         }
 
         for (Resource r : contained) {
@@ -132,15 +125,12 @@ public class ResourceFolderService {
 
     // --- Helpers ---
 
-    private ResourceFolder findOrThrow(UUID folderId) {
-        return resourceFolderRepository.findById(folderId)
+    private ResourceFolder findWritableFolder(UUID folderId) {
+        ResourceFolder folder = resourceFolderRepository.findByIdForUpdate(folderId)
                 .orElseThrow(() -> new ResourceNotFoundException("ResourceFolder", folderId));
-    }
-
-    private ResourceFolder resolveParent(UUID parentId) {
-        if (parentId == null) return null;
-        return resourceFolderRepository.findById(parentId)
-                .orElseThrow(() -> new ResourceNotFoundException("ResourceFolder", parentId));
+        ResourceScope.of(folder.getOrganization(), folder.getGame())
+                .authorize(ResourceScope.Access.WRITE, organizationService, gameAccessService);
+        return folder;
     }
 
     private ResourceFolderResponse toResponse(ResourceFolder f) {

@@ -39,7 +39,7 @@ public class PlayerResourceController {
     @GetMapping("/files")
     public ResponseEntity<List<ResourceResponse>> getPlayerFiles(@PathVariable UUID gameId) {
         Player player = SecurityUtils.getCurrentPlayer();
-        return ResponseEntity.ok(resourceEmbedService.getPlayerVisibleResources(gameId, player.getTeam().getId()));
+        return ResponseEntity.ok(resourceEmbedService.getPlayerVisibleResources(gameId, player));
     }
 
     @GetMapping("/resources/{resourceId}/download")
@@ -47,7 +47,7 @@ public class PlayerResourceController {
             @PathVariable UUID gameId,
             @PathVariable UUID resourceId) {
         Player player = SecurityUtils.getCurrentPlayer();
-        String url = resourceEmbedService.getDownloadUrlForPlayer(gameId, player.getTeam().getId(), resourceId);
+        String url = resourceEmbedService.getDownloadUrlForPlayer(gameId, player, resourceId);
         return ResponseEntity.status(HttpStatus.FOUND)
                 .header("Location", url)
                 .header("Cache-Control", "private, max-age=3500")
