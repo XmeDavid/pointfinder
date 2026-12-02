@@ -77,6 +77,17 @@ function renderIndicator(gameStatus?: string) {
   })
 }
 
+it('does not offer launch when the server reports a scheduled start', async () => {
+  setupFullyReadyHandlers()
+  server.use(http.get('/api/games/:gameId/readiness', () => HttpResponse.json({
+    issues: [{ code: 'scheduledStart', entityId: 'game-1', params: { start: '2030-01-01T09:00:00Z' } }],
+    totalRules: 15, legacyNote: false, legacyChoiceNote: false,
+  })))
+  renderIndicator('setup')
+  expect(await screen.findByTestId('readiness-toggle')).toBeInTheDocument()
+  expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
+})
+
 beforeEach(() => {
   resetBaseCounter()
   resetChallengeCounter()
