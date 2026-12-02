@@ -167,6 +167,24 @@ class GameDiscoveryIntegrationTest extends IntegrationTestBase {
         assertEquals(game.getName(), detail.get("title").asText());
     }
 
+    @Test
+    void summaryEditWithoutCoordinatesKeepsPublishedGameNearby() {
+        listedByOwner(game, falcons.getId());
+        Map<String, Object> edit = summary(falcons.getId());
+        edit.remove("lat");
+        edit.remove("lng");
+        edit.put("summary", "Updated coastal trail.");
+        assertEquals(HttpStatus.OK, publicationPut(owner, game, edit).getStatusCode());
+
+        JsonNode nearby = explore(participant, "?lat=40.08&lng=-8.87&radiusKm=3");
+        assertEquals(1, nearby.get("total").asInt());
+        JsonNode item = nearby.get("items").get(0);
+        assertEquals(game.getId().toString(), item.get("gameId").asText());
+        assertEquals("Updated coastal trail.", item.get("summary").asText());
+        assertEquals(40.0797, item.get("lat").asDouble());
+        assertEquals(-8.8708, item.get("lng").asDouble());
+    }
+
     // ── title follows the game name ─────────────────────────────────────
 
     @Test
