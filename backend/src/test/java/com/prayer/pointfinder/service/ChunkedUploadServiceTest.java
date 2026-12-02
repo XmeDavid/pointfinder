@@ -83,6 +83,8 @@ class ChunkedUploadServiceTest {
     private FcmPushService fcmPushService;
     @Mock
     private QuotaService quotaService;
+    @Mock
+    private com.prayer.pointfinder.repository.TeamUploadRepository teamUploads;
 
     private ChunkedUploadService chunkedUploadService;
     private ChunkedUploadProperties testUploadProps;
@@ -115,7 +117,7 @@ class ChunkedUploadServiceTest {
                 apnsPushService,
                 fcmPushService,
                 props,
-                quotaService
+                quotaService, teamUploads
         );
         Counter counter = mock(Counter.class);
         when(meterRegistry.counter(any(String.class))).thenReturn(counter);
@@ -343,6 +345,7 @@ class ChunkedUploadServiceTest {
         assertEquals(sessionId, recoveredCompleted.sessionId());
         assertEquals("/api/games/" + gameId + "/files/final.mp4", recoveredCompleted.fileUrl());
         assertEquals(1, storeCalls.get());
+        verify(teamUploads).record(gameId, managedPlayer.getTeam().getId(), completed.fileUrl());
         verify(uploadSessionChunkRepository).deleteBySessionId(sessionId);
     }
 

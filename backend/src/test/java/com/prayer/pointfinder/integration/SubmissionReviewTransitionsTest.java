@@ -248,10 +248,12 @@ class SubmissionReviewTransitionsTest extends IntegrationTestBase {
         assertEquals(HttpStatus.CREATED, submitResp.getStatusCode());
         // Auto-validated correct answer → "correct" status (not pending), points awarded immediately
         assertEquals("correct", submitResp.getBody().status());
-        assertEquals(80, submitResp.getBody().points());
+        UUID submissionId = submitResp.getBody().id();
+        // Players do not receive points (SEC-14); the award is recorded server-side.
+        assertNull(submitResp.getBody().points());
+        assertEquals(80, submissionRepository.findById(submissionId).orElseThrow().getPoints());
 
         // "correct" submissions can be re-reviewed by operators (e.g. to override auto-validation)
-        UUID submissionId = submitResp.getBody().id();
         ReviewSubmissionRequest reviewReq = new ReviewSubmissionRequest();
         reviewReq.setStatus(ReviewStatus.approved);
         reviewReq.setPoints(80);

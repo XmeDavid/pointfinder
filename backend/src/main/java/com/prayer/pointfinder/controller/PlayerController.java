@@ -11,7 +11,6 @@ import com.prayer.pointfinder.entity.Player;
 import com.prayer.pointfinder.exception.BadRequestException;
 import com.prayer.pointfinder.security.SecurityUtils;
 import com.prayer.pointfinder.service.ChunkedUploadService;
-import com.prayer.pointfinder.service.FileStorageService;
 import com.prayer.pointfinder.service.PlayerLocationService;
 import com.prayer.pointfinder.service.PlayerPushTokenService;
 import com.prayer.pointfinder.service.PlayerService;
@@ -40,8 +39,6 @@ public class PlayerController {
     private final PlayerLocationService playerLocationService;
     private final PlayerPushTokenService playerPushTokenService;
     private final ChunkedUploadService chunkedUploadService;
-    private final FileStorageService fileStorageService;
-    private final com.prayer.pointfinder.service.QuotaService quotaService;
     private final Validator validator;
 
     // Player-authenticated endpoints below
@@ -73,15 +70,15 @@ public class PlayerController {
     }
 
     @PostMapping("/games/{gameId}/submissions")
-    public ResponseEntity<SubmissionResponse> submitAnswer(@PathVariable UUID gameId,
-                                                            @Valid @RequestBody PlayerSubmissionRequest request) {
+    public ResponseEntity<PlayerSubmissionResponse> submitAnswer(@PathVariable UUID gameId,
+                                                                 @Valid @RequestBody PlayerSubmissionRequest request) {
         Player player = SecurityUtils.getCurrentPlayer();
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(playerService.submitAnswer(gameId, request, player));
     }
 
     @PostMapping(value = "/games/{gameId}/submissions/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<SubmissionResponse> submitAnswerWithFile(
+    public ResponseEntity<PlayerSubmissionResponse> submitAnswerWithFile(
             @PathVariable UUID gameId,
             @RequestParam("file") MultipartFile file,
             @RequestParam("baseId") UUID baseId,
@@ -90,18 +87,10 @@ public class PlayerController {
             @RequestParam(value = "idempotencyKey", required = false) UUID idempotencyKey) {
         Player player = SecurityUtils.getCurrentPlayer();
 
-        // The plan's per-file cap, before any bytes are written to storage.
-        quotaService.enforceFileSizeLimit(gameId, file.getSize());
-
-        // Store the file and get the URL
-        String fileUrl = fileStorageService.store(file, gameId);
-
-        // Build the submission request with the file URL
         PlayerSubmissionRequest request = new PlayerSubmissionRequest();
         request.setBaseId(baseId);
         request.setChallengeId(challengeId);
         request.setAnswer(answer);
-        request.setFileUrl(fileUrl);
         request.setIdempotencyKey(idempotencyKey);
 
         // Validate the manually constructed request (bypasses @Valid since not @RequestBody)
@@ -114,7 +103,7 @@ public class PlayerController {
         }
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(playerService.submitAnswer(gameId, request, player));
+                .body(playerService.submitAnswer(gameId, request, player, file));
     }
 
     @PostMapping("/games/{gameId}/uploads/sessions")

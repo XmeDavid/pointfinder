@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -103,6 +105,15 @@ public class FileStorageService {
 
         String extension = extensionFor(detectedKind);
         String filename = UUID.randomUUID() + "." + extension;
+        String fileUrl = "/api/games/" + gameId + "/files/" + filename;
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_ROLLED_BACK) deleteFile(fileUrl);
+                }
+            });
+        }
 
         if (objectStorageService.isEnabled()) {
             try {
@@ -126,7 +137,7 @@ public class FileStorageService {
             }
         }
 
-        return "/api/games/" + gameId + "/files/" + filename;
+        return fileUrl;
     }
 
     public String storeAssembledUpload(Path assembledFile, UUID gameId, String contentType, long expectedSizeBytes) {

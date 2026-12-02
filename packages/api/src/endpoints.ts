@@ -51,6 +51,7 @@ import type {
   PlayerResponse,
   PlayerSnapshotResponse,
   PlayerSubmissionRequest,
+  PlayerSubmissionResponse,
   PushTokenRequest,
   ReviewSubmissionRequest,
   SendNotificationRequest,
@@ -107,7 +108,7 @@ export function createApi(http: HttpClient) {
     /** The body is a typed proof; the base's own method decides which variant is valid. */
     checkIn: (gameId: EntityId, baseId: EntityId, body: CheckInRequest) =>
       http.post<CheckInResponse>(`${p(gameId)}/bases/${encodeURIComponent(baseId)}/check-in`, body),
-    submit: (gameId: EntityId, body: PlayerSubmissionRequest) => http.post<SubmissionResponse>(`${p(gameId)}/submissions`, body),
+    submit: (gameId: EntityId, body: PlayerSubmissionRequest) => http.post<PlayerSubmissionResponse>(`${p(gameId)}/submissions`, body),
     updateLocation: (gameId: EntityId, body: LocationUpdateRequest) => http.post<void>(`${p(gameId)}/location`, body),
     registerPushToken: (body: PushTokenRequest) => http.put<void>('/api/player/push-token', body),
     unregisterPushToken: (body: PushTokenRequest) => http.delete('/api/player/push-token', { body }),
