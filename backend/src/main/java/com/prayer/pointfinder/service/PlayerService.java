@@ -47,6 +47,7 @@ public class PlayerService {
     private final PlayerJoinService playerJoinService;
     private final CheckInVerificationService checkInVerificationService;
     private final PlayerNotificationQueryService playerNotificationQueryService;
+    private final QuotaService quotaService;
 
     public PlayerAuthResponse joinTeam(PlayerJoinRequest request) {
         return playerJoinService.joinTeam(request);
@@ -542,6 +543,10 @@ public class PlayerService {
         team.getId();
         gameAccessService.ensurePlayerBelongsToGame(player, gameId);
         ensureGameIsLiveForPlayerActions(team);
+        if (upload != null) {
+            // Refuse an over-size file before any other work; storage happens later, after every check.
+            quotaService.enforceFileSizeLimit(gameId, upload.getSize());
+        }
 
         Base base = baseRepository.findById(request.getBaseId())
                 .orElseThrow(() -> new ResourceNotFoundException("Base", request.getBaseId()));
