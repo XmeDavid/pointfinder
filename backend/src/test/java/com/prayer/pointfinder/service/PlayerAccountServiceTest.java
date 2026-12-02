@@ -271,7 +271,7 @@ class PlayerAccountServiceTest {
         assertEquals(guest.getId(), auth.player().id());
         // The ghost keeps its data (check-ins cascade from it) but can never be resolved by a phone again.
         verify(playerRepository, never()).delete(any(Player.class));
-        assertTrue(ghost.getDeviceId().startsWith(PlayerAccountService.RETIRED_DEVICE_PREFIX));
+        assertTrue(ghost.getDeviceId().startsWith(Player.RETIRED_DEVICE_PREFIX));
         ArgumentCaptor<com.prayer.pointfinder.entity.ActivityEvent> audit = ArgumentCaptor.forClass(com.prayer.pointfinder.entity.ActivityEvent.class);
         verify(activityEventRepository).save(audit.capture());
         assertEquals(com.prayer.pointfinder.entity.ActivityEventType.team_switch, audit.getValue().getType());

@@ -345,7 +345,7 @@ public class AuthService {
      * default) to a fresh counter of 1.
      */
     /** A platform admin blocked this account: no sign-in and no refreshed session. */
-    private static void ensureNotBlocked(User user) {
+    static void ensureNotBlocked(User user) {
         if (user.isBlocked()) {
             throw new ForbiddenException("This account has been blocked", ErrorCode.ACCOUNT_BLOCKED);
         }

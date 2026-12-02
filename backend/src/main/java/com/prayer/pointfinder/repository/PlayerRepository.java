@@ -37,6 +37,10 @@ public interface PlayerRepository extends JpaRepository<Player, UUID> {
             """)
     Optional<Player> findAuthPlayerById(@Param("playerId") UUID playerId);
 
+    default Optional<Player> findActiveAuthPlayerById(UUID playerId) {
+        return findAuthPlayerById(playerId).filter(Player::participates);
+    }
+
     @Query("SELECT COUNT(DISTINCT p.id) FROM Player p WHERE p.team.game.id = :gameId AND p.deviceId NOT LIKE 'retired:%'")
     long countByGameId(@Param("gameId") UUID gameId);
 

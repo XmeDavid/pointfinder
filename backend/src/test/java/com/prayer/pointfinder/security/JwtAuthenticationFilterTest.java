@@ -57,7 +57,7 @@ class JwtAuthenticationFilterTest {
         when(tokenProvider.getTokenType(jwt)).thenReturn("user");
         when(tokenProvider.getUserIdFromToken(jwt)).thenReturn(user.getId());
         when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
-        lenient().when(tokenProvider.isCurrentFor(jwt, user)).thenCallRealMethod();
+        when(tokenProvider.isCurrentFor(jwt, user)).thenCallRealMethod();
 
         filter.doFilterInternal(request, response, filterChain);
 

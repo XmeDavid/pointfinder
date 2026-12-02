@@ -1,5 +1,6 @@
 package com.prayer.pointfinder.websocket;
 
+import com.prayer.pointfinder.entity.Player;
 import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.entity.UserRole;
 import com.prayer.pointfinder.repository.GameRepository;
@@ -8,6 +9,10 @@ import com.prayer.pointfinder.repository.UserRepository;
 import com.prayer.pointfinder.security.JwtTokenProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.server.ServerHttpRequest;
+import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
@@ -16,12 +21,18 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -34,6 +45,7 @@ class WebSocketAuthChannelInterceptorTokenVersionTest {
 
     private JwtTokenProvider tokenProvider;
     private UserRepository userRepository;
+    private PlayerRepository playerRepository;
     private WebSocketAuthChannelInterceptor interceptor;
     private User operator;
 
@@ -47,9 +59,10 @@ class WebSocketAuthChannelInterceptorTokenVersionTest {
         tokenProvider.init();
 
         userRepository = mock(UserRepository.class);
+        playerRepository = mock(PlayerRepository.class, CALLS_REAL_METHODS);
         interceptor = new WebSocketAuthChannelInterceptor(
                 mock(BroadcastCodeThrottle.class), tokenProvider, userRepository,
-                mock(PlayerRepository.class), mock(GameRepository.class));
+                playerRepository, mock(GameRepository.class));
 
         operator = User.builder().id(UUID.randomUUID()).email("op@test.com").name("Op")
                 .role(UserRole.operator).tokenVersion(0).build();
@@ -70,6 +83,31 @@ class WebSocketAuthChannelInterceptorTokenVersionTest {
     @Test
     void aCurrentTokenConnects() {
         assertDoesNotThrow(() -> interceptor.preSend(connect(tokenAt(0)), null));
+    }
+
+    @Test
+    void bothPlayerHandshakesRequireAnActiveParticipation() {
+        Player player = Player.builder().id(UUID.randomUUID()).deviceId("phone").build();
+        when(playerRepository.findAuthPlayerById(player.getId())).thenReturn(Optional.of(player));
+        String token = tokenProvider.generatePlayerToken(player.getId(), UUID.randomUUID(), UUID.randomUUID());
+        MobileWebSocketAuthHandshakeInterceptor mobile = new MobileWebSocketAuthHandshakeInterceptor(
+                tokenProvider, userRepository, mock(GameRepository.class), playerRepository);
+        ServerHttpRequest request = mock(ServerHttpRequest.class);
+        ServerHttpResponse response = mock(ServerHttpResponse.class);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        when(request.getHeaders()).thenReturn(headers);
+        var attributes = new HashMap<String, Object>();
+        assertDoesNotThrow(() -> interceptor.preSend(connect(token), null));
+        assertTrue(mobile.beforeHandshake(request, response, null, attributes));
+        assertEquals(player.getId(), attributes.get("principalId"));
+
+        player.setDeviceId("retired:phone");
+        attributes.clear();
+        assertThrows(AccessDeniedException.class, () -> interceptor.preSend(connect(token), null));
+        assertFalse(mobile.beforeHandshake(request, response, null, attributes));
+        assertTrue(attributes.isEmpty());
+        verify(response).setStatusCode(HttpStatus.UNAUTHORIZED);
     }
 
     @Test

@@ -4,6 +4,7 @@ import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.entity.UserRole;
 import com.prayer.pointfinder.repository.GameRepository;
+import com.prayer.pointfinder.repository.PlayerRepository;
 import com.prayer.pointfinder.repository.UserRepository;
 import com.prayer.pointfinder.security.JwtTokenProvider;
 import io.jsonwebtoken.Claims;
@@ -42,6 +43,7 @@ public class MobileWebSocketAuthHandshakeInterceptor implements HandshakeInterce
     private final JwtTokenProvider tokenProvider;
     private final UserRepository userRepository;
     private final GameRepository gameRepository;
+    private final PlayerRepository playerRepository;
 
     @Override
     public boolean beforeHandshake(
@@ -87,9 +89,14 @@ public class MobileWebSocketAuthHandshakeInterceptor implements HandshakeInterce
         try {
             UUID gameId = UUID.fromString(gameIdValue);
             UUID teamId = UUID.fromString(teamIdValue);
+            UUID playerId = tokenProvider.getUserIdFromToken(token);
+            if (playerRepository.findActiveAuthPlayerById(playerId).isEmpty()) {
+                response.setStatusCode(HttpStatus.UNAUTHORIZED);
+                return false;
+            }
             attributes.put(MobileRealtimeWebSocketHandler.ATTR_GAME_ID, gameId);
             attributes.put("principalType", "player");
-            attributes.put("principalId", tokenProvider.getUserIdFromToken(token));
+            attributes.put("principalId", playerId);
             attributes.put("teamId", teamId);
             return true;
         } catch (IllegalArgumentException e) {

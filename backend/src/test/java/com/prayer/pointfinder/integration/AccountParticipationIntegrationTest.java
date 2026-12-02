@@ -25,6 +25,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
@@ -193,11 +194,35 @@ class AccountParticipationIntegrationTest extends IntegrationTestBase {
         // The guest row is retired, not deleted: the Owls keep the check-in it made.
         Player retired = playerRepository.findById(ghost.player().id()).orElseThrow();
         assertTrue(retired.getDeviceId().startsWith("retired:"));
+        ResponseEntity<String> formerSession = restTemplate.exchange("/api/player/account", HttpMethod.GET,
+                new HttpEntity<>(bearer(ghost.token())), String.class);
+        assertEquals(HttpStatus.UNAUTHORIZED, formerSession.getStatusCode());
+        assertFalse(formerSession.hasBody());
+        assertEquals(HttpStatus.OK, restTemplate.exchange("/api/player/account", HttpMethod.GET,
+                new HttpEntity<>(bearer(falcon.token())), String.class).getStatusCode());
         assertEquals(1, checkInRepository.findByGameIdAndTeamId(game.getId(), owls.getId()).size(), "the team's check-in survives the switch");
         assertEquals(HttpStatus.OK, restTemplate.exchange("/api/player/account", HttpMethod.GET, new HttpEntity<>(bearer(recovered.getBody().token())), String.class).getStatusCode());
         // A guest rejoin from phone C now resolves to the recovered participation.
         PlayerAuthResponse rejoin = join(falcons, "Ana", "device-c");
         assertEquals(falcon.player().id(), rejoin.player().id());
+    }
+
+    @Test
+    void accountBlockStopsPasswordRecoveryButKeepsTheActivePlayerSession() {
+        String email = "ana-" + UUID.randomUUID() + "@example.com";
+        PlayerAuthResponse active = join(falcons, "Ana", "device-a");
+        assertEquals(HttpStatus.OK, link(active.token(), signup(email, "Ana"), PlayerAccountResponse.class).getStatusCode());
+        User account = userRepository.findByEmail(email).orElseThrow();
+        account.setBlockedAt(Instant.now());
+        userRepository.saveAndFlush(account);
+
+        ResponseEntity<Map> denied = restTemplate.postForEntity("/api/auth/player/recover",
+                recover(email, falcons.getJoinCode(), "device-b"), Map.class);
+        assertEquals(HttpStatus.FORBIDDEN, denied.getStatusCode());
+        assertEquals("ACCOUNT_BLOCKED", denied.getBody().get("code"));
+        assertEquals("device-a", playerRepository.findById(active.player().id()).orElseThrow().getDeviceId());
+        assertEquals(HttpStatus.OK, restTemplate.exchange("/api/player/account", HttpMethod.GET,
+                new HttpEntity<>(bearer(active.token())), PlayerAccountResponse.class).getStatusCode());
     }
 
     @Test

@@ -58,9 +58,6 @@ public class PlayerAccountService {
     private final com.prayer.pointfinder.repository.PlayerPushTokenRepository playerPushTokenRepository;
     private final com.prayer.pointfinder.xp.XpService xpService;
 
-    /** A retired guest row keeps its data but can never be resolved by a device again. */
-    public static final String RETIRED_DEVICE_PREFIX = "retired:";
-
     @Transactional(readOnly = true)
     public PlayerAccountResponse account(Player authPlayer) {
         return toResponse(load(authPlayer).getUser());
@@ -206,7 +203,7 @@ public class PlayerAccountService {
             throw new BadRequestException("This device already belongs to another account's participation in this game",
                     ErrorCode.DEVICE_ALREADY_IN_DIFFERENT_TEAM);
         }
-        holder.setDeviceId(RETIRED_DEVICE_PREFIX + UUID.randomUUID());
+        holder.setDeviceId(Player.RETIRED_DEVICE_PREFIX + UUID.randomUUID());
         playerRepository.save(holder);
         // The phone re-registers under the recovered row; the retired row must not keep ringing it.
         playerPushTokenRepository.deleteByPlayerId(holder.getId());
@@ -267,6 +264,7 @@ public class PlayerAccountService {
             throw new BadRequestException("Invalid credentials", ErrorCode.INVALID_CREDENTIALS);
         }
         loginAttemptService.recordSuccess(email);
+        AuthService.ensureNotBlocked(user);
         return user;
     }
 
@@ -278,8 +276,7 @@ public class PlayerAccountService {
             }
             UUID userId = tokenProvider.getUserIdFromToken(accessToken);
             User user = userRepository.findById(userId).orElseThrow(() -> new BadRequestException("Invalid account session", ErrorCode.INVALID_CREDENTIALS));
-            int current = user.getTokenVersion() != null ? user.getTokenVersion() : 0;
-            if (tokenProvider.getTokenVersion(accessToken) < current) {
+            if (!tokenProvider.isCurrentFor(accessToken, user)) {
                 throw new BadRequestException("Invalid account session", ErrorCode.INVALID_CREDENTIALS);
             }
             return user;
