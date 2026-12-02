@@ -6,6 +6,7 @@ import i18n from './i18n'
 import { restoreNativeOperator } from './lib/auth/store'
 import { getServices } from './app/player/client'
 import { isNative, kv } from './platform'
+import { OfflineUpgradeBlocked } from './platform/contracts'
 import { configureNativeViewport } from './platform/runtime'
 import { resolveLanguage } from '@pointfinder/i18n'
 import { ErrorBoundary, AppErrorFallback } from './components/feedback/ErrorBoundary'
@@ -60,8 +61,8 @@ async function start() {
     const services = await getServices()
     const { default: App } = await import('./App')
     root.render(<StrictMode><ErrorBoundary fallback={<AppErrorFallback />}><App services={services} /></ErrorBoundary></StrictMode>)
-  } catch {
-    root.render(<ErrorState title={i18n.t('common.error')} retryLabel={i18n.t('common.retry')} onRetry={() => void start()} />)
+  } catch (error) {
+    root.render(<ErrorState title={i18n.t('common.error')} description={error instanceof OfflineUpgradeBlocked ? i18n.t('playerApp.sync.upgradeBlocked') : undefined} retryLabel={i18n.t('common.retry')} onRetry={() => void start()} />)
   }
 }
 void start()

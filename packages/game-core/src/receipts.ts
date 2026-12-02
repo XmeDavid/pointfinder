@@ -11,7 +11,20 @@ export type QueueReceipt = ReceiptBase & (
 const nonempty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
 const timestamp = (value: unknown): value is string => nonempty(value) && Number.isFinite(Date.parse(value))
 
-export function receiptFor(action: PendingAction, response: CheckInResponse | SubmissionResponse, teamId?: string | null): QueueReceipt {
+function fileIdentity(url: string): string {
+  return url.trim().replace(/^\/(?:uploads|api\/player\/files)\/([^/]+)\/([^/]+)$/, '/api/games/$1/files/$2')
+}
+
+export function compareInstants(left?: string | null, right?: string | null): number {
+  if (!timestamp(left)) return timestamp(right) ? -1 : 0
+  if (!timestamp(right)) return 1
+  const milliseconds = Date.parse(left) - Date.parse(right)
+  if (milliseconds) return milliseconds
+  const nanos = (instant: string) => (instant.match(/\.(\d+)/)?.[1] ?? '').padEnd(9, '0')
+  return nanos(left).localeCompare(nanos(right))
+}
+
+export function receiptFor(action: PendingAction, response: CheckInResponse | SubmissionResponse | undefined, teamId?: string | null): QueueReceipt {
   const invalid = () => new ApiError({ status: 0, code: 'INVALID_RESPONSE', message: 'No matching acknowledgement received' })
   if (!response || typeof response !== 'object' || response.baseId !== action.baseId ||
       ('gameId' in response && response.gameId !== action.gameId) ||
@@ -29,11 +42,15 @@ export function receiptFor(action: PendingAction, response: CheckInResponse | Su
       ('idempotencyKey' in response && response.idempotencyKey !== action.id)) throw invalid()
   const { challengeId, status, submittedAt, fileUrl, fileUrls } = response
   if ((fileUrl != null && !nonempty(fileUrl)) || (fileUrls != null && (!Array.isArray(fileUrls) || !fileUrls.every(nonempty)))) throw invalid()
-  const receivedFiles = fileUrls?.length ?? (fileUrl ? 1 : 0)
-  if (receivedFiles !== (action.media?.length ?? 0) + (action.fileUrls?.length ?? 0)) throw invalid()
-  if (action.selectedOptionIds?.length && 'selectedOptionIds' in response && response.selectedOptionIds != null) {
-    const selected = response.selectedOptionIds
-    if (!Array.isArray(selected) || selected.length !== action.selectedOptionIds.length || !action.selectedOptionIds.every(id => selected.includes(id))) throw invalid()
+  const received = (fileUrls?.length ? fileUrls : fileUrl ? [fileUrl] : []).map(fileIdentity)
+  const expected = [...(action.fileUrls ?? []), ...(action.media ?? []).map(item => item.fileUrl)]
+  if (received.length !== expected.length || expected.some((url, index) => !nonempty(url) || fileIdentity(url) !== received[index]) ||
+      (fileUrl && fileIdentity(fileUrl) !== received[0])) throw invalid()
+  if (response.selectedOptionIds != null) {
+    if (!Array.isArray(response.selectedOptionIds) || !response.selectedOptionIds.every(nonempty)) throw invalid()
+    const selected = [...response.selectedOptionIds].sort()
+    const requested = [...(action.selectedOptionIds ?? [])].sort()
+    if (selected.length !== requested.length || selected.some((id, index) => id !== requested[index])) throw invalid()
   }
   return { ...base, type: 'submission', teamId: response.teamId, submission: { id: response.id, baseId, challengeId, status, submittedAt } }
 }
@@ -54,7 +71,7 @@ export function overlayReceipts(snapshot: PlayerSnapshotResponse, receipts: Queu
       }) }
     } else if (receipt.teamId === snapshot.team?.id) {
       const submission = receipt.submission
-      const newer = result.submissions.some(other => other.baseId === submission.baseId && (other.submittedAt ?? '') > submission.submittedAt)
+      const newer = result.submissions.some(other => other.baseId === submission.baseId && compareInstants(other.submittedAt, submission.submittedAt) > 0)
       result = {
         ...result, submissions: [submission, ...result.submissions],
         progress: newer ? result.progress : result.progress.map(base => base.baseId !== receipt.baseId || (base.challengeId && base.challengeId !== submission.challengeId) ? base : {

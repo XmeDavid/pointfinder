@@ -1,6 +1,8 @@
 import type { QueueStore, MediaStore } from '@pointfinder/game-core'
 import type { TokenStore, SocketFactory } from '@pointfinder/api'
 
+export class OfflineUpgradeBlocked extends Error {}
+
 export interface CachedSnapshot<T> { stateVersion: number; fetchedAt: string; snapshot: T }
 export interface GameCache {
   load<T>(key: string): Promise<CachedSnapshot<T> | null>

@@ -1,6 +1,6 @@
 import type { ApiError, CheckInResponse, EntityId, PlayerSnapshotResponse, SubmissionResponse } from '@pointfinder/api'
 import type { CheckInProof } from './proof'
-import { receiptCovered, receiptFor, type QueueReceipt } from './receipts'
+import { receiptFor, type QueueReceipt } from './receipts'
 
 /**
  * Offline action queue for the player.
@@ -162,13 +162,24 @@ export class OfflineQueue {
     }
   }
 
-  async retireCovered(snapshot: PlayerSnapshotResponse, owner: string) {
-    const { receipts } = await this.view(snapshot.game.id)
-    for (const receipt of receipts) {
-      if (receipt.playerId === owner && receipt.coveredAtVersion === undefined && receiptCovered(snapshot, receipt)) {
-        if (await this.options.store.replace(receipt, { ...receipt, coveredAtVersion: snapshot.stateVersion })) this.emit()
+  async readSnapshot(gameId: string, owner: string, fetchSnapshot: () => Promise<PlayerSnapshotResponse>) {
+    const { receipts } = await this.view(gameId)
+    const snapshot = await fetchSnapshot()
+    if (snapshot.game.id !== gameId) return snapshot
+    for (const known of receipts) {
+      if (known.playerId !== owner || (known.type === 'submission' && known.teamId !== snapshot.team?.id)) continue
+      let current: QueueReceipt | undefined = known
+      while (current && (current.coveredAtVersion === undefined || current.coveredAtVersion > snapshot.stateVersion)) {
+        if (await this.options.store.replace(current, { ...current, coveredAtVersion: snapshot.stateVersion })) {
+          this.emit()
+          break
+        }
+        const refreshed = (await this.view(gameId)).receipts.find(row => row.id === known.id && row.playerId === owner)
+        if (refreshed?.revision === current.revision) break
+        current = refreshed
       }
     }
+    return snapshot
   }
 
   async list(): Promise<PendingAction[]> {
@@ -232,6 +243,17 @@ export class OfflineQueue {
     this.emit()
   }
 
+  async retryPending(gameId: string): Promise<void> {
+    if (this.syncing) await this.syncing
+    const actions = (await this.stored()).filter(action => action.gameId === gameId)
+    for (const action of actions) {
+      if (action.state === 'pending' && action.nextAttemptAt && !queueDependencies(action, actions).length) {
+        if (await this.options.store.replace(action, { ...action, nextAttemptAt: 0 })) this.retryTimers.delete(action.id)
+      }
+    }
+    this.emit()
+  }
+
   async discard(id: string): Promise<void> {
     const action = (await this.stored()).find((a) => a.id === id)
     if (!action) return
@@ -268,17 +290,12 @@ export class OfflineQueue {
     const outcomes: SyncOutcome[] = []
     const actions = sortForSync(await this.stored())
     for (const action of actions) {
-      if (action.type === 'check_in' && action.prerequisiteCheckInIds?.length) {
-        const remaining = await this.stored()
-        const dependencies = remaining.filter((a) => action.prerequisiteCheckInIds?.includes(a.id))
-        if (dependencies.some((a) => a.state === 'failed')) {
-          await this.failRouteDependents(dependencies.find((a) => a.state === 'failed')!.id)
-          continue
-        }
+      if (action.type === 'submission' || action.prerequisiteCheckInIds?.length) {
+        const dependencies = queueDependencies(action, await this.stored())
+        const refused = dependencies.find(row => row.state === 'failed')
+        if (action.type === 'check_in' && refused) await this.failRouteDependents(refused.id)
         if (dependencies.length) continue
       }
-      // A check-in failure must not let its dependent submission run ahead.
-      if (action.type === 'submission' && (await this.stored()).some((a) => a.type === 'check_in' && a.gameId === action.gameId && a.baseId === action.baseId)) continue
       const now = this.now()
       if (action.state === 'failed' || liveLease(action, now)) continue
       if (!this.retryDue(action, now)) continue
@@ -295,7 +312,6 @@ export class OfflineQueue {
       try {
         if (action.type === 'check_in') response = await this.options.executor.checkIn(action)
         else response = await this.options.executor.submit(action)
-        receipt = receiptFor(action, response, teamId)
       } catch (e) {
         cls = classify(e, action.type === 'check_in' ? this.options.alreadyDoneCodes ?? DEFAULT_ALREADY_DONE : [])
       } finally {
@@ -303,6 +319,10 @@ export class OfflineQueue {
       }
       const current = (await this.stored()).find(row => row.id === action.id && row.lease?.token === token)
       if (!current) continue
+      if (!cls) {
+        try { receipt = receiptFor(current, response, teamId) }
+        catch (error) { cls = classify(error, []) }
+      }
       if (cls?.kind === 'already_done') {
         const { id, gameId, baseId, playerId, createdAt, sequence } = action
         receipt = { type: 'check_in', state: 'acknowledged', id, gameId, baseId, playerId, createdAt, sequence, checkedInAt: createdAt }
@@ -388,6 +408,11 @@ export class OfflineQueue {
 
 function fresh(nowMs: number) {
   return { createdAt: new Date(nowMs).toISOString(), attempts: 0, nextAttemptAt: 0, state: 'pending' as const, lastError: null, lastErrorCode: null }
+}
+
+export function queueDependencies(action: PendingAction, rows: PendingAction[]): PendingAction[] {
+  return rows.filter(row => row.type === 'check_in' && row.gameId === action.gameId && (action.type === 'submission'
+    ? row.baseId === action.baseId : action.prerequisiteCheckInIds?.includes(row.id)))
 }
 
 function liveLease(action: PendingAction, now: number): boolean {

@@ -1,5 +1,10 @@
+import 'fake-indexeddb/auto'
 import { expect, it } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/test/msw/server'
+import { gameCache } from '@/platform'
+import { playerFixtures } from '@/test/msw/handlers/player'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { createServices } from '@/app/player/client'
@@ -7,16 +12,58 @@ import { ServicesProvider } from '@/app/player/services'
 import { memoryPlatform } from './test/renderPlayer'
 import { usePlayerGame } from './usePlayerGame'
 
+const reset = { stateVersion: 54, game: { id: 'g1', status: 'live' }, team: { id: 'team1' },
+  progress: [{ ...playerFixtures.progress[0], status: 'not_visited', checkedInAt: null, submissionStatus: null }], submissions: [], uploadSessions: [] }
+
+function openGame(services: Awaited<ReturnType<typeof createServices>>) {
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return renderHook(usePlayerGame, { wrapper: ({ children }: { children: ReactNode }) =>
+    <QueryClientProvider client={queries}><ServicesProvider services={services}>{children}</ServicesProvider></QueryClientProvider> })
+}
+
 it('restores a background submission receipt over a stale snapshot on reopening', async () => {
   const platform = await memoryPlatform()
   const background = await createServices(platform)
   await background.queue.enqueueSubmission({ id: 'original', gameId: 'g1', baseId: 'b1', challengeId: 'c1', answer: '7' })
   expect((await background.queue.sync()).outcomes[0].result).toBe('synced')
   const reopened = await createServices(platform)
-  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const { result } = renderHook(usePlayerGame, { wrapper: ({ children }: { children: ReactNode }) =>
-    <QueryClientProvider client={queries}><ServicesProvider services={reopened}>{children}</ServicesProvider></QueryClientProvider> })
+  await gameCache.save('snapshot:p1:g1', 1, { ...reset, stateVersion: 1 })
+  server.use(http.get('/api/games/g1/snapshot', () => HttpResponse.error()))
+  const { result } = openGame(reopened)
   await waitFor(() => expect(result.current.snapshot?.submissions).toMatchObject([{ id: 'sub-original', status: 'correct' }]))
   expect(result.current.logbook?.entries.find(entry => entry.baseId === 'b1')).toMatchObject({ view: { effectiveStatus: 'completed', pendingSync: false } })
   expect(result.current.pending).toEqual([])
+})
+
+it.each(['reset', 'outside the latest 100'])('uses the first authoritative snapshot after acknowledgement: %s', async scenario => {
+  const platform = await memoryPlatform()
+  const background = await createServices(platform)
+  await background.queue.enqueueCheckIn({ id: 'visit', gameId: 'g1', baseId: 'b1', proof: { type: 'nfc', token: 'tag' } })
+  await background.queue.enqueueSubmission({ id: 'original', gameId: 'g1', baseId: 'b1', challengeId: 'c1', answer: '7' })
+  expect((await background.queue.sync()).outcomes.map(outcome => outcome.result)).toEqual(['synced', 'synced'])
+  const snapshot = scenario === 'reset' ? reset : { ...reset,
+    progress: [{ ...playerFixtures.progress[0], status: 'rejected', submissionStatus: 'rejected' }],
+    submissions: Array.from({ length: 100 }, (_, index) => ({ id: `other-${index}`, baseId: 'b2' })),
+  }
+  server.use(http.get('/api/games/g1/snapshot', () => HttpResponse.json(snapshot)))
+  const { result } = openGame(await createServices(platform))
+  await waitFor(() => expect(result.current.snapshot?.progress).toEqual(snapshot.progress))
+  expect(result.current.snapshot?.submissions).toEqual(snapshot.submissions)
+})
+
+it('does not retire a receipt acknowledged during an already-started snapshot request', async () => {
+  const services = await createServices(await memoryPlatform())
+  let release!: () => void
+  const hold = new Promise<void>(resolve => { release = resolve })
+  let started!: () => void
+  const requested = new Promise<void>(resolve => { started = resolve })
+  server.use(http.get('/api/games/g1/snapshot', async () => { started(); await hold; return HttpResponse.json(reset) }))
+  const { result } = openGame(services)
+  await requested
+  await act(async () => {
+    await services.queue.enqueueSubmission({ id: 'during', gameId: 'g1', baseId: 'b1', challengeId: 'c1', answer: '7' })
+    await services.queue.sync()
+    release()
+  })
+  await waitFor(() => expect(result.current.snapshot?.submissions).toMatchObject([{ id: 'sub-during' }]))
 })

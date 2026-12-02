@@ -1,7 +1,7 @@
 import { ApiError } from '@pointfinder/api'
 import { QueueStore, type QueueRecord, type PendingAction, type MediaStore } from '@pointfinder/game-core'
 import { QueueChanges } from '../queueChanges'
-import type { CachedSnapshot, GameCache, KeyValueStore } from '../contracts'
+import { OfflineUpgradeBlocked, type CachedSnapshot, type GameCache, type KeyValueStore } from '../contracts'
 
 const DB_NAME = 'pointfinder'
 type Store = 'queue' | 'snapshots' | 'settings' | 'media'
@@ -24,7 +24,7 @@ function database(): Promise<IDBDatabase> {
       resolve(request.result)
     }
     request.onerror = () => { connection = undefined; reject(request.error) }
-    request.onblocked = () => { blocked = true; connection = undefined; reject(new Error('Close other PointFinder tabs to upgrade offline storage.')) }
+    request.onblocked = () => { blocked = true; connection = undefined; reject(new OfflineUpgradeBlocked('Offline storage upgrade blocked')) }
   })
   return connection
 }

@@ -34,6 +34,23 @@ afterEach(() => {
 })
 
 describe('startArrivalDetector', () => {
+  it('skips a background check-in when the cached snapshot still shows it unvisited', async () => {
+    const posted: string[] = []
+    server.use(http.post('/api/player/games/:gameId/bases/:baseId/check-in', ({ params }) => {
+      posted.push(String(params.baseId))
+      return HttpResponse.json({ checkInId: `visit-${params.baseId}`, baseId: params.baseId, checkedInAt: '2026-09-05T10:45:00Z' })
+    }))
+    await services.queue.enqueueCheckIn({ id: 'original', gameId: 'g1', baseId: 'b1', proof: { type: 'nfc', token: 'tag' } })
+    expect((await services.queue.sync()).outcomes[0].result).toBe('synced')
+    seed(queries, [BASE, { ...BASE, id: 'b2' }], [PROGRESS, { ...PROGRESS, baseId: 'b2' }])
+    const off = startArrivalDetector(services, queries)
+    try {
+      useLocationStore.setState({ fix: { lat: BASE.lat, lng: BASE.lng, accuracy: 2, capturedAt: Date.now() } })
+      await vi.waitFor(() => expect(posted).toContain('b2'))
+      expect(posted).toEqual(['b1', 'b2'])
+    } finally { off() }
+  })
+
   it('checks in once when a fix lands inside the radius and announces the base', async () => {
     const posted: string[] = []
     server.use(http.post('/api/player/games/:gameId/bases/:baseId/check-in', async ({ params, request }) => {

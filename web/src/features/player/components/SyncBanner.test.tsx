@@ -10,7 +10,7 @@ describe('SyncBanner', () => {
     const onRetry = vi.fn()
     render(<SyncBanner fromCache={false} pending={[{ ...base, id: 'retry-me', type: 'submission', state: 'pending', challengeId: 'c', answer: '' }]} needsAuth={false} onRetry={onRetry} onDiscard={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: /retry/i }))
-    expect(onRetry).toHaveBeenCalledWith('retry-me')
+    expect(onRetry).toHaveBeenCalledWith()
   })
   it('shows how much of each queued photo or video has been sent (OW-10)', () => {
     const pending: PendingAction[] = [{

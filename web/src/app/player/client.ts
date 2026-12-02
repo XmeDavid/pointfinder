@@ -80,10 +80,7 @@ export async function createServices(platform?: PlatformServices): Promise<AppSe
           requireOwner(a)
           if (client.session.current.kind !== 'player' || original.kind !== 'player' || client.session.current.token !== original.token) throw Object.assign(new Error('Player session changed'), { status: 401 })
         }
-        const fileUrls = await uploadSubmissionMedia(a, { store: p.media, api: client.api.player.uploads, requireSession, checkpoint: async (id, media) => {
-          await queue.updateMedia(id, media)
-          a.media = media
-        } })
+        const fileUrls = await uploadSubmissionMedia(a, { store: p.media, api: client.api.player.uploads, requireSession, checkpoint: (id, media) => queue.updateMedia(id, media) })
         requireSession()
         return client.api.player.submit(a.gameId, { baseId: a.baseId, challengeId: a.challengeId, answer: a.answer, selectedOptionIds: a.selectedOptionIds?.length ? a.selectedOptionIds : undefined, fileUrls: fileUrls.length ? fileUrls : undefined, idempotencyKey: a.id })
       },

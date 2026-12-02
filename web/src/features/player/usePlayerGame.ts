@@ -49,10 +49,10 @@ export function usePlayerGame() {
   const [unlocked, setUnlocked] = useState<string[]>([])
 
   const cached = useCallback(
-    async <T,>(key: string, fetcher: () => Promise<T>, version: (v: T) => number, saved?: (v: T) => Promise<void>): Promise<T> => {
+    async <T,>(key: string, fetcher: () => Promise<T>, version: (v: T) => number): Promise<T> => {
       try {
         const value = await fetcher()
-        await gameCache.save(key, version(value), value).then(() => saved?.(value)).catch(() => {})
+        await gameCache.save(key, version(value), value).catch(() => {})
         setFromCache(false)
         return value
       } catch (err) {
@@ -77,7 +77,7 @@ export function usePlayerGame() {
   })
   const snapshot = useQuery({
     queryKey: ['snapshot', gameId],
-    queryFn: () => cached(`snapshot:${playerId}:${gameId}`, () => client.api.player.snapshot(gameId!), (s: PlayerSnapshotResponse) => s.stateVersion, value => queue.retireCovered(value, playerId!)),
+    queryFn: () => cached(`snapshot:${playerId}:${gameId}`, () => queue.readSnapshot(gameId!, playerId!, () => client.api.player.snapshot(gameId!)), value => value.stateVersion),
     select: useCallback((value: PlayerSnapshotResponse) => queueView && !queueView.error ? overlayReceipts(value, queueView.receipts) : undefined, [queueView]),
     enabled: gameId !== null,
     staleTime: 15_000,
@@ -196,7 +196,7 @@ export function usePlayerGame() {
     checkIn,
     submit,
     submitMedia,
-    retry: (id: string) => queue.retry(id).then(() => sync()),
+    retry: (id?: string) => (id ? queue.retry(id) : queue.retryPending(gameId!)).then(() => sync()),
     discard: (id: string) => queue.discard(id),
   }
 }
