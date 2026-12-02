@@ -30,7 +30,7 @@ public final class QuizTypes {
                          @NotBlank @Size(max=500) String reason) {}
     public record ActionReceipt(UUID actionId, long slotVersion) {}
     public record Write<T>(T value, boolean replay) {}
-    public record Status(UUID teamId, String state, long slotVersion, int attemptsUsed, int attemptsRemaining,
+    public record Status(UUID teamId, UUID runId, String state, long slotVersion, int attemptsUsed, int attemptsRemaining,
                          Instant lastReceivedAt, int duplicateCount, UUID completionSubmissionId) {}
     public record Attempt(UUID attemptId, UUID revisionId, long slotVersionUsed, Instant receivedAt, String actorName,
                           int earnedMarks, int maxMarks, boolean passed, boolean effectivePass, boolean counted,

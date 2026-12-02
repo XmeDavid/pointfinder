@@ -2,6 +2,7 @@ ALTER TABLE games ADD COLUMN quiz_run_id uuid NOT NULL DEFAULT gen_random_uuid()
 ALTER TABLE submissions ADD COLUMN quiz_run_id uuid;
 CREATE UNIQUE INDEX uq_quiz_award ON submissions(quiz_run_id,team_id,base_id) WHERE quiz_run_id IS NOT NULL;
 ALTER TABLE stages ADD COLUMN quiz_opened_run uuid;
+ALTER TABLE activity_events ADD COLUMN quiz_audit_detail text, ADD COLUMN quiz_audit_reason varchar(500);
 ALTER TABLE xp_awards ADD COLUMN adjusts_award_id uuid REFERENCES xp_awards(id);
 CREATE INDEX idx_xp_adjustment ON xp_awards(adjusts_award_id) WHERE adjusts_award_id IS NOT NULL;
 

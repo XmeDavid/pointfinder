@@ -18,7 +18,7 @@ public class QuizResults {
     private final QuizCatalog catalog;
     private static final String STATUS = """
             select t.id team,coalesce(r.slot_version,1) slot,coalesce(r.used,0) used,coalesce(r.allowed,1) allowed,
-                   r.rescued,award.id award,stats.received,stats.duplicates from teams t
+                   g.quiz_run_id,r.rescued,award.id award,stats.received,stats.duplicates from teams t join games g on g.id=t.game_id
             left join base_quiz_runs r on r.team_id=t.id and r.quiz_id=? and r.run_id=?
             left join submissions award on award.team_id=t.id and award.quiz_run_id=r.run_id and award.base_id=? and not award.archived
             left join lateral(select max(a.received_at) received,count(*) filter(where not counted) duplicates from base_quiz_attempts a
@@ -29,7 +29,7 @@ public class QuizResults {
         int used = row.getInt("used"), remaining = row.getInt("allowed")-used;
         var received = row.getTimestamp("received");
         String state = row.getBoolean("rescued") ? "rescued" : award != null ? "passed" : remaining == 0 ? "failed" : used > 0 ? "retry_granted" : "not_received";
-        return new Status(row.getObject("team",UUID.class),state,row.getLong("slot"),used,award==null ? remaining : 0,
+        return new Status(row.getObject("team",UUID.class),row.getObject("quiz_run_id",UUID.class),state,row.getLong("slot"),used,award==null ? remaining : 0,
                 received==null ? null : received.toInstant(),row.getInt("duplicates"),award);
     }
     Status one(Game game, Definition quiz, UUID team) {

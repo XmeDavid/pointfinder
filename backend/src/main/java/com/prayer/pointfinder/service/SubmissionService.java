@@ -95,11 +95,9 @@ public class SubmissionService {
         // caller is player-authenticated, or null when the caller is an
         // operator. Capturing it here means V36 audit population does not
         // need a second {@code playerRepository.findById} round-trip.
-        Player submittingPlayer = ensureCallerCanCreateSubmission(gameId, request.getTeamId());
-
-        // Verify game is in live status before accepting submissions
         Game game = gameRepository.findByIdForUpdate(gameId)
                 .orElseThrow(() -> new ResourceNotFoundException("Game", gameId));
+        Player submittingPlayer = ensureCallerCanCreateSubmission(gameId, request.getTeamId());
         quizCatalog.guardPair(gameId,request.getBaseId(),request.getChallengeId(),false);
         if (game.getStatus() != GameStatus.live) {
             throw new BadRequestException("Submissions can only be created when the game is live. Current status: " + game.getStatus());
@@ -416,10 +414,9 @@ public class SubmissionService {
 
         // Access check: only operators with access to the game can call
         // this path. Players cannot mark anything completed.
-        gameAccessService.ensureCurrentUserCanAccessGame(gameId);
-
         Game game = gameRepository.findByIdForUpdate(gameId)
                 .orElseThrow(() -> new ResourceNotFoundException("Game", gameId));
+        gameAccessService.ensureCurrentUserCanAccessGame(gameId);
         var quizAward = quizPlay.rescueLocked(game,teamId,baseId,request);
         if (quizAward.isPresent()) return toResponse(quizAward.get());
         ensureNotEnded(game);

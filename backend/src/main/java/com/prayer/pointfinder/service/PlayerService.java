@@ -538,6 +538,7 @@ public class PlayerService {
 
     @Transactional(timeout = 60)
     public PlayerSubmissionResponse submitAnswer(UUID gameId, PlayerSubmissionRequest request, Player authPlayer, MultipartFile upload) {
+        quizCatalog.lock(gameId);
         Player player = loadPlayer(authPlayer);
 
         Team team = player.getTeam();
@@ -550,7 +551,6 @@ public class PlayerService {
             quotaService.enforceFileSizeLimit(gameId, upload.getSize());
         }
 
-        quizCatalog.lock(gameId);
         quizCatalog.guardPair(gameId,request.getBaseId(),request.getChallengeId(),false);
         Base base = baseRepository.findById(request.getBaseId())
                 .orElseThrow(() -> new ResourceNotFoundException("Base", request.getBaseId()));

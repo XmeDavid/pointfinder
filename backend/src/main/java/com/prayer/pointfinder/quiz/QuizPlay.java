@@ -80,7 +80,7 @@ public class QuizPlay {
             try { grade = QuizGrading.grade(quiz,request.answers()); } catch (BadRequestException invalid) { throw conflict(QUIZ_KEY_REUSED); }
             if (!grade.answers().equals(catalog.list(row.get("answers").toString(),Graded.class))) throw conflict(QUIZ_KEY_REUSED);
             return new Write<>(new Receipt((UUID)row.get("id"),base,request.revisionId(),request.runId(),request.expectedSlotVersion(),
-                    (boolean)row.get("passed") ? "passed":"failed",(boolean)row.get("receipt_duplicate"),(UUID)row.get("receipt_award")),true);
+                    outcome((boolean)row.get("receipt_duplicate"),(boolean)row.get("passed")),(boolean)row.get("receipt_duplicate"),(UUID)row.get("receipt_award")),true);
         }
         live(game);
         assigned(quiz,team.getId());
@@ -104,8 +104,19 @@ public class QuizPlay {
                    counted,receipt_duplicate,receipt_award,player_id,actor_name,actor_device) values(?,?,?,?,?,?,?,?::jsonb,?,?,?,?,?,?,?,?,?,?)
                 """,id,request.runId(),team.getId(),quiz.quizId(),quiz.revisionId(),slot,request.idempotencyKey(),catalog.json(grade.answers()),grade.earnedMarks(),
                 grade.maxMarks(),grade.passed(),grade.passed(),!duplicate,duplicate,completion,player.getId(),player.getDisplayName(),player.getDeviceId());
+        audit(game,team,quiz,player,null,duplicate?"duplicate attempt":"attempt",id,null);
         events.broadcastQuizState(gameId,team.getId(),base);
-        return new Write<>(new Receipt(id,base,quiz.revisionId(),request.runId(),slot,grade.passed()?"passed":"failed",duplicate,completion),false);
+        return new Write<>(new Receipt(id,base,quiz.revisionId(),request.runId(),slot,outcome(duplicate,grade.passed()),duplicate,completion),false);
+    }
+    private static String outcome(boolean duplicate,boolean passed) { return duplicate ? "duplicate" : passed ? "passed" : "failed"; }
+
+    private void audit(Game game,Team team,Definition quiz,Player player,User operator,String kind,UUID reference,String reason) {
+        entities.persist(ActivityEvent.builder().game(game).team(team).base(entities.getReference(Base.class,quiz.baseId()))
+                .challenge(entities.getReference(Challenge.class,quiz.challengeId())).actorPlayer(player).actorOperatorUser(operator)
+                .actorDisplayNameSnapshot(player!=null ? player.getDisplayName() : operator.getName())
+                .actorDeviceIdSnapshot(player==null ? null : player.getDeviceId()).sourceSurface(player==null?"operator_rescue":"player_app")
+                .type(player==null ? ActivityEventType.operator_override : ActivityEventType.submission).message("Quiz update")
+                .quizAuditDetail("Quiz " + kind + " " + reference).quizAuditReason(reason).timestamp(java.time.Instant.now()).build());
     }
 
     @Transactional(timeout=15)
@@ -167,6 +178,7 @@ public class QuizPlay {
                 operator.getName()==null ? operator.getEmail():operator.getName(),reason);
         boolean passed = catalog.exists("select 1 from base_quiz_attempts where run_id=? and team_id=? and quiz_id=? and counted and effective_pass",request.runId(),teamId,quiz.quizId());
         awards.reconcile(game,team,quiz,null,operator,reason,decision,rescued,passed);
+        audit(game,team,quiz,null,operator,kind,decision,reason);
         events.broadcastQuizState(game.getId(),teamId,quiz.baseId());
         return new Write<>(new ActionReceipt(decision,slot+1),false);
     }
