@@ -18,6 +18,19 @@ function createWrapper() {
 }
 
 describe('Standings', () => {
+  it('shows shared first place to two equal-scoring teams', async () => {
+    server.use(http.get('/api/games/:gameId/monitoring/leaderboard', () => HttpResponse.json([
+      { teamId: 'three', teamName: 'Third team', points: 5, completedChallenges: 1 },
+      { teamId: 'one', teamName: 'First team', points: 10, completedChallenges: 2 },
+      { teamId: 'two', teamName: 'Second team', points: 10, completedChallenges: 1 },
+    ])))
+    render(<Standings gameId="tie" />, { wrapper: createWrapper() })
+    await screen.findByText('First team')
+    expect(screen.getAllByText('#1')).toHaveLength(2)
+    expect(screen.getByTestId('standing-row-3')).toHaveTextContent('#3')
+    expect(screen.getByTestId('standing-row-3')).toHaveTextContent('Third team')
+  })
+
   it('renders ranked teams from leaderboard', async () => {
     server.use(
       http.get('/api/games/:gameId/monitoring/leaderboard', () => {

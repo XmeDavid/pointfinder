@@ -8,6 +8,7 @@ import { monitoringApi } from '@/lib/api/monitoring'
 import Standings from './Standings'
 import TeamBreakdown from './TeamBreakdown'
 import GameStatistics from './GameStatistics'
+import { rankStandings } from './rankStandings'
 import { OverlayPanel } from '@/components/layout/OverlayPanel'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -20,8 +21,8 @@ interface Props {
   gameId: string
 }
 
-function downloadBlob(blob: Blob, filename: string) {
-  return exportFile(blob, filename)
+function csvText(value: string) {
+  return `"${value.replaceAll('"', '""')}"`
 }
 
 export default function ResultsOverlay({ gameId }: Props) {
@@ -34,24 +35,20 @@ export default function ResultsOverlay({ gameId }: Props) {
   const exportStandings = useCallback(() => {
     if (!leaderboard) return
 
-    const ranked = leaderboard.slice().sort((a, b) => b.points - a.points)
-    const header = 'rank,team,score,completed_challenges\n'
-    const rows = ranked
-      .map(
-        (t, i) =>
-          `${i + 1},"${t.teamName}",${t.points},${t.completedChallenges}`,
-      )
+    const header = [t('results.provisionalRank'), t('common.team'), t('results.score'), t('teamDetail.completedChallenges')].map(csvText).join(',')
+    const rows = rankStandings(leaderboard)
+      .map(team => [team.rank, csvText(team.teamName), team.points, team.completedChallenges].join(','))
       .join('\n')
 
-    downloadBlob(new Blob([header + rows], { type: 'text/csv' }), 'standings.csv')
-  }, [leaderboard])
+    exportFile(new Blob([header + '\n' + rows], { type: 'text/csv' }), 'standings.csv')
+  }, [leaderboard, t])
 
   const exportDetailed = useCallback(() => {
     if (!resultsExport) return
 
     const { challenges, teams } = resultsExport
     const header =
-      ['team', ...challenges.map((c) => `"${c.title}"`), 'Total'].join(',') +
+      [t('common.team'), ...challenges.map(challenge => challenge.title), t('results.totalPoints')].map(csvText).join(',') +
       '\n'
     const rows = teams
       .map((team) => {
@@ -59,26 +56,26 @@ export default function ResultsOverlay({ gameId }: Props) {
           (ch) => team.challengePoints[ch.id] ?? 0,
         )
         const total = team.totalPoints
-        return [`"${team.teamName}"`, ...pointsPerChallenge, total].join(',')
+        return [csvText(team.teamName), ...pointsPerChallenge, total].join(',')
       })
       .join('\n')
     const maxRow =
       [
-        'Max Points',
+        csvText(t('results.maxPoints')),
         ...challenges.map((c) => c.maxPoints),
         challenges.reduce((a, c) => a + c.maxPoints, 0),
       ].join(',') + '\n'
 
-    downloadBlob(
+    exportFile(
       new Blob([header + rows + '\n' + maxRow], { type: 'text/csv' }),
       'detailed-results.csv',
     )
-  }, [resultsExport])
+  }, [resultsExport, t])
 
   const exportAuditLog = useCallback(async () => {
     try {
       const blob = await monitoringApi.exportAuditLog(gameId, { format: 'csv' })
-      downloadBlob(blob, 'audit-log.csv')
+      exportFile(blob, 'audit-log.csv')
     } catch {
       // Errors are surfaced by the API layer; no-op here
     }
@@ -116,6 +113,7 @@ export default function ResultsOverlay({ gameId }: Props) {
         <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
           <Button
             onClick={exportStandings}
+            disabled={!leaderboard}
             data-testid="export-csv"
             variant="secondary"
             size="sm"
@@ -124,6 +122,7 @@ export default function ResultsOverlay({ gameId }: Props) {
           </Button>
           <Button
             onClick={exportDetailed}
+            disabled={!resultsExport}
             data-testid="export-detailed"
             variant="secondary"
             size="sm"
