@@ -200,4 +200,22 @@ class ResourceWriteAccessTest {
         verify(resources, never()).save(any());
         verify(folders, never()).delete(any());
     }
+
+    @Test
+    void gameResourceAndFolderWritesRequireAccessToTheOwningGame() {
+        Game game = Game.builder().id(UUID.randomUUID()).organization(org).build();
+        doThrow(new ForbiddenException("Game access required")).when(games).ensureCurrentUserCanAccessGame(game.getId());
+        ResourceFolder folder = targetFolder(null);
+        folder.setGame(game);
+        Resource file = file();
+        file.setOrganization(null);
+        file.setGame(game);
+        assertThrows(ForbiddenException.class, () -> folderService.updateFolder(folder.getId(), new UpdateFolderRequest()));
+        assertThrows(ForbiddenException.class, () -> folderService.deleteFolder(folder.getId()));
+        assertThrows(ForbiddenException.class, () -> resourceService.updateResource(file.getId(), new UpdateResourceRequest()));
+        assertThrows(ForbiddenException.class, () -> resourceService.deleteResource(file.getId()));
+        verify(folders, never()).delete(any());
+        verify(resources, never()).delete(any());
+        verifyNoInteractions(organizations, storage, broadcaster);
+    }
 }
