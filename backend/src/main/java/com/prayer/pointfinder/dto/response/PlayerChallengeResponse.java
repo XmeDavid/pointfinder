@@ -38,12 +38,13 @@ public record PlayerChallengeResponse(
     Boolean locationBound, Boolean requirePresenceToSubmit,
     List<UUID> unlocksBaseIds, UUID fixedBaseId,
     /** OW-34: the options to choose from, id and text only; null unless the challenge is a choice challenge. */
-    List<PlayerChoiceOptionResponse> options
+    List<PlayerChoiceOptionResponse> options,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) com.prayer.pointfinder.quiz.QuizTypes.Ref quizRef
 ) {
     public PlayerChallengeResponse(UUID id, UUID gameId, String title, String description, String content,
             String completionContent, String answerType, Boolean autoValidate, Boolean locationBound,
             Boolean requirePresenceToSubmit, List<UUID> unlocksBaseIds, UUID fixedBaseId) {
         this(id, gameId, title, description, content, completionContent, answerType, autoValidate, locationBound,
-                requirePresenceToSubmit, unlocksBaseIds, fixedBaseId, null);
+                requirePresenceToSubmit, unlocksBaseIds, fixedBaseId, null, null);
     }
 }

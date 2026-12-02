@@ -60,6 +60,8 @@ public class SubmissionService {
     private final UploadSessionRepository uploadSessionRepository;
     private final com.prayer.pointfinder.xp.XpService xpService;
     private final StageService stageService;
+    private final com.prayer.pointfinder.quiz.QuizCatalog quizCatalog;
+    private final com.prayer.pointfinder.quiz.QuizPlay quizPlay;
 
     @Transactional(readOnly = true)
     public List<SubmissionResponse> getSubmissionsByGame(UUID gameId) {
@@ -96,8 +98,9 @@ public class SubmissionService {
         Player submittingPlayer = ensureCallerCanCreateSubmission(gameId, request.getTeamId());
 
         // Verify game is in live status before accepting submissions
-        Game game = gameRepository.findById(gameId)
+        Game game = gameRepository.findByIdForUpdate(gameId)
                 .orElseThrow(() -> new ResourceNotFoundException("Game", gameId));
+        quizCatalog.guardPair(gameId,request.getBaseId(),request.getChallengeId(),false);
         if (game.getStatus() != GameStatus.live) {
             throw new BadRequestException("Submissions can only be created when the game is live. Current status: " + game.getStatus());
         }
@@ -291,6 +294,7 @@ public class SubmissionService {
         Submission submission = submissionRepository.findById(submissionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Submission", submissionId));
         ensureBelongsToGame(submission.getTeam().getGame().getId(), gameId, "Submission");
+        if (submission.getQuizRunId() != null) throw new ConflictException("Use the quiz decision endpoint",ErrorCode.QUIZ_ATTEMPT_REQUIRED);
         ensureNotEnded(submission.getTeam().getGame());
 
         // Force initialization of lazy proxies within this transaction
@@ -414,8 +418,10 @@ public class SubmissionService {
         // this path. Players cannot mark anything completed.
         gameAccessService.ensureCurrentUserCanAccessGame(gameId);
 
-        Game game = gameRepository.findById(gameId)
+        Game game = gameRepository.findByIdForUpdate(gameId)
                 .orElseThrow(() -> new ResourceNotFoundException("Game", gameId));
+        var quizAward = quizPlay.rescueLocked(game,teamId,baseId,request);
+        if (quizAward.isPresent()) return toResponse(quizAward.get());
         ensureNotEnded(game);
 
         Team team = teamRepository.findById(teamId)

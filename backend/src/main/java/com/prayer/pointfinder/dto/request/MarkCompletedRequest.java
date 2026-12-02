@@ -61,4 +61,6 @@ public class MarkCompletedRequest {
      * allowed here too for symmetry.
      */
     private Integer pointsOverride;
+    private UUID quizRunId;
+    private Long expectedQuizSlotVersion;
 }

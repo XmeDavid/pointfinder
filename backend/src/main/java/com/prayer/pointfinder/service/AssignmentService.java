@@ -29,6 +29,7 @@ public class AssignmentService {
     private final TeamRepository teamRepository;
     private final GameAccessService gameAccessService;
     private final GameEventBroadcaster eventBroadcaster;
+    private final com.prayer.pointfinder.quiz.QuizCatalog quizCatalog;
 
     @Transactional(readOnly = true)
     public List<AssignmentResponse> getAssignmentsByGame(UUID gameId) {
@@ -41,6 +42,7 @@ public class AssignmentService {
     @Transactional(timeout = 10)
     public AssignmentResponse createAssignment(UUID gameId, CreateAssignmentRequest request) {
         Game game = resolveGame(gameId);
+        quizCatalog.guardPair(gameId,request.getBaseId(),request.getChallengeId(),true);
         Base base = resolveBaseForGame(gameId, request.getBaseId());
         Challenge challenge = resolveChallengeForGame(gameId, request.getChallengeId());
         Team team = resolveTeamForGame(gameId, request.getTeamId());
@@ -68,6 +70,7 @@ public class AssignmentService {
         validateBulkRequestConflicts(safeRequests);
 
         List<Assignment> assignmentsToSave = safeRequests.stream().map(req -> {
+            quizCatalog.guardPair(gameId,req.getBaseId(),req.getChallengeId(),true);
             Base base = resolveBaseForGame(gameId, req.getBaseId());
             Challenge challenge = resolveChallengeForGame(gameId, req.getChallengeId());
             Team team = resolveTeamForGame(gameId, req.getTeamId());
@@ -104,6 +107,7 @@ public class AssignmentService {
     }
 
     private Game resolveGame(UUID gameId) {
+        quizCatalog.lock(gameId);
         return gameAccessService.getAccessibleGame(gameId);
     }
 

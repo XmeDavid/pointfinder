@@ -303,6 +303,7 @@ public class GameService {
         // location-bound challenge unassigned, which the readiness check then
         // rejected before the go-live auto-assign could ever refill it.
         if (target == GameStatus.setup && resetProgress) {
+            game.setQuizRunId(UUID.randomUUID());
             gameProgressResetService.resetProgress(id);
             xpService.invalidateCycle(game);
         }

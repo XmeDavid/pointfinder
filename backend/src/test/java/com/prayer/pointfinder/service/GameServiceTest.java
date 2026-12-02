@@ -123,7 +123,7 @@ class GameServiceTest {
                 gameTagRepository,
                 stageRepository,
                 quotaService,
-                organizationService
+                organizationService, org.mockito.Mockito.mock(com.prayer.pointfinder.quiz.QuizCatalog.class)
         );
 
         gameService = new GameService(

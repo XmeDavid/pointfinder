@@ -89,7 +89,7 @@ class GameImportExportServiceTest {
                 gameTagRepository,
                 stageRepository,
                 quotaService,
-                organizationService
+                organizationService, org.mockito.Mockito.mock(com.prayer.pointfinder.quiz.QuizCatalog.class)
         );
         // Default stub: no existing tags for any game (exportGame calls this)
         org.mockito.Mockito.lenient()
