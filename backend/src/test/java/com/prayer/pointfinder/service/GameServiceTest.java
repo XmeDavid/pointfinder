@@ -131,7 +131,7 @@ class GameServiceTest {
                 gameAccessService, fileStorageService,
                 eventBroadcaster, challengeAssignmentService,
                 new GameProgressResetService(submissionRepository, checkInRepository,
-                        activityEventRepository, uploadSessionRepository, teamLocationRepository),
+                        activityEventRepository, uploadSessionRepository, teamLocationRepository, stageRepository),
                 new GameReadinessValidator(baseRepository, challengeRepository,
                         teamRepository, assignmentRepository, teamVariableService, stageRepository,
                         quotaService),

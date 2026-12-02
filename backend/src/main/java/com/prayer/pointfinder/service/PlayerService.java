@@ -492,6 +492,7 @@ public class PlayerService {
         // invariant is enforced by PlayerControllerTest via JSON path
         // assertions on the response body.
         UUID teamId = team.getId();
+        var quizRefs = quizCatalog.refs(gameId);
         List<PlayerChallengeResponse> challenges = allChallenges.stream()
                 .filter(c -> challengeIds.contains(c.getId()))
                 .map(c -> {
@@ -513,7 +514,7 @@ public class PlayerService {
                                         c.getUnlocksBases().stream().map(Base::getId).toList(),
                                 fixedBaseByChallenge.get(c.getId()),
                                 playerOptions(c, gameId, teamId),
-                                visibleBaseIds.contains(fixedBaseByChallenge.get(c.getId())) ? quizCatalog.ref(c.getId()) : null
+                                visibleBaseIds.contains(fixedBaseByChallenge.get(c.getId())) ? quizRefs.get(c.getId()) : null
                         );
                 })
                 .toList();
@@ -529,6 +530,12 @@ public class PlayerService {
                 routeView.legacyEnforced(),
                 routeView.legacyNextRequiredBaseNumber(),
                 routeView.routes());
+    }
+
+    @Transactional(readOnly=true)
+    public void checkUploadTarget(UUID gameId, UUID baseId, UUID challengeId, Player principal) {
+        gameAccessService.ensurePlayerBelongsToGame(loadPlayer(principal),gameId);
+        quizCatalog.guardPair(gameId,baseId,challengeId,false);
     }
 
     @Transactional(timeout = 10)

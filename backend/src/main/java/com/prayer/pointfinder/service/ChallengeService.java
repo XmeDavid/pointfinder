@@ -52,8 +52,9 @@ public class ChallengeService {
     @Transactional(readOnly = true)
     public List<ChallengeResponse> getChallengesByGame(UUID gameId) {
         gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        var refs = quizCatalog.refs(gameId);
         return challengeRepository.findByGameIdOrderByOrderIndexAscCreatedAtAsc(gameId).stream()
-                .map(this::toResponse)
+                .map(challenge -> toResponse(challenge,refs.get(challenge.getId())))
                 .toList();
     }
 
@@ -250,8 +251,8 @@ public class ChallengeService {
     @Transactional(timeout = 10)
     public void deleteChallenge(UUID gameId, UUID challengeId) {
         quizCatalog.lock(gameId);
-        quizCatalog.guardPair(gameId,null,challengeId,false);
         gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        quizCatalog.guardDeletion(gameId,null,challengeId);
         Challenge challenge = challengeRepository.findById(challengeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Challenge", challengeId));
         ensureChallengeBelongsToGame(challenge, gameId);
@@ -353,6 +354,10 @@ public class ChallengeService {
     }
 
     private ChallengeResponse toResponse(Challenge c) {
+        return toResponse(c,quizCatalog.ref(c.getId()));
+    }
+
+    private ChallengeResponse toResponse(Challenge c, com.prayer.pointfinder.quiz.QuizTypes.Ref quizRef) {
         List<UUID> unlocksBaseIds = c.getUnlocksBases().stream()
                 .map(Base::getId)
                 .collect(Collectors.toList());
@@ -379,7 +384,7 @@ public class ChallengeService {
                 c.getOperatorNotes(),
                 tagIds.isEmpty() ? null : tagIds,
                 c.getChoiceOptions() == null ? null : c.getChoiceOptions().stream()
-                        .map(o -> new ChoiceOptionResponse(o.getId(), o.getText(), o.isCorrect())).toList(), quizCatalog.ref(c.getId())
+                        .map(o -> new ChoiceOptionResponse(o.getId(), o.getText(), o.isCorrect())).toList(), quizRef
         );
     }
 

@@ -107,6 +107,7 @@ public class StageService {
 
     @Transactional(timeout = 10)
     public StageResponse updateStage(UUID gameId, UUID stageId, UpdateStageRequest request) {
+        entityManager.find(Game.class,gameId,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         gameAccessService.ensureCurrentUserCanAccessGame(gameId);
 
         Stage stage = findStageOrThrow(stageId);
@@ -194,6 +195,7 @@ public class StageService {
      */
     @Transactional(timeout = 10)
     public void activateStage(UUID gameId, UUID stageId) {
+        entityManager.find(Game.class,gameId,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         Stage stage = findStageOrThrow(stageId);
         ensureStageBelongsToGame(stage, gameId);
 

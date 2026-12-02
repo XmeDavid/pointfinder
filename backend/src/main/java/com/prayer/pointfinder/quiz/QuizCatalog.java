@@ -50,6 +50,19 @@ public class QuizCatalog {
         return db.query("select id,revision_id from base_quizzes where challenge_id=? and detached_at is null",
                 (row, index) -> new Ref(row.getObject(1,UUID.class),row.getObject(2,UUID.class)), challengeId).stream().findFirst().orElse(null);
     }
+    public Map<UUID,Ref> refs(UUID gameId) {
+        Map<UUID,Ref> result = new HashMap<>();
+        db.query("select challenge_id,id,revision_id from base_quizzes where game_id=? and detached_at is null",row -> {
+            result.put(row.getObject(1,UUID.class),new Ref(row.getObject(2,UUID.class),row.getObject(3,UUID.class)));
+        },gameId);
+        return result;
+    }
+    public void guardDeletion(UUID gameId, UUID baseId, UUID challengeId) {
+        if (exists("""
+                select 1 from base_quizzes q where q.game_id=? and (q.base_id=? or q.challenge_id=?)
+                and (q.detached_at is null or exists(select 1 from base_quiz_runs r where r.quiz_id=q.id))
+                """,gameId,baseId,challengeId)) throw conflict(ErrorCode.QUIZ_ATTEMPT_REQUIRED);
+    }
     public void guardPair(UUID gameId, UUID baseId, UUID challengeId, boolean allowExact) {
         if (exists("select 1 from base_quizzes where game_id=? and detached_at is null and (base_id=? or challenge_id=?) " +
                 (allowExact ? "and not(base_id is not distinct from ? and challenge_id is not distinct from ?)" : ""),

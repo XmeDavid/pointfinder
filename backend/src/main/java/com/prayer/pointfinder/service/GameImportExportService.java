@@ -134,6 +134,7 @@ public class GameImportExportService {
                 })
                 .toList();
 
+        var quizRefs = quizCatalog.refs(gameId);
         List<ChallengeExportDto> challengeExportDtos = challenges.stream()
                 .map(challenge -> {
                     List<String> unlocksTempIds = challenge.getUnlocksBases().stream()
@@ -146,7 +147,7 @@ public class GameImportExportService {
                             .sorted()
                             .toList();
                     return ChallengeExportDto.builder()
-                            .quiz(quizCatalog.portable(gameId,challenge.getId(),baseIdMap))
+                            .quiz(quizRefs.containsKey(challenge.getId()) ? quizCatalog.portable(gameId,challenge.getId(),baseIdMap) : null)
                             .tempId(challengeIdMap.get(challenge.getId()))
                             .title(challenge.getTitle())
                             .description(challenge.getDescription())

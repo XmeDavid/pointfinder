@@ -149,8 +149,8 @@ public class BaseService {
     @Transactional(timeout = 10)
     public BaseResponse updateBase(UUID gameId, UUID baseId, UpdateBaseRequest request) {
         quizCatalog.lock(gameId);
-        quizCatalog.guardPair(gameId,baseId,request.getFixedChallengeId(),true);
         gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        quizCatalog.guardPair(gameId,baseId,request.getFixedChallengeId(),true);
         Base base = baseRepository.findById(baseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Base", baseId));
         ensureBaseBelongsToGame(base, gameId);
@@ -257,7 +257,7 @@ public class BaseService {
     @Transactional(timeout = 10)
     public void deleteBase(UUID gameId, UUID baseId) {
         Game game = lockAccessibleGame(gameId);
-        quizCatalog.guardPair(gameId,baseId,null,false);
+        quizCatalog.guardDeletion(gameId,baseId,null);
         if (baseOrderService.anyRouteEnforced(game)) requireSetup(game);
         Base base = baseRepository.findById(baseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Base", baseId));

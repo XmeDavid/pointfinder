@@ -34,6 +34,8 @@ class QuizIntegrationTest extends IntegrationTestBase {
         User owner = createOperator("quiz-"+UUID.randomUUID()+"@test.com","Password1");
         operator = headersWithAuth(operatorAuthHeader(owner));
         game = createGame(owner,"Quiz",GameStatus.setup);
+        game.setUnlockTrigger(UnlockTrigger.COMPLETED);
+        game = gameRepository.save(game);
         base = createBase(game,"Start"); challenge = createChallenge(game,"Quiz host",AnswerType.text,40);
         base.setFixedChallenge(challenge); baseRepository.save(base);
         team = createTeam(game,"One","QA"+shortId());
@@ -74,8 +76,10 @@ class QuizIntegrationTest extends IntegrationTestBase {
     private int netBaseXp() { return sql("select coalesce(sum(amount),0) from xp_awards where team_id=? and (kind='base_completed' or adjusts_award_id is not null)"); }
     private void rewards(boolean awarded) {
         assertEquals(awarded?1:0,sql("select count(*) from submissions where team_id=? and quiz_run_id is not null and not archived"));
-        assertEquals(awarded?10:0,netBaseXp());
+        int memberXp = com.prayer.pointfinder.xp.XpLevels.apply(5,com.prayer.pointfinder.xp.XpLevels.factorForLevel(0));
+        assertEquals(awarded?2*memberXp:0,netBaseXp());
         var board = expect(200,call(GET,gamePath+"/monitoring/leaderboard",operator,null));
+        assertTrue(board.findValuesAsText("teamId").contains(team.getId().toString()));
         for (var row : board) if (team.getId().toString().equals(row.path("teamId").asText())) {
             assertEquals(awarded?40:0,row.get("points").asInt()); assertEquals(awarded?1:0,row.get("completedChallenges").asInt());
         }
@@ -94,6 +98,7 @@ class QuizIntegrationTest extends IntegrationTestBase {
         assertEquals(original,expect(200,call(POST,playerQuiz+"/attempts",phone,body)));
         expect(409,call(POST,playerQuiz+"/attempts",phone,finalizeBody(true,1)));
         expect(200,call(PATCH,gamePath+"/status",operator,Map.of("status","setup","resetProgress",true)));
+        assertFalse(stages.findById(stage.getId()).orElseThrow().getIsActive());
         assertEquals("QUIZ_RUN_STALE",expect(409,call(POST,playerQuiz+"/attempts",phone,body)).path("code").asText());
     }
     @ParameterizedTest @ValueSource(booleans={false,true}) void firstCountsLaterFinalizedAttemptIsPreservedAndCanReplaceIt(boolean firstPassed) {
@@ -164,5 +169,31 @@ class QuizIntegrationTest extends IntegrationTestBase {
         var copy = expect(200,call(GET,"/api/games/"+imported.get("id").asText()+"/export",operator,null));
         assertEquals(exported.at("/challenges/0/quiz/questions"),copy.at("/challenges/0/quiz/questions"));
         assertEquals(1,sql("select count(*) from base_quiz_attempts where team_id=?"));
+    }
+
+    @Test void simultaneousPhonesKeepBothAttemptsAndConsumeOneSlot() throws Exception {
+        var start = new CyclicBarrier(2);
+        var workers = Executors.newFixedThreadPool(2);
+        try {
+            var pass = workers.submit(()->{ start.await(5,TimeUnit.SECONDS); return call(POST,playerQuiz+"/attempts",phone,finalizeBody(true,1)); });
+            var fail = workers.submit(()->{ start.await(5,TimeUnit.SECONDS); return call(POST,playerQuiz+"/attempts",secondPhone,finalizeBody(false,1)); });
+            boolean passCounts = !expect(201,pass.get(20,TimeUnit.SECONDS)).path("duplicate").asBoolean();
+            assertEquals(passCounts,expect(201,fail.get(20,TimeUnit.SECONDS)).path("duplicate").asBoolean());
+            assertEquals(2,sql("select count(*) from base_quiz_attempts where team_id=?"));
+            assertEquals(1,sql("select count(*) from base_quiz_attempts where counted and team_id=?"));
+            rewards(passCounts);
+        } finally { workers.shutdownNow(); }
+    }
+    @Test void lateDatabaseRefusalRollsBackTheWholeAwardAndItsReceipt() {
+        var body = finalizeBody(true,1);
+        db.execute("alter table base_quiz_attempts add constraint test_receipt_failure check (request_key <> '"+body.get("idempotencyKey")+"'::uuid)");
+        try {
+            expect(409,call(POST,playerQuiz+"/attempts",phone,body));
+            assertEquals(0,sql("select count(*) from base_quiz_runs where team_id=?"));
+            assertEquals(0,sql("select count(*) from base_quiz_attempts where team_id=?"));
+            assertEquals(0,sql("select count(*) from submissions where team_id=?"));
+            rewards(false);
+        } finally { db.execute("alter table base_quiz_attempts drop constraint test_receipt_failure"); }
+        expect(201,call(POST,playerQuiz+"/attempts",phone,body)); rewards(true);
     }
 }
