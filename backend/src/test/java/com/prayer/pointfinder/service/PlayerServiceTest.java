@@ -299,7 +299,8 @@ class PlayerServiceTest {
         Base base = Base.builder().id(baseId).game(game).fixedChallenge(challenge).build();
         String fileUrl = "/api/games/" + gameId + "/files/photo.jpg";
         SubmissionResponse created = new SubmissionResponse(UUID.randomUUID(), teamId, challengeId,
-                baseId, "note", fileUrl, List.of(fileUrl), "pending", Instant.now(), null, null, null, null);
+                baseId, "note", fileUrl, List.of(fileUrl), "approved", Instant.now(), UUID.randomUUID(),
+                "Feedback for the team", 37, "Finished", List.of("option-a"));
         when(playerRepository.findById(playerId)).thenReturn(Optional.of(player));
         when(baseRepository.findById(baseId)).thenReturn(Optional.of(base));
         when(checkInRepository.existsByTeamIdAndBaseId(teamId, baseId)).thenReturn(true);
@@ -312,7 +313,14 @@ class PlayerServiceTest {
         request.setFileUrls(List.of(fileUrl));
         request.setIdempotencyKey(requestId);
 
-        assertEquals(created.id(), playerService.submitAnswer(gameId, request, player).id());
+        var response = playerService.submitAnswer(gameId, request, player);
+        assertEquals(created.id(), response.id());
+        var json = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().valueToTree(response);
+        org.junit.jupiter.api.Assertions.assertFalse(json.has("points"));
+        org.junit.jupiter.api.Assertions.assertFalse(json.has("reviewedBy"));
+        assertEquals("Feedback for the team", json.path("feedback").asText());
+        assertEquals("approved", json.path("status").asText());
+        assertEquals("option-a", json.path("selectedOptionIds").path(0).asText());
 
         verify(gameAccessService).ensurePlayerBelongsToGame(player, gameId);
         ArgumentCaptor<CreateSubmissionRequest> submitted = ArgumentCaptor.forClass(CreateSubmissionRequest.class);

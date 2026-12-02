@@ -70,6 +70,17 @@ class FileAccessServiceTest {
     }
 
     @Test
+    void playerReadRequiresAnUploadReceiptAsWellAsASubmission() {
+        UUID gameId = UUID.randomUUID();
+        UUID teamId = UUID.randomUUID();
+        Player player = Player.builder().team(Team.builder().id(teamId).build()).build();
+        when(submissionRepository.existsByTeamIdAndFileUrlIn(eq(teamId), anyList())).thenReturn(true);
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> fileAccessService.ensurePlayerCanReadFile(gameId, "photo.jpg", player));
+    }
+
+    @Test
     void playerCanReadOnlyOwnTeamFileWithinOwnGame() {
         UUID gameId = UUID.randomUUID();
         UUID teamId = UUID.randomUUID();

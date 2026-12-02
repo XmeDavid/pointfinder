@@ -249,6 +249,18 @@ class PlayerControllerTest {
     }
 
     @Test
+    void multipartDelegatesWithoutWritingBeforeSubmissionAcceptance() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(
+                        "/api/player/games/{gameId}/submissions/upload", UUID.randomUUID())
+                        .file("file", new byte[]{1})
+                        .param("baseId", UUID.randomUUID().toString())
+                        .param("challengeId", UUID.randomUUID().toString())
+                        .param("idempotencyKey", UUID.randomUUID().toString()))
+                .andExpect(status().isCreated());
+        org.mockito.Mockito.verifyNoInteractions(fileStorageService);
+    }
+
+    @Test
     void submitAnswerPassesCorrectArgumentsToService() throws Exception {
         UUID gameId = UUID.randomUUID();
         UUID challengeId = UUID.randomUUID();
