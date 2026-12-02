@@ -107,6 +107,7 @@ public class StageService {
 
     @Transactional(timeout = 10)
     public StageResponse updateStage(UUID gameId, UUID stageId, UpdateStageRequest request) {
+        entityManager.find(Game.class,gameId,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         gameAccessService.ensureCurrentUserCanAccessGame(gameId);
 
         Stage stage = findStageOrThrow(stageId);
@@ -126,6 +127,7 @@ public class StageService {
 
         stage.setName(request.getName());
         stage.setDescription(request.getDescription() != null ? request.getDescription() : "");
+        if (stage.getTransitionType()!=transitionType || !java.util.Objects.equals(stage.getTriggerBaseId(),request.getTriggerBaseId())) stage.setQuizOpenedRun(null);
         stage.setTransitionType(transitionType);
         stage.setScheduledAt(request.getScheduledAt());
         stage.setTriggerBaseId(request.getTriggerBaseId());
@@ -193,9 +195,11 @@ public class StageService {
      */
     @Transactional(timeout = 10)
     public void activateStage(UUID gameId, UUID stageId) {
+        entityManager.find(Game.class,gameId,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         Stage stage = findStageOrThrow(stageId);
         ensureStageBelongsToGame(stage, gameId);
 
+        if (stage.getQuizOpenedRun()!=null) stage.setQuizOpenedRun(null);
         if (Boolean.TRUE.equals(stage.getIsActive())) {
             return; // already active — idempotent
         }

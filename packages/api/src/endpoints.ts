@@ -1,4 +1,5 @@
 import type { HttpClient } from './http'
+import { quizEndpoints } from './quizzes'
 import type {
   ActivityEvent,
   Assignment,
@@ -327,7 +328,7 @@ export function createApi(http: HttpClient) {
     revoke: (inviteId: EntityId) => http.delete(`/api/invites/${encodeURIComponent(inviteId)}`),
   }
 
-  return { auth, player, games, bases, challenges, assignments, teams, tags, monitoring, submissions, rescue, notifications, invites, account, publication, explore }
+  return { auth, player, games, bases, challenges, assignments, teams, tags, monitoring, submissions, rescue, notifications, invites, account, publication, explore, quizzes: quizEndpoints(http) }
 }
 
 export type PointFinderApi = ReturnType<typeof createApi>

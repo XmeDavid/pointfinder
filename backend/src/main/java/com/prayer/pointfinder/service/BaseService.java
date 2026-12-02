@@ -54,6 +54,7 @@ public class BaseService {
     private final GameTagRepository gameTagRepository;
     private final ResourceEmbedService resourceEmbedService;
     private final QuotaService quotaService;
+    private final com.prayer.pointfinder.quiz.QuizCatalog quizCatalog;
 
     @Transactional(readOnly = true)
     public List<BaseResponse> getBasesByGame(UUID gameId) {
@@ -92,6 +93,7 @@ public class BaseService {
         if (baseOrderService.anyRouteEnforced(game)) requireSetup(game);
         quotaService.enforceBasesPerGameLimit(game);
 
+        quizCatalog.guardPair(gameId,null,request.getFixedChallengeId(),false);
         Challenge fixedChallenge = null;
         if (request.getFixedChallengeId() != null) {
             fixedChallenge = challengeRepository.findById(request.getFixedChallengeId())
@@ -146,7 +148,9 @@ public class BaseService {
 
     @Transactional(timeout = 10)
     public BaseResponse updateBase(UUID gameId, UUID baseId, UpdateBaseRequest request) {
+        quizCatalog.lock(gameId);
         gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        quizCatalog.guardPair(gameId,baseId,request.getFixedChallengeId(),true);
         Base base = baseRepository.findById(baseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Base", baseId));
         ensureBaseBelongsToGame(base, gameId);
@@ -253,6 +257,7 @@ public class BaseService {
     @Transactional(timeout = 10)
     public void deleteBase(UUID gameId, UUID baseId) {
         Game game = lockAccessibleGame(gameId);
+        quizCatalog.guardDeletion(gameId,baseId,null);
         if (baseOrderService.anyRouteEnforced(game)) requireSetup(game);
         Base base = baseRepository.findById(baseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Base", baseId));

@@ -222,8 +222,8 @@ public class AuditExportService {
                 actor,
                 target,
                 new AuditEntryDto.Details(
-                        row.getMessage(),
-                        operatorReason,
+                        row.getQuizAuditDetail()==null ? row.getMessage() : row.getQuizAuditDetail(),
+                        row.getQuizAuditDetail()==null ? operatorReason : row.getQuizAuditReason(),
                         audit != null ? audit.method() : null,
                         audit != null ? audit.verification() : null,
                         audit != null ? audit.proofJson() : null),

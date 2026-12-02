@@ -78,7 +78,10 @@ public final class ChoiceGrading {
 
     /** The selection a player sent, checked against the challenge's options. Order-insensitive, duplicates collapse. */
     public static List<String> normalizeSelection(Challenge challenge, List<String> selectedOptionIds) {
-        List<ChoiceOption> options = challenge.getChoiceOptions() != null ? challenge.getChoiceOptions() : List.of();
+        return normalizeSelection(challenge.getAnswerType(), challenge.getChoiceOptions() != null ? challenge.getChoiceOptions() : List.of(), selectedOptionIds);
+    }
+
+    public static List<String> normalizeSelection(AnswerType type, List<ChoiceOption> options, List<String> selectedOptionIds) {
         Set<String> known = options.stream().map(ChoiceOption::getId).collect(Collectors.toSet());
         Set<String> selected = new LinkedHashSet<>();
         if (selectedOptionIds != null) {
@@ -90,7 +93,7 @@ public final class ChoiceGrading {
         if (!known.containsAll(selected)) {
             throw new BadRequestException("One of the chosen options does not belong to this challenge", ErrorCode.CHOICE_SELECTION_INVALID);
         }
-        if (challenge.getAnswerType() == AnswerType.single_choice && selected.size() != 1) {
+        if (type == AnswerType.single_choice && selected.size() != 1) {
             throw new BadRequestException("Choose exactly one option", ErrorCode.CHOICE_SELECTION_INVALID);
         }
         return new ArrayList<>(selected);
@@ -98,7 +101,11 @@ public final class ChoiceGrading {
 
     /** All-or-nothing: the selection must be exactly the set of correct options. */
     public static boolean isCorrect(Challenge challenge, List<String> selection) {
-        Set<String> correct = challenge.getChoiceOptions().stream()
+        return isCorrect(challenge.getChoiceOptions(), selection);
+    }
+
+    public static boolean isCorrect(List<ChoiceOption> options, List<String> selection) {
+        Set<String> correct = options.stream()
                 .filter(ChoiceOption::isCorrect).map(ChoiceOption::getId).collect(Collectors.toSet());
         return correct.equals(new HashSet<>(selection));
     }

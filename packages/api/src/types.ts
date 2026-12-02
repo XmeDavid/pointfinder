@@ -254,6 +254,7 @@ export interface Base {
 }
 
 export interface Challenge {
+  quizRef?: import('./quizzes').QuizRef
   id: EntityId
   gameId?: EntityId | null
   title: string
@@ -355,6 +356,7 @@ export type CheckInRequest =
   | { method: 'geo'; lat: number; lng: number; accuracy: number; capturedAt: IsoDateTime; claimed: boolean; dwell?: CheckInFix[] }
 
 export interface CheckInChallengeInfo {
+  quizRef?: import('./quizzes').QuizRef
   id: EntityId
   title: string
   description: string
@@ -726,6 +728,8 @@ export interface UpdateTagRequest {
 // ---------------------------------------------------------------- rescue actions
 
 export interface MarkCompletedRequest {
+  quizRunId?: EntityId
+  expectedQuizSlotVersion?: number
   challengeId: EntityId
   reason?: string | null
   pointsOverride?: number | null

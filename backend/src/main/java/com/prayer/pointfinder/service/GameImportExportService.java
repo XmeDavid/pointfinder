@@ -46,6 +46,7 @@ public class GameImportExportService {
     private final StageRepository stageRepository;
     private final QuotaService quotaService;
     private final OrganizationService organizationService;
+    private final com.prayer.pointfinder.quiz.QuizCatalog quizCatalog;
 
     @Transactional(readOnly = true)
     public GameExportDto exportGame(UUID gameId) {
@@ -133,6 +134,9 @@ public class GameImportExportService {
                 })
                 .toList();
 
+        var quizRefs = quizCatalog.refs(gameId);
+        List<String> quizHostChallengeTempIds = challenges.stream().map(Challenge::getId)
+                .filter(quizRefs::containsKey).map(challengeIdMap::get).toList();
         List<ChallengeExportDto> challengeExportDtos = challenges.stream()
                 .map(challenge -> {
                     List<String> unlocksTempIds = challenge.getUnlocksBases().stream()
@@ -145,6 +149,7 @@ public class GameImportExportService {
                             .sorted()
                             .toList();
                     return ChallengeExportDto.builder()
+                            .quiz(quizRefs.containsKey(challenge.getId()) ? quizCatalog.portable(gameId,challenge.getId(),baseIdMap) : null)
                             .tempId(challengeIdMap.get(challenge.getId()))
                             .title(challenge.getTitle())
                             .description(challenge.getDescription())
@@ -217,7 +222,8 @@ public class GameImportExportService {
                 .toList();
 
         return GameExportDto.builder()
-                .exportVersion("1.0")
+                .exportVersion(quizHostChallengeTempIds.isEmpty() ? "1.0" : "1.1")
+                .quizHostChallengeTempIds(quizHostChallengeTempIds.isEmpty() ? null : quizHostChallengeTempIds)
                 .exportedAt(Instant.now())
                 .game(gameMetadata)
                 .bases(baseExportDtos)
@@ -553,6 +559,14 @@ public class GameImportExportService {
             }
         }
 
+        for (var challenge : data.getChallenges()) {
+            var quiz = challenge.getQuiz();
+            if (quiz == null) continue;
+            if (!baseEntityMap.containsKey(quiz.hostBaseTempId())) throw new BadRequestException("Quiz requires a valid host base");
+            assignmentRepository.flush();
+            quizCatalog.save(newGame.getId(),baseEntityMap.get(quiz.hostBaseTempId()).getId(),
+                    new com.prayer.pointfinder.quiz.QuizTypes.Config(challengeEntityMap.get(challenge.getTempId()).getId(),quiz.minPassMarks(),quiz.questions()),null,"*");
+        }
         return toResponse(newGame);
     }
 
@@ -570,12 +584,23 @@ public class GameImportExportService {
     }
 
     private void validateImportData(GameExportDto data) {
-        if (!"1.0".equals(data.getExportVersion())) {
+        if (!"1.0".equals(data.getExportVersion()) && !"1.1".equals(data.getExportVersion())) {
             throw new BadRequestException("Unsupported export version: " + data.getExportVersion());
         }
         if (data.getGame() == null) throw new BadRequestException("Game metadata is required");
         if (data.getBases() == null) throw new BadRequestException("Bases data is required");
         if (data.getChallenges() == null) throw new BadRequestException("Challenges data is required");
+        Set<String> definedQuizHosts = data.getChallenges().stream().filter(challenge -> challenge.getQuiz() != null)
+                .map(ChallengeExportDto::getTempId).collect(Collectors.toSet());
+        List<String> expectedQuizHosts = data.getQuizHostChallengeTempIds();
+        if ("1.1".equals(data.getExportVersion())) {
+            if (definedQuizHosts.isEmpty() || expectedQuizHosts == null || expectedQuizHosts.size() != definedQuizHosts.size()
+                    || !definedQuizHosts.equals(new HashSet<>(expectedQuizHosts))) {
+                throw new BadRequestException("Export the original game again using a client that preserves quizzes.");
+            }
+        } else if (!definedQuizHosts.isEmpty() || (expectedQuizHosts != null && !expectedQuizHosts.isEmpty())) {
+            throw new BadRequestException("Quiz definitions require export version 1.1");
+        }
         if (data.getAssignments() == null) throw new BadRequestException("Assignments data is required");
         if (data.getGame().getName() == null || data.getGame().getName().isBlank()) {
             throw new BadRequestException("Game name is required");

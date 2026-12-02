@@ -1,5 +1,6 @@
 package com.prayer.pointfinder.dto.export;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -18,6 +19,8 @@ public class GameExportDto {
     private GameMetadataDto game;
     private List<BaseExportDto> bases;
     private List<ChallengeExportDto> challenges;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private List<String> quizHostChallengeTempIds;
     private List<AssignmentExportDto> assignments;
     private List<TeamExportDto> teams;
     private List<TeamVariableExportDto> teamVariables;

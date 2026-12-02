@@ -20,6 +20,10 @@ public interface StageRepository extends JpaRepository<Stage, UUID> {
     void deleteByGameId(UUID gameId);
 
     @Modifying
+    @Query("UPDATE Stage s SET s.isActive=false, s.quizOpenedRun=null WHERE s.game.id=:gameId AND s.quizOpenedRun IS NOT NULL")
+    int resetQuizOpenedStages(@Param("gameId") UUID gameId);
+
+    @Modifying
     @Query("UPDATE Stage s SET s.orderIndex = :orderIndex WHERE s.id = :id AND s.game.id = :gameId")
     void updateOrderIndex(@Param("id") UUID id, @Param("gameId") UUID gameId, @Param("orderIndex") int orderIndex);
 

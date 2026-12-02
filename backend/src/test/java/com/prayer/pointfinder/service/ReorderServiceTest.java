@@ -63,7 +63,7 @@ class ReorderServiceTest {
                     eventBroadcaster,
                     gameTagRepository,
                     resourceEmbedService,
-                    quotaService
+                    quotaService, org.mockito.Mockito.mock(com.prayer.pointfinder.quiz.QuizCatalog.class)
             );
         }
 
@@ -113,7 +113,7 @@ class ReorderServiceTest {
                     eventBroadcaster,
                     gameTagRepository,
                     resourceEmbedService,
-                    null
+                    null, org.mockito.Mockito.mock(com.prayer.pointfinder.quiz.QuizCatalog.class)
             );
         }
 
