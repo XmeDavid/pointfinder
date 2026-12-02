@@ -261,7 +261,12 @@ public class XpService {
         List<XpAward> awards = awardRepository.earnedForUser(userId);
         long total = awards.stream().mapToLong(XpAward::getAmount).sum();
         int level = XpLevels.levelFor(total);
-        int basesCompleted = (int) awards.stream().filter(a -> a.getKind() == XpAwardKind.base_completed).count();
+        Map<UUID, Integer> baseCredits = new HashMap<>();
+        for (XpAward award : awards) {
+            if (award.getKind() == XpAwardKind.base_completed) baseCredits.merge(award.getId(), award.getAmount(), Integer::sum);
+            else if (award.getAdjustsAwardId() != null) baseCredits.merge(award.getAdjustsAwardId(), award.getAmount(), Integer::sum);
+        }
+        int basesCompleted = (int) baseCredits.values().stream().filter(credit -> credit > 0).count();
         // One placement per (cycle, team) the account earned in; team ids survive until a team is deleted.
         Map<UUID, XpAward> perCycle = new LinkedHashMap<>();
         for (XpAward a : awards) perCycle.putIfAbsent(a.getCycle().getId(), a);
