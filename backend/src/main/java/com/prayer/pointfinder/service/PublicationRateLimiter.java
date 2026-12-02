@@ -37,10 +37,4 @@ public class PublicationRateLimiter {
         }
     }
 
-    // visible for testing
-    public void clear() {
-        if (store instanceof InMemoryRateLimitStore memory) {
-            memory.clear();
-        }
-    }
 }

@@ -71,11 +71,6 @@ public class InMemoryRateLimitStore implements RateLimitStore {
         return removed[0];
     }
 
-    /** Test helper. */
-    public void clear() {
-        buckets.clear();
-    }
-
     private static String id(String scope, String key) {
         return scope + " " + key;
     }
