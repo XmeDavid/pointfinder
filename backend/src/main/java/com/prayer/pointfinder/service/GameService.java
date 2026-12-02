@@ -368,11 +368,10 @@ public class GameService {
         Game game = gameAccessService.getAccessibleGame(gameId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", userId));
-        if (game.hasImplicitCreatorSlot(userId)) {
-            if (SecurityUtils.getCurrentUser().getId().equals(userId)) throw new BadRequestException("Another operator must grant access");
-        } else {
-            quotaService.enforceOperatorsPerGameLimit(game);
+        if (game.getOrganization() != null && SecurityUtils.getCurrentUser().getId().equals(userId)) {
+            throw new BadRequestException("Another operator must grant access");
         }
+        if (!game.hasImplicitCreatorSlot(userId)) quotaService.enforceOperatorsPerGameLimit(game);
         game.grantOperator(user);
         gameRepository.save(game);
     }

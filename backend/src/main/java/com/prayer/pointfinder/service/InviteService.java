@@ -110,7 +110,10 @@ public class InviteService {
             // Check if already an operator on this game
             boolean alreadyOperator = game.getOperators().stream()
                     .anyMatch(operator -> operator.getId().equals(targetUser.getId()));
-            boolean existingSlot = game.hasImplicitCreatorSlot(targetUser.getId()) && !targetUser.getId().equals(currentUser.getId());
+            if (game.getOrganization() != null && targetUser.getId().equals(currentUser.getId())) {
+                throw new BadRequestException("Another operator must grant access");
+            }
+            boolean existingSlot = game.hasImplicitCreatorSlot(targetUser.getId());
             if (alreadyOperator && !existingSlot) {
                 throw new BadRequestException("This operator is already assigned to the game.");
             }

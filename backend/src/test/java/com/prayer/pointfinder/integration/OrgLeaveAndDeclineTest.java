@@ -100,6 +100,7 @@ class OrgLeaveAndDeclineTest extends IntegrationTestBase {
         var explicit = createGame(owner, "Invited here", com.prayer.pointfinder.entity.GameStatus.live);
         explicit.setOrganization(org);
         gameRepository.save(explicit);
+        assertEquals(HttpStatus.BAD_REQUEST, as(member, HttpMethod.POST, "/api/invites", Map.of("gameId", explicit.getId(), "email", member.getEmail()), Map.class).getStatusCode());
         ResponseEntity<Map> invited = as(owner, HttpMethod.POST, "/api/invites", Map.of("gameId", explicit.getId(), "email", member.getEmail()), Map.class);
         assertEquals(HttpStatus.CREATED, invited.getStatusCode());
         assertTrue(as(member, HttpMethod.POST, "/api/invites/" + invited.getBody().get("id") + "/accept", null, Void.class).getStatusCode().is2xxSuccessful());
