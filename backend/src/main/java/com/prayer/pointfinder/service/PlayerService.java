@@ -532,12 +532,6 @@ public class PlayerService {
                 routeView.routes());
     }
 
-    @Transactional(readOnly=true)
-    public void checkUploadTarget(UUID gameId, UUID baseId, UUID challengeId, Player principal) {
-        gameAccessService.ensurePlayerBelongsToGame(loadPlayer(principal),gameId);
-        quizCatalog.guardPair(gameId,baseId,challengeId,false);
-    }
-
     @Transactional(timeout = 10)
     public PlayerSubmissionResponse submitAnswer(UUID gameId, PlayerSubmissionRequest request, Player authPlayer) {
         return submitAnswer(gameId, request, authPlayer, null);

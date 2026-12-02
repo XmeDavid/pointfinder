@@ -121,7 +121,6 @@ public class ChallengeService {
     public ChallengeResponse createChallenge(UUID gameId, CreateChallengeRequest request) {
         Game game = gameAccessService.getAccessibleGame(gameId);
         quizCatalog.lock(gameId);
-        if (request.getFixedBaseId()!=null) quizCatalog.guardPair(gameId,request.getFixedBaseId(),null,false);
 
         // A retried create with the same key answers with the row it already made.
         if (request.getIdempotencyKey() != null) {
@@ -131,6 +130,7 @@ public class ChallengeService {
                 return toResponse(replay.get());
             }
         }
+        if (request.getFixedBaseId()!=null) quizCatalog.guardPair(gameId,request.getFixedBaseId(),null,false);
 
         long contentSize = (request.getContent() != null ? request.getContent().length() : 0)
                 + (request.getCompletionContent() != null ? request.getCompletionContent().length() : 0);

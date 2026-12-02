@@ -3,6 +3,7 @@ package com.prayer.pointfinder.quiz;
 import com.prayer.pointfinder.entity.AnswerType;
 import com.prayer.pointfinder.entity.ChoiceOption;
 import com.prayer.pointfinder.dto.response.PlayerChoiceOptionResponse;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
 import java.util.List;
@@ -12,9 +13,10 @@ public final class QuizTypes {
     private QuizTypes() {}
     public record Ref(UUID quizId, UUID revisionId) {}
     public record Image(UUID resourceId, String alt) {}
-    public record Question(UUID id, String promptHtml, Image image, AnswerType kind, int weight, List<ChoiceOption> options) {}
-    public record Config(@NotNull UUID challengeId, int minPassMarks, List<Question> questions) {}
-    public record Portable(String hostBaseTempId, int minPassMarks, List<Question> questions) {}
+    public record Question(UUID id, String promptHtml, Image image, AnswerType kind,
+                           @JsonDeserialize(using=QuizMarkDeserializer.class) int weight, List<ChoiceOption> options) {}
+    public record Config(@NotNull UUID challengeId, @JsonDeserialize(using=QuizMarkDeserializer.class) int minPassMarks, List<Question> questions) {}
+    public record Portable(String hostBaseTempId, @JsonDeserialize(using=QuizMarkDeserializer.class) int minPassMarks, List<Question> questions) {}
     public record Definition(UUID quizId, UUID baseId, UUID challengeId, UUID revisionId, int minPassMarks, List<Question> questions) {}
     public record PlayerQuestion(UUID id, String promptHtml, Image image, AnswerType kind, List<PlayerChoiceOptionResponse> options) {}
     public record TeamState(long slotVersion, String state, int attemptsRemaining) {}

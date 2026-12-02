@@ -559,8 +559,7 @@ public class GameImportExportService {
         for (var challenge : data.getChallenges()) {
             var quiz = challenge.getQuiz();
             if (quiz == null) continue;
-            if (!"1.1".equals(data.getExportVersion()) || !baseEntityMap.containsKey(quiz.hostBaseTempId()))
-                throw new BadRequestException("Quiz requires export version 1.1 and a valid host base");
+            if (!baseEntityMap.containsKey(quiz.hostBaseTempId())) throw new BadRequestException("Quiz requires a valid host base");
             assignmentRepository.flush();
             quizCatalog.save(newGame.getId(),baseEntityMap.get(quiz.hostBaseTempId()).getId(),
                     new com.prayer.pointfinder.quiz.QuizTypes.Config(challengeEntityMap.get(challenge.getTempId()).getId(),quiz.minPassMarks(),quiz.questions()),null,"*");
@@ -588,6 +587,10 @@ public class GameImportExportService {
         if (data.getGame() == null) throw new BadRequestException("Game metadata is required");
         if (data.getBases() == null) throw new BadRequestException("Bases data is required");
         if (data.getChallenges() == null) throw new BadRequestException("Challenges data is required");
+        boolean hasQuiz = data.getChallenges().stream().anyMatch(challenge -> challenge.getQuiz()!=null);
+        if (hasQuiz && "1.0".equals(data.getExportVersion())) throw new BadRequestException("Quiz definitions require export version 1.1");
+        if (!hasQuiz && "1.1".equals(data.getExportVersion())) throw new BadRequestException(
+                "This 1.1 file is missing its quiz. Export the original game again using a client that preserves quizzes.");
         if (data.getAssignments() == null) throw new BadRequestException("Assignments data is required");
         if (data.getGame().getName() == null || data.getGame().getName().isBlank()) {
             throw new BadRequestException("Game name is required");

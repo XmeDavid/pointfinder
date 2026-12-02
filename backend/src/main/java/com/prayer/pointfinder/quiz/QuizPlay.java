@@ -56,7 +56,11 @@ public class QuizPlay {
                 catalog.shared(gameId,question.image()) ? question.image() : null,question.kind(),question.options().stream()
                 .map(option -> new PlayerChoiceOptionResponse(option.getId(),option.getText())).toList())).toList();
         return new PlayerView(quiz.quizId(),base,quiz.challengeId(),quiz.revisionId(),game.getQuizRunId(),questions,
-                new TeamState(status.slotVersion(),state,status.attemptsRemaining()));
+                new TeamState(status.attemptsRemaining()>0 ? latestIssuedSlot(game,quiz,player.getTeam()) : status.slotVersion(),state,status.attemptsRemaining()));
+    }
+    private long latestIssuedSlot(Game game, Definition quiz, Team team) {
+        return db.queryForObject("select coalesce(max(slot)+1,1) from base_quiz_actions where run_id=? and team_id=? and quiz_id=? and opens_slot",
+                Long.class,game.getQuizRunId(),team.getId(),quiz.quizId());
     }
     private static void run(Game game, UUID expected) { if (!game.getQuizRunId().equals(expected)) throw conflict(QUIZ_RUN_STALE); }
     private static void live(Game game) { if (game.getStatus()!=GameStatus.live) throw conflict(QUIZ_CLOSED); }
@@ -82,16 +86,16 @@ public class QuizPlay {
             return new Write<>(new Receipt((UUID)row.get("id"),base,request.revisionId(),request.runId(),request.expectedSlotVersion(),
                     outcome((boolean)row.get("receipt_duplicate"),(boolean)row.get("passed")),(boolean)row.get("receipt_duplicate"),(UUID)row.get("receipt_award")),true);
         }
-        live(game);
         assigned(quiz,team.getId());
         if (!quiz.revisionId().equals(request.revisionId()) || !quiz.challengeId().equals(request.challengeId())) throw conflict(QUIZ_REVISION_STALE);
         if (!visits.existsByTeamIdAndBaseId(team.getId(),base)) throw missing();
         var state = results.one(game,quiz,team.getId());
         long slot = request.expectedSlotVersion();
-        boolean duplicate = catalog.exists("select 1 from base_quiz_attempts where quiz_id=? and team_id=? and run_id=? and slot=? " +
-                "union all select 1 from base_quiz_actions where quiz_id=? and team_id=? and run_id=? and slot=? and kind='rescue'",
-                quiz.quizId(),team.getId(),request.runId(),slot,quiz.quizId(),team.getId(),request.runId(),slot);
-        if (!duplicate && (state.slotVersion()!=slot || state.attemptsRemaining()==0)) throw conflict(QUIZ_SLOT_STALE);
+        long latest = latestIssuedSlot(game,quiz,team);
+        if (slot!=latest && slot!=1 && !catalog.exists("select 1 from base_quiz_actions where run_id=? and team_id=? and quiz_id=? and slot=? and opens_slot",
+                request.runId(),team.getId(),quiz.quizId(),slot-1)) throw conflict(QUIZ_SLOT_STALE);
+        boolean duplicate = slot!=latest || state.attemptsRemaining()==0;
+        if (!duplicate || game.getStatus()!=GameStatus.ended) live(game);
         var grade = QuizGrading.grade(quiz,request.answers());
         open(game,team,quiz);
         UUID id = UUID.randomUUID(), completion = null;
@@ -171,13 +175,14 @@ public class QuizPlay {
             default -> throw new BadRequestException("Unknown quiz decision");
         }
         db.update("update base_quiz_runs set slot_version=slot_version+1 where run_id=? and team_id=? and quiz_id=?",request.runId(),teamId,quiz.quizId());
-        db.update("""
-                insert into base_quiz_actions(id,request_key,run_id,team_id,quiz_id,slot,kind,attempt_id,actor_id,actor_name,reason)
-                values(?,?,?,?,?,?,?,?,?,?,?)
-                """,decision,request.requestKey(),request.runId(),teamId,quiz.quizId(),slot,kind,attempt,operator.getId(),
-                operator.getName()==null ? operator.getEmail():operator.getName(),reason);
         boolean passed = catalog.exists("select 1 from base_quiz_attempts where run_id=? and team_id=? and quiz_id=? and counted and effective_pass",request.runId(),teamId,quiz.quizId());
         awards.reconcile(game,team,quiz,null,operator,reason,decision,rescued,passed);
+        boolean opens = state.attemptsRemaining()==0 && results.one(game,quiz,teamId).attemptsRemaining()>0;
+        db.update("""
+                insert into base_quiz_actions(id,request_key,run_id,team_id,quiz_id,slot,opens_slot,kind,attempt_id,actor_id,actor_name,reason)
+                values(?,?,?,?,?,?,?,?,?,?,?,?)
+                """,decision,request.requestKey(),request.runId(),teamId,quiz.quizId(),slot,opens,kind,attempt,operator.getId(),
+                operator.getName()==null ? operator.getEmail():operator.getName(),reason);
         audit(game,team,quiz,null,operator,kind,decision,reason);
         events.broadcastQuizState(game.getId(),teamId,quiz.baseId());
         return new Write<>(new ActionReceipt(decision,slot+1),false);

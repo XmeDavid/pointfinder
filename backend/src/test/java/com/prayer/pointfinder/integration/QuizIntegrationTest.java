@@ -1,6 +1,7 @@
 package com.prayer.pointfinder.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.prayer.pointfinder.IntegrationTestBase;
 import com.prayer.pointfinder.entity.*;
 import com.prayer.pointfinder.repository.StageRepository;
@@ -96,10 +97,142 @@ class QuizIntegrationTest extends IntegrationTestBase {
         rewards(true);
         expect(200,call(PATCH,gamePath+"/status",operator,Map.of("status","ended")));
         assertEquals(original,expect(200,call(POST,playerQuiz+"/attempts",phone,body)));
-        expect(409,call(POST,playerQuiz+"/attempts",phone,finalizeBody(true,1)));
+        var offline = finalizeBody(false,1);
+        var late = expect(201,call(POST,playerQuiz+"/attempts",secondPhone,offline));
+        assertTrue(late.path("duplicate").asBoolean());
+        assertTrue(late.path("completionSubmissionId").isNull());
+        assertEquals(late,expect(200,call(POST,playerQuiz+"/attempts",secondPhone,offline)));
+        assertEquals(2,expect(200,call(GET,teamQuiz+"/attempts",operator,null)).path("items").size());
+        assertEquals(1,sql("select used from base_quiz_runs where team_id=?"));
+        assertEquals(1,sql("select count(*) from submissions where team_id=? and not archived and points=40"));
+        assertEquals(0,sql("select sum(amount) from xp_awards where team_id=?"));
         expect(200,call(PATCH,gamePath+"/status",operator,Map.of("status","setup","resetProgress",true)));
         assertFalse(stages.findById(stage.getId()).orElseThrow().getIsActive());
         assertEquals("QUIZ_RUN_STALE",expect(409,call(POST,playerQuiz+"/attempts",phone,body)).path("code").asText());
+    }
+    @Test void endedGameDoesNotConsumeAnOutstandingRetry() {
+        expect(201,call(POST,playerQuiz+"/attempts",phone,finalizeBody(false,1)));
+        expect(201,call(POST,teamQuiz+"/retry-grants",operator,action(2)));
+        var draft = finalizeBody(true,field().at("/team/slotVersion").asLong());
+        expect(200,call(PATCH,gamePath+"/status",operator,Map.of("status","ended")));
+        assertEquals("QUIZ_CLOSED",expect(409,call(POST,playerQuiz+"/attempts",phone,draft)).path("code").asText());
+        assertEquals(1,sql("select count(*) from base_quiz_attempts where team_id=?"));
+    }
+
+    @Test void informationalEditKeepsTheIssuedRetryButAdvancesTheOperatorVersion() {
+        expect(201,call(POST,playerQuiz+"/attempts",phone,finalizeBody(false,1)));
+        var duplicate = expect(201,call(POST,playerQuiz+"/attempts",secondPhone,finalizeBody(false,1)));
+        expect(201,call(POST,teamQuiz+"/retry-grants",operator,action(2)));
+        long issued = field().at("/team/slotVersion").asLong();
+        String route = teamQuiz+"/attempts/"+duplicate.get("attemptId").asText();
+        expect(201,call(POST,route+"/pass",operator,action(3)));
+        expect(409,call(POST,route+"/fail",operator,action(3)));
+        assertEquals(issued,field().at("/team/slotVersion").asLong());
+        assertFalse(expect(201,call(POST,playerQuiz+"/attempts",phone,finalizeBody(true,issued))).get("duplicate").asBoolean());
+        assertEquals(2,sql("select used from base_quiz_runs where team_id=?"));
+        rewards(true);
+    }
+
+    @ParameterizedTest @ValueSource(booleans={false,true}) void retryDeliveryAndSwapKeepBothAnswerSets(boolean swapFirst) {
+        expect(201,call(POST,playerQuiz+"/attempts",phone,finalizeBody(false,1)));
+        var duplicate = expect(201,call(POST,playerQuiz+"/attempts",secondPhone,finalizeBody(true,1)));
+        expect(201,call(POST,teamQuiz+"/retry-grants",operator,action(2)));
+        long issued = field().at("/team/slotVersion").asLong();
+        String route = teamQuiz+"/attempts/"+duplicate.get("attemptId").asText();
+        var draft = finalizeBody(false,issued);
+        if (swapFirst) expect(201,call(POST,route+"/swap",operator,action(3)));
+        var receipt = expect(201,call(POST,playerQuiz+"/attempts",phone,draft));
+        assertEquals(swapFirst,receipt.get("duplicate").asBoolean());
+        if (!swapFirst) expect(201,call(POST,route+"/swap",operator,action(4)));
+        assertEquals(receipt,expect(200,call(POST,playerQuiz+"/attempts",phone,draft)));
+        assertEquals(3,sql("select count(*) from base_quiz_attempts where team_id=?"));
+        assertEquals(swapFirst?1:2,sql("select used from base_quiz_runs where team_id=?"));
+        rewards(true);
+        if (swapFirst) {
+            expect(201,call(POST,route+"/fail",operator,action(4)));
+            long reopened = field().at("/team/slotVersion").asLong();
+            assertNotEquals(issued,reopened);
+            assertTrue(expect(201,call(POST,playerQuiz+"/attempts",secondPhone,finalizeBody(true,issued))).get("duplicate").asBoolean());
+            expect(409,call(POST,playerQuiz+"/attempts",phone,finalizeBody(true,4)));
+            assertFalse(expect(201,call(POST,playerQuiz+"/attempts",phone,finalizeBody(true,reopened))).get("duplicate").asBoolean());
+        }
+    }
+
+    @Test void reopenedQuizCannotDebitSettledXpTwice() {
+        var pass = expect(201,call(POST,playerQuiz+"/attempts",phone,finalizeBody(true,1)));
+        int baseXp = netBaseXp();
+        String route = teamQuiz+"/attempts/"+pass.get("attemptId").asText();
+        String total = "select sum(amount) from xp_awards where team_id=?";
+        expect(200,call(PATCH,gamePath+"/status",operator,Map.of("status","ended")));
+        assertEquals(0,sql(total));
+        expect(200,call(PATCH,gamePath+"/status",operator,Map.of("status","setup","resetProgress",false)));
+        expect(200,call(PATCH,gamePath+"/status",operator,Map.of("status","live")));
+        expect(201,call(POST,route+"/fail",operator,action(2)));
+        assertEquals(0,sql(total));
+        expect(201,call(POST,route+"/pass",operator,action(3)));
+        assertEquals(baseXp,sql(total));
+        expect(200,call(PATCH,gamePath+"/status",operator,Map.of("status","ended")));
+        assertEquals(0,sql(total));
+    }
+
+    @Test void liveOverridePreservesCheckInsAndAnotherBasesCompletion() {
+        var pass = expect(201,call(POST,playerQuiz+"/attempts",phone,finalizeBody(true,1)));
+        int quizXp = netBaseXp();
+        var ordinary = createBase(game,"Other base");
+        var riddle = createChallenge(game,"Riddle",AnswerType.text,4);
+        riddle.setAutoValidate(true); riddle.setCorrectAnswer(List.of("seven"));
+        ordinary.setFixedChallenge(challengeRepository.save(riddle)); baseRepository.save(ordinary);
+        var playerRoot = "/api/player/games/"+game.getId();
+        expect(200,call(POST,playerRoot+"/bases/"+ordinary.getId()+"/check-in",phone,checkInRequestFor(ordinary)));
+        var answer = expect(201,call(POST,playerRoot+"/submissions",phone,Map.of("baseId",ordinary.getId(),"challengeId",riddle.getId(),"answer","seven")));
+        assertFalse(answer.has("points"));
+        assertEquals(2*quizXp,netBaseXp());
+        var checkIns = sql("select sum(amount) from xp_awards where team_id=? and kind='check_in'");
+        expect(201,call(POST,teamQuiz+"/attempts/"+pass.get("attemptId").asText()+"/fail",operator,action(2)));
+        assertEquals(quizXp,netBaseXp());
+        assertEquals(quizXp+checkIns,sql("select sum(amount) from xp_awards where team_id=?"));
+        assertEquals(1,sql("select count(*) from submissions where team_id=? and not archived and points=4"));
+    }
+
+    @Test void importRequiresVersionAndQuizContentToAgree() {
+        var file = (ObjectNode)expect(200,call(GET,gamePath+"/export",operator,null));
+        file.put("exportVersion","1.0");
+        expect(400,call(POST,"/api/games/import",operator,Map.of("gameData",file)));
+        file.put("exportVersion","1.1");
+        ((ObjectNode)file.at("/challenges/0")).remove("quiz");
+        var error = expect(400,call(POST,"/api/games/import",operator,Map.of("gameData",file)));
+        assertTrue(error.path("message").asText().toLowerCase(Locale.ROOT).contains("export"));
+        file.put("exportVersion","1.0");
+        expect(201,call(POST,"/api/games/import",operator,Map.of("gameData",file)));
+    }
+
+    @ParameterizedTest @ValueSource(strings={"weight","minPassMarks"}) void fractionalMarksRejectedOnBothWireBoundaries(String field) {
+        var config = (ObjectNode)expect(200,call(GET,gamePath+"/export",operator,null)).at("/challenges/0/quiz");
+        var fresh = createGame(game.getCreatedBy(),"Authoring",GameStatus.setup);
+        var station = createBase(fresh,"B");
+        var host = createChallenge(fresh,"Host",AnswerType.text,4);
+        station.setFixedChallenge(host); baseRepository.save(station);
+        var headers = new HttpHeaders(); headers.putAll(operator); headers.setIfNoneMatch("*");
+        config.remove("hostBaseTempId"); config.put("challengeId",host.getId().toString());
+        ObjectNode file = (ObjectNode)expect(200,call(GET,gamePath+"/export",operator,null));
+        for (var quiz : List.of(config,(ObjectNode)file.at("/challenges/0/quiz"))) {
+            (field.equals("weight") ? (ObjectNode)quiz.at("/questions/0") : quiz).put(field,1.7);
+        }
+        assertAll(() -> expect(400,call(PUT,"/api/games/"+fresh.getId()+"/bases/"+station.getId()+"/quiz",headers,config)),
+                  () -> expect(400,call(POST,"/api/games/import",operator,Map.of("gameData",file))));
+    }
+
+    @Test void replayedChallengeCreateSurvivesQuizAttachment() {
+        var fresh = createGame(game.getCreatedBy(),"Replay",GameStatus.setup);
+        var station = createBase(fresh,"B");
+        String path = "/api/games/"+fresh.getId();
+        var request = new HashMap<>(Map.<String,Object>of("title","Host","answerType","text","points",4,"fixedBaseId",station.getId(),"idempotencyKey",UUID.randomUUID()));
+        var original = expect(201,call(POST,path+"/challenges",operator,request));
+        var create = new HttpHeaders(); create.putAll(operator); create.setIfNoneMatch("*");
+        expect(201,call(PUT,path+"/bases/"+station.getId()+"/quiz",create,Map.of("challengeId",original.get("id"),"minPassMarks",2,"questions",List.of(question(first),question(second)))));
+        assertEquals(original.get("id"),expect(201,call(POST,path+"/challenges",operator,request)).get("id"));
+        request.put("idempotencyKey",UUID.randomUUID());
+        expect(409,call(POST,path+"/challenges",operator,request));
     }
     @ParameterizedTest @ValueSource(booleans={false,true}) void firstCountsLaterFinalizedAttemptIsPreservedAndCanReplaceIt(boolean firstPassed) {
         var firstBody = finalizeBody(firstPassed,1); var duplicateBody = finalizeBody(!firstPassed,1);

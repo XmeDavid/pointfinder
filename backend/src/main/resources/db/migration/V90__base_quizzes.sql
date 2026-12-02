@@ -37,8 +37,9 @@ CREATE TABLE base_quiz_attempts (
 CREATE UNIQUE INDEX uq_counted_quiz_slot ON base_quiz_attempts(run_id,team_id,quiz_id,slot) WHERE counted;
 CREATE TABLE base_quiz_actions (
     id uuid PRIMARY KEY, run_id uuid NOT NULL, team_id uuid NOT NULL, quiz_id uuid NOT NULL,
-    request_key uuid NOT NULL, slot bigint NOT NULL, kind text NOT NULL, attempt_id uuid,
+    request_key uuid NOT NULL, slot bigint NOT NULL, opens_slot boolean NOT NULL, kind text NOT NULL, attempt_id uuid,
     actor_id uuid REFERENCES users ON DELETE SET NULL, actor_name text NOT NULL, reason varchar(500) NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(team_id,request_key),
     FOREIGN KEY(run_id,team_id,quiz_id) REFERENCES base_quiz_runs ON DELETE CASCADE
 );
+CREATE UNIQUE INDEX uq_quiz_issued_slot ON base_quiz_actions(run_id,team_id,quiz_id,slot) WHERE opens_slot;

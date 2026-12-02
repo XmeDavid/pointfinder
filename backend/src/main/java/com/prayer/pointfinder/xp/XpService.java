@@ -115,6 +115,10 @@ public class XpService {
     }
 
     private void reverseCycle(XpCycle cycle) {
+        jdbc.update(ADJUST_BASE_CREDITS + """
+                and exists(select 1 from submissions award join games game on game.id=original.game_id
+                    where award.team_id=original.team_id and award.base_id=original.reference_id and award.quiz_run_id=game.quiz_run_id)
+                """,null,false,false,cycle.getId());
         Instant now = Instant.now();
         for (Object[] row : awardRepository.earnedPerPlayerInCycle(cycle.getId())) {
             UUID playerId = (UUID) row[0];
@@ -145,23 +149,25 @@ public class XpService {
         awardLiveEvent(team, XpAwardKind.base_completed, base.getId(), XpLevels.BASE_COMPLETED_XP);
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void reconcileBaseCompletion(Team team, Base base, boolean completed, UUID decision) {
-        if (completed) awardBaseCompleted(team, base);
-        var cycle = openCycleOf(team.getGame().getId());
-        if (cycle.isEmpty()) return;
-        jdbc.update("""
+    private static final String ADJUST_BASE_CREDITS = """
                 insert into xp_awards(cycle_id,game_id,team_id,player_id,user_id,kind,reference_id,
                     base_amount,factor,amount,formula_version,adjusts_award_id)
-                select original.cycle_id,original.game_id,original.team_id,original.player_id,original.user_id,'reversal',?,
+                select original.cycle_id,original.game_id,original.team_id,original.player_id,original.user_id,'reversal',coalesce(cast(? as uuid),gen_random_uuid()),
                     delta.base_amount,original.factor,delta.amount,original.formula_version,original.id
                 from xp_awards original cross join lateral (
                     select ((case when ? then 0 else -original.amount end) - coalesce(sum(adj.amount),0))::int as amount,
                            ((case when ? then 0 else -original.base_amount end) - coalesce(sum(adj.base_amount),0))::int as base_amount
                     from xp_awards adj where adj.adjusts_award_id=original.id
-                ) delta where original.cycle_id=? and original.team_id=? and original.kind='base_completed'
-                    and original.reference_id=? and delta.amount<>0
-                """,decision,completed,completed,cycle.get().getId(),team.getId(),base.getId());
+                ) delta where original.cycle_id=? and original.kind='base_completed' and delta.amount<>0
+                """;
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void reconcileBaseCompletion(Team team, Base base, boolean completed, UUID decision) {
+        if (completed) awardBaseCompleted(team, base);
+        var cycle = openCycleOf(team.getGame().getId());
+        if (cycle.isEmpty()) return;
+        jdbc.update(ADJUST_BASE_CREDITS + "and original.team_id=? and original.reference_id=?",
+                decision,completed,completed,cycle.get().getId(),team.getId(),base.getId());
     }
 
     private void awardLiveEvent(Team team, XpAwardKind kind, UUID referenceId, int baseAmount) {
