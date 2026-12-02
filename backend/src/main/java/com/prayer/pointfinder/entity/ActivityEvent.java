@@ -107,6 +107,14 @@ public class ActivityEvent {
     @Column(name = "source_surface")
     private String sourceSurface;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name="quiz_audit_detail")
+    private String quizAuditDetail;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name="quiz_audit_reason")
+    private String quizAuditReason;
+
     /**
      * Soft-archive flag. Replaces the previous hard-delete path on
      * {@code GameService.updateStatus(resetProgress=true)}. Active queries

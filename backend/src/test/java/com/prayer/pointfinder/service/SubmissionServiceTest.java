@@ -36,6 +36,8 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class SubmissionServiceTest {
+    @org.mockito.Mock private com.prayer.pointfinder.quiz.QuizCatalog quizCatalog;
+    @org.mockito.Mock private com.prayer.pointfinder.quiz.QuizPlay quizPlay;
 
     @Mock
     private com.prayer.pointfinder.xp.XpService xpService;
@@ -145,7 +147,7 @@ class SubmissionServiceTest {
         );
 
         // Default: gameRepository returns the live game
-        org.mockito.Mockito.lenient().when(gameRepository.findById(gameId))
+        org.mockito.Mockito.lenient().when(gameRepository.findByIdForUpdate(gameId))
                 .thenReturn(Optional.of(game));
 
         // Default: resolveTemplates passes through the input list unchanged

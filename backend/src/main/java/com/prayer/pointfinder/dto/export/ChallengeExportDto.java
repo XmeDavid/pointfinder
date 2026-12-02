@@ -45,4 +45,6 @@ public class ChallengeExportDto {
      */
     private List<String> tagLabels;
     private Integer orderIndex;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private com.prayer.pointfinder.quiz.QuizTypes.Portable quiz;
 }
