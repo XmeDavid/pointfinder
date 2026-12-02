@@ -7,12 +7,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
@@ -28,13 +25,17 @@ class EmailServiceTest {
     @Mock
     private JavaMailSender mailSender;
 
-    @InjectMocks
     private EmailService emailService;
 
     @BeforeEach
     void setUp() {
+        configureMail("https://pointfinder.pt");
+    }
+
+    private void configureMail(String defaultOrigin) {
+        emailService = new EmailService(mailSender,
+                new EmailLinks(defaultOrigin, "https://pointfinder.pt,https://pointfinder.ch"));
         ReflectionTestUtils.setField(emailService, "fromAddress", "noreply@pointfinder.pt");
-        ReflectionTestUtils.setField(emailService, "frontendUrl", "https://pointfinder.pt");
     }
 
     @ParameterizedTest
@@ -44,7 +45,7 @@ class EmailServiceTest {
             ", https://pointfinder.ch"
     })
     void allEmailActionsUseSelectedOrigin(String host, String origin) throws Exception {
-        ReflectionTestUtils.setField(emailService, "frontendUrl", "https://pointfinder.ch");
+        configureMail("https://pointfinder.ch");
         ReflectionTestUtils.setField(emailService, "mailEnabled", true);
         String mailbox = "user@example.com";
         assertSentLinks(origin + "/api/auth/confirm-email?token=sample",
@@ -163,7 +164,6 @@ class EmailServiceTest {
     @Test
     void sendRegistrationInvite_usesFrontendUrlForKnownHost() throws Exception {
         ReflectionTestUtils.setField(emailService, "mailEnabled", true);
-        ReflectionTestUtils.setField(emailService, "frontendUrl", "https://pointfinder.pt");
 
         jakarta.mail.Session session = jakarta.mail.Session.getDefaultInstance(new java.util.Properties());
         MimeMessage realMessage = new MimeMessage(session);
@@ -179,7 +179,6 @@ class EmailServiceTest {
     @Test
     void sendRegistrationInvite_unknownHostFallsBackToFrontendUrl() throws Exception {
         ReflectionTestUtils.setField(emailService, "mailEnabled", true);
-        ReflectionTestUtils.setField(emailService, "frontendUrl", "https://pointfinder.pt");
 
         jakarta.mail.Session session = jakarta.mail.Session.getDefaultInstance(new java.util.Properties());
         MimeMessage realMessage = new MimeMessage(session);
@@ -194,8 +193,8 @@ class EmailServiceTest {
 
     @Test
     void sendRegistrationInvite_usesCorrectFrontendUrl() throws Exception {
+        configureMail("https://pointfinder.ch");
         ReflectionTestUtils.setField(emailService, "mailEnabled", true);
-        ReflectionTestUtils.setField(emailService, "frontendUrl", "https://pointfinder.ch");
 
         jakarta.mail.Session session = jakarta.mail.Session.getDefaultInstance(new java.util.Properties());
         MimeMessage realMessage = new MimeMessage(session);

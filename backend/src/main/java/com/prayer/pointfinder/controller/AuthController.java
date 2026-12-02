@@ -138,10 +138,6 @@ public class AuthController {
     public ResponseEntity<MessageResponse> requestRegistration(
             @Valid @RequestBody RequestRegistrationRequest request,
             @RequestHeader(value = "X-Forwarded-Host", required = false) String forwardedHost) {
-        // Audit 12.7: Only use X-Forwarded-Host (set by reverse proxy). Do not fall back
-        // to the raw Host header — it is user-controlled and spoofable. If X-Forwarded-Host
-        // is absent, pass null; EmailService.resolveFrontendBaseUrl falls back to the
-        // configured app.frontend-url.
         authService.requestRegistration(request.getEmail().trim(), forwardedHost);
         return ResponseEntity.ok(new MessageResponse("If eligible, a registration link has been sent."));
     }
@@ -177,7 +173,6 @@ public class AuthController {
     public ResponseEntity<MessageResponse> forgotPassword(
             @Valid @RequestBody ForgotPasswordRequest request,
             @RequestHeader(value = "X-Forwarded-Host", required = false) String forwardedHost) {
-        // Audit 12.7: Only use X-Forwarded-Host. See /request-registration comment.
         authService.requestPasswordReset(request.getEmail(), forwardedHost);
         return ResponseEntity.ok(new MessageResponse("If an account with that email exists, a reset link has been sent."));
     }
