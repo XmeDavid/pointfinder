@@ -8,6 +8,24 @@ import { vi } from 'vitest'
 import Join from './Join'
 
 describe('Join', () => {
+  it('sends saved proof and waits for an explicit choice before forgetting it', async () => {
+    const sent = vi.fn()
+    server.use(http.post('/api/auth/player/join', async ({ request }) => {
+      sent(await request.json())
+      return HttpResponse.json({ code: 'GUEST_RESUME_INVALID' }, { status: 400 })
+    }))
+    const { services } = await renderPlayer(<Join />, { auth: null, route: '/join' })
+    await services.guestResume.remember({ token: 'old-session', player: { id: 'p', deviceId: 'old', displayName: 'Scout' }, team: { id: 't', color: '#fff', name: 'Falcons' }, game: { id: 'g', description: '', name: 'Camp', status: 'live' }, guestResume: { joinCode: 'FOREST', secret: 'saved-proof' } })
+    await userEvent.type(await screen.findByTestId('player-join-code-input'), 'forest')
+    await userEvent.type(screen.getByTestId('player-join-name-input'), 'Scout')
+    await userEvent.click(screen.getByTestId('player-join-submit-btn'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your saved guest access no longer works')
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ resumeSecret: 'saved-proof' }))
+    await userEvent.click(screen.getByRole('button', { name: /Forget saved/ }))
+    expect(await services.guestResume.read('FOREST')).toBeNull()
+    expect(sent).toHaveBeenCalledTimes(1)
+  })
+
   it('stores the server proof under the team code after a one-time rejoin', async () => {
     const issued = 'RJ1234567890ABCDEF'
     server.use(http.post('/api/auth/player/join', async ({ request }) => {

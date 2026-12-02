@@ -1212,6 +1212,8 @@
     "CHOICE_SELECTION_INVALID": "Escolhe uma opção válida para este desafio.",
     "CHOICE_ALREADY_ANSWERED": "A tua equipa já respondeu a esta.",
     "TEAM_FULL": "Esta equipa está cheia. Pede à organização o código de outra equipa.",
+    "GUEST_RESUME_INVALID": "$t(playerApp.join.resumeUnavailable)",
+    "REJOIN_CODE_INVALID_OR_EXPIRED": "$t(playerApp.join.rejoinExpired)",
     "ACCOUNT_BLOCKED": "Esta conta foi bloqueada por um administrador. Contacta o suporte se achas que é um engano.",
     "PUBLICATION_ON_HOLD": "Um administrador removeu este jogo do Explorar. Não pode voltar a ser listado até que o permita."
   },

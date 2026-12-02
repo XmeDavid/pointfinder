@@ -1212,6 +1212,8 @@
     "CHOICE_SELECTION_INVALID": "Choose a valid option for this challenge.",
     "CHOICE_ALREADY_ANSWERED": "Your team already answered this one.",
     "TEAM_FULL": "This team is full. Ask the organizer for another team's code.",
+    "GUEST_RESUME_INVALID": "$t(playerApp.join.resumeUnavailable)",
+    "REJOIN_CODE_INVALID_OR_EXPIRED": "$t(playerApp.join.rejoinExpired)",
     "ACCOUNT_BLOCKED": "This account has been blocked by an administrator. Contact support if you think this is a mistake.",
     "PUBLICATION_ON_HOLD": "An administrator removed this game from Explore. It cannot be listed again until they allow it."
   },

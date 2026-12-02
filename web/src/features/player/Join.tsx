@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { QrCode } from 'lucide-react'
@@ -88,7 +89,8 @@ export default function Join() {
       else res = await client.api.auth.playerJoin(body)
       try { await guestResume.remember(res) } finally { await client.session.setPlayer(res) }
       navigate('/map', { replace: true })
-    } catch (err) {
+    } catch (cause) {
+      const err = isAxiosError(cause) && cause.response ? ApiError.fromResponse(cause.response.status, cause.response.data) : cause
       if (err instanceof ApiError && err.code === 'GUEST_RESUME_INVALID') setStaleCode(joinCode.trim().toUpperCase())
       setError(describeError(err, t))
     } finally {
