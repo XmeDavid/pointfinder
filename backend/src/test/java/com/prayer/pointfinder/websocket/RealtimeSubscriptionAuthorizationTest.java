@@ -29,6 +29,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -91,6 +92,12 @@ class RealtimeSubscriptionAuthorizationTest {
         denied(subscription(null, gameTopic));
         denied(subscription(UsernamePasswordAuthenticationToken.unauthenticated(principal, null), gameTopic));
         denied(subscription(authenticated("unrecognized"), gameTopic));
+    }
+
+    @Test
+    void participantAccountCannotUseOperatorAccess() {
+        denied(subscription(authenticated(new WebSocketPrincipals.UserPrincipal(account, UserRole.participant)), review));
+        verifyNoInteractions(games);
     }
 
     @ParameterizedTest
