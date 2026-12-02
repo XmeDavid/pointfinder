@@ -44,7 +44,9 @@ test('selecting Personal replaces the club library with personal games', async (
   await page.goto('/dashboard?view=organize')
   await page.getByRole('button', { name: club.name }).click()
   await expect(page.getByTestId('game-card-rally')).toBeVisible()
+  if (page.viewportSize()!.width >= 768) await page.goto('/org/members')
   await page.getByRole('button', { name: 'Personal', exact: true }).click()
+  await expect(page).toHaveURL(/\/dashboard\?view=organize$/)
   await expect(page.getByTestId('game-card-trail')).toBeVisible()
   await expect(page.getByTestId('game-card-rally')).toHaveCount(0)
 })
@@ -52,6 +54,7 @@ test('selecting Personal replaces the club library with personal games', async (
 for (const theme of ['light', 'dark'] as const) {
   test(`club quota summary in ${theme} mode`, async ({ page }, info) => {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
+    await page.addInitScript(preference => localStorage.setItem('pointfinder-theme', preference), theme)
     await signIn(page)
     await page.goto('/admin')
     await page.getByRole('tab', { name: 'Organizations' }).click()
@@ -60,6 +63,11 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(summary).toContainText('14 of 15 used')
     await expect(summary).toContainText('Over limit')
     await expect(summary).toContainText('July 31, 2027')
+    await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/)
     await summary.screenshot({ path: info.outputPath(`quota-${theme}.png`) })
+    for (const width of [390, 768, 1280, 1600]) {
+      await page.setViewportSize({ width, height: 844 })
+      expect(await summary.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+    }
   })
 }

@@ -32,6 +32,7 @@ function renderDetail() {
 beforeEach(async () => {
   await i18n.changeLanguage('en')
   adminStore.reset()
+  workspacesStore.reset()
 })
 
 describe('Admin club detail', () => {
@@ -115,6 +116,14 @@ describe('Admin club detail', () => {
     expect(within(panel).getByText('Over limit')).toBeVisible()
     expect(panel).toHaveTextContent('Paid until July 31, 2027')
     expect(panel.querySelector('pre')).toBeNull()
+
+    const editor = screen.getByTestId('club-limit-max_members-value')
+    await userEvent.clear(editor)
+    await userEvent.type(editor, '20')
+    expect(panel).toHaveTextContent('14 of 15 used')
+    workspacesStore.seedOrgQuota({ ...quota, limits: { ...quota.limits, maxMembers: 20 }, usage: { ...quota.usage, currentMembers: 14 } })
+    await userEvent.click(screen.getByTestId('admin-org-save'))
+    expect(await within(panel).findByText('14 of 20 used')).toBeVisible()
   })
 
   it('clears the term and the note when the admin empties them', async () => {
