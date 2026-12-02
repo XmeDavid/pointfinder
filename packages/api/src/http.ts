@@ -110,7 +110,6 @@ export class HttpClient {
       clearTimeout(timer)
       o.signal?.removeEventListener('abort', onOuterAbort)
     }
-
   }
 
   buildUrl(path: string, query?: RequestOptions['query']): string {

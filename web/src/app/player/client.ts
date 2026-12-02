@@ -17,19 +17,16 @@ export function playerQueueStore(store: QueueStore, playerId: () => string | nul
       const owner = playerId()
       return owner ? (await store.list() as OwnedAction[]).filter((a) => a.playerId === owner) : []
     },
-    async records() {
+    async records(gameId) {
       const owner = playerId()
-      return owner ? (await store.records()).filter(row => row.playerId === owner) : []
+      return owner ? (await store.records(gameId)).filter(row => row.playerId === owner) : []
     },
     async insert(action) {
       const owner = playerId()
-      const owned = action as OwnedAction
-      // An in-flight request can reject after logout. Preserve its original
-      // owner while recording the result; never reassign old work to a new user.
-      if (!owned.playerId && !owner) throw new Error('A player session is required to queue actions')
-      await store.insert({ ...action, playerId: owned.playerId ?? owner } as OwnedAction)
+      if (!owner || (action.playerId && action.playerId !== owner)) throw new Error('A matching player session is required to queue actions')
+      await store.insert({ ...action, playerId: owner })
     },
-    replace: (expected, next) => store.replace(expected, next),
+    replace: async (expected, next) => !!expected.playerId && expected.playerId === playerId() && (!next || next.playerId === expected.playerId) && store.replace(expected, next),
     onExternalChange: store.onExternalChange?.bind(store),
   }
 }

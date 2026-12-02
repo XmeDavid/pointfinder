@@ -69,7 +69,7 @@ export type PendingAction = PendingCheckIn | PendingSubmission
 export type QueueRecord = PendingAction | QueueReceipt
 
 export abstract class QueueStore {
-  abstract records(): Promise<QueueRecord[]>
+  abstract records(gameId?: string): Promise<QueueRecord[]>
   abstract insert(action: PendingAction): Promise<void>
   abstract replace(expected: QueueRecord, next: QueueRecord | null): Promise<boolean>
   onExternalChange?(listener: () => void): () => void
@@ -116,6 +116,7 @@ const LEASE_MS = 120_000
 export class OfflineQueue {
   private syncing: Promise<SyncReport> | null = null
   private activeLease?: { id: string; token: string }
+  private readonly retryTimers = new Map<string, { wall: number; monotonic: number }>()
   private readonly listeners = new Set<() => void>()
   private readonly now: () => number
 
@@ -130,12 +131,11 @@ export class OfflineQueue {
 
   onChange(listener: () => void): () => void {
     this.listeners.add(listener)
-    const off = this.options.store.onExternalChange?.(listener)
-    return () => { this.listeners.delete(listener); off?.() }
+    return () => { this.listeners.delete(listener) }
   }
 
   async view(gameId: string) {
-    const records = (await this.options.store.records()).filter(row => row.gameId === gameId)
+    const records = await this.options.store.records(gameId)
     return {
       pending: sortForSync(records.filter((row): row is PendingAction => row.state !== 'acknowledged').map(normalizeAction)),
       receipts: records.filter((row): row is QueueReceipt => row.state === 'acknowledged').sort((left, right) => (left.sequence ?? 0) - (right.sequence ?? 0)),
@@ -143,20 +143,21 @@ export class OfflineQueue {
   }
 
   observe(gameId: string | null) {
-    let view: Awaited<ReturnType<OfflineQueue['view']>> | null = null
+    let view: (Awaited<ReturnType<OfflineQueue['view']>> & { error?: Error }) | null = null
     return {
       getSnapshot: () => view,
       subscribe: (notify: () => void) => {
         let version = 0
         const refresh = async () => {
           const read = ++version
-          const next = gameId ? await this.view(gameId) : { pending: [], receipts: [] }
+          const next = gameId ? await this.view(gameId).catch((cause: unknown) => ({ pending: [], receipts: [], error: cause instanceof Error ? cause : new Error('Offline storage unavailable') })) : { pending: [], receipts: [] }
           if (read === version) { view = next; notify() }
         }
-        const update = () => { void refresh().catch(() => {}) }
+        const update = () => { void refresh() }
         const off = this.onChange(update)
+        const offExternal = this.options.store.onExternalChange?.(update)
         update()
-        return () => { version++; off() }
+        return () => { version++; off(); offExternal?.() }
       },
     }
   }
@@ -280,12 +281,14 @@ export class OfflineQueue {
       if (action.type === 'submission' && (await this.stored()).some((a) => a.type === 'check_in' && a.gameId === action.gameId && a.baseId === action.baseId)) continue
       const now = this.now()
       if (action.state === 'failed' || liveLease(action, now)) continue
-      if (action.nextAttemptAt > now && action.nextAttemptAt - now <= (this.options.maxBackoffMs ?? 60_000)) continue
+      if (!this.retryDue(action, now)) continue
       const token = crypto.randomUUID()
       const claimed = { ...action, state: 'in_flight' as const, lease: { token, until: now + LEASE_MS } }
       const teamId = this.options.teamId?.()
       if (!await this.options.store.replace(action, claimed)) continue
+      this.retryTimers.delete(action.id)
       this.activeLease = { id: action.id, token }
+      this.emit()
       let response: CheckInResponse | SubmissionResponse | undefined
       let receipt: QueueReceipt | undefined
       let cls: Classification | undefined
@@ -321,16 +324,18 @@ export class OfflineQueue {
       const attempts = action.attempts + 1
       if (cls.kind === 'retry') {
         const inMs = backoffMs(attempts, this.options.maxBackoffMs)
+        const nextAttemptAt = this.now() + inMs
         if (!await this.options.store.replace(current, {
           ...current,
           lease: undefined,
           state: 'pending',
           attempts,
-          nextAttemptAt: this.now() + inMs,
+          nextAttemptAt,
           lastError: cls.message,
           lastErrorCode: cls.code ?? null,
           lastErrorDetails: cls.details,
         })) continue
+        this.retryTimers.set(action.id, { wall: nextAttemptAt, monotonic: performance.now() + inMs })
         outcomes.push({ id: action.id, result: 'retry_later', inMs, error: cls.message })
       } else {
         if (!await this.options.store.replace(current, {
@@ -361,6 +366,17 @@ export class OfflineQueue {
 
   private emit() {
     for (const l of this.listeners) l()
+  }
+
+  private retryDue(action: PendingAction, now: number) {
+    const remaining = action.nextAttemptAt - now
+    if (!(remaining > 0 && remaining <= (this.options.maxBackoffMs ?? 60_000))) return true
+    let timer = this.retryTimers.get(action.id)
+    if (timer?.wall !== action.nextAttemptAt) {
+      timer = { wall: action.nextAttemptAt, monotonic: performance.now() + remaining }
+      this.retryTimers.set(action.id, timer)
+    }
+    return performance.now() >= timer.monotonic
   }
 
   private requireSameOwner(owner: string | null | undefined) {
@@ -429,7 +445,7 @@ function classify(error: unknown, alreadyDone: readonly string[]): Classificatio
 export class MemoryQueueStore extends QueueStore {
   private items = new Map<string, QueueRecord>()
   private sequence = 0
-  async records() { return structuredClone([...this.items.values()]) }
+  async records(gameId?: string) { return structuredClone([...this.items.values()].filter(row => !gameId || row.gameId === gameId)) }
   async insert(action: PendingAction) {
     if (this.items.has(action.id)) throw new Error('Action already exists')
     this.items.set(action.id, structuredClone({ ...action, sequence: ++this.sequence, revision: crypto.randomUUID() }))

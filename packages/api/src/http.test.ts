@@ -31,6 +31,17 @@ describe('HttpClient', () => {
     const http = new HttpClient({ baseUrl: 'https://api.test', fetch: async () => new Response('{', { headers: { 'content-type': 'application/json' } }) })
     await expect(http.post('/submission', {})).rejects.toMatchObject({ retryable: true })
   })
+
+  it('honors external cancellation while reading a successful text body', async () => {
+    const controller = new AbortController()
+    let started!: () => void
+    const reading = new Promise<void>(resolve => { started = resolve })
+    const http = new HttpClient({ baseUrl: 'https://api.test', fetch: async () => ({ ok: true, status: 200, headers: new Headers(), text: () => { started(); return new Promise(() => {}) } }) as Response })
+    const request = http.get('/plain', { signal: controller.signal })
+    await reading
+    controller.abort()
+    await expect(request).rejects.toMatchObject({ code: 'ABORTED', retryable: true })
+  })
   it('sends JSON with a bearer token and parses JSON back', async () => {
     const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
       expect(url).toBe('https://api.test/api/games?limit=5')

@@ -8,18 +8,23 @@ type Store = 'queue' | 'snapshots' | 'settings' | 'media'
 let connection: Promise<IDBDatabase> | undefined
 function database(): Promise<IDBDatabase> {
   connection ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 2)
+    const request = indexedDB.open(DB_NAME, 3)
+    let blocked = false
     request.onupgradeneeded = () => {
       for (const name of ['queue', 'snapshots', 'settings', 'media']) {
         if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name)
       }
+      const queue = request.transaction!.objectStore('queue')
+      queue.createIndex('gameId', 'gameId')
+      queue.createIndex('state', 'state')
     }
     request.onsuccess = () => {
+      if (blocked) { request.result.close(); return }
       request.result.onversionchange = () => { request.result.close(); connection = undefined }
       resolve(request.result)
     }
     request.onerror = () => { connection = undefined; reject(request.error) }
-    request.onblocked = () => reject(new Error('Close other PointFinder tabs to upgrade offline storage.'))
+    request.onblocked = () => { blocked = true; connection = undefined; reject(new Error('Close other PointFinder tabs to upgrade offline storage.')) }
   })
   return connection
 }
@@ -37,7 +42,17 @@ async function transaction<T>(store: Store, mode: IDBTransactionMode, operation:
 export class BrowserQueueStore extends QueueStore {
   private readonly changes = new QueueChanges()
   onExternalChange = this.changes.subscribe
-  records(): Promise<QueueRecord[]> { return transaction('queue', 'readonly', store => store.getAll()) }
+  records(gameId?: string): Promise<QueueRecord[]> { return transaction('queue', 'readonly', store => gameId ? store.index('gameId').getAll(gameId) : store.getAll()) }
+  override async list() {
+    const db = await database()
+    const index = db.transaction('queue').objectStore('queue').index('state')
+    const groups = await Promise.all(['pending', 'in_flight', 'failed'].map(state => new Promise<PendingAction[]>((resolve, reject) => {
+      const read = index.getAll(state)
+      read.onsuccess = () => resolve(read.result)
+      read.onerror = () => reject(read.error)
+    })))
+    return groups.flat()
+  }
 
   async insert(action: PendingAction) {
     const db = await database()

@@ -78,7 +78,7 @@ export function usePlayerGame() {
   const snapshot = useQuery({
     queryKey: ['snapshot', gameId],
     queryFn: () => cached(`snapshot:${playerId}:${gameId}`, () => client.api.player.snapshot(gameId!), (s: PlayerSnapshotResponse) => s.stateVersion, value => queue.retireCovered(value, playerId!)),
-    select: useCallback((value: PlayerSnapshotResponse) => queueView ? overlayReceipts(value, queueView.receipts) : undefined, [queueView]),
+    select: useCallback((value: PlayerSnapshotResponse) => queueView && !queueView.error ? overlayReceipts(value, queueView.receipts) : undefined, [queueView]),
     enabled: gameId !== null,
     staleTime: 15_000,
     retry: false,
@@ -186,7 +186,7 @@ export function usePlayerGame() {
     route,
     pending,
     isLoading: data.isLoading || snapshot.isLoading || (!!gameId && !queueView),
-    error: (data.error ?? snapshot.error) as Error | null,
+    error: (data.error ?? snapshot.error ?? queueView?.error ?? null) as Error | null,
     fromCache,
     needsAuth,
     unlocked,
