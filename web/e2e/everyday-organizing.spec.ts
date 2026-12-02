@@ -116,6 +116,23 @@ test('challenge metadata and accepted answers precede instructions and retain va
   await expect.poll(() => state.challenge.autoValidate).toBe(true)
 })
 
+test('editing a public listing sends only the metadata the organizer can change', async ({ page }) => {
+  await fixture(page)
+  const listing = { listed: true, summary: 'Coastal trail', place: 'Lavos', category: 'coast', lat: 40.0797, lng: -8.8708 }
+  await page.route('**/api/games/g/publication', route => route.fulfill({ json: { ...listing, ...route.request().postDataJSON() } }))
+  await login(page)
+  await openWorkspace(page)
+  await page.locator('[data-testid="settings-btn"]:visible').click()
+  const form = page.getByTestId('publication-form')
+  await form.getByLabel('Description').fill('Updated coastal trail')
+  const saving = page.waitForRequest(request => request.method() === 'PUT' && request.url().endsWith('/api/games/g/publication'))
+  await form.getByRole('button', { name: 'Save changes' }).click()
+  const body = (await saving).postDataJSON()
+  expect(body.summary).toBe('Updated coastal trail')
+  expect(body).not.toHaveProperty('lat')
+  expect(body).not.toHaveProperty('lng')
+})
+
 test('readiness lists only blockers and opens the affected editor', async ({ page }) => {
   await fixture(page, { noTeams: true })
   await login(page)

@@ -16,67 +16,7 @@ import { useWorkspaces } from '@/hooks/queries/useWorkspaces'
 import { useOrgInvoices } from '@/hooks/queries/useOrganization'
 import { ClubTermSummary } from '@/components/billing/ClubTermSummary'
 import { OrgInvoiceList } from '@/components/billing/OrgInvoiceList'
-
-function formatSize(bytes: number): string {
-  if (bytes === 0) return '0 B'
-  if (bytes >= 1024 * 1024 * 1024) {
-    const gb = bytes / (1024 * 1024 * 1024)
-    return `${gb.toFixed(gb < 10 ? 1 : 0)} GB`
-  }
-  if (bytes >= 1024 * 1024) {
-    const mb = bytes / (1024 * 1024)
-    return `${mb.toFixed(mb < 10 ? 1 : 0)} MB`
-  }
-  if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} KB`
-  return `${bytes} B`
-}
-
-function QuotaBar({
-  label,
-  current,
-  max,
-  formatBytes,
-  unlimitedLabel,
-}: {
-  label: string
-  current?: number | null
-  max?: number | null
-  formatBytes?: boolean
-  unlimitedLabel: string
-}) {
-  const fmt = (v: number | null | undefined) => {
-    if (v == null) return unlimitedLabel
-    if (formatBytes) return formatSize(v)
-    return String(v)
-  }
-  const hasBar = current != null && max != null && max > 0
-  const pct = hasBar ? Math.min(100, Math.round((current / max) * 100)) : 0
-  const barColor =
-    pct >= 90
-      ? 'bg-destructive'
-      : pct >= 75
-        ? 'bg-warning'
-        : 'bg-primary'
-
-  return (
-    <div>
-      <div className="flex justify-between items-baseline mb-1">
-        <span className="text-sm text-muted-foreground">{label}</span>
-        <span className="text-sm text-foreground font-medium">
-          {current != null ? `${fmt(current)} / ${fmt(max)}` : fmt(max)}
-        </span>
-      </div>
-      {hasBar && (
-        <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-          <div
-            className={`h-full ${barColor} transition-all`}
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-      )}
-    </div>
-  )
-}
+import { QuotaSummary } from '@/components/billing/QuotaSummary'
 
 function formatAmount(amount: number, currency: string): string {
   return new Intl.NumberFormat(undefined, {
@@ -205,10 +145,10 @@ function InvoiceRow({ invoice }: { invoice: Invoice }) {
 export function BillingTab() {
   const { t, i18n } = useTranslation()
   const { active } = useWorkspaceContext()
-  const { data: quota } = useQuota()
+  const quotaQuery = useQuota()
+  const quota = quotaQuery.data
   const { data: billingStatus } = useBillingStatus()
   const { data: workspaces } = useWorkspaces()
-  const unlimitedLabel = t('billingProgress.unlimited')
   const checkout = useCreateCheckout()
   const portal = useCreatePortal()
   const [cycle, setCycle] = useState<BillingCycleOption>('monthly')
@@ -218,7 +158,7 @@ export function BillingTab() {
 
   const isOrg = active.type === 'org'
   const orgId = active.type === 'org' ? active.orgId : undefined
-  const tier = quota?.tier ?? 'free'
+  const tier = quota?.tier
   const isProPersonal = !isOrg && tier === 'pro'
 
   // A club is invoiced by us. Its invoice history is readable by a member who
@@ -228,14 +168,14 @@ export function BillingTab() {
     orgWorkspace != null && hasPermission(orgWorkspace.permissions, OrgPermission.MANAGE_BILLING)
   const orgInvoices = useOrgInvoices(orgId, canManageBilling)
 
-  const showPersonalUpgrade = !isOrg && !isProPersonal
+  const showPersonalUpgrade = !isOrg && tier === 'free'
   // Only a personal subscription has a Stripe portal. A club is invoiced by us,
   // so its billing members get the invoice list, not a self-serve portal.
   const showManageSubscription = !isOrg && isProPersonal
 
   return (
     <>
-      <div className="rounded-xl border border-border p-6 mb-8 max-w-md">
+      {tier && <div className="rounded-xl border border-border p-6 mb-8 max-w-md">
         <p className="text-sm text-muted-foreground mb-1">
           {t('billing.currentPlan', 'Current plan')}
         </p>
@@ -250,22 +190,27 @@ export function BillingTab() {
             {t('billing.manageSub', 'Manage subscription')}
           </button>
         )}
-      </div>
+      </div>}
 
-      {!isOrg && billingStatus && billingStatus.billingCycle && (
-        <div className="rounded-xl border border-border p-6 mb-8 max-w-md">
-          <p className="text-sm text-muted-foreground mb-1">
-            {t('billing.billingPeriod', 'Billing period')}
+      <QuotaSummary query={quotaQuery} className="mb-8 max-w-lg">
+        {isOrg && (
+          <ClubTermSummary
+            status={orgWorkspace?.status ?? quota?.status}
+            termEnd={orgWorkspace?.termEnd ?? quota?.termEnd}
+            testId="billing-club-term"
+          />
+        )}
+        {!isOrg && billingStatus?.billingCycle && (
+          <p className="text-sm text-muted-foreground">
+            {t('billing.billingPeriod')}: {t(`billingProgress.cycle.${billingStatus.billingCycle}`, { defaultValue: billingStatus.billingCycle })}
           </p>
-          <p className="text-foreground capitalize">{billingStatus.billingCycle}</p>
-          {billingStatus.currentPeriodEnd && (
-            <p className="text-sm text-muted-foreground mt-1">
-              {t('billing.renewsOn', 'Renews on')}{' '}
-              {new Date(billingStatus.currentPeriodEnd).toLocaleDateString(i18n.language)}
-            </p>
-          )}
-        </div>
-      )}
+        )}
+        {!isOrg && billingStatus?.currentPeriodEnd && (
+          <p className="text-sm text-muted-foreground">
+            {t('admin.periodEnd')}: {new Date(billingStatus.currentPeriodEnd).toLocaleDateString(i18n.language)}
+          </p>
+        )}
+      </QuotaSummary>
 
       {showPersonalUpgrade && (
         <div className="space-y-4 max-w-lg" data-testid="billing-personal-upgrade">
@@ -323,15 +268,6 @@ export function BillingTab() {
       {/* Clubs are sales-led: no self-serve club checkout lives in the product. */}
       <div className="mt-8 rounded-xl border border-border p-6 max-w-lg" data-testid="billing-club-info">
         <h2 className="text-lg font-semibold text-foreground">{t('billing.clubPlan', 'Club')}</h2>
-        {isOrg && (
-          <div className="mt-2">
-            <ClubTermSummary
-              status={orgWorkspace?.status ?? quota?.status}
-              termEnd={orgWorkspace?.termEnd ?? quota?.termEnd}
-              testId="billing-club-term"
-            />
-          </div>
-        )}
         <p className="mt-1 text-sm text-muted-foreground">{t('billing.clubDesc')}</p>
         <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
           <li>{t('billing.clubIncludesMembers')}</li>
@@ -346,80 +282,6 @@ export function BillingTab() {
           {t('billing.clubContact')}
         </a>
       </div>
-
-      {quota && (
-        <div className="mt-8 max-w-md">
-          <h2 className="text-lg font-semibold text-foreground mb-4">
-            {t('billingProgress.usageTitle', 'Usage & Limits')}
-          </h2>
-          <div className="space-y-4 text-sm">
-            <QuotaBar
-              label={t('billing.activeGames', 'Active games')}
-              current={quota.usage.currentActiveGames}
-              max={quota.limits.maxActiveGames}
-              unlimitedLabel={unlimitedLabel}
-            />
-            {quota.usage.currentMembers != null && (
-              <QuotaBar
-                label={t('billing.members', 'Members')}
-                current={quota.usage.currentMembers}
-                max={quota.limits.maxMembers}
-                unlimitedLabel={unlimitedLabel}
-              />
-            )}
-            {quota.usage.currentLiveGames != null && (
-              <QuotaBar
-                label={t('billing.liveGames', 'Live games')}
-                current={quota.usage.currentLiveGames}
-                max={quota.limits.maxLiveGames}
-                unlimitedLabel={unlimitedLabel}
-              />
-            )}
-            <QuotaBar
-              label={t('billing.operatorsPerGame', 'Operators per game')}
-              max={quota.limits.maxOperatorsPerGame}
-              unlimitedLabel={unlimitedLabel}
-            />
-            <QuotaBar
-              label={t('billing.basesPerGame', 'Bases per game')}
-              max={quota.limits.maxBasesPerGame}
-              unlimitedLabel={unlimitedLabel}
-            />
-            {quota.limits.maxPlayersPerGame !== undefined && (
-              <QuotaBar
-                label={t('billing.playersPerGame', 'Players per game')}
-                max={quota.limits.maxPlayersPerGame}
-                unlimitedLabel={unlimitedLabel}
-              />
-            )}
-            <div className="flex items-center justify-between" data-testid="billing-location-checkin">
-              <span className="text-muted-foreground">
-                {t('billing.locationCheckIn', 'Location check-in')}
-              </span>
-              <span className="text-foreground">
-                {quota.limits.locationCheckIn === false
-                  ? t('billing.notIncluded', 'Not included')
-                  : t('billing.included', 'Included')}
-              </span>
-            </div>
-            <QuotaBar
-              label={t('billing.maxFileSize', 'Max file size')}
-              max={quota.limits.maxFileSizeBytes}
-              formatBytes
-              unlimitedLabel={unlimitedLabel}
-            />
-            {quota.limits.maxResourceStorageBytes != null && (
-              <QuotaBar
-                label={t('billing.resourceStorage', 'Resource storage')}
-                current={quota.usage.currentResourceStorageBytes}
-                max={quota.limits.maxResourceStorageBytes}
-                formatBytes
-                unlimitedLabel={unlimitedLabel}
-              />
-            )}
-          </div>
-        </div>
-      )}
 
       {isOrg && canManageBilling && (
         <div className="mt-8 max-w-lg" data-testid="billing-club-invoices">

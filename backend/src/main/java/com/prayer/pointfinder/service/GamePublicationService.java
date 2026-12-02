@@ -96,8 +96,10 @@ public class GamePublicationService {
         publication.setTitle(titleOf(game)); // request.title is ignored: the listing title is the game name
         publication.setSummary(request.getSummary().trim());
         publication.setPlace(request.getPlace().trim());
-        publication.setLat(request.getLat());
-        publication.setLng(request.getLng());
+        if (request.getLat() != null) {
+            publication.setLat(request.getLat());
+            publication.setLng(request.getLng());
+        }
         publication.setCategory(PublicationCategory.parse(request.getCategory()));
         publication.setAdmissionTeam(admissionTeam);
         publication = publicationRepository.saveAndFlush(publication);

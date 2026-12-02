@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { exportFile } from '@/lib/exportFile'
+import { csvRow } from '@/lib/csv'
 import { useLeaderboard, useResultsExport } from '@/hooks/queries/useMonitoring'
 import { monitoringApi } from '@/lib/api/monitoring'
 import Standings from './Standings'
@@ -21,10 +22,6 @@ interface Props {
   gameId: string
 }
 
-function csvText(value: string) {
-  return `"${value.replaceAll('"', '""')}"`
-}
-
 export default function ResultsOverlay({ gameId }: Props) {
   const { t } = useTranslation()
   const setMode = useWorkspaceStore((s) => s.setMode)
@@ -35,9 +32,9 @@ export default function ResultsOverlay({ gameId }: Props) {
   const exportStandings = useCallback(() => {
     if (!leaderboard) return
 
-    const header = [t('results.provisionalRank'), t('common.team'), t('results.score'), t('teamDetail.completedChallenges')].map(csvText).join(',')
+    const header = csvRow([t('results.provisionalRank'), t('common.team'), t('results.score'), t('teamDetail.completedChallenges')])
     const rows = rankStandings(leaderboard)
-      .map(team => [team.rank, csvText(team.teamName), team.points, team.completedChallenges].join(','))
+      .map(team => csvRow([team.rank, team.teamName, team.points, team.completedChallenges]))
       .join('\n')
 
     exportFile(new Blob([header + '\n' + rows], { type: 'text/csv' }), 'standings.csv')
@@ -47,27 +44,23 @@ export default function ResultsOverlay({ gameId }: Props) {
     if (!resultsExport) return
 
     const { challenges, teams } = resultsExport
-    const header =
-      [t('common.team'), ...challenges.map(challenge => challenge.title), t('results.totalPoints')].map(csvText).join(',') +
-      '\n'
+    const header = csvRow([t('common.team'), ...challenges.map(challenge => challenge.title), t('results.totalPoints')])
     const rows = teams
       .map((team) => {
         const pointsPerChallenge = challenges.map(
           (ch) => team.challengePoints[ch.id] ?? 0,
         )
-        const total = team.totalPoints
-        return [csvText(team.teamName), ...pointsPerChallenge, total].join(',')
+        return csvRow([team.teamName, ...pointsPerChallenge, team.totalPoints])
       })
       .join('\n')
-    const maxRow =
-      [
-        csvText(t('results.maxPoints')),
-        ...challenges.map((c) => c.maxPoints),
-        challenges.reduce((a, c) => a + c.maxPoints, 0),
-      ].join(',') + '\n'
+    const maxRow = csvRow([
+      t('results.maxPoints'),
+      ...challenges.map((c) => c.maxPoints),
+      challenges.reduce((sum, challenge) => sum + challenge.maxPoints, 0),
+    ])
 
     exportFile(
-      new Blob([header + rows + '\n' + maxRow], { type: 'text/csv' }),
+      new Blob([header, '\n', rows, '\n', maxRow, '\n'], { type: 'text/csv' }),
       'detailed-results.csv',
     )
   }, [resultsExport, t])

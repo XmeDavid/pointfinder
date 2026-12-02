@@ -18,6 +18,7 @@ import com.prayer.pointfinder.exception.ResourceNotFoundException;
 import com.prayer.pointfinder.exception.UploadSessionException;
 import com.prayer.pointfinder.repository.PlayerPushTokenRepository;
 import com.prayer.pointfinder.repository.PlayerRepository;
+import com.prayer.pointfinder.repository.TeamUploadRepository;
 import com.prayer.pointfinder.repository.UploadSessionChunkRepository;
 import com.prayer.pointfinder.repository.UploadSessionRepository;
 import com.prayer.pointfinder.service.upload.ChunkStore;
@@ -93,6 +94,7 @@ public class ChunkedUploadService {
     private final FcmPushService fcmPushService;
     private final ChunkedUploadProperties uploadProps;
     private final QuotaService quotaService;
+    private final TeamUploadRepository teamUploads;
 
     @Transactional(timeout = 10)
     public UploadSessionResponse createSession(UUID gameId, Player authPlayer, UploadSessionInitRequest request) {
@@ -310,6 +312,7 @@ public class ChunkedUploadService {
         session.setStatus(UploadSessionStatus.completed);
         session.setCompletedAt(Instant.now());
         session.setFileUrl(fileUrl);
+        teamUploads.record(gameId, session.getPlayer().getTeam().getId(), fileUrl);
         uploadSessionChunkRepository.deleteBySessionId(sessionId);
         uploadSessionRepository.save(session);
         cleanupSessionStorage(session.getId());

@@ -1857,6 +1857,14 @@
     "loadFailed": "Não foi possível carregar dados em direto."
   },
   "billingProgress": {
+    "usedOf": "Em utilização: {{used}} de {{limit}}",
+    "usedUnlimited": "Em utilização: {{used}} · sem limite",
+    "near": "Perto do limite",
+    "at": "Limite atingido",
+    "over": "Limite ultrapassado",
+    "empty": "Não há informação sobre os limites deste espaço de trabalho.",
+    "error": "Não foi possível carregar os limites deste espaço de trabalho.",
+    "cycle": { "monthly": "Mensal", "annual": "Anual", "lifetime": "Vitalício" },
     "used": "utilizado",
     "of": "de",
     "unlimited": "ilimitado",

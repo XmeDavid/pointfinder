@@ -44,6 +44,7 @@ import type { GameStatus, SubmissionStatus } from '@/types'
 import { designSystemVersion } from '@/generated/designTokens'
 import { previewScenarios } from '@/generated/previewScenarios'
 import { ResultsStat, ResultsSummary } from '@/components/results/ResultsSummary'
+import { QuotaSummary } from '@/components/billing/QuotaSummary'
 import { BroadcastPanel } from '@/components/broadcast/BroadcastPanel'
 import { ListDetailLayout } from '@/components/layout/ListDetailLayout'
 import { NfcLinkControl } from '@/components/nfc/NfcLinkControl'
@@ -689,6 +690,17 @@ export function VisualHarnessPage() {
               <ResultsStat label="Pending" value="3" tone="pending" />
               <ResultsStat label="Storage" value="2.4 GB" />
             </ResultsSummary>
+          </HarnessSection>
+
+          <HarnessSection title="Workspace quotas">
+            <QuotaSummary query={{ isLoading: false, isError: false, refetch: () => {}, data: {
+              context: 'org', orgId: 'coast', tier: 'club', overrides: null,
+              limits: { maxActiveGames: null, maxMembers: 15, maxLiveGames: 3, maxBasesPerGame: null, maxOperatorsPerGame: null, maxPlayersPerGame: 200, maxFileSizeBytes: 2 * 1024 ** 3, maxResourceStorageBytes: null, locationCheckIn: true },
+              usage: { currentActiveGames: 4, currentMembers: 14, currentLiveGames: 4, currentResourceStorageBytes: 1024 },
+            } }} />
+            <QuotaSummary query={{ isLoading: true, isError: false, refetch: () => {} }} />
+            <QuotaSummary query={{ isLoading: false, isError: false, refetch: () => {} }} />
+            <QuotaSummary query={{ isLoading: false, isError: true, refetch: () => {} }} />
           </HarnessSection>
 
           <HarnessSection title="Broadcast Panels">
