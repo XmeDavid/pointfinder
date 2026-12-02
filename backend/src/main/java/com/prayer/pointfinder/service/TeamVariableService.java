@@ -1,6 +1,5 @@
 package com.prayer.pointfinder.service;
 
-import com.prayer.pointfinder.dto.projection.TeamKeyCount;
 import com.prayer.pointfinder.dto.request.TeamVariablesBulkRequest;
 import com.prayer.pointfinder.dto.response.TeamVariablesResponse;
 import com.prayer.pointfinder.dto.response.GameReadinessResponse.Code;
@@ -131,58 +130,53 @@ public class TeamVariableService {
     }
 
     public List<String> validateVariableCompleteness(UUID gameId) {
-        return variableIssues(gameId).stream().map(Issue::message).toList();
+        return variableIssues(gameId, teamRepository.findByGameId(gameId), challengeRepository.findByGameId(gameId))
+                .stream().map(Issue::message).toList();
     }
 
-    List<Issue> variableIssues(UUID gameId) {
-        List<Issue> errors = new ArrayList<>();
-        long teamCount = teamRepository.countByGameId(gameId);
-        if (teamCount == 0) return errors;
-
-        // Check game-level variables
-        List<TeamKeyCount> gameCounts = teamVariableRepository.countTeamsPerKeyByGameId(gameId);
-        var teams = teamRepository.findByGameId(gameId);
-        var gameVariables = teamVariableRepository.findByGameId(gameId);
-        for (TeamKeyCount tkc : gameCounts) {
-            if (tkc.count() < teamCount) {
-                Set<UUID> filled = gameVariables.stream().filter(value -> value.getVariableKey().equals(tkc.key())
-                                && !value.getVariableValue().isBlank()).map(value -> value.getTeam().getId()).collect(Collectors.toSet());
-                UUID firstMissing = teams.stream().map(Team::getId).filter(id -> !filled.contains(id)).findFirst().orElse(null);
-                errors.add(new Issue(Code.gameVariable, firstMissing, Map.of("variable", tkc.key()),
-                        "Game variable '" + tkc.key() + "' missing for " + (teamCount - tkc.count()) + " team(s)"));
-            }
+    List<Issue> variableIssues(UUID gameId, List<Team> teams, List<Challenge> challenges) {
+        if (teams.isEmpty()) return List.of();
+        Map<String, Set<UUID>> gameValues = new LinkedHashMap<>();
+        Map<UUID, Map<String, Set<UUID>>> challengeValues = new LinkedHashMap<>();
+        for (TeamVariable value : teamVariableRepository.findByGameId(gameId)) {
+            recordValue(gameValues, value.getVariableKey(), value.getTeam(), value.getVariableValue());
         }
-
-        // Check challenge-level variables
-        List<ChallengeTeamVariable> allChallengeVars = challengeTeamVariableRepository.findByGameId(gameId);
-        Map<UUID, Map<String, Long>> challengeKeyCounts = allChallengeVars.stream()
-                .collect(Collectors.groupingBy(
-                        v -> v.getChallenge().getId(),
-                        Collectors.groupingBy(ChallengeTeamVariable::getVariableKey,
-                                Collectors.filtering(v -> !v.getVariableValue().isBlank(), Collectors.counting()))
-                ));
-
-        var challenges = challengeRepository.findByGameId(gameId);
-        Map<UUID, String> challengeNames = challenges.stream()
-                .collect(Collectors.toMap(Challenge::getId, Challenge::getTitle));
-
-        for (Map.Entry<UUID, Map<String, Long>> entry : challengeKeyCounts.entrySet()) {
-            String challengeTitle = challengeNames.getOrDefault(entry.getKey(), "Unknown");
-            for (Map.Entry<String, Long> keyCount : entry.getValue().entrySet()) {
-                if (keyCount.getValue() < teamCount) {
-                    errors.add(new Issue(Code.challengeVariable, entry.getKey(), Map.of("name", challengeTitle, "variable", keyCount.getKey()),
-                            "Challenge '" + challengeTitle + "' variable '" + keyCount.getKey()
-                            + "' missing for " + (teamCount - keyCount.getValue()) + " team(s)"));
+        for (ChallengeTeamVariable value : challengeTeamVariableRepository.findByGameId(gameId)) {
+            var keys = challengeValues.computeIfAbsent(value.getChallenge().getId(), unused -> new LinkedHashMap<>());
+            recordValue(keys, value.getVariableKey(), value.getTeam(), value.getVariableValue());
+        }
+        List<Issue> issues = new ArrayList<>();
+        gameValues.forEach((key, filled) -> {
+            var missing = teams.stream().filter(team -> !filled.contains(team.getId())).toList();
+            if (!missing.isEmpty()) issues.add(new Issue(Code.gameVariable, missing.getFirst().getId(), Map.of("variable", key),
+                    "Game variable '%s' missing for %d team(s)".formatted(key, missing.size())));
+        });
+        var titles = challenges.stream().collect(Collectors.toMap(Challenge::getId, Challenge::getTitle));
+        challengeValues.forEach((id, keys) -> keys.forEach((key, filled) -> {
+            long missing = teams.stream().filter(team -> !filled.contains(team.getId())).count();
+            String title = titles.getOrDefault(id, "Unknown");
+            if (missing > 0) issues.add(new Issue(Code.challengeVariable, id, Map.of("name", title, "variable", key),
+                    "Challenge '%s' variable '%s' missing for %d team(s)".formatted(title, key, missing)));
+        }));
+        for (Challenge challenge : challenges) {
+            var local = challengeValues.getOrDefault(challenge.getId(), Map.of());
+            for (String key : extractReferences(challenge)) {
+                for (Team team : teams) {
+                    if (gameValues.getOrDefault(key, Set.of()).contains(team.getId())
+                            || local.getOrDefault(key, Set.of()).contains(team.getId())) continue;
+                    issues.add(new Issue(Code.variableReference, challenge.getId(), Map.of("name", challenge.getTitle(),
+                            "team", team.getName(), "teamId", team.getId().toString(), "variable", key),
+                            "Challenge '%s' references variable '%s' but team '%s' has no value defined"
+                                    .formatted(challenge.getTitle(), key, team.getName())));
                 }
             }
         }
+        return issues;
+    }
 
-        // Scan each challenge's body (content / completionContent / correctAnswer) for
-        // {{key}} references and verify each referenced key has a value for every team
-        // at either game scope or the challenge's own scope.
-        errors.addAll(scanChallengeReferences(challenges, teams, gameVariables, allChallengeVars));
-
-        return errors;
+    private static void recordValue(Map<String, Set<UUID>> values, String key, Team team, String value) {
+        Set<UUID> filled = values.computeIfAbsent(key, unused -> new HashSet<>());
+        if (value != null && !value.isBlank()) filled.add(team.getId());
     }
 
     // ── Helpers ──
@@ -231,68 +225,6 @@ public class TeamVariableService {
      */
     private static final Pattern VARIABLE_REF_PATTERN =
             Pattern.compile("\\{\\{([a-zA-Z][a-zA-Z0-9_]*)}}");
-
-    /**
-     * Scans every challenge in the game for {@code {{key}}} references in
-     * {@code content}, {@code completionContent}, and {@code correctAnswer}.
-     * For each referenced key, verifies that every team in the game has a
-     * value defined at either game scope or this challenge's scope. Returns
-     * a list of human-readable error strings, one per (challenge, key, missing-team)
-     * tuple. Each error mentions the challenge title (or id fallback), the
-     * referenced key, and the team name (or id fallback).
-     */
-    private List<Issue> scanChallengeReferences(List<Challenge> challenges, List<Team> teams,
-            List<TeamVariable> gameVariables, List<ChallengeTeamVariable> challengeVariables) {
-        if (challenges.isEmpty() || teams.isEmpty()) return List.of();
-
-        // (teamId → set of game-scope keys defined for that team)
-        Map<UUID, Set<String>> gameKeysByTeam = new HashMap<>();
-        for (TeamVariable tv : gameVariables) {
-            if (tv.getVariableValue().isBlank()) continue;
-            gameKeysByTeam
-                    .computeIfAbsent(tv.getTeam().getId(), k -> new HashSet<>())
-                    .add(tv.getVariableKey());
-        }
-
-        // (challengeId → teamId → set of challenge-scope keys defined)
-        Map<UUID, Map<UUID, Set<String>>> challengeKeysByTeam = new HashMap<>();
-        for (ChallengeTeamVariable ctv : challengeVariables) {
-            if (ctv.getVariableValue().isBlank()) continue;
-            challengeKeysByTeam
-                    .computeIfAbsent(ctv.getChallenge().getId(), k -> new HashMap<>())
-                    .computeIfAbsent(ctv.getTeam().getId(), k -> new HashSet<>())
-                    .add(ctv.getVariableKey());
-        }
-
-        List<Issue> errors = new ArrayList<>();
-        for (Challenge ch : challenges) {
-            Set<String> refs = extractReferences(ch);
-            if (refs.isEmpty()) continue;
-            String challengeLabel = (ch.getTitle() == null || ch.getTitle().isEmpty())
-                    ? ch.getId().toString()
-                    : ch.getTitle();
-            Map<UUID, Set<String>> thisChallengeKeys =
-                    challengeKeysByTeam.getOrDefault(ch.getId(), Map.of());
-            for (String key : refs) {
-                for (Team team : teams) {
-                    boolean hasGameLevel = gameKeysByTeam
-                            .getOrDefault(team.getId(), Set.of()).contains(key);
-                    boolean hasChallengeLevel = thisChallengeKeys
-                            .getOrDefault(team.getId(), Set.of()).contains(key);
-                    if (!hasGameLevel && !hasChallengeLevel) {
-                        String teamLabel = (team.getName() == null || team.getName().isEmpty())
-                                ? team.getId().toString()
-                                : team.getName();
-                        errors.add(new Issue(Code.variableReference, ch.getId(), Map.of("name", challengeLabel,
-                                "team", teamLabel, "teamId", team.getId().toString(), "variable", key), String.format(
-                                "Challenge '%s' references variable '%s' but team '%s' has no value defined",
-                                challengeLabel, key, teamLabel)));
-                    }
-                }
-            }
-        }
-        return errors;
-    }
 
     private Set<String> extractReferences(Challenge ch) {
         Set<String> out = new LinkedHashSet<>();

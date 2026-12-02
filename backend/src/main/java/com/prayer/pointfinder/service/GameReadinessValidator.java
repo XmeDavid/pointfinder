@@ -84,8 +84,8 @@ public class GameReadinessValidator {
             boolean localBase = baseIds.contains(row.getBase().getId());
             if (!localBase || !challengeIds.contains(row.getChallenge().getId())
                     || (row.getTeam() != null && !teamIds.contains(row.getTeam().getId()))) {
-                issues.add(new Issue(Code.invalidAssignment, localBase ? row.getBase().getId() : null,
-                        Map.of("name", localBase ? row.getBase().getName() : row.getId().toString()), "Invalid assignment in this game"));
+                issues.add(new Issue(Code.invalidLink, row.getId(), Map.of("assignment", row.getId().toString()),
+                        "Assignment references an entity outside this game"));
             } else {
                 valid.add(row);
                 link(row.getBase(), row.getChallenge(), linkedChallenges, coordinateRequired);
@@ -94,7 +94,7 @@ public class GameReadinessValidator {
         checkLocations(game, bases, coordinateRequired, issues);
         issues.addAll(BaseOrderService.dependencyConflicts(game, bases, challenges,
                 stageRepository.findByGameIdOrderByOrderIndexAsc(gameId), valid));
-        issues.addAll(teamVariableService.variableIssues(gameId));
+        issues.addAll(teamVariableService.variableIssues(gameId, teams, challenges));
         for (Challenge challenge : challenges) {
             if (Boolean.TRUE.equals(challenge.getLocationBound()) && !linkedChallenges.contains(challenge.getId())) {
                 issues.add(new Issue(Code.locationUnassigned, challenge.getId(), Map.of("name", challenge.getTitle()),
@@ -108,7 +108,7 @@ public class GameReadinessValidator {
         }
         var planned = new ArrayList<>(valid);
         planned.addAll(plan.rows());
-        checkConflicts(teams, planned, issues);
+        checkConflicts(planned, issues);
         boolean legacyNote = bases.size() != nfc.size();
         boolean choiceNote = challenges.stream().anyMatch(challenge -> linkedChallenges.contains(challenge.getId())
                 && (challenge.getAnswerType() == AnswerType.single_choice || challenge.getAnswerType() == AnswerType.multiple_choice));
@@ -120,17 +120,18 @@ public class GameReadinessValidator {
         if (Boolean.TRUE.equals(challenge.getLocationBound())) coordinateRequired.add(base.getId());
     }
 
-    private static void checkConflicts(List<Team> teams, List<Assignment> rows, List<Issue> issues) {
+    private static void checkConflicts(List<Assignment> rows, List<Issue> issues) {
         Set<Base> conflicts = new LinkedHashSet<>();
-        for (Team team : teams) {
-            Set<UUID> bases = new HashSet<>();
-            Set<UUID> challenges = new HashSet<>();
-            for (Assignment row : rows) {
-                if (row.getTeam() != null && !team.getId().equals(row.getTeam().getId())) continue;
-                boolean newBase = bases.add(row.getBase().getId());
-                boolean newChallenge = challenges.add(row.getChallenge().getId());
-                if (!newBase || !newChallenge) conflicts.add(row.getBase());
-            }
+        Map<UUID, Set<UUID>> bases = new HashMap<>(), challenges = new HashMap<>();
+        for (Assignment row : rows) {
+            UUID scope = row.getTeam() == null ? null : row.getTeam().getId();
+            boolean newBase = bases.computeIfAbsent(scope, unused -> new HashSet<>()).add(row.getBase().getId());
+            boolean newChallenge = challenges.computeIfAbsent(scope, unused -> new HashSet<>()).add(row.getChallenge().getId());
+            if (!newBase || !newChallenge) conflicts.add(row.getBase());
+        }
+        for (Assignment row : rows) {
+            if (row.getTeam() != null && (bases.getOrDefault(null, Set.of()).contains(row.getBase().getId())
+                    || challenges.getOrDefault(null, Set.of()).contains(row.getChallenge().getId()))) conflicts.add(row.getBase());
         }
         for (Base base : conflicts) issues.add(baseIssue(Code.invalidAssignment, base, "Conflicting assignments at this base"));
     }

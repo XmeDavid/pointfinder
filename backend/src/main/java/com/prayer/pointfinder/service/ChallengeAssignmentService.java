@@ -3,7 +3,6 @@ package com.prayer.pointfinder.service;
 import com.prayer.pointfinder.entity.*;
 import com.prayer.pointfinder.repository.*;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
@@ -15,29 +14,12 @@ import java.util.stream.Collectors;
  * Extracted from GameService to reduce complexity.
  */
 @Service
-@Slf4j
 @RequiredArgsConstructor
 public class ChallengeAssignmentService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private final BaseRepository baseRepository;
-    private final ChallengeRepository challengeRepository;
-    private final TeamRepository teamRepository;
     private final AssignmentRepository assignmentRepository;
-
-    /**
-     * Auto-assign challenges to bases for all teams in a game.
-     * Supports both uniform (same challenge per base) and per-team (unique challenge per team) modes.
-     */
-    public void autoAssignChallenges(Game game) {
-        UUID gameId = game.getId();
-        List<Base> bases = baseRepository.findByGameId(gameId);
-        List<Team> teams = teamRepository.findByGameId(gameId);
-        List<Challenge> challenges = challengeRepository.findByGameId(gameId);
-        List<Assignment> existingAssignments = assignmentRepository.findByGameId(gameId);
-        savePlan(plan(game, bases, teams, challenges, existingAssignments).rows());
-    }
 
     void savePlan(List<Assignment> rows) {
         if (!rows.isEmpty()) assignmentRepository.saveAll(rows);
@@ -64,26 +46,19 @@ public class ChallengeAssignmentService {
                 .filter(c -> !fixedChallengeIds.contains(c.getId()))
                 .toList();
 
-        // Use class-level SecureRandom instead of local Random
-
-        // Track globally used challenges (for uniform assignment mode)
         Set<UUID> usedGlobally = new HashSet<>(fixedChallengeIds);
-        for (Assignment a : existingAssignments) {
-            usedGlobally.add(a.getChallenge().getId());
-        }
-
-        // Initialize per-team tracking of assigned challenge IDs
+        Set<UUID> sharedChallenges = new HashSet<>();
+        Map<UUID, List<Assignment>> rowsByBase = new HashMap<>();
         Map<UUID, Set<UUID>> teamAssignedChallenges = new HashMap<>();
+        for (Assignment row : existingAssignments) {
+            UUID challengeId = row.getChallenge().getId();
+            rowsByBase.computeIfAbsent(row.getBase().getId(), unused -> new ArrayList<>()).add(row);
+            usedGlobally.add(challengeId);
+            if (row.getTeam() == null) sharedChallenges.add(challengeId);
+            else teamAssignedChallenges.computeIfAbsent(row.getTeam().getId(), unused -> new HashSet<>()).add(challengeId);
+        }
         for (Team team : teams) {
-            Set<UUID> usedChallenges = new HashSet<>();
-            for (Assignment a : existingAssignments) {
-                if (a.getTeam() != null && a.getTeam().getId().equals(team.getId())) {
-                    usedChallenges.add(a.getChallenge().getId());
-                } else if (a.getTeam() == null) {
-                    usedChallenges.add(a.getChallenge().getId());
-                }
-            }
-            teamAssignedChallenges.put(team.getId(), usedChallenges);
+            teamAssignedChallenges.computeIfAbsent(team.getId(), unused -> new HashSet<>()).addAll(sharedChallenges);
         }
 
         List<Assignment> assignmentsToCreate = new ArrayList<>();
@@ -92,9 +67,7 @@ public class ChallengeAssignmentService {
             // The gap is per (base, team), not per base: a revert keeps the
             // plan, so a team added while the game sat in setup must still
             // get a challenge at every base when the game goes live again.
-            List<Assignment> atBase = existingAssignments.stream()
-                    .filter(a -> a.getBase().getId().equals(base.getId()))
-                    .toList();
+            List<Assignment> atBase = rowsByBase.getOrDefault(base.getId(), List.of());
             boolean allTeamsRow = atBase.stream().anyMatch(a -> a.getTeam() == null);
             Set<UUID> coveredTeamIds = atBase.stream()
                     .filter(a -> a.getTeam() != null)

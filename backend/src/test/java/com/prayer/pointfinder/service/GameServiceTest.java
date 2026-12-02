@@ -6,6 +6,9 @@ import com.prayer.pointfinder.dto.export.GameExportDto;
 import com.prayer.pointfinder.dto.export.GameMetadataDto;
 import com.prayer.pointfinder.dto.request.GameImportRequest;
 import com.prayer.pointfinder.dto.response.GameResponse;
+import com.prayer.pointfinder.dto.response.GameReadinessResponse.Code;
+import com.prayer.pointfinder.dto.response.GameReadinessResponse.Issue;
+import com.prayer.pointfinder.controller.GameController;
 import com.prayer.pointfinder.entity.*;
 import com.prayer.pointfinder.exception.BadRequestException;
 import com.prayer.pointfinder.exception.ErrorCode;
@@ -30,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -528,8 +532,8 @@ class GameServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(challenge));
         // Challenge content "Find {{missing}}" with no team variable named
         // "missing" — TeamVariableService returns an error entry.
-        when(teamVariableService.variableIssues(gameId)).thenReturn(List.of(new com.prayer.pointfinder.dto.response.GameReadinessResponse.Issue(
-                com.prayer.pointfinder.dto.response.GameReadinessResponse.Code.variableReference, challenge.getId(),
+        when(teamVariableService.variableIssues(eq(gameId), any(), any())).thenReturn(List.of(new Issue(
+                Code.variableReference, challenge.getId(),
                 java.util.Map.of("variable", "missing"), "Challenge 'Find it' references undefined variable {{missing}}")));
 
         BadRequestException ex = assertThrows(BadRequestException.class,
@@ -537,6 +541,33 @@ class GameServiceTest {
 
         assertEquals(ErrorCode.VARIABLE_REFERENCE_UNDEFINED, ex.getErrorCode());
         assertTrue(ex.getMessage().contains("Team variables incomplete"));
+    }
+
+    @Test
+    void operatorReadinessAndStatusUseOneDecisionWithoutPersistingThePreview() {
+        UUID gameId = UUID.randomUUID();
+        Game game = Game.builder().id(gameId).status(GameStatus.setup).createdBy(authenticatedUser).build();
+        var base = Base.builder().id(UUID.randomUUID()).game(game).name("Oak").nfcLinked(false).build();
+        var challenge = Challenge.builder().id(UUID.randomUUID()).title("Clue").build();
+        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameRepository.findByIdForUpdate(gameId)).thenReturn(Optional.of(game));
+        when(baseRepository.findByGameId(gameId)).thenReturn(List.of(base));
+        when(teamRepository.findByGameId(gameId)).thenReturn(List.of(Team.builder().id(UUID.randomUUID()).build()));
+        when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(challenge));
+        var controller = new GameController(null, gameService, null);
+        var launch = new com.prayer.pointfinder.dto.request.UpdateGameStatusRequest();
+        launch.setStatus("live");
+        var blocker = controller.readiness(gameId).issues().getFirst();
+        assertEquals(base.getId(), blocker.entityId());
+        var rejection = assertThrows(BadRequestException.class, () -> controller.updateStatus(gameId, launch));
+        assertEquals(blocker.code().name(), rejection.getErrors().get("readinessCode"));
+        base.setNfcLinked(true);
+        assertTrue(controller.readiness(gameId).issues().isEmpty());
+        verify(challengeAssignmentService, never()).savePlan(any());
+        when(gameRepository.save(game)).thenReturn(game);
+        assertEquals("live", controller.updateStatus(gameId, launch).getBody().status());
+        verify(challengeAssignmentService).savePlan(org.mockito.ArgumentMatchers.argThat(rows -> rows.size() == 1
+                && rows.getFirst().getBase() == base && rows.getFirst().getChallenge() == challenge));
     }
 
     @Test

@@ -72,6 +72,9 @@ class GoLiveReadinessTest extends IntegrationTestBase {
         var issue = blocked.getBody().issues().getFirst();
         assertEquals(GameReadinessResponse.Code.nfcUnlinked, issue.code());
         assertEquals(base.getId(), issue.entityId());
+        var outsider = createOperator("golive-unrelated@test.com", "password123");
+        var unrelated = new HttpEntity<>(headersWithAuth(operatorAuthHeader(outsider)));
+        assertEquals(HttpStatus.FORBIDDEN, restTemplate.exchange(path, HttpMethod.GET, unrelated, String.class).getStatusCode());
         var rejected = tryGoLive(ctx);
         assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatusCode());
         assertTrue(rejected.getBody().contains(issue.code().name()));

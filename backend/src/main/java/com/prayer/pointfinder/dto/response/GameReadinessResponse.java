@@ -11,7 +11,7 @@ import java.util.UUID;
 public record GameReadinessResponse(List<Issue> issues, int totalRules, boolean legacyNote, boolean legacyChoiceNote) {
     public enum Code {
         alreadyLive, activeGameLimit, orgLiveLimit, scheduledStart, noBases, nfcUnlinked,
-        locationPlan, coordinates, radius, overlap, noTeams, challengeCount, invalidAssignment,
+        locationPlan, coordinates, radius, overlap, noTeams, challengeCount, invalidAssignment, invalidLink,
         routeDependency, gameVariable, challengeVariable, variableReference, locationUnassigned, assignmentPool
     }
 

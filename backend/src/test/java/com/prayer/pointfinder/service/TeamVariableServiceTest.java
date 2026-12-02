@@ -1,6 +1,5 @@
 package com.prayer.pointfinder.service;
 
-import com.prayer.pointfinder.dto.projection.TeamKeyCount;
 import com.prayer.pointfinder.dto.request.TeamVariablesBulkRequest;
 import com.prayer.pointfinder.dto.response.TeamVariablesResponse;
 import com.prayer.pointfinder.dto.response.VariableCompletenessResponse;
@@ -476,11 +475,32 @@ class TeamVariableServiceTest {
         assertEquals(team1, saved.getTeam());
     }
 
+    private TeamVariable value(Team team, String key, String text) {
+        return TeamVariable.builder().game(game).team(team).variableKey(key).variableValue(text).build();
+    }
+
+    @Test
+    void blankEditorPlaceholdersAreNotValuesAndIssuesIdentifyTheEditor() {
+        var clue = challenge;
+        clue.setContent("Find {{key}}");
+        var scoped = ChallengeTeamVariable.builder().team(team1).challenge(clue).variableKey("key").variableValue(" ").build();
+        var global = value(team1, "key", "\t");
+        when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of(global));
+        when(challengeTeamVariableRepository.findByGameId(gameId)).thenReturn(List.of(scoped));
+        var issues = teamVariableService.variableIssues(gameId, List.of(team1), List.of(clue));
+        assertEquals(List.of(teamId1, challengeId, challengeId), issues.stream().map(issue -> issue.entityId()).toList());
+        assertEquals("key", issues.getFirst().params().get("variable"));
+        assertEquals(teamId1.toString(), issues.getLast().params().get("teamId"));
+        global.setVariableValue("north");
+        scoped.setVariableValue("south");
+        assertTrue(teamVariableService.variableIssues(gameId, List.of(team1), List.of(clue)).isEmpty());
+    }
+
     // ── checkCompleteness ─────────────────────────────────────────────
 
     @Test
     void checkCompleteness_returnsCompleteWhenNoTeamsExist() {
-        when(teamRepository.countByGameId(gameId)).thenReturn(0L);
+        when(teamRepository.findByGameId(gameId)).thenReturn(List.of());
 
         VariableCompletenessResponse response = teamVariableService.checkCompleteness(gameId);
 
@@ -491,9 +511,9 @@ class TeamVariableServiceTest {
 
     @Test
     void checkCompleteness_returnsCompleteWhenAllVariablesArePresentForAllTeams() {
-        when(teamRepository.countByGameId(gameId)).thenReturn(2L);
-        when(teamVariableRepository.countTeamsPerKeyByGameId(gameId))
-                .thenReturn(List.of(new TeamKeyCount("city", 2L)));
+        when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1, team2));
+        when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of(
+                value(team1, "city", "A"), value(team2, "city", "B")));
         when(challengeTeamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of());
 
@@ -505,9 +525,9 @@ class TeamVariableServiceTest {
 
     @Test
     void checkCompleteness_returnsErrorWhenGameVariableMissingForSomeTeams() {
-        when(teamRepository.countByGameId(gameId)).thenReturn(3L);
-        when(teamVariableRepository.countTeamsPerKeyByGameId(gameId))
-                .thenReturn(List.of(new TeamKeyCount("city", 2L)));
+        when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1, team2, Team.builder().id(UUID.randomUUID()).build()));
+        when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of(
+                value(team1, "city", "A"), value(team2, "city", "B")));
         when(challengeTeamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of());
 
@@ -525,8 +545,8 @@ class TeamVariableServiceTest {
         ChallengeTeamVariable var1 = ChallengeTeamVariable.builder()
                 .challenge(challenge).team(team1).variableKey("clue").variableValue("A").build();
 
-        when(teamRepository.countByGameId(gameId)).thenReturn(2L);
-        when(teamVariableRepository.countTeamsPerKeyByGameId(gameId)).thenReturn(List.of());
+        when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1, team2));
+        when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
         when(challengeTeamVariableRepository.findByGameId(gameId)).thenReturn(List.of(var1));
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(challenge));
 
@@ -542,11 +562,9 @@ class TeamVariableServiceTest {
 
     @Test
     void checkCompleteness_returnsMultipleErrorsWhenSeveralVariablesMissing() {
-        when(teamRepository.countByGameId(gameId)).thenReturn(2L);
-        when(teamVariableRepository.countTeamsPerKeyByGameId(gameId)).thenReturn(List.of(
-                new TeamKeyCount("city", 1L),
-                new TeamKeyCount("code", 0L)
-        ));
+        when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1, team2));
+        when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of(
+                value(team1, "city", "A"), value(team2, "code", "\t")));
         when(challengeTeamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of());
 
@@ -576,8 +594,8 @@ class TeamVariableServiceTest {
         ChallengeTeamVariable var1 = ChallengeTeamVariable.builder()
                 .challenge(orphanChallenge).team(team1).variableKey("clue").variableValue("A").build();
 
-        when(teamRepository.countByGameId(gameId)).thenReturn(2L);
-        when(teamVariableRepository.countTeamsPerKeyByGameId(gameId)).thenReturn(List.of());
+        when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1, team2));
+        when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
         // challengeRepository.findByGameId returns an empty list, so the title lookup misses
         when(challengeTeamVariableRepository.findByGameId(gameId)).thenReturn(List.of(var1));
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of());
@@ -593,7 +611,7 @@ class TeamVariableServiceTest {
 
     @Test
     void validateVariableCompleteness_returnsEmptyListWhenZeroTeams() {
-        when(teamRepository.countByGameId(gameId)).thenReturn(0L);
+        when(teamRepository.findByGameId(gameId)).thenReturn(List.of());
 
         List<String> errors = teamVariableService.validateVariableCompleteness(gameId);
 
@@ -605,9 +623,9 @@ class TeamVariableServiceTest {
 
     @Test
     void validateVariableCompleteness_returnsNoErrorsWhenAllGameVariablesComplete() {
-        when(teamRepository.countByGameId(gameId)).thenReturn(2L);
-        when(teamVariableRepository.countTeamsPerKeyByGameId(gameId))
-                .thenReturn(List.of(new TeamKeyCount("region", 2L)));
+        when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1, team2));
+        when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of(
+                value(team1, "region", "A"), value(team2, "region", "B")));
         when(challengeTeamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of());
 
@@ -618,9 +636,9 @@ class TeamVariableServiceTest {
 
     @Test
     void validateVariableCompleteness_reportsCorrectMissingCountForGameVariable() {
-        when(teamRepository.countByGameId(gameId)).thenReturn(4L);
-        when(teamVariableRepository.countTeamsPerKeyByGameId(gameId))
-                .thenReturn(List.of(new TeamKeyCount("region", 2L)));
+        when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1, team2, Team.builder().id(UUID.randomUUID()).build(), Team.builder().id(UUID.randomUUID()).build()));
+        when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of(
+                value(team1, "region", "A"), value(team2, "region", "B")));
         when(challengeTeamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of());
 
@@ -638,8 +656,8 @@ class TeamVariableServiceTest {
         ChallengeTeamVariable var2 = ChallengeTeamVariable.builder()
                 .challenge(challenge).team(team2).variableKey("secret").variableValue("B").build();
 
-        when(teamRepository.countByGameId(gameId)).thenReturn(2L);
-        when(teamVariableRepository.countTeamsPerKeyByGameId(gameId)).thenReturn(List.of());
+        when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1, team2));
+        when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
         when(challengeTeamVariableRepository.findByGameId(gameId)).thenReturn(List.of(var1, var2));
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(challenge));
 
@@ -666,10 +684,8 @@ class TeamVariableServiceTest {
                 .locationBound(false)
                 .build();
 
-        when(teamRepository.countByGameId(gameId)).thenReturn(1L);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1));
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(ch));
-        when(teamVariableRepository.countTeamsPerKeyByGameId(gameId)).thenReturn(List.of());
         when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
         when(challengeTeamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
 
@@ -701,11 +717,8 @@ class TeamVariableServiceTest {
         TeamVariable tv = TeamVariable.builder()
                 .game(game).team(team1).variableKey("secret").variableValue("FOX").build();
 
-        when(teamRepository.countByGameId(gameId)).thenReturn(1L);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1));
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(ch));
-        when(teamVariableRepository.countTeamsPerKeyByGameId(gameId))
-                .thenReturn(List.of(new TeamKeyCount("secret", 1L)));
         when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of(tv));
         when(challengeTeamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
 
@@ -733,10 +746,8 @@ class TeamVariableServiceTest {
         ChallengeTeamVariable ctv = ChallengeTeamVariable.builder()
                 .challenge(ch).team(team1).variableKey("clue").variableValue("Look up").build();
 
-        when(teamRepository.countByGameId(gameId)).thenReturn(1L);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1));
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(ch));
-        when(teamVariableRepository.countTeamsPerKeyByGameId(gameId)).thenReturn(List.of());
         when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
         when(challengeTeamVariableRepository.findByGameId(gameId)).thenReturn(List.of(ctv));
 
@@ -765,13 +776,8 @@ class TeamVariableServiceTest {
         TeamVariable tv1 = TeamVariable.builder()
                 .game(game).team(team1).variableKey("secret").variableValue("FOX").build();
 
-        when(teamRepository.countByGameId(gameId)).thenReturn(2L);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1, team2));
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(ch));
-        // Aggregate count (DISTINCT teams) — present for 1 of 2 teams, so also flagged by the existing
-        // game-level completeness check. We want the new check to independently catch the reference too.
-        when(teamVariableRepository.countTeamsPerKeyByGameId(gameId))
-                .thenReturn(List.of(new TeamKeyCount("secret", 1L)));
         when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of(tv1));
         when(challengeTeamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
 
@@ -799,10 +805,8 @@ class TeamVariableServiceTest {
                 .locationBound(false)
                 .build();
 
-        when(teamRepository.countByGameId(gameId)).thenReturn(1L);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1));
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(ch));
-        when(teamVariableRepository.countTeamsPerKeyByGameId(gameId)).thenReturn(List.of());
         when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
         when(challengeTeamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
 

@@ -81,12 +81,13 @@ class GameReadinessEvaluationTest {
             }
             case noTeams -> teams.clear();
             case challengeCount -> bases.add(base("Pine"));
-            case invalidAssignment -> assignments.add(Assignment.builder().id(UUID.randomUUID()).base(oak)
+            case invalidAssignment -> oak.setFixedChallenge(challenge("Not from this game"));
+            case invalidLink -> assignments.add(Assignment.builder().id(UUID.randomUUID()).base(oak)
                     .challenge(challenge("Not from this game")).build());
             case routeDependency -> {
                 game.setEnforceBaseOrder(true); oak.setHidden(true); clue.getUnlocksBases().add(oak);
             }
-            case gameVariable, challengeVariable, variableReference -> when(variables.variableIssues(gameId))
+            case gameVariable, challengeVariable, variableReference -> when(variables.variableIssues(gameId, teams, challenges))
                     .thenReturn(List.of(new Issue(code, clue.getId(), Map.of("variable", "color"), "Missing value")));
             case locationUnassigned -> clue.setLocationBound(true);
             case assignmentPool -> {
