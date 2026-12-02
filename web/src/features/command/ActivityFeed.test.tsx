@@ -1,13 +1,18 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createElement, type ReactNode } from 'react'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/msw/server'
+import { readBlobText } from '@/test/readBlobText'
+import { exportFile } from '@/lib/exportFile'
 import type { ActivityEvent } from '@/types'
 import { ActivityFeed } from './ActivityFeed'
 import { createMockBase } from '@/test/factories/base'
+import { createMockTeam } from '@/test/factories/team'
+
+vi.mock('@/lib/exportFile', () => ({ exportFile: vi.fn() }))
 
 function createWrapper() {
   const queryClient = new QueryClient({
@@ -162,14 +167,31 @@ describe('ActivityFeed', () => {
     expect(screen.queryByText('Team Alpha answer approved')).not.toBeInTheDocument()
   })
 
-  it('has a CSV export button', async () => {
+  it('exports literal team names and messages in the activity CSV', async () => {
+    const teamName = '=HYPERLINK(...)'
+    const message = '@Score changed by -5, "manual"'
+    const timestamp = '2026-06-01T10:00:00Z'
+    server.use(
+      http.get('/api/games/:gameId/teams', () => HttpResponse.json([
+        createMockTeam({ id: 'team-1', name: teamName }),
+      ])),
+      http.get('/api/games/:gameId/monitoring/activity', () => HttpResponse.json([
+        { ...mockEvents[0], timestamp, message },
+      ])),
+    )
     render(createElement(ActivityFeed, { gameId: 'game-1' }), {
       wrapper: createWrapper(),
     })
+    await screen.findByRole('option', { name: teamName })
+    await screen.findByText(message)
+    await userEvent.click(screen.getByTestId('export-csv'))
 
-    await waitFor(() => {
-      expect(screen.getByTestId('export-csv')).toBeInTheDocument()
-    })
+    expect(exportFile).toHaveBeenCalledWith(expect.any(Blob), 'activity-log.csv')
+    const [blob] = vi.mocked(exportFile).mock.lastCall!
+    expect(await readBlobText(blob)).toBe([
+      'timestamp,type,team,message',
+      `"${timestamp}","check_in","'=HYPERLINK(...)","'@Score changed by -5, ""manual"""`,
+    ].join('\n'))
   })
 })
 

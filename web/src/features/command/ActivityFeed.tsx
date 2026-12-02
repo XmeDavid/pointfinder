@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback } from 'react'
 import { exportFile } from '@/lib/exportFile'
+import { csvRow } from '@/lib/csv'
 import { CheckCircle, XCircle, Download, ChevronDown, Activity } from 'lucide-react'
 import { EmptyState } from '@/components/feedback/EmptyState'
 import { OverlayPanel } from '@/components/layout/OverlayPanel'
@@ -217,7 +218,7 @@ export function ActivityFeed({
     const rows = filteredEvents
       .map((e) => {
         const team = teams.find((t) => t.id === e.teamId)
-        return `"${e.timestamp}","${e.type}","${team?.name || ''}","${e.message.replace(/"/g, '""')}"`
+        return csvRow([e.timestamp, e.type, team?.name ?? '', e.message])
       })
       .join('\n')
     const blob = new Blob([header + rows], { type: 'text/csv' })
