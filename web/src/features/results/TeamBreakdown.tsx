@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useLeaderboard } from '@/hooks/queries/useMonitoring'
 import { useSubmissions } from '@/hooks/queries/useSubmissions'
 import { useChallenges } from '@/hooks/queries/useChallenges'
@@ -7,13 +8,15 @@ import { useStages } from '@/hooks/queries/useStages'
 import { cn } from '@/lib/utils'
 import { EmptyState } from '@/components/feedback/EmptyState'
 import { LoadingState } from '@/components/feedback/LoadingState'
+import { ErrorState } from '@/components/feedback/ErrorState'
 
 interface Props {
   gameId: string
 }
 
 export default function TeamBreakdown({ gameId }: Props) {
-  const { data: leaderboard } = useLeaderboard(gameId)
+  const { t, i18n } = useTranslation()
+  const { data: leaderboard, isError, refetch } = useLeaderboard(gameId)
   const { data: submissions } = useSubmissions(gameId)
   const { data: challenges } = useChallenges(gameId)
   const { data: bases } = useBases(gameId)
@@ -47,7 +50,7 @@ export default function TeamBreakdown({ gameId }: Props) {
         const completionPct =
           totalChallenges > 0
             ? Math.round((entry.completedChallenges / totalChallenges) * 100)
-            : 0
+            : null
         return { ...entry, completionPct }
       })
   }, [leaderboard, challenges])
@@ -79,11 +82,12 @@ export default function TeamBreakdown({ gameId }: Props) {
   }
 
   if (!leaderboard) {
-    return <LoadingState label="Loading breakdown..." />
+    if (isError) return <ErrorState title={t('common.error')} onRetry={() => void refetch()} retryLabel={t('common.retry')} />
+    return <LoadingState label={t('common.loading')} />
   }
 
   if (rankedTeams.length === 0) {
-    return <EmptyState density="compact" title="No team breakdown yet" description="Team progress appears after the first completed activity." />
+    return <EmptyState density="compact" title={t('results.noBreakdown')} description={t('results.noStandingsHint')} />
   }
 
   return (
@@ -99,6 +103,7 @@ export default function TeamBreakdown({ gameId }: Props) {
             {/* Collapsed header */}
             <button
               onClick={() => toggle(entry.teamId)}
+              aria-expanded={isExpanded}
               className="w-full px-4 py-3 flex items-center gap-3 cursor-pointer hover:bg-secondary/80 transition-colors"
             >
               <span
@@ -109,17 +114,17 @@ export default function TeamBreakdown({ gameId }: Props) {
                 {entry.teamName}
               </span>
               <span className="text-sm font-bold mr-3">
-                {entry.points} pts
+                {entry.points} {t('common.pts')}
               </span>
               <div className="w-24 flex items-center gap-2 mr-3">
                 <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
                   <div
                     className="h-full rounded-full bg-primary"
-                    style={{ width: `${entry.completionPct}%` }}
+                    style={{ width: `${entry.completionPct ?? 0}%` }}
                   />
                 </div>
                 <span className="text-xs text-muted-foreground w-8 text-right">
-                  {entry.completionPct}%
+                  {entry.completionPct != null ? `${entry.completionPct}%` : '—'}
                 </span>
               </div>
               <svg
@@ -154,11 +159,7 @@ export default function TeamBreakdown({ gameId }: Props) {
                           {stage.name}
                         </span>
                         <span className="text-xs text-muted-foreground">
-                          {stage.transitionType === 'scheduled'
-                            ? 'Scheduled'
-                            : stage.transitionType === 'trigger'
-                              ? 'Trigger-based'
-                              : 'Manual'}
+                          {t(`build.stageEditor.transitionType.${stage.transitionType}`)}
                         </span>
                       </div>
                       {renderBaseTable(stageBases, entry.teamId)}
@@ -181,7 +182,7 @@ export default function TeamBreakdown({ gameId }: Props) {
                       {sortedStages.length > 0 && (
                         <div className="flex items-center gap-2 mb-2">
                           <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            Unstaged
+                            {t('results.unstaged')}
                           </span>
                         </div>
                       )}
@@ -205,10 +206,10 @@ export default function TeamBreakdown({ gameId }: Props) {
       <div className="space-y-1">
         {/* Table header */}
         <div className="flex items-center gap-3 px-3 py-1 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-          <span className="flex-1">Base</span>
-          <span className="w-40">Challenge</span>
-          <span className="w-16 text-right">Points</span>
-          <span className="w-28 text-right">Completed</span>
+          <span className="flex-1">{t('common.base')}</span>
+          <span className="w-40">{t('common.challenge')}</span>
+          <span className="w-16 text-right">{t('common.points_label')}</span>
+          <span className="w-28 text-right">{t('mapPage.submitted')}</span>
         </div>
 
         {basesToRender.map((base) => {
@@ -250,7 +251,7 @@ export default function TeamBreakdown({ gameId }: Props) {
               </span>
               <span className="w-28 text-right text-xs text-muted-foreground">
                 {firstSub?.submittedAt
-                  ? new Date(firstSub.submittedAt).toLocaleTimeString([], {
+                  ? new Date(firstSub.submittedAt).toLocaleTimeString(i18n.language, {
                       hour: '2-digit',
                       minute: '2-digit',
                     })

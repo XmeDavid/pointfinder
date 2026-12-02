@@ -200,7 +200,7 @@ describe('Standings', () => {
 
     await waitFor(() => {
       expect(screen.getByText('No results yet')).toBeInTheDocument()
-      expect(screen.getByText('Team standings will appear here once the game has activity.')).toBeInTheDocument()
+      expect(screen.getByText('Standings appear here once the game has teams.')).toBeInTheDocument()
     })
   })
 
