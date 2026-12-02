@@ -38,7 +38,7 @@ async function fixture(page: Page, options: { noTeams?: boolean; failLaunch?: bo
     }
     if (path.endsWith('/readiness')) return state.failCompleteness
       ? route.fulfill({ status: 503, json: {} })
-      : route.fulfill({ json: { totalRules: 19, legacyNote: false, legacyChoiceNote: false,
+      : route.fulfill({ json: { totalRules: 20, legacyNote: false, legacyChoiceNote: false,
         issues: state.teams.length ? [] : [{ code: 'noTeams', entityId: 'g', params: {} }] } })
     if (path === '/api/games/g/status') {
       state.launches++
@@ -131,7 +131,7 @@ test('readiness lists only blockers and opens the affected editor', async ({ pag
 test('readiness opens the named base and stays usable in either theme', async ({ page }, info) => {
   await fixture(page)
   await page.route('**/api/games/g/readiness', route => route.fulfill({ json: {
-    totalRules: 19, legacyNote: false, legacyChoiceNote: false,
+    totalRules: 20, legacyNote: false, legacyChoiceNote: false,
     issues: [{ code: 'coordinates', entityId: base.id, params: { name: base.name } }],
   } }))
   await login(page)

@@ -4,7 +4,7 @@ import apiClient from './client'
 export const readinessTargets = {
   alreadyLive: 'command', activeGameLimit: 'personalGames', orgLiveLimit: 'orgGames', scheduledStart: 'recheck',
   noBases: 'bases', nfcUnlinked: 'base', locationPlan: 'base', coordinates: 'base', radius: 'base', overlap: 'base',
-  noTeams: 'teams', challengeCount: 'challenges', invalidAssignment: 'base', routeDependency: 'route',
+  noTeams: 'teams', challengeCount: 'challenges', invalidAssignment: 'base', invalidLink: 'assignment', routeDependency: 'route',
   gameVariable: 'team', challengeVariable: 'challenge', variableReference: 'challenge',
   locationUnassigned: 'challenge', assignmentPool: 'base',
 } as const

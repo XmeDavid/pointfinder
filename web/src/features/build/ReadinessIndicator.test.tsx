@@ -12,9 +12,9 @@ import { invalidateSetupResource, readinessKey, type GameReadiness, type Readine
 import ReadinessIndicator from './ReadinessIndicator'
 
 const endpoint = '/api/games/:gameId/readiness'
-const ready: GameReadiness = { issues: [], totalRules: 19, legacyNote: false, legacyChoiceNote: false }
+const ready: GameReadiness = { issues: [], totalRules: 20, legacyNote: false, legacyChoiceNote: false }
 const params = { name: 'Oak', start: '2030-01-01T09:00:00Z', required: '3', available: '1', min: '5', max: '200',
-  challenge: 'Riddle', challengeId: 'clue', other: 'Pine', otherId: 'b2', team: 'Owls', variable: 'color', teamId: 't1' }
+  challenge: 'Riddle', challengeId: 'clue', other: 'Pine', otherId: 'b2', team: 'Owls', variable: 'color', teamId: 't1', assignment: 'entity' }
 const issue = (code: ReadinessCode): ReadinessIssue => ({ code, entityId: 'entity', params })
 function respond(data: Partial<GameReadiness>) {
   server.use(http.get(endpoint, () => HttpResponse.json({ ...ready, ...data })))
@@ -44,6 +44,7 @@ const cases = {
   coordinates: ['coordinates for Oak', 'base'], radius: ['between 5 and 200 m', 'base'], overlap: ['Oak and Pine overlap', 'base'],
   noTeams: ['at least one team', 'teams'], challengeCount: ['1 of 3', 'challenges'],
   invalidAssignment: ['conflicting challenge assignment at Oak', 'base'], routeDependency: ['Riddle so an earlier base can unlock Oak', 'route'],
+  invalidLink: ['Assignment entity refers', 'assignment'],
   gameVariable: ['missing team values for “color”', 'team'], challengeVariable: ['In Oak, fill in', 'challenge'],
   variableReference: ['“color” for Owls', 'challenge'], locationUnassigned: ['location-bound challenge Oak', 'challenge'],
   assignmentPool: ['receive a challenge at Oak', 'base'],
@@ -65,6 +66,7 @@ it.each(Object.keys(cases) as ReadinessCode[])('renders the %s server issue and 
     case 'team': expect(state.selectedTeamId).toBe('entity'); break
     case 'challenge': expect(state.selectedChallengeId).toBe('entity'); break
     case 'route': expect(state.selectedChallengeId).toBe('clue'); break
+    case 'assignment': expect(await screen.findByRole('dialog')).toHaveTextContent('Assignment entity refers'); break
     case 'command': expect(state.mode).toBe('command'); break
     case 'retry': await waitFor(() => expect(reads).toBeGreaterThan(1)); break
     case 'org': case 'personal':
@@ -77,7 +79,7 @@ it.each(Object.keys(cases) as ReadinessCode[])('renders the %s server issue and 
 it('shows only blockers, counts distinct rules, and remembers expansion', async () => {
   respond({ issues: [issue('nfcUnlinked'), { ...issue('nfcUnlinked'), entityId: 'other' }, issue('noTeams')] })
   renderIndicator()
-  expect(await screen.findByTestId('readiness-count')).toHaveTextContent('17/19')
+  expect(await screen.findByTestId('readiness-count')).toHaveTextContent('18/20')
   await userEvent.click(screen.getByRole('button', { name: '3 items remaining' }))
   expect(screen.getAllByTestId('check-fail')).toHaveLength(3)
   expect(useWorkspaceStore.getState().readinessExpanded).toBe(true)
@@ -91,6 +93,21 @@ it('shows compatibility notices without blocking a ready game', async () => {
   expect(screen.getByTestId('readiness-legacy-note')).toBeInTheDocument()
   expect(screen.getByTestId('readiness-legacy-choice-note')).toBeInTheDocument()
   expect(screen.queryByTestId('readiness-toggle')).not.toBeInTheDocument()
+})
+
+it('removes a broken assignment only after explicit confirmation and rechecks', async () => {
+  let removed = false
+  server.use(http.get(endpoint, () => HttpResponse.json({ ...ready, issues: removed ? [] : [issue('invalidLink')] })),
+    http.delete('/api/games/game-1/assignments/entity', () => { removed = true; return new HttpResponse(null, { status: 204 }) }))
+  useWorkspaceStore.getState().setReadinessExpanded(true)
+  renderIndicator()
+  await userEvent.click(await screen.findByTestId('check-fail'))
+  await userEvent.click(await screen.findByTestId('cancel-action-btn'))
+  expect(removed).toBe(false)
+  await userEvent.click(screen.getByTestId('check-fail'))
+  await userEvent.click(await screen.findByTestId('confirm-action-btn'))
+  expect(await screen.findByTestId('go-live-btn')).toBeEnabled()
+  expect(removed).toBe(true)
 })
 
 it('never launches from a pending, offline or invalidated result', async () => {

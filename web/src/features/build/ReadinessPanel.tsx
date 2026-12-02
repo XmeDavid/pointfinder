@@ -143,7 +143,8 @@ export function ReadinessPanel({
           {(status === 'error' || status === 'stale') && (
             <div className="space-y-2 px-3 py-3" role={status === 'error' ? 'alert' : 'status'} data-testid={`readiness-${status}`}>
               <div className="flex items-start gap-2">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+                {status === 'error' ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+                  : <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
                 <span className="text-sm leading-tight">{t(status === 'error' ? 'readiness.unavailable' : 'readiness.stale')}</span>
               </div>
               <Button variant="outline" size="sm" onClick={onRetry} data-testid="readiness-retry">

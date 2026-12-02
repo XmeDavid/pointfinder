@@ -1,10 +1,12 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getApiErrorMessage, getApiValidationErrors } from '@/lib/api/errors'
 import { readinessKey, readinessTargets } from '@/lib/api/readiness'
 import { useWorkspaceContext } from '@/stores/workspaceContext'
+import { useDeleteAssignment } from '@/hooks/mutations/useAssignmentMutations'
+import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
 import { useUpdateGameStatus } from '@/hooks/mutations/useGameMutations'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { ReadinessPanel } from './ReadinessPanel'
@@ -31,6 +33,8 @@ export default function ReadinessIndicator({
   const setReadinessExpanded = useWorkspaceStore((s) => s.setReadinessExpanded)
   const setMode = useWorkspaceStore((s) => s.setMode)
   const updateStatus = useUpdateGameStatus(gameId)
+  const deleteAssignment = useDeleteAssignment(gameId)
+  const [invalidLink, setInvalidLink] = useState<string | null>(null)
 
   function openCheck({ issue }: ReadinessCheck) {
     if (!issue) return
@@ -46,6 +50,7 @@ export default function ReadinessIndicator({
         navigate('/dashboard?view=organize'); break
       case 'recheck': void retry(); break
       case 'route': workspace.selectChallenge(params.challengeId); break
+      case 'assignment': deleteAssignment.reset(); setInvalidLink(entityId); break
       case 'base': workspace.selectBase(entityId); workspace.openDrawer('bases'); break
       case 'challenge': workspace.selectChallenge(entityId); workspace.openDrawer('challenges'); break
       case 'team': workspace.selectTeam(entityId); workspace.openDrawer('teams'); break
@@ -73,22 +78,29 @@ export default function ReadinessIndicator({
   if (gameStatus && gameStatus !== 'setup') return null
 
   return (
-    <ReadinessPanel
-      status={status}
-      blockers={checks.filter((check) => !check.passed)}
-      total={total}
-      legacyNote={legacyNote}
-      legacyChoiceNote={legacyChoiceNote}
-      expanded={expanded}
-      onToggle={setReadinessExpanded}
-      onOpenCheck={openCheck}
-      onRetry={retry}
-      onGoLive={goLive}
-      launching={updateStatus.isPending}
-      launchError={
-        updateStatus.isError ? (getApiValidationErrors(updateStatus.error).readinessCode
-          ? t('readiness.changed') : getApiErrorMessage(updateStatus.error, t('build.compose.launchFailed'))) : null
-      }
-    />
+    <>
+      <ReadinessPanel
+        status={status}
+        blockers={checks}
+        total={total}
+        legacyNote={legacyNote}
+        legacyChoiceNote={legacyChoiceNote}
+        expanded={expanded}
+        onToggle={setReadinessExpanded}
+        onOpenCheck={openCheck}
+        onRetry={retry}
+        onGoLive={goLive}
+        launching={updateStatus.isPending}
+        launchError={
+          updateStatus.isError ? (getApiValidationErrors(updateStatus.error).readinessCode
+            ? t('readiness.changed') : getApiErrorMessage(updateStatus.error, t('build.compose.launchFailed'))) : null
+        }
+      />
+      {invalidLink && <ConfirmDeleteDialog open title={t('assignments.deleteConfirmTitle')}
+        description={deleteAssignment.isError ? getApiErrorMessage(deleteAssignment.error, t('common.unknownError'))
+          : t('readiness.issues.invalidLink', { assignment: invalidLink })}
+        onCancel={() => setInvalidLink(null)}
+        onConfirm={() => { if (!deleteAssignment.isPending) deleteAssignment.mutate(invalidLink, { onSuccess: () => setInvalidLink(null) }) }} />}
+    </>
   )
 }

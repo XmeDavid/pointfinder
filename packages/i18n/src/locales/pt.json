@@ -2413,6 +2413,7 @@
       "noTeams": "Adicione pelo menos uma equipa.",
       "challengeCount": "Adicione desafios até haver um por base ({{available}} de {{required}}).",
       "invalidAssignment": "Corrija a atribuição de desafio em falta ou em conflito em {{name}}.",
+      "invalidLink": "A atribuição {{assignment}} refere-se a uma base, desafio ou equipa de outro jogo. Remova a atribuição inválida.",
       "routeDependency": "Altere a regra de desbloqueio de {{challenge}} para que uma base anterior possa desbloquear {{name}}.",
       "gameVariable": "Preencha os valores de «{{variable}}» que faltam às equipas.",
       "challengeVariable": "Em {{name}}, preencha os valores de «{{variable}}» que faltam às equipas.",

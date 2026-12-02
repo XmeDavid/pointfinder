@@ -2413,6 +2413,7 @@
       "noTeams": "Add at least one team.",
       "challengeCount": "Add challenges until every base has one ({{available}} of {{required}}).",
       "invalidAssignment": "Repair the missing or conflicting challenge assignment at {{name}}.",
+      "invalidLink": "Assignment {{assignment}} refers to a base, challenge or team outside this game. Remove the invalid assignment.",
       "routeDependency": "Change the unlock rule for {{challenge}} so an earlier base can unlock {{name}}.",
       "gameVariable": "Fill in the missing team values for “{{variable}}”.",
       "challengeVariable": "In {{name}}, fill in the missing team values for “{{variable}}”.",
