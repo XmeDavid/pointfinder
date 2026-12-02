@@ -21,8 +21,11 @@ for (const [language, guidance] of Object.entries({ en: 'Close other PointFinder
     const alert = app.getByRole('alert')
     await expect(alert).toContainText(guidance)
     await app.screenshot({ path: info.outputPath('upgrade-guidance.png') })
-    await page.close()
     await alert.getByRole('button').click()
+    await expect(alert.getByRole('button')).toBeDisabled()
+    await expect(alert.getByRole('button')).toHaveAttribute('aria-busy', 'true')
+    await expect(alert).toContainText(guidance)
+    await page.close()
     await expect(app.locator('form input').first()).toBeVisible()
   })
 }

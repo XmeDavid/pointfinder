@@ -1,6 +1,6 @@
 import type { ApiError, CheckInResponse, EntityId, PlayerSnapshotResponse, SubmissionResponse } from '@pointfinder/api'
 import type { CheckInProof } from './proof'
-import { receiptFor, type QueueReceipt } from './receipts'
+import { receiptFor, type ObservedSnapshot, type QueueReceipt } from './receipts'
 
 /**
  * Offline action queue for the player.
@@ -117,6 +117,8 @@ export class OfflineQueue {
   private syncing: Promise<SyncReport> | null = null
   private activeLease?: { id: string; token: string }
   private readonly retryTimers = new Map<string, { wall: number; monotonic: number }>()
+  private readonly pendingCoverage = new Map<string, { receipt: QueueReceipt; version: number }>()
+  private coverageRetry?: ReturnType<typeof setTimeout>
   private readonly listeners = new Set<() => void>()
   private readonly now: () => number
 
@@ -162,24 +164,45 @@ export class OfflineQueue {
     }
   }
 
-  async readSnapshot(gameId: string, owner: string, fetchSnapshot: () => Promise<PlayerSnapshotResponse>) {
+  hasPendingCoverage(gameId: string, owner: string) {
+    return Array.from(this.pendingCoverage.values()).some(({ receipt }) => receipt.gameId === gameId && receipt.playerId === owner)
+  }
+
+  async readSnapshot(gameId: string, owner: string, fetchSnapshot: () => Promise<PlayerSnapshotResponse>): Promise<ObservedSnapshot> {
     const { receipts } = await this.view(gameId)
     const snapshot = await fetchSnapshot()
     if (snapshot.game.id !== gameId) return snapshot
-    for (const known of receipts) {
-      if (known.playerId !== owner || (known.type === 'submission' && known.teamId !== snapshot.team?.id)) continue
-      let current: QueueReceipt | undefined = known
-      while (current && (current.coveredAtVersion === undefined || current.coveredAtVersion > snapshot.stateVersion)) {
-        if (await this.options.store.replace(current, { ...current, coveredAtVersion: snapshot.stateVersion })) {
-          this.emit()
-          break
-        }
-        const refreshed = (await this.view(gameId)).receipts.find(row => row.id === known.id && row.playerId === owner)
-        if (refreshed?.revision === current.revision) break
-        current = refreshed
-      }
+    const captured = receipts.filter(row => row.playerId === owner && (row.type === 'check_in' || row.teamId === snapshot.team?.id) &&
+      (row.coveredAtVersion === undefined || row.coveredAtVersion > snapshot.stateVersion))
+    for (const receipt of captured) {
+      const previous = this.pendingCoverage.get(receipt.id)
+      if (!previous || previous.version > snapshot.stateVersion) this.pendingCoverage.set(receipt.id, { receipt, version: snapshot.stateVersion })
     }
-    return snapshot
+    await this.flushCoverage()
+    if (this.hasPendingCoverage(gameId, owner) && !this.coverageRetry) {
+      this.coverageRetry = setTimeout(() => { this.coverageRetry = undefined; void this.flushCoverage() }, 1000)
+    }
+    return captured.length ? { ...snapshot, coveredReceiptIds: captured.map(row => row.id) } : snapshot
+  }
+
+  private async flushCoverage() {
+    for (const entry of [...this.pendingCoverage.values()]) {
+      const { receipt, version } = entry
+      if (this.options.owner && receipt.playerId !== this.options.owner()) continue
+      const persisted = await this.persistCoverage(receipt, version).catch(() => false)
+      if (persisted && this.pendingCoverage.get(receipt.id) === entry) this.pendingCoverage.delete(receipt.id)
+    }
+  }
+
+  private async persistCoverage(receipt: QueueReceipt, version: number) {
+    let current: QueueReceipt | undefined = receipt
+    while (current && (current.coveredAtVersion === undefined || current.coveredAtVersion > version)) {
+      if (await this.options.store.replace(current, { ...current, coveredAtVersion: version })) { this.emit(); return true }
+      const refreshed = (await this.view(receipt.gameId)).receipts.find(row => row.id === receipt.id && row.playerId === receipt.playerId)
+      if ((this.options.owner && this.options.owner() !== receipt.playerId) || refreshed?.revision === current.revision) return false
+      current = refreshed
+    }
+    return true
   }
 
   async list(): Promise<PendingAction[]> {
@@ -287,6 +310,7 @@ export class OfflineQueue {
   }
 
   private async run(): Promise<SyncReport> {
+    await this.flushCoverage()
     const outcomes: SyncOutcome[] = []
     const actions = sortForSync(await this.stored())
     for (const action of actions) {

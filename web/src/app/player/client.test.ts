@@ -15,7 +15,7 @@ it('migrates the existing player’s unowned native queue and cached snapshots b
     tokens: { load: async () => auth, save: async () => {}, clear: async () => {} },
     cache: {
       load: async <T,>(key: string) => cache.get(key) as CachedSnapshot<T> ?? null,
-      save: async (key, stateVersion, snapshot) => { cache.set(key, { stateVersion, snapshot, fetchedAt: '' }) },
+      save: async (key, stateVersion, snapshot) => { cache.set(key, { stateVersion, snapshot, fetchedAt: '' }); return snapshot },
       clear: async (key) => { if (key) cache.delete(key) },
     },
     settings: { get: async () => null, set: async () => {}, remove: async () => {} },
@@ -38,7 +38,7 @@ it('replays a queued choice answer with the options the team chose', async () =>
     media: { put: async () => {}, read: async () => new Uint8Array(), remove: async () => {} },
     queue: new MemoryQueueStore(), fetch,
     tokens: { load: async () => auth, save: async () => {}, clear: async () => {} },
-    cache: { load: async () => null, save: async () => {}, clear: async () => {} },
+    cache: { load: async () => null, save: async (_key, _version, snapshot) => snapshot, clear: async () => {} },
     settings: { get: async () => null, set: async () => {}, remove: async () => {} },
     socketFactory: async () => { throw new Error('offline') },
   }

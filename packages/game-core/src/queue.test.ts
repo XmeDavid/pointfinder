@@ -50,6 +50,37 @@ describe('OfflineQueue', () => {
     expect((await queue.sync()).outcomes[0]?.result).toBe('retry_later')
   })
 
+  it('accepts the Java-normalized choice set from a restored queue row', async () => {
+    const { store, exec } = make({ submit: async action => ({ ...accepted(action), selectedOptionIds: ['blue', 'red'] }) })
+    await store.insert({ type: 'submission', id: 'old', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '',
+      selectedOptionIds: ['red', ' blue ', '', 'red'], state: 'pending', attempts: 0, nextAttemptAt: 0, createdAt: '' })
+    const queue = new OfflineQueue({ store, executor: exec })
+    expect((await queue.sync()).outcomes).toMatchObject([{ id: 'old', result: 'synced' }])
+    expect(await queue.list()).toEqual([])
+  })
+
+  it('returns the reset despite a failed coverage write, then retries only the captured receipt at the original version', async () => {
+    const store = new MemoryQueueStore()
+    const queue = new OfflineQueue({ store, owner: () => 'player', executor: { checkIn: vi.fn(), submit: async action => accepted(action) } })
+    const input = { gameId: 'g', baseId: 'b', challengeId: 'c', answer: '42' }
+    await queue.enqueueSubmission({ ...input, id: 'before' })
+    await queue.sync()
+    const prior = (await queue.view('g')).receipts
+    const reset = { stateVersion: 12, game: { id: 'g' }, team: { id: 't' }, progress: [], submissions: [] } as unknown as PlayerSnapshotResponse
+    const fresh = await queue.readSnapshot('g', 'player', async () => {
+      await queue.enqueueSubmission({ ...input, id: 'during' })
+      await queue.sync()
+      vi.spyOn(store, 'replace').mockRejectedValueOnce(new Error('Storage full'))
+      return reset
+    })
+    expect(overlayReceipts(fresh, prior).submissions).toEqual([])
+    const { receipts } = await queue.view('g')
+    expect(overlayReceipts(fresh, receipts).submissions.map(row => row.id)).toEqual(['server-during'])
+    expect(receipts.every(row => row.coveredAtVersion === undefined)).toBe(true)
+    await queue.sync()
+    expect((await queue.view('g')).receipts.map(row => [row.id, row.coveredAtVersion])).toEqual([['before', 12], ['during', undefined]])
+  })
+
   it.each([['00Z', '00.100Z'], ['00.100Z', '00.100001Z']])('keeps the newer verdict across precision changes (%s, %s)', async (earlier, later) => {
     const { queue } = make({ submit: async action => ({ ...accepted(action), status: 'rejected', submittedAt: `2026-12-02T10:00:${earlier}` }) })
     await queue.enqueueSubmission({ id: 'old', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '42' })

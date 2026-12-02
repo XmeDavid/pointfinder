@@ -6,22 +6,38 @@ import { expect, it, vi } from 'vitest'
 import { OfflineQueue, type PendingSubmission } from '@pointfinder/game-core'
 import { ApiError } from '@pointfinder/api'
 import { SqliteQueueStore } from './sqliteQueueStore'
+import { gameCache } from './gameCache'
 
 const handle = vi.hoisted(() => vi.fn())
 vi.mock('./db', () => ({ db: handle }))
 
-it('fences native queue claims, checkpoints and receipt finalization on the shipped SQLite schema', async () => {
+function openDatabase() {
   const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite')
   const sqlite = new DatabaseSync(':memory:')
   const migration = readFileSync(resolve('../mobile/src-tauri/src/db.rs'), 'utf8').match(/sql: "([\s\S]*?)",/)
   sqlite.exec(migration![1])
+  const bindings = (params: SQLInputValue[]) => Object.fromEntries(params.map((param, index) => [`$${index + 1}`, param]))
   handle.mockResolvedValue({
-    select: async (sql: string) => sqlite.prepare(sql).all(),
+    select: async (sql: string, params: SQLInputValue[] = []) => sqlite.prepare(sql).all(bindings(params)),
     execute: async (sql: string, params: SQLInputValue[]) => {
-      const bindings = Object.fromEntries(params.map((param, index) => [`$${index + 1}`, param]))
-      return { rowsAffected: sqlite.prepare(sql).run(bindings).changes }
+      return { rowsAffected: sqlite.prepare(sql).run(bindings(params)).changes }
     },
   })
+  return sqlite
+}
+
+it('returns and retains the newer native snapshot when a delayed response arrives', async () => {
+  const sqlite = openDatabase()
+  try {
+    await gameCache.save('snapshot:alice:g', 12, { reset: true })
+    expect(await gameCache.save('snapshot:alice:g', 10, { reset: false })).toEqual({ reset: true })
+    expect(await gameCache.load('snapshot:alice:g')).toMatchObject({ stateVersion: 12, snapshot: { reset: true } })
+    expect(await gameCache.load('snapshot:bob:g')).toBeNull()
+  } finally { sqlite.close() }
+})
+
+it('fences native queue claims, checkpoints and receipt finalization on the shipped SQLite schema', async () => {
+  const sqlite = openDatabase()
   try {
     const store = new SqliteQueueStore()
     const input = { id: 'original', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '' }

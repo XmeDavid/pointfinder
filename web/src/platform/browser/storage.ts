@@ -94,7 +94,21 @@ export class BrowserQueueStore extends QueueStore {
 }
 export const browserGameCache: GameCache = {
   async load<T>(key: string) { return (await transaction<CachedSnapshot<T> | undefined>('snapshots', 'readonly', (s) => s.get(key))) ?? null },
-  async save(key, stateVersion, snapshot) { await transaction('snapshots', 'readwrite', (s) => s.put({ stateVersion, fetchedAt: new Date().toISOString(), snapshot }, key)) },
+  async save<T>(key: string, stateVersion: number, snapshot: T) {
+    const db = await database()
+    return new Promise<T>((resolve, reject) => {
+      const tx = db.transaction('snapshots', 'readwrite')
+      const store = tx.objectStore('snapshots')
+      const read: IDBRequest<CachedSnapshot<T> | undefined> = store.get(key)
+      let winner = snapshot
+      read.onsuccess = () => {
+        if (read.result && read.result.stateVersion > stateVersion) winner = read.result.snapshot
+        else store.put({ stateVersion, fetchedAt: new Date().toISOString(), snapshot }, key)
+      }
+      tx.oncomplete = () => resolve(winner)
+      tx.onabort = () => reject(tx.error ?? new Error('Snapshot update aborted'))
+    })
+  },
   async clear(key) { await transaction('snapshots', 'readwrite', (s) => key ? s.delete(key) : s.clear()) },
 }
 export const browserSettings: KeyValueStore = {

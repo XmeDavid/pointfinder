@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { expect, it } from 'vitest'
+import { beforeEach, expect, it } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/msw/server'
@@ -20,6 +20,35 @@ function openGame(services: Awaited<ReturnType<typeof createServices>>) {
   return renderHook(usePlayerGame, { wrapper: ({ children }: { children: ReactNode }) =>
     <QueryClientProvider client={queries}><ServicesProvider services={services}>{children}</ServicesProvider></QueryClientProvider> })
 }
+
+beforeEach(() => gameCache.clear('snapshot:p1:g1'))
+
+it('returns the newer cached reset to a reader whose older response arrives last', async () => {
+  const platform = await memoryPlatform()
+  let started!: () => void, release!: () => void
+  const requested = new Promise<void>(resolve => { started = resolve })
+  const delay = new Promise<void>(resolve => { release = resolve })
+  let reads = 0
+  server.use(http.get('/api/games/g1/snapshot', async () => {
+    if (++reads !== 1) return HttpResponse.json(reset)
+    started(); await delay; return HttpResponse.json({ ...reset, stateVersion: 10 })
+  }))
+  const slow = openGame(await createServices(platform))
+  await requested
+  const other = await createServices(platform)
+  await other.queue.enqueueSubmission({ id: 'during', gameId: 'g1', baseId: 'b1', challengeId: 'c1', answer: '7' })
+  await other.queue.sync()
+  const fast = openGame(other)
+  await waitFor(() => expect(fast.result.current.snapshot?.submissions).toEqual([]))
+  release()
+  await waitFor(() => expect(slow.result.current.snapshot?.stateVersion).toBe(reset.stateVersion))
+  expect(await gameCache.load('snapshot:p1:g1')).toMatchObject({ snapshot: reset })
+  slow.unmount(); fast.unmount()
+  server.use(http.get('/api/games/g1/snapshot', () => HttpResponse.error()))
+  const reopened = openGame(await createServices(platform))
+  await waitFor(() => expect(reopened.result.current.snapshot?.submissions).toEqual([]))
+  expect(reopened.result.current.snapshot?.stateVersion).toBe(reset.stateVersion)
+})
 
 it('restores a background submission receipt over a stale snapshot on reopening', async () => {
   const platform = await memoryPlatform()

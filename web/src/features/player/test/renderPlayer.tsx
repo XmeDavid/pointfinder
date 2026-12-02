@@ -50,7 +50,12 @@ export async function memoryPlatform(auth: StoredAuth | null = playerAuth, pendi
     queue,
     cache: {
       load: async <T,>(key: string) => (cache.get(key) as { stateVersion: number; fetchedAt: string; snapshot: T } | undefined) ?? null,
-      save: async (key, version, snapshot) => { cache.set(key, { stateVersion: version, fetchedAt: new Date().toISOString(), snapshot }) },
+      save: async <T,>(key: string, version: number, snapshot: T) => {
+        const current = cache.get(key)
+        if (current && current.stateVersion > version) return current.snapshot as T
+        cache.set(key, { stateVersion: version, fetchedAt: new Date().toISOString(), snapshot })
+        return snapshot
+      },
       clear: async (key) => { if (key) cache.delete(key); else cache.clear() },
     },
     secrets: {

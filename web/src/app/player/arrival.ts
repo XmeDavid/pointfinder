@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { GameDataResponse, PlayerSnapshotResponse } from '@pointfinder/api'
-import { emptyArrivalState, evaluateArrival, overlayReceipts, type ArrivalCandidate, type ArrivalState, type Fix } from '@pointfinder/game-core'
+import { applicableReceipts, emptyArrivalState, evaluateArrival, overlayReceipts, type ArrivalCandidate, type ArrivalState, type Fix } from '@pointfinder/game-core'
 import { buildCandidates } from '@/features/player/arrivalCandidates'
 import type { AppServices } from './client'
 import { setArrivalDwell, useLocationStore } from './locationStore'
@@ -47,8 +47,9 @@ export function startArrivalDetector(services: AppServices, queries: QueryClient
     const snapshot = queries.getQueryData<PlayerSnapshotResponse>(['snapshot', gameId])
     if (!data || !snapshot) return []
     const { pending, receipts } = await services.queue.view(gameId)
+    const visited = new Set(applicableReceipts(snapshot, receipts).filter(receipt => receipt.type === 'check_in').map(receipt => receipt.baseId))
     return buildCandidates({
-      bases: data.bases,
+      bases: data.bases.filter(base => !visited.has(base.id)),
       progress: overlayReceipts(snapshot, receipts).progress,
       pending,
       game: snapshot.game,

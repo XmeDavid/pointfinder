@@ -8,11 +8,31 @@ export type QueueReceipt = ReceiptBase & (
   | { type: 'submission'; teamId: string; submission: PlayerSnapshotSubmissionSummary & Pick<SubmissionResponse, 'status' | 'submittedAt'> }
 )
 
+export type ObservedSnapshot = PlayerSnapshotResponse & { coveredReceiptIds?: string[] }
+
 const nonempty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
 const timestamp = (value: unknown): value is string => nonempty(value) && Number.isFinite(Date.parse(value))
 
 function fileIdentity(url: string): string {
   return url.trim().replace(/^\/(?:uploads|api\/player\/files)\/([^/]+)\/([^/]+)$/, '/api/games/$1/files/$2')
+}
+
+function requestedChoices(ids: string[]) {
+  const choices = new Set<string>()
+  for (const id of ids) {
+    if (id == null || Array.from(id).every(isJavaWhitespace)) continue
+    let start = 0, end = id.length
+    while (start < end && id.charCodeAt(start) <= 32) start++
+    while (end > start && id.charCodeAt(end - 1) <= 32) end--
+    choices.add(id.slice(start, end))
+  }
+  return choices
+}
+
+function isJavaWhitespace(character: string) {
+  const code = character.charCodeAt(0)
+  return (code >= 9 && code <= 13) || (code >= 28 && code <= 32) ||
+    (/\p{Z}/u.test(character) && !/[\u00a0\u2007\u202f]/u.test(character))
 }
 
 export function compareInstants(left?: string | null, right?: string | null): number {
@@ -47,10 +67,10 @@ export function receiptFor(action: PendingAction, response: CheckInResponse | Su
   if (received.length !== expected.length || expected.some((url, index) => !nonempty(url) || fileIdentity(url) !== received[index]) ||
       (fileUrl && fileIdentity(fileUrl) !== received[0])) throw invalid()
   if (response.selectedOptionIds != null) {
-    if (!Array.isArray(response.selectedOptionIds) || !response.selectedOptionIds.every(nonempty)) throw invalid()
-    const selected = [...response.selectedOptionIds].sort()
-    const requested = [...(action.selectedOptionIds ?? [])].sort()
-    if (selected.length !== requested.length || selected.some((id, index) => id !== requested[index])) throw invalid()
+    if (!Array.isArray(response.selectedOptionIds)) throw invalid()
+    const requested = requestedChoices(action.selectedOptionIds ?? [])
+    const selected = new Set(response.selectedOptionIds)
+    if (selected.size !== requested.size || [...selected].some(id => !requested.has(id))) throw invalid()
   }
   return { ...base, type: 'submission', teamId: response.teamId, submission: { id: response.id, baseId, challengeId, status, submittedAt } }
 }
@@ -61,15 +81,21 @@ export function receiptCovered(snapshot: PlayerSnapshotResponse, receipt: QueueR
   return snapshot.progress.some(base => base.baseId === receipt.baseId && !!base.checkedInAt)
 }
 
-export function overlayReceipts(snapshot: PlayerSnapshotResponse, receipts: QueueReceipt[]): PlayerSnapshotResponse {
+export function applicableReceipts(snapshot: ObservedSnapshot, receipts: QueueReceipt[]): QueueReceipt[] {
+  const captured = new Set(snapshot.coveredReceiptIds)
+  return receipts.filter(receipt => receipt.gameId === snapshot.game.id && !captured.has(receipt.id) &&
+    (receipt.coveredAtVersion === undefined || snapshot.stateVersion < receipt.coveredAtVersion) && !receiptCovered(snapshot, receipt) &&
+    (receipt.type === 'check_in' || receipt.teamId === snapshot.team?.id))
+}
+
+export function overlayReceipts(snapshot: ObservedSnapshot, receipts: QueueReceipt[]): PlayerSnapshotResponse {
   let result = snapshot
-  for (const receipt of receipts) {
-    if (snapshot.game.id !== receipt.gameId || (receipt.coveredAtVersion !== undefined && snapshot.stateVersion >= receipt.coveredAtVersion) || receiptCovered(snapshot, receipt)) continue
+  for (const receipt of applicableReceipts(snapshot, receipts)) {
     if (receipt.type === 'check_in') {
       result = { ...result, progress: result.progress.map(base => base.baseId !== receipt.baseId ? base : {
         ...base, checkedInAt: base.checkedInAt ?? receipt.checkedInAt, status: base.status === 'not_visited' ? 'checked_in' : base.status,
       }) }
-    } else if (receipt.teamId === snapshot.team?.id) {
+    } else {
       const submission = receipt.submission
       const newer = result.submissions.some(other => other.baseId === submission.baseId && compareInstants(other.submittedAt, submission.submittedAt) > 0)
       result = {

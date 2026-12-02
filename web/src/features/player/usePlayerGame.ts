@@ -49,12 +49,17 @@ export function usePlayerGame() {
   const [unlocked, setUnlocked] = useState<string[]>([])
 
   const cached = useCallback(
-    async <T,>(key: string, fetcher: () => Promise<T>, version: (v: T) => number): Promise<T> => {
+    async <T,>(key: string, fetcher: () => Promise<T>, version: (v: T) => number, maySave = () => true): Promise<T> => {
       try {
         const value = await fetcher()
-        await gameCache.save(key, version(value), value).catch(() => {})
+        const stateVersion = version(value)
+        const newest = async () => {
+          const hit = await gameCache.load<T>(key).catch(() => null)
+          return hit && hit.stateVersion > stateVersion ? hit.snapshot : value
+        }
+        const winner = maySave() ? await gameCache.save(key, stateVersion, value).catch(newest) : await newest()
         setFromCache(false)
-        return value
+        return winner
       } catch (err) {
         if (err instanceof ApiError && err.status === 0) {
           const hit = await gameCache.load<T>(key).catch(() => null)
@@ -77,7 +82,7 @@ export function usePlayerGame() {
   })
   const snapshot = useQuery({
     queryKey: ['snapshot', gameId],
-    queryFn: () => cached(`snapshot:${playerId}:${gameId}`, () => queue.readSnapshot(gameId!, playerId!, () => client.api.player.snapshot(gameId!)), value => value.stateVersion),
+    queryFn: () => cached(`snapshot:${playerId}:${gameId}`, () => queue.readSnapshot(gameId!, playerId!, () => client.api.player.snapshot(gameId!)), value => value.stateVersion, () => !queue.hasPendingCoverage(gameId!, playerId!)),
     select: useCallback((value: PlayerSnapshotResponse) => queueView && !queueView.error ? overlayReceipts(value, queueView.receipts) : undefined, [queueView]),
     enabled: gameId !== null,
     staleTime: 15_000,

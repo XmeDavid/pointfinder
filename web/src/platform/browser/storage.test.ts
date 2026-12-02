@@ -86,6 +86,7 @@ describe('browser offline storage', () => {
   })
   it('persists snapshots separately by player and game', async () => {
     await browserGameCache.save('snapshot:alice:g', 7, { secret: 'own-team' })
+    expect(await browserGameCache.save('snapshot:alice:g', 5, { secret: 'stale' })).toEqual({ secret: 'own-team' })
     expect(await browserGameCache.load('snapshot:alice:g')).toMatchObject({ stateVersion: 7, snapshot: { secret: 'own-team' } })
     expect(await browserGameCache.load('snapshot:bob:g')).toBeNull()
     await browserGameCache.clear('snapshot:alice:g')

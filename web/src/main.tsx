@@ -31,8 +31,12 @@ const safeAreaReady = initializeSafeArea().catch((error) => {
   console.warn('Native safe areas unavailable; using CSS safe areas', error)
 })
 if (import.meta.hot) import.meta.hot.dispose(() => { void safeAreaReady.then((stop) => stop?.()) })
-async function start() {
-  root.render(<LoadingState label={i18n.t('common.loading')} />)
+function renderStartError(error: unknown, retrying = false) {
+  root.render(<ErrorState title={i18n.t('common.error')} description={error instanceof OfflineUpgradeBlocked ? i18n.t('playerApp.sync.upgradeBlocked') : undefined} retryLabel={i18n.t('common.retry')} retrying={retrying} onRetry={() => void start(error)} />)
+}
+async function start(previousError?: unknown) {
+  if (previousError instanceof OfflineUpgradeBlocked) renderStartError(previousError, true)
+  else root.render(<LoadingState label={i18n.t('common.loading')} />)
   try {
     if (isNative()) {
       document.documentElement.classList.add('native-app')
@@ -62,7 +66,7 @@ async function start() {
     const { default: App } = await import('./App')
     root.render(<StrictMode><ErrorBoundary fallback={<AppErrorFallback />}><App services={services} /></ErrorBoundary></StrictMode>)
   } catch (error) {
-    root.render(<ErrorState title={i18n.t('common.error')} description={error instanceof OfflineUpgradeBlocked ? i18n.t('playerApp.sync.upgradeBlocked') : undefined} retryLabel={i18n.t('common.retry')} onRetry={() => void start()} />)
+    renderStartError(error)
   }
 }
 void start()
