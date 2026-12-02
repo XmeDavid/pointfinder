@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
 
@@ -63,8 +64,15 @@ public class JwtTokenProvider {
      * not bumped their version since migration V54.
      */
     public String generateAccessToken(UUID userId, String email, String role, int tokenVersion) {
+        return generateAccessToken(userId, email, role, tokenVersion, null);
+    }
+
+    public String generateAccessToken(UUID userId, String email, String role, int tokenVersion, Instant sessionDeadline) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + accessTokenExpirationMs);
+        if (sessionDeadline != null && sessionDeadline.isBefore(expiry.toInstant())) {
+            expiry = Date.from(sessionDeadline);
+        }
 
         return Jwts.builder()
                 .issuer(ISSUER)
