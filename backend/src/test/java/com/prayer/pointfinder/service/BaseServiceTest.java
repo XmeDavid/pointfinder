@@ -35,7 +35,6 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class BaseServiceTest {
 
-    @Mock private com.prayer.pointfinder.repository.GameRepository gameRepository;
     @Mock private BaseOrderService baseOrderService;
     @Mock
     private BaseRepository baseRepository;
@@ -66,7 +65,7 @@ class BaseServiceTest {
     void setUp() {
         gameId = UUID.randomUUID();
         game = Game.builder().id(gameId).name("Game").description("Desc").status(com.prayer.pointfinder.entity.GameStatus.setup).build();
-        org.mockito.Mockito.lenient().when(gameRepository.findByIdForUpdate(gameId)).thenReturn(Optional.of(game));
+        org.mockito.Mockito.lenient().when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
     }
 
     @Test

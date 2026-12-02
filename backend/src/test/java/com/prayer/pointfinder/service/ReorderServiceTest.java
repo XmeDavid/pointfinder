@@ -22,7 +22,6 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class ReorderServiceTest {
 
-    @Mock com.prayer.pointfinder.repository.GameRepository gameRepository;
     @Mock BaseOrderService baseOrderService;
     @Mock BaseRepository baseRepository;
     @Mock ChallengeRepository challengeRepository;
@@ -51,11 +50,10 @@ class ReorderServiceTest {
         void init() {
             game.setStatus(com.prayer.pointfinder.entity.GameStatus.setup);
             game.setEnforceBaseOrder(true);
-            when(gameRepository.findByIdForUpdate(gameId)).thenReturn(java.util.Optional.of(game));
+            when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
             org.mockito.Mockito.lenient().when(baseOrderService.anyRouteEnforced(game)).thenReturn(true);
             baseService = new BaseService(
                     baseRepository,
-                    gameRepository,
                     baseOrderService,
                     challengeRepository,
                     submissionRepository,

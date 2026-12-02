@@ -1712,6 +1712,8 @@
       "allTeams": "{{challenges}} · Alle Teams",
       "teamSpecific": "{{challenges}} · {{count}} je Team"
     },
+    "unavailablePin": "Die festgelegte Aufgabe ist in diesem Spiel nicht verfügbar.",
+    "clearUnavailablePin": "Nicht verfügbare Zuordnung aufheben",
     "fixedChallengeTitle": "Feste Challenge",
     "fixedChallengeNote": "Verhindert zufällige Zuordnung",
     "previewNeedsTeam": "Lege mindestens ein Team an, um die Vorschau zu sehen",
@@ -2420,6 +2422,7 @@
       "overlap": "Die Radien von {{name}} und {{other}} überschneiden sich. Verschiebe {{name}} oder verkleinere den Radius.",
       "noTeams": "Füge mindestens ein Team hinzu.",
       "challengeCount": "Füge Aufgaben hinzu, bis jede Basis eine hat ({{available}} von {{required}}).",
+      "invalidPin": "Hebe die Zuordnung zur nicht verfügbaren Aufgabe bei {{name}} auf.",
       "invalidAssignment": "Korrigiere die fehlende oder widersprüchliche Aufgabenzuordnung bei {{name}}.",
       "invalidLink": "Die Zuordnung {{assignment}} verweist auf eine Basis, Aufgabe oder ein Team außerhalb dieses Spiels. Entferne die ungültige Zuordnung.",
       "routeDependency": "Ändere die Freischaltregel für {{challenge}}, damit eine frühere Basis {{name}} freischalten kann.",

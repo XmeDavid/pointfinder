@@ -1,7 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
+import { useIsMutating, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
-import { getReadiness, readinessKey, readinessTargets, type ReadinessIssue } from '@/lib/api/readiness'
+import { getReadiness, readinessKey, readinessLifetime, readinessTargets, setupWrites, type ReadinessIssue } from '@/lib/api/readiness'
 
 export type ReadinessStatus = 'loading' | 'error' | 'stale' | 'ready'
 export interface ReadinessCheck {
@@ -13,16 +13,18 @@ export interface ReadinessCheck {
 export function useReadinessChecks(gameId: string) {
   const { t, i18n } = useTranslation()
   const online = useOnlineStatus()
+  const writing = useIsMutating(setupWrites(gameId)) > 0
   const query = useQuery({
     queryKey: readinessKey(gameId),
     queryFn: ({ signal }) => getReadiness(gameId, signal),
     enabled: !!gameId,
-    staleTime: 60_000,
-    refetchInterval: 60_000,
+    staleTime: readinessLifetime,
+    refetchInterval: readinessLifetime,
     refetchOnMount: 'always',
+    refetchOnReconnect: 'always',
     refetchOnWindowFocus: 'always',
   })
-  const status: ReadinessStatus = !online || query.isPaused ? 'stale' : query.isError ? 'error'
+  const status: ReadinessStatus = !online || writing || query.isPaused ? 'stale' : query.isError ? 'error'
     : !query.data ? 'loading' : query.isFetching || query.isStale ? 'stale' : 'ready'
   const checks = (query.data?.issues ?? []).map(issue => {
     const params = { ...issue.params }

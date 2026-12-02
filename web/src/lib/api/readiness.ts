@@ -1,10 +1,10 @@
-import type { QueryClient } from '@tanstack/react-query'
+import { onlineManager, type MutationFilters, type QueryClient } from '@tanstack/react-query'
 import apiClient from './client'
 
 export const readinessTargets = {
   alreadyLive: 'command', activeGameLimit: 'personalGames', orgLiveLimit: 'orgGames', scheduledStart: 'recheck',
   noBases: 'bases', nfcUnlinked: 'base', locationPlan: 'base', coordinates: 'base', radius: 'base', overlap: 'base',
-  noTeams: 'teams', challengeCount: 'challenges', invalidAssignment: 'base', invalidLink: 'assignment', routeDependency: 'route',
+  noTeams: 'teams', challengeCount: 'challenges', invalidAssignment: 'base', invalidPin: 'base', invalidLink: 'assignment', routeDependency: 'route',
   gameVariable: 'team', challengeVariable: 'challenge', variableReference: 'challenge',
   locationUnassigned: 'challenge', assignmentPool: 'base',
 } as const
@@ -24,6 +24,18 @@ export interface GameReadiness {
 }
 
 export const readinessKey = (gameId: string) => ['game', gameId, 'readiness'] as const
+export const readinessLifetime = 60_000
+
+export function setupWrites(gameId: string): MutationFilters {
+  return { predicate: mutation => mutation.meta?.setupGameId === gameId }
+}
+
+export function canLaunch(client: QueryClient, gameId: string) {
+  const state = client.getQueryState<GameReadiness>(readinessKey(gameId))
+  return onlineManager.isOnline() && client.isMutating(setupWrites(gameId)) === 0 &&
+    state?.status === 'success' && state.fetchStatus === 'idle' && !state.isInvalidated &&
+    Date.now() - state.dataUpdatedAt < readinessLifetime && state.data?.issues.length === 0
+}
 
 export async function getReadiness(gameId: string, signal: AbortSignal) {
   const { data } = await apiClient.get<GameReadiness>(`/games/${gameId}/readiness`, { signal })
@@ -34,9 +46,13 @@ export async function getReadiness(gameId: string, signal: AbortSignal) {
   return data
 }
 
-export function invalidateSetupResource(client: QueryClient, gameId: string, resource: string, ...detail: string[]) {
-  return Promise.all([
-    client.invalidateQueries({ queryKey: [resource, gameId, ...detail] }),
-    client.invalidateQueries({ queryKey: readinessKey(gameId) }),
-  ])
+export function setupWriteOptions(client: QueryClient, gameId: string) {
+  const query = { queryKey: readinessKey(gameId) }
+  return {
+    meta: { setupGameId: gameId },
+    onSettled: async () => {
+      await client.cancelQueries(query)
+      await client.invalidateQueries(query)
+    },
+  }
 }

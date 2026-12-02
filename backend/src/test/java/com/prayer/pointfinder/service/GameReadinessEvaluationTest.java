@@ -81,7 +81,8 @@ class GameReadinessEvaluationTest {
             }
             case noTeams -> teams.clear();
             case challengeCount -> bases.add(base("Pine"));
-            case invalidAssignment -> oak.setFixedChallenge(challenge("Not from this game"));
+            case invalidPin -> oak.setFixedChallenge(challenge("Not from this game"));
+            case invalidAssignment -> assignments.addAll(List.of(row(oak, team, clue), row(oak, team, clue)));
             case invalidLink -> assignments.add(Assignment.builder().id(UUID.randomUUID()).base(oak)
                     .challenge(challenge("Not from this game")).build());
             case routeDependency -> {
@@ -102,6 +103,65 @@ class GameReadinessEvaluationTest {
         assertEquals(code, validator.evaluate(game).issues().getFirst().code());
         var error = assertThrows(BadRequestException.class, () -> validator.validateGoLivePrerequisites(game));
         assertEquals(code.name(), error.getErrors().get("readinessCode"));
+    }
+
+    @Test void uniformFillPreservesManualLinksRegardlessOfTheirOrder() {
+        game.setUniformAssignment(true);
+        var pine = base("Pine");
+        var blue = Team.builder().id(UUID.randomUUID()).name("Blue").build();
+        var green = Team.builder().id(UUID.randomUUID()).name("Green").build();
+        var alternate = challenge("Alternate");
+        var other = challenge("Other");
+        bases.add(pine);
+        teams.addAll(List.of(blue, green));
+        challenges.addAll(List.of(alternate, other));
+        assignments.addAll(List.of(row(oak, team, clue), row(oak, blue, alternate),
+                row(pine, team, other), row(pine, blue, other), row(pine, green, clue)));
+        for (int ordering = 0; ordering < 2; ordering++) {
+            assertTrue(validator.evaluate(game).issues().isEmpty());
+            var fill = validator.validateGoLivePrerequisites(game);
+            assertEquals(1, fill.size());
+            assertEquals(alternate.getId(), fill.getFirst().getChallenge().getId());
+            Collections.reverse(assignments);
+            Collections.reverse(bases);
+        }
+    }
+
+    private Assignment row(Base base, Team team, Challenge challenge) {
+        return Assignment.builder().base(base).team(team).challenge(challenge).build();
+    }
+
+    @Test void perTeamDrawDoesNotRescanThePoolForEveryBase() {
+        class CountedChallenge extends Challenge {
+            int reads;
+            @Override public UUID getId() { reads++; return super.getId(); }
+        }
+        game.setUniformAssignment(false);
+        bases.clear(); challenges.clear(); teams.clear();
+        List<CountedChallenge> pool = new ArrayList<>();
+        for (int index = 0; index < 100; index++) {
+            bases.add(base("Base " + index));
+            var candidate = new CountedChallenge();
+            candidate.setId(UUID.randomUUID());
+            candidate.setTitle("Clue " + index);
+            pool.add(candidate);
+        }
+        challenges.addAll(pool);
+        for (int index = 0; index < 40; index++) teams.add(Team.builder().id(UUID.randomUUID()).build());
+        var rows = validator.validateGoLivePrerequisites(game);
+        assertEquals(4_000, rows.size());
+        int reads = pool.stream().mapToInt(candidate -> candidate.reads).sum();
+        assertTrue(reads < 10 * rows.size(), () -> "Challenge ID reads: " + reads);
+    }
+
+    @Test void newCoordinateRequirementDoesNotMaskLegacyVariableRejection() {
+        oak.setFixedChallenge(clue);
+        clue.setLocationBound(true);
+        oak.setLat(0.0);
+        when(variables.variableIssues(gameId, teams, challenges)).thenReturn(List.of(
+                new Issue(Code.variableReference, clue.getId(), Map.of("variable", "color"), "Missing value")));
+        assertEquals("variableReference", assertThrows(BadRequestException.class,
+                () -> validator.validateGoLivePrerequisites(game)).getErrors().get("readinessCode"));
     }
 
     @Test void explicitLocationBoundAssignmentRequiresCoordinatesEvenForLinkedNfcBase() {

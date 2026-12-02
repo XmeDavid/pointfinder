@@ -1712,6 +1712,8 @@
       "allTeams": "{{challenges}} · Todas as equipas",
       "teamSpecific": "{{challenges}} · {{count}} por equipa"
     },
+    "unavailablePin": "O desafio fixo não está disponível neste jogo.",
+    "clearUnavailablePin": "Remover desafio fixo indisponível",
     "fixedChallengeTitle": "Desafio fixo",
     "fixedChallengeNote": "Impede a atribuição aleatória",
     "previewNeedsTeam": "Cria pelo menos uma equipa para pré-visualizar",
@@ -2420,6 +2422,7 @@
       "overlap": "Os raios de {{name}} e {{other}} sobrepõem-se. Mova {{name}} ou reduza o seu raio.",
       "noTeams": "Adicione pelo menos uma equipa.",
       "challengeCount": "Adicione desafios até haver um por base ({{available}} de {{required}}).",
+      "invalidPin": "Remova o desafio fixo indisponível em {{name}}.",
       "invalidAssignment": "Corrija a atribuição de desafio em falta ou em conflito em {{name}}.",
       "invalidLink": "A atribuição {{assignment}} refere-se a uma base, desafio ou equipa de outro jogo. Remova a atribuição inválida.",
       "routeDependency": "Altere a regra de desbloqueio de {{challenge}} para que uma base anterior possa desbloquear {{name}}.",

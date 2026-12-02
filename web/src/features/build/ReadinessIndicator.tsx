@@ -3,11 +3,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { getApiErrorMessage, getApiValidationErrors } from '@/lib/api/errors'
-import { readinessKey, readinessTargets } from '@/lib/api/readiness'
+import { readinessTargets } from '@/lib/api/readiness'
 import { useWorkspaceContext } from '@/stores/workspaceContext'
 import { useDeleteAssignment } from '@/hooks/mutations/useAssignmentMutations'
 import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
-import { useUpdateGameStatus } from '@/hooks/mutations/useGameMutations'
+import { useLaunchGame } from '@/hooks/mutations/useGameMutations'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { ReadinessPanel } from './ReadinessPanel'
 import { useReadinessChecks, type ReadinessCheck } from './useReadinessChecks'
@@ -32,7 +32,7 @@ export default function ReadinessIndicator({
   const expanded = useWorkspaceStore((s) => s.readinessExpanded)
   const setReadinessExpanded = useWorkspaceStore((s) => s.setReadinessExpanded)
   const setMode = useWorkspaceStore((s) => s.setMode)
-  const updateStatus = useUpdateGameStatus(gameId)
+  const updateStatus = useLaunchGame(gameId)
   const deleteAssignment = useDeleteAssignment(gameId)
   const [invalidLink, setInvalidLink] = useState<string | null>(null)
 
@@ -61,18 +61,8 @@ export default function ReadinessIndicator({
   }
 
   const goLive = useCallback(() => {
-    updateStatus.mutate(
-      { status: 'live' },
-      {
-        onSuccess: () => setMode('command'),
-        // The server saw something this pill did not; refresh what it checks so
-        // the blocker shows up instead of a stale "ready".
-        onError: () => {
-          void queryClient.invalidateQueries({ queryKey: readinessKey(gameId) })
-        },
-      },
-    )
-  }, [updateStatus, setMode, queryClient, gameId])
+    updateStatus.mutate(undefined, { onSuccess: () => setMode('command') })
+  }, [updateStatus, setMode])
 
   // Only show in setup mode -- hide when game is live or ended
   if (gameStatus && gameStatus !== 'setup') return null

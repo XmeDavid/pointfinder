@@ -1712,6 +1712,8 @@
       "allTeams": "{{challenges}} · All teams",
       "teamSpecific": "{{challenges}} · {{count}} team-specific"
     },
+    "unavailablePin": "The fixed challenge is unavailable in this game.",
+    "clearUnavailablePin": "Clear unavailable pin",
     "fixedChallengeTitle": "Fixed Challenge",
     "fixedChallengeNote": "Prevents random assignment",
     "previewNeedsTeam": "Create at least one team to preview",
@@ -2420,6 +2422,7 @@
       "overlap": "The rings for {{name}} and {{other}} overlap. Move {{name}} or reduce its radius.",
       "noTeams": "Add at least one team.",
       "challengeCount": "Add challenges until every base has one ({{available}} of {{required}}).",
+      "invalidPin": "Clear the unavailable fixed challenge at {{name}}.",
       "invalidAssignment": "Repair the missing or conflicting challenge assignment at {{name}}.",
       "invalidLink": "Assignment {{assignment}} refers to a base, challenge or team outside this game. Remove the invalid assignment.",
       "routeDependency": "Change the unlock rule for {{challenge}} so an earlier base can unlock {{name}}.",

@@ -12,10 +12,14 @@ public record GameReadinessResponse(List<Issue> issues, int totalRules, boolean 
     public enum Code {
         alreadyLive, activeGameLimit, orgLiveLimit, scheduledStart, noBases, nfcUnlinked,
         locationPlan, coordinates, radius, overlap, noTeams, challengeCount, invalidAssignment, invalidLink,
-        routeDependency, gameVariable, challengeVariable, variableReference, locationUnassigned, assignmentPool
+        routeDependency, gameVariable, challengeVariable, variableReference, locationUnassigned, assignmentPool, invalidPin
     }
 
-    public record Issue(Code code, UUID entityId, Map<String, String> params, @JsonIgnore String message) {
+    public record Issue(Code code, UUID entityId, Map<String, String> params, @JsonIgnore String message,
+                        @JsonIgnore boolean additional) {
+        public Issue(Code code, UUID entityId, Map<String, String> params, String message) {
+            this(code, entityId, params, message, false);
+        }
         public BadRequestException rejection() {
             ErrorCode errorCode = switch (code) {
                 case activeGameLimit -> ErrorCode.QUOTA_ACTIVE_GAMES_EXCEEDED;

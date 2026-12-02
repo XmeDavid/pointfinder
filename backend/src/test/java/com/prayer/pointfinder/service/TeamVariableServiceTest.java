@@ -167,7 +167,7 @@ class TeamVariableServiceTest {
         TeamVariablesBulkRequest request = buildBulkRequest("score",
                 Map.of(teamId1, "100", teamId2, "200"));
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1, team2));
         when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
 
@@ -197,7 +197,7 @@ class TeamVariableServiceTest {
         entry.setTeamValues(values);
         request.setVariables(List.of(entry));
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1));
         when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
 
@@ -214,7 +214,7 @@ class TeamVariableServiceTest {
         TeamVariablesBulkRequest request = buildBulkRequest("score",
                 Map.of(unknownTeamId, "50"));
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1));
 
         BadRequestException ex = assertThrows(BadRequestException.class,
@@ -229,7 +229,7 @@ class TeamVariableServiceTest {
         TeamVariablesBulkRequest request = buildBulkRequest("1invalid",
                 Map.of(teamId1, "value"));
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1));
 
         BadRequestException ex = assertThrows(BadRequestException.class,
@@ -243,7 +243,7 @@ class TeamVariableServiceTest {
         TeamVariablesBulkRequest request = buildBulkRequest("my-key",
                 Map.of(teamId1, "value"));
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1));
 
         BadRequestException ex = assertThrows(BadRequestException.class,
@@ -257,7 +257,7 @@ class TeamVariableServiceTest {
         TeamVariablesBulkRequest request = buildBulkRequest("bad key",
                 Map.of(teamId1, "value"));
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1));
 
         BadRequestException ex = assertThrows(BadRequestException.class,
@@ -271,7 +271,7 @@ class TeamVariableServiceTest {
         TeamVariablesBulkRequest request = buildBulkRequest("score_1",
                 Map.of(teamId1, "42"));
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1));
         when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
 
@@ -284,7 +284,7 @@ class TeamVariableServiceTest {
         TeamVariablesBulkRequest request = new TeamVariablesBulkRequest();
         request.setVariables(List.of());
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1));
         when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
 
@@ -821,7 +821,7 @@ class TeamVariableServiceTest {
     void saveGameVariables_acceptsSingleLetterKey() {
         TeamVariablesBulkRequest request = buildBulkRequest("x", Map.of(teamId1, "val"));
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1));
         when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
 
@@ -832,7 +832,7 @@ class TeamVariableServiceTest {
     void saveGameVariables_throwsBadRequestExceptionForKeyWithLeadingUnderscore() {
         TeamVariablesBulkRequest request = buildBulkRequest("_badKey", Map.of(teamId1, "val"));
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1));
 
         BadRequestException ex = assertThrows(BadRequestException.class,
@@ -855,7 +855,7 @@ class TeamVariableServiceTest {
 
         request.setVariables(List.of(entry1, entry2));
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(teamRepository.findByGameId(gameId)).thenReturn(List.of(team1));
         when(teamVariableRepository.findByGameId(gameId)).thenReturn(List.of());
 

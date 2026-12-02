@@ -8,7 +8,7 @@ import i18n from '@/i18n'
 import { server } from '@/test/msw/server'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useWorkspaceContext } from '@/stores/workspaceContext'
-import { invalidateSetupResource, readinessKey, type GameReadiness, type ReadinessCode, type ReadinessIssue } from '@/lib/api/readiness'
+import { readinessKey, type GameReadiness, type ReadinessCode, type ReadinessIssue } from '@/lib/api/readiness'
 import ReadinessIndicator from './ReadinessIndicator'
 
 const endpoint = '/api/games/:gameId/readiness'
@@ -44,6 +44,7 @@ const cases = {
   coordinates: ['coordinates for Oak', 'base'], radius: ['between 5 and 200 m', 'base'], overlap: ['Oak and Pine overlap', 'base'],
   noTeams: ['at least one team', 'teams'], challengeCount: ['1 of 3', 'challenges'],
   invalidAssignment: ['conflicting challenge assignment at Oak', 'base'], routeDependency: ['Riddle so an earlier base can unlock Oak', 'route'],
+  invalidPin: ['unavailable fixed challenge at Oak', 'base'],
   invalidLink: ['Assignment entity refers', 'assignment'],
   gameVariable: ['missing team values for “color”', 'team'], challengeVariable: ['In Oak, fill in', 'challenge'],
   variableReference: ['“color” for Owls', 'challenge'], locationUnassigned: ['location-bound challenge Oak', 'challenge'],
@@ -127,7 +128,7 @@ it('never launches from a pending, offline or invalidated result', async () => {
   let repair!: () => void
   const pending = new Promise<void>(resolve => { repair = resolve })
   server.use(http.get(endpoint, async () => { await pending; return HttpResponse.json({ ...ready, issues: [issue('noTeams')] }) }))
-  act(() => { void invalidateSetupResource(client, 'game-1', 'teams') })
+  act(() => { void client.invalidateQueries({ queryKey: readinessKey('game-1') }) })
   expect(await screen.findByTestId('readiness-stale')).toBeInTheDocument()
   expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
   repair()

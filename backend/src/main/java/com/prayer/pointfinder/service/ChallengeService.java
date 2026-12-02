@@ -113,7 +113,7 @@ public class ChallengeService {
 
     @Transactional(timeout = 10)
     public ChallengeResponse createChallenge(UUID gameId, CreateChallengeRequest request) {
-        Game game = gameAccessService.getAccessibleGame(gameId);
+        Game game = gameAccessService.getAccessibleGameForEdit(gameId);
 
         // A retried create with the same key answers with the row it already made.
         if (request.getIdempotencyKey() != null) {
@@ -180,7 +180,7 @@ public class ChallengeService {
 
     @Transactional(timeout = 10)
     public ChallengeResponse updateChallenge(UUID gameId, UUID challengeId, UpdateChallengeRequest request) {
-        gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        gameAccessService.getAccessibleGameForEdit(gameId);
         Challenge challenge = challengeRepository.findById(challengeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Challenge", challengeId));
         ensureChallengeBelongsToGame(challenge, gameId);
@@ -237,7 +237,7 @@ public class ChallengeService {
 
     @Transactional(timeout = 10)
     public void deleteChallenge(UUID gameId, UUID challengeId) {
-        gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        gameAccessService.getAccessibleGameForEdit(gameId);
         Challenge challenge = challengeRepository.findById(challengeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Challenge", challengeId));
         ensureChallengeBelongsToGame(challenge, gameId);

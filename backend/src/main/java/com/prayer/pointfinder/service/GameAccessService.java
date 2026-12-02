@@ -6,13 +6,17 @@ import com.prayer.pointfinder.entity.Player;
 import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.entity.UserRole;
 import com.prayer.pointfinder.exception.BadRequestException;
+import com.prayer.pointfinder.exception.ConflictException;
 import com.prayer.pointfinder.exception.ForbiddenException;
 import com.prayer.pointfinder.exception.ResourceNotFoundException;
 import com.prayer.pointfinder.repository.GameRepository;
 import com.prayer.pointfinder.repository.OrgMembershipRepository;
 import com.prayer.pointfinder.security.SecurityUtils;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
@@ -23,6 +27,18 @@ public class GameAccessService {
 
     private final GameRepository gameRepository;
     private final OrgMembershipRepository orgMembershipRepository;
+    private final EntityManager entityManager;
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Game getAccessibleGameForEdit(UUID gameId) {
+        Game game = getAccessibleGame(gameId);
+        var observedStatus = game.getStatus();
+        entityManager.refresh(game, LockModeType.PESSIMISTIC_WRITE);
+        if (game.getStatus() != observedStatus) {
+            throw new ConflictException("Game status changed during this edit. Refresh before retrying.");
+        }
+        return game;
+    }
 
     @Transactional(readOnly = true)
     public Game getAccessibleGame(UUID gameId) {

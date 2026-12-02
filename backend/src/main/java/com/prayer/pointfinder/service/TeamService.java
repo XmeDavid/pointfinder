@@ -36,7 +36,6 @@ public class TeamService {
     private static final int MAX_JOIN_CODE_ATTEMPTS = 20;
 
     private final TeamRepository teamRepository;
-    private final com.prayer.pointfinder.repository.GameRepository gameRepository;
     private final PlayerRepository playerRepository;
     private final BaseRepository baseRepository;
     private final CheckInRepository checkInRepository;
@@ -59,7 +58,7 @@ public class TeamService {
 
     @Transactional(timeout = 10)
     public TeamResponse createTeam(UUID gameId, CreateTeamRequest request) {
-        Game game = gameAccessService.getAccessibleGame(gameId);
+        Game game = gameAccessService.getAccessibleGameForEdit(gameId);
 
         long teamCount = teamRepository.countByGameId(gameId);
         String color = TEAM_COLORS[(int) (teamCount % TEAM_COLORS.length)];
@@ -109,10 +108,7 @@ public class TeamService {
      */
     @Transactional(timeout = 10)
     public void deleteTeam(UUID gameId, UUID teamId) {
-        // Authorize before taking the game row lock, so a stranger cannot hold it while being rejected.
-        gameAccessService.ensureCurrentUserCanAccessGame(gameId);
-        gameRepository.findByIdForUpdate(gameId)
-                .orElseThrow(() -> new ResourceNotFoundException("Game", gameId));
+        gameAccessService.getAccessibleGameForEdit(gameId);
         Team team = teamRepository.findById(teamId)
                 .orElseThrow(() -> new ResourceNotFoundException("Team", teamId));
         gameAccessService.ensureBelongsToGame("Team", team.getGame().getId(), gameId);

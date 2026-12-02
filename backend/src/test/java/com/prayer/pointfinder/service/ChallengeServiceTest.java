@@ -359,7 +359,7 @@ class ChallengeServiceTest {
         com.prayer.pointfinder.dto.request.ChoiceOptionRequest pine = new com.prayer.pointfinder.dto.request.ChoiceOptionRequest();
         pine.setText("Pine"); pine.setCorrect(false);
         request.setChoiceOptions(List.of(oak, pine));
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(challengeRepository.save(any(Challenge.class))).thenAnswer(invocation -> {
             Challenge saved = invocation.getArgument(0);
             if (saved.getId() == null) saved.setId(UUID.randomUUID());
@@ -393,7 +393,7 @@ class ChallengeServiceTest {
         request.setLocationBound(false);
         request.setOperatorNotes("Key is under the third rock. Tell the scouts only in person.");
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(challengeRepository.save(any(Challenge.class))).thenAnswer(invocation -> {
             Challenge saved = invocation.getArgument(0);
             saved.setId(UUID.randomUUID());
@@ -418,7 +418,7 @@ class ChallengeServiceTest {
         request.setPoints(50);
         request.setOperatorNotes("   \n\t  ");
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(challengeRepository.save(any(Challenge.class))).thenAnswer(invocation -> {
             Challenge saved = invocation.getArgument(0);
             saved.setId(UUID.randomUUID());
@@ -536,7 +536,7 @@ class ChallengeServiceTest {
         request.setLocationBound(false);
         request.setTagIds(List.of(tagId1, tagId2));
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(gameTagRepository.findById(tagId1)).thenReturn(Optional.of(tag1));
         when(gameTagRepository.findById(tagId2)).thenReturn(Optional.of(tag2));
         when(challengeRepository.save(any(Challenge.class))).thenAnswer(invocation -> {
@@ -587,7 +587,7 @@ class ChallengeServiceTest {
         request.setLocationBound(false);
         // tagIds not set — null clears all tags
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(challengeRepository.save(any(Challenge.class))).thenAnswer(invocation -> {
             Challenge saved = invocation.getArgument(0);
             saved.setId(UUID.randomUUID());

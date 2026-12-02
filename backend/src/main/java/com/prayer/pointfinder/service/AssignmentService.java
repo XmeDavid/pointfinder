@@ -40,7 +40,7 @@ public class AssignmentService {
 
     @Transactional(timeout = 10)
     public AssignmentResponse createAssignment(UUID gameId, CreateAssignmentRequest request) {
-        Game game = resolveGame(gameId);
+        Game game = gameAccessService.getAccessibleGameForEdit(gameId);
         Base base = resolveBaseForGame(gameId, request.getBaseId());
         Challenge challenge = resolveChallengeForGame(gameId, request.getChallengeId());
         Team team = resolveTeamForGame(gameId, request.getTeamId());
@@ -64,7 +64,7 @@ public class AssignmentService {
     public List<AssignmentResponse> bulkSetAssignments(UUID gameId, List<CreateAssignmentRequest> requests) {
         List<CreateAssignmentRequest> safeRequests = requests != null ? requests : List.of();
 
-        Game game = resolveGame(gameId);
+        Game game = gameAccessService.getAccessibleGameForEdit(gameId);
         validateBulkRequestConflicts(safeRequests);
 
         List<Assignment> assignmentsToSave = safeRequests.stream().map(req -> {
@@ -96,15 +96,11 @@ public class AssignmentService {
 
     @Transactional(timeout = 10)
     public void deleteAssignment(UUID gameId, UUID assignmentId) {
-        gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        gameAccessService.getAccessibleGameForEdit(gameId);
         Assignment assignment = assignmentRepository.findByIdAndGameId(assignmentId, gameId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assignment", assignmentId));
         assignmentRepository.delete(assignment);
         eventBroadcaster.broadcastGameConfig(gameId, "assignments", "deleted");
-    }
-
-    private Game resolveGame(UUID gameId) {
-        return gameAccessService.getAccessibleGame(gameId);
     }
 
     private Base resolveBaseForGame(UUID gameId, UUID baseId) {

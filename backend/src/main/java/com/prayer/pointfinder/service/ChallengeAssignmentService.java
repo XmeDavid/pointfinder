@@ -62,8 +62,10 @@ public class ChallengeAssignmentService {
         }
 
         List<Assignment> assignmentsToCreate = new ArrayList<>();
+        Map<UUID, List<Challenge>> remainingByTeam = new HashMap<>();
 
-        for (Base base : bases) {
+        for (Base base : bases.stream().sorted(Comparator.comparing((Base item) -> item.getFixedChallenge() == null)
+                .thenComparing(Base::getId)).toList()) {
             // The gap is per (base, team), not per base: a revert keeps the
             // plan, so a team added while the game sat in setup must still
             // get a challenge at every base when the game goes live again.
@@ -90,8 +92,17 @@ public class ChallengeAssignmentService {
                 // Every team meets the same challenge at a base: reuse the one
                 // already placed there for the teams that lack it, draw once
                 // for a base nobody has yet.
-                Challenge selected = atBase.isEmpty() ? null : atBase.get(0).getChallenge();
-                if (selected == null) {
+                Challenge selected;
+                if (!atBase.isEmpty()) {
+                    selected = atBase.stream().map(Assignment::getChallenge)
+                            .filter(candidate -> missingTeams.stream().noneMatch(team ->
+                                    teamAssignedChallenges.get(team.getId()).contains(candidate.getId())))
+                            .min(Comparator.comparing(Challenge::getId)).orElse(null);
+                    if (selected == null) {
+                        uncovered.add(base);
+                        continue;
+                    }
+                } else {
                     List<Challenge> sharedPool = randomPool.stream()
                             .filter(c -> !usedGlobally.contains(c.getId()))
                             .toList();
@@ -109,16 +120,17 @@ public class ChallengeAssignmentService {
                 }
             } else {
                 for (Team team : missingTeams) {
-                    Set<UUID> usedByTeam = teamAssignedChallenges.get(team.getId());
-                    List<Challenge> teamPool = randomPool.stream()
-                            .filter(c -> !usedByTeam.contains(c.getId()))
-                            .toList();
+                    List<Challenge> teamPool = remainingByTeam.computeIfAbsent(team.getId(), id -> {
+                        var available = randomPool.stream().filter(candidate -> !teamAssignedChallenges.get(id).contains(candidate.getId()))
+                                .collect(Collectors.toCollection(ArrayList::new));
+                        Collections.shuffle(available, RANDOM);
+                        return available;
+                    });
 
                     if (!teamPool.isEmpty()) {
-                        Challenge selected = teamPool.get(RANDOM.nextInt(teamPool.size()));
+                        Challenge selected = teamPool.removeLast();
                         assignmentsToCreate.add(Assignment.builder()
                                 .game(game).base(base).challenge(selected).team(team).build());
-                        usedByTeam.add(selected.getId());
                     } else {
                         uncovered.add(base);
                     }

@@ -167,6 +167,30 @@ test('readiness opens the named base and stays usable in either theme', async ({
   await expect(page.getByTestId('base-detail')).toBeVisible()
 })
 
+test('an organizer can clear a broken pin from its readiness item', async ({ page }, info) => {
+  await fixture(page)
+  let pin: string | null = 'unavailable'
+  await page.route('**/api/games/g/bases', route => route.fulfill({ json: [{ ...base, fixedChallengeId: pin }] }))
+  await page.route('**/api/games/g/bases/b1', route => {
+    if (route.request().method() === 'PUT') pin = route.request().postDataJSON().fixedChallengeId ?? null
+    return route.fulfill({ json: { ...base, fixedChallengeId: pin } })
+  })
+  await page.route('**/api/games/g/readiness', route => route.fulfill({ json: {
+    totalRules: 21, legacyNote: false, legacyChoiceNote: false,
+    issues: pin ? [{ code: 'invalidPin', entityId: base.id, params: { name: base.name } }] : [],
+  } }))
+  await login(page)
+  await openWorkspace(page)
+  if (!await page.getByTestId('readiness-checklist').isVisible()) await page.getByTestId('readiness-toggle').click()
+  await page.getByRole('button', { name: 'Clear the unavailable fixed challenge at Oak tree.' }).click()
+  const clear = page.getByRole('button', { name: 'Clear unavailable pin' })
+  await expect(clear).toBeEnabled()
+  await clear.locator('xpath=ancestor::section[1]').screenshot({ path: `test-results/${info.project.name}-unavailable-pin.png` })
+  await clear.click()
+  await expect(clear).toHaveCount(0)
+  await expect(page.getByTestId('go-live-btn')).toBeEnabled()
+})
+
 test('accepted answers support variable suggestions, chip editing and pointer selection', async ({ page }) => {
   const state = await fixture(page)
   await login(page)

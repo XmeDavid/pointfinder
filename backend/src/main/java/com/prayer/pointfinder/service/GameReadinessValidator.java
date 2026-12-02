@@ -40,6 +40,7 @@ public class GameReadinessValidator {
     private Evaluation inspect(Game game) {
         UUID gameId = game.getId();
         List<Issue> issues = new ArrayList<>();
+        List<Issue> additional = new ArrayList<>();
         if (game.getStatus() == GameStatus.live) {
             issues.add(new Issue(Code.alreadyLive, gameId, Map.of(), "Game is already in live state"));
         } else if (game.getOrganization() != null) {
@@ -52,10 +53,12 @@ public class GameReadinessValidator {
             issues.add(new Issue(Code.scheduledStart, gameId, Map.of("start", game.getStartDate().toString()),
                     "Cannot go live before the scheduled start date"));
         }
-        var bases = baseRepository.findByGameId(gameId);
-        var challenges = challengeRepository.findByGameId(gameId);
-        var teams = teamRepository.findByGameId(gameId);
-        var assignments = assignmentRepository.findByGameId(gameId);
+        var bases = baseRepository.findByGameId(gameId).stream().sorted(Comparator.comparing(Base::getId)).toList();
+        var challenges = challengeRepository.findByGameId(gameId).stream().sorted(Comparator.comparing(Challenge::getId)).toList();
+        var teams = teamRepository.findByGameId(gameId).stream().sorted(Comparator.comparing(Team::getId)).toList();
+        var assignments = assignmentRepository.findByGameId(gameId).stream().sorted(Comparator
+                .comparing((Assignment row) -> row.getBase().getId()).thenComparing(row -> row.getChallenge().getId())
+                .thenComparing(Assignment::getId, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
         if (bases.isEmpty()) issues.add(new Issue(Code.noBases, gameId, Map.of(), "Game must have at least one base before going live"));
         var nfc = bases.stream().filter(base -> base.getCheckInMethod() == CheckInMethod.NFC).toList();
         long linked = nfc.stream().filter(base -> Boolean.TRUE.equals(base.getNfcLinked())).count();
@@ -63,10 +66,6 @@ public class GameReadinessValidator {
             if (!Boolean.TRUE.equals(base.getNfcLinked())) issues.add(baseIssue(Code.nfcUnlinked, base,
                     "All NFC bases must have tags linked before going live. %d of %d bases linked".formatted(linked, nfc.size())));
         }
-        if (teams.isEmpty()) issues.add(new Issue(Code.noTeams, gameId, Map.of(), "Game must have at least one team before going live"));
-        if (challenges.size() < bases.size()) issues.add(new Issue(Code.challengeCount, gameId,
-                Map.of("required", "" + bases.size(), "available", "" + challenges.size()),
-                "Need at least %d challenges (one per base), but only %d available.".formatted(bases.size(), challenges.size())));
 
         var baseIds = bases.stream().map(Base::getId).collect(Collectors.toSet());
         var teamIds = teams.stream().map(Team::getId).collect(Collectors.toSet());
@@ -77,30 +76,37 @@ public class GameReadinessValidator {
         for (Base base : bases) {
             var fixed = base.getFixedChallenge();
             if (fixed == null) continue;
-            if (!challengeIds.contains(fixed.getId())) issues.add(baseIssue(Code.invalidAssignment, base, "Invalid fixed challenge"));
+            if (!challengeIds.contains(fixed.getId())) additional.add(baseIssue(Code.invalidPin, base, "Unavailable fixed challenge"));
             else link(base, fixed, linkedChallenges, coordinateRequired);
         }
         for (Assignment row : assignments) {
             boolean localBase = baseIds.contains(row.getBase().getId());
             if (!localBase || !challengeIds.contains(row.getChallenge().getId())
                     || (row.getTeam() != null && !teamIds.contains(row.getTeam().getId()))) {
-                issues.add(new Issue(Code.invalidLink, row.getId(), Map.of("assignment", row.getId().toString()),
+                additional.add(new Issue(Code.invalidLink, row.getId(), Map.of("assignment", row.getId().toString()),
                         "Assignment references an entity outside this game"));
             } else {
                 valid.add(row);
                 link(row.getBase(), row.getChallenge(), linkedChallenges, coordinateRequired);
             }
         }
-        checkLocations(game, bases, coordinateRequired, issues);
+        checkLocations(game, bases, coordinateRequired, issues, additional);
+        if (teams.isEmpty()) issues.add(new Issue(Code.noTeams, gameId, Map.of(), "Game must have at least one team before going live"));
+        if (challenges.size() < bases.size()) issues.add(new Issue(Code.challengeCount, gameId,
+                Map.of("required", "" + bases.size(), "available", "" + challenges.size()),
+                "Need at least %d challenges (one per base), but only %d available.".formatted(bases.size(), challenges.size())));
         issues.addAll(BaseOrderService.dependencyConflicts(game, bases, challenges,
                 stageRepository.findByGameIdOrderByOrderIndexAsc(gameId), valid));
-        issues.addAll(teamVariableService.variableIssues(gameId, teams, challenges));
+        for (Issue issue : teamVariableService.variableIssues(gameId, teams, challenges)) {
+            (issue.additional() ? additional : issues).add(issue);
+        }
         for (Challenge challenge : challenges) {
             if (Boolean.TRUE.equals(challenge.getLocationBound()) && !linkedChallenges.contains(challenge.getId())) {
                 issues.add(new Issue(Code.locationUnassigned, challenge.getId(), Map.of("name", challenge.getTitle()),
                         "Location-bound challenge not assigned to any base"));
             }
         }
+        issues.addAll(additional);
         var plan = ChallengeAssignmentService.plan(game, bases, teams, challenges, valid);
         if (challenges.size() >= bases.size()) {
             for (Base base : plan.uncoveredBases()) issues.add(baseIssue(Code.assignmentPool, base,
@@ -148,34 +154,37 @@ public class GameReadinessValidator {
         }
     }
 
-    private void checkLocations(Game game, List<Base> bases, Set<UUID> coordinateRequired, List<Issue> issues) {
+    private void checkLocations(Game game, List<Base> bases, Set<UUID> coordinateRequired, List<Issue> issues, List<Issue> additional) {
         List<Base> rings = new ArrayList<>();
+        List<Issue> overlaps = new ArrayList<>();
         boolean covered = bases.stream().noneMatch(base -> base.getCheckInMethod() == CheckInMethod.LOCATION)
                 || quotaService.effectiveLocationCheckInAllowed(game);
         for (Base base : bases) {
             boolean location = base.getCheckInMethod() == CheckInMethod.LOCATION;
             if (!location && !coordinateRequired.contains(base.getId())) continue;
             if (location && !covered) issues.add(baseIssue(Code.locationPlan, base, "Location check-in is not included in your plan"));
-            boolean located = base.getLat() != null && base.getLng() != null
-                    && Math.abs(base.getLat()) <= 90 && Math.abs(base.getLng()) <= 180
+            boolean hasPoint = base.getLat() != null && base.getLng() != null
                     && (base.getLat() != 0 || base.getLng() != 0);
-            if (!located) issues.add(baseIssue(Code.coordinates, base, "Base needs real coordinates before going live"));
+            if (!hasPoint || !(Math.abs(base.getLat()) <= 90 && Math.abs(base.getLng()) <= 180)) {
+                (location && !hasPoint ? issues : additional).add(baseIssue(Code.coordinates, base, "Base needs real coordinates before going live"));
+            }
             if (!location) continue;
             int radius = base.resolvedCheckInRadiusM();
             if (radius < CheckInVerificationService.MIN_RADIUS_M || radius > CheckInVerificationService.MAX_RADIUS_M) {
                 issues.add(new Issue(Code.radius, base.getId(), Map.of("name", base.getName(),
                         "min", "" + CheckInVerificationService.MIN_RADIUS_M, "max", "" + CheckInVerificationService.MAX_RADIUS_M),
                         "Base check-in radius is outside the supported range"));
-            } else if (located) {
+            } else if (hasPoint) {
                 for (Base other : rings) {
                     if (CheckInVerificationService.haversineMeters(base.getLat(), base.getLng(), other.getLat(), other.getLng())
                             < radius + other.resolvedCheckInRadiusM()) {
-                        issues.add(new Issue(Code.overlap, base.getId(), Map.of("name", base.getName(), "other", other.getName(),
+                        overlaps.add(new Issue(Code.overlap, base.getId(), Map.of("name", base.getName(), "other", other.getName(),
                                 "otherId", other.getId().toString()), "Location bases have overlapping rings"));
                     }
                 }
                 rings.add(base);
             }
         }
+        issues.addAll(overlaps);
     }
 }
