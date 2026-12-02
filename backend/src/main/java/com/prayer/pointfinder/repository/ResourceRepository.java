@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 
 public interface ResourceRepository extends JpaRepository<Resource, UUID> {
+    List<Resource> findByFolderId(UUID folderId);
     List<Resource> findByOrganizationIdAndGameIdIsNull(UUID orgId);
     List<Resource> findByOrganizationIdAndGameIdIsNullAndFolderId(UUID orgId, UUID folderId);
     List<Resource> findByGameId(UUID gameId);

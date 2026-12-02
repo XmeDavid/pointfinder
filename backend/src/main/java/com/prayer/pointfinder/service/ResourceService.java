@@ -60,7 +60,7 @@ public class ResourceService {
         User currentUser = SecurityUtils.getCurrentUser();
 
         ResourceType type = parseType(request.getType());
-        ResourceFolder folder = resolveFolder(request.getFolderId());
+        ResourceFolder folder = ResourceScope.of(org, null).resolveFolder(resourceFolderRepository, request.getFolderId());
 
         Resource resource = Resource.builder()
                 .organization(org)
@@ -119,7 +119,7 @@ public class ResourceService {
         User currentUser = SecurityUtils.getCurrentUser();
 
         ResourceType type = parseType(request.getType());
-        ResourceFolder folder = resolveFolder(request.getFolderId());
+        ResourceFolder folder = ResourceScope.of(null, game).resolveFolder(resourceFolderRepository, request.getFolderId());
 
         Resource resource = Resource.builder()
                 .game(game)
@@ -162,23 +162,24 @@ public class ResourceService {
 
     @Transactional(readOnly = true)
     public ResourceResponse getResource(UUID resourceId) {
-        Resource resource = findAndCheckAccess(resourceId);
+        Resource resource = findAuthorizedResource(resourceId, ResourceScope.Access.READ);
         return toResponse(resource);
     }
 
     @Transactional
     public ResourceResponse updateResource(UUID resourceId, UpdateResourceRequest request) {
-        Resource resource = findAndCheckAccess(resourceId);
+        Resource resource = findAuthorizedResource(resourceId, ResourceScope.Access.WRITE);
         User currentUser = SecurityUtils.getCurrentUser();
 
+        if (request.getFolderId() != null) {
+            resource.setFolder(ResourceScope.of(resource.getOrganization(), resource.getGame())
+                    .resolveFolder(resourceFolderRepository, request.getFolderId()));
+        }
         if (request.getName() != null) {
             resource.setName(request.getName());
         }
         if (request.getSharedWithPlayers() != null) {
             resource.setSharedWithPlayers(request.getSharedWithPlayers());
-        }
-        if (request.getFolderId() != null) {
-            resource.setFolder(resolveFolder(request.getFolderId()));
         }
         if (request.getContent() != null && resource.getType() == ResourceType.document) {
             resource.setContent(request.getContent());
@@ -193,7 +194,7 @@ public class ResourceService {
 
     @Transactional
     public void deleteResource(UUID resourceId) {
-        Resource resource = findAndCheckAccess(resourceId);
+        Resource resource = findAuthorizedResource(resourceId, ResourceScope.Access.WRITE);
         User currentUser = SecurityUtils.getCurrentUser();
 
         if (resource.getS3Key() != null && objectStorageService.isEnabled()) {
@@ -212,7 +213,7 @@ public class ResourceService {
 
     @Transactional(readOnly = true)
     public String getDownloadUrl(UUID resourceId) {
-        Resource resource = findAndCheckAccess(resourceId);
+        Resource resource = findAuthorizedResource(resourceId, ResourceScope.Access.READ);
         if (resource.getType() != ResourceType.file || resource.getS3Key() == null) {
             throw new BadRequestException("Resource is not a file or has no S3 key");
         }
@@ -224,13 +225,11 @@ public class ResourceService {
 
     // --- Helpers ---
 
-    private Resource findAndCheckAccess(UUID resourceId) {
+    private Resource findAuthorizedResource(UUID resourceId, ResourceScope.Access access) {
         Resource resource = resourceRepository.findById(resourceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Resource", resourceId));
-        if (resource.getOrganization() != null) {
-            organizationService.ensureCurrentUserIsMember(resource.getOrganization().getId());
-        } else if (resource.getGame() != null) {
-            gameAccessService.ensureCurrentUserCanAccessGame(resource.getGame().getId());
+        if (resource.getOrganization() != null || resource.getGame() != null) {
+            ResourceScope.of(resource.getOrganization(), resource.getGame()).authorize(access, organizationService, gameAccessService);
         } else {
             // personal resource — only creator or admin can access
             User currentUser = SecurityUtils.getCurrentUser();
@@ -240,12 +239,6 @@ public class ResourceService {
             }
         }
         return resource;
-    }
-
-    private ResourceFolder resolveFolder(UUID folderId) {
-        if (folderId == null) return null;
-        return resourceFolderRepository.findById(folderId)
-                .orElseThrow(() -> new ResourceNotFoundException("ResourceFolder", folderId));
     }
 
     private ResourceType parseType(String type) {
