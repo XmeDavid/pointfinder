@@ -42,6 +42,7 @@ export function SyncBanner({ fromCache, pending, needsAuth, onRetry, onDiscard }
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
   const failed = pending.filter((a) => a.state === 'failed')
   const queued = pending.length - failed.length
+  const retryable = pending.find(action => action.state === 'pending')
   const uploads = pending.flatMap((a) => (a.type === 'submission' && a.state !== 'failed' ? a.media ?? [] : []))
   if (!fromCache && !pending.length && !needsAuth) return null
   return (
@@ -52,6 +53,7 @@ export function SyncBanner({ fromCache, pending, needsAuth, onRetry, onDiscard }
         <Alert variant="info">
           <div className="flex flex-col gap-2">
             <span>{t('sync.pending', { count: queued })}</span>
+            {retryable && <Button size="sm" variant="outline" onClick={() => onRetry(retryable.id)}>{t('sync.retryNow')}</Button>}
             {uploads.length > 0 && (
               <ul className="flex flex-col gap-2" aria-label={t('sync.uploads')} data-testid="sync-uploads">
                 {uploads.map((item) => <UploadRow key={item.id} item={item} />)}

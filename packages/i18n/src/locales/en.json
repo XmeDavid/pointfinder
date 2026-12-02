@@ -1997,6 +1997,7 @@
       "uploads": "Uploads",
       "uploadProgress": "{{name}}: {{percent}}% sent",
       "uploadWaiting": "Waiting to send",
+      "retryNow": "Retry now",
       "uploadDone": "Sent"
     },
     "status": {
