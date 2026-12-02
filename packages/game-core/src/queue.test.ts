@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError, type CheckInResponse } from '@pointfinder/api'
+import { ApiError, HttpClient, createApi, type CheckInResponse } from '@pointfinder/api'
 import type { CheckInProof } from './proof'
 import { MemoryQueueStore, OfflineQueue, backoffMs, sortForSync, type PendingAction, type PendingCheckIn, type QueueExecutor } from './queue'
 
@@ -18,6 +18,26 @@ function make(executor: Partial<QueueExecutor> = {}, nowMs = 1_000_000) {
 }
 
 describe('OfflineQueue', () => {
+  it('keeps the original submission and media through an HTML success response', async () => {
+    const http = new HttpClient({ baseUrl: 'https://api.test', fetch: async () => new Response('<html>Network sign-in</html>', { headers: { 'content-type': 'text/html' } }) })
+    const submit = createApi(http).player.submit
+    const cleanup = vi.fn(async () => {})
+    const queue = new OfflineQueue({ store: new MemoryQueueStore(), onRemoved: cleanup, executor: { checkIn: vi.fn(), submit: action => submit(action.gameId, { ...action, idempotencyKey: action.id }) } })
+    await queue.enqueueSubmission({ id: 'original', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '', media: [{ id: 'file', name: 'clip', contentType: 'video/mp4', size: 8, uploadedBytes: 8, fileUrl: '/saved/file' }] })
+    expect((await queue.sync()).outcomes[0]).toMatchObject({ result: 'retry_later' })
+    expect(await queue.list()).toMatchObject([{ id: 'original', state: 'pending', media: [{ id: 'file' }] }])
+    expect(cleanup).not.toHaveBeenCalled()
+  })
+
+  it('retries within the cap after a one-hour backward clock correction', async () => {
+    const submit = vi.fn().mockRejectedValue(ApiError.network(null))
+    const { queue, tick } = make({ submit }, 7_200_000)
+    await queue.enqueueSubmission({ id: 'original', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '' })
+    await queue.sync()
+    tick(-3_600_000 + 61_000)
+    await queue.sync()
+    expect(submit).toHaveBeenCalledTimes(2)
+  })
   it('holds a submission behind its failed check-in without sending it', async () => {
     const { queue, exec } = make({ checkIn: async () => { throw ApiError.fromResponse(400, { code: 'CHECK_IN_TOKEN_INVALID' }) } })
     await queue.enqueueCheckIn({ id: 'check-in', gameId: 'g', baseId: 'b', proof: nfc('proof') })

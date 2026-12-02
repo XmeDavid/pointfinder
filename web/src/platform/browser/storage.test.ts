@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@pointfinder/api'
 import { BrowserQueueStore, browserGameCache } from './storage'
 import { BrowserTokenStore } from './tokenStore'
 import { OfflineQueue, type PendingAction } from '@pointfinder/game-core'
@@ -7,6 +8,27 @@ import { playerQueueStore } from '@/app/player/client'
 
 const action: PendingAction = { id: 'durable-action', type: 'submission', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '42', createdAt: '2026-09-05', attempts: 0, nextAttemptAt: 0, state: 'pending' }
 describe('browser offline storage', () => {
+  it('does not replay a live claim or resurrect a finalized row after lease expiry', async () => {
+    let now = 1, release!: () => void, started!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    const began = new Promise<void>(resolve => { started = resolve })
+    const store = new BrowserQueueStore()
+    const first = new OfflineQueue({ store, now: () => now, executor: { checkIn: vi.fn(), submit: async () => { started(); await gate; throw ApiError.network(null) } } })
+    const submit = vi.fn().mockResolvedValue({ id: 'server-id', baseId: 'b', challengeId: 'c', answer: '42', teamId: 't', status: 'pending', submittedAt: '2026-12-02T12:00:00Z' })
+    const other = new OfflineQueue({ store: new BrowserQueueStore(), now: () => now, executor: { checkIn: vi.fn(), submit } })
+    await first.enqueueSubmission({ ...action, id: 'cross-tab' })
+    const late = first.sync()
+    await began
+    await other.sync()
+    const beforeExpiry = submit.mock.calls.length
+    now += 600_000
+    await other.sync()
+    release()
+    await late
+    expect((await store.list()).find(row => row.id === 'cross-tab')).toBeUndefined()
+    expect(beforeExpiry).toBe(0)
+    expect(submit).toHaveBeenCalledTimes(1)
+  })
   it('retains queued actions across store instances and isolates players', async () => {
     const first = playerQueueStore(new BrowserQueueStore(), () => 'alice')
     await first.upsert(action)
