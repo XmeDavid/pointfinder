@@ -151,6 +151,18 @@ class GameServiceTest {
     }
 
     @Test
+    void personalDashboardForAdminListsOnlyTheirGames() {
+        authenticatedUser.setRole(UserRole.admin);
+        when(userRepository.findById(authenticatedUser.getId())).thenReturn(Optional.of(authenticatedUser));
+        Game own = Game.builder().id(UUID.randomUUID()).name("My game")
+                .createdBy(authenticatedUser).status(GameStatus.setup).build();
+        when(gameRepository.findPersonalByOperatorOrCreator(authenticatedUser.getId())).thenReturn(List.of(own));
+
+        assertEquals(List.of("My game"), gameService.getAllGames(null).stream().map(GameResponse::name).toList());
+        verify(gameRepository, never()).findAll();
+    }
+
+    @Test
     void exportGameIncludesRequirePresenceToSubmitInChallengePayload() {
         UUID gameId = UUID.randomUUID();
         Game game = Game.builder()
