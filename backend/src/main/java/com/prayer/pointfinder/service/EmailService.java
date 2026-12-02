@@ -13,20 +13,16 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
-import java.util.Set;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class EmailService {
     private static final String BRAND_NAME = "PointFinder";
-    private static final Set<String> SUPPORTED_FRONTEND_HOSTS = Set.of(
-            "pointfinder.pt",
-            "pointfinder.ch"
-    );
+    private static final String CONFIRM_EMAIL = "/api/auth/confirm-email?token={token}";
 
     private final JavaMailSender mailSender;
+    private final EmailLinks links;
 
     private volatile String emailTemplateCache;
 
@@ -36,14 +32,10 @@ public class EmailService {
     @Value("${app.mail.enabled}")
     private boolean mailEnabled;
 
-    @Value("${app.frontend-url}")
-    private String frontendUrl;
-
     @Async
     public void sendRegistrationInvite(String toEmail, String token, String inviterName, String requestHost) {
-        String frontendBaseUrl = resolveFrontendBaseUrl(requestHost);
         String subject = "You've been invited to " + BRAND_NAME;
-        String registrationLink = frontendBaseUrl + "/register/" + token;
+        String registrationLink = links.link(requestHost, "/register/{token}", token);
         String safeInviterName = escapeHtml(inviterName);
         String html = buildEmailTemplate(
                 "Operator invitation",
@@ -65,9 +57,8 @@ public class EmailService {
 
     @Async
     public void sendSelfRegistrationEmail(String toEmail, String token, String requestHost) {
-        String frontendBaseUrl = resolveFrontendBaseUrl(requestHost);
         String subject = "Complete your " + BRAND_NAME + " registration";
-        String registrationLink = frontendBaseUrl + "/register/" + token;
+        String registrationLink = links.link(requestHost, "/register/{token}", token);
         String html = buildEmailTemplate(
                 "Registration",
                 "Complete your registration",
@@ -88,9 +79,8 @@ public class EmailService {
 
     @Async
     public void sendPasswordResetEmail(String toEmail, String token, String requestHost) {
-        String frontendBaseUrl = resolveFrontendBaseUrl(requestHost);
         String subject = "Reset your " + BRAND_NAME + " password";
-        String resetLink = frontendBaseUrl + "/reset-password/" + token;
+        String resetLink = links.link(requestHost, "/reset-password/{token}", token);
         String html = buildEmailTemplate(
                 "Password reset",
                 "Reset your password",
@@ -111,9 +101,8 @@ public class EmailService {
 
     @Async
     public void sendOrgInvite(String toEmail, String orgName, String inviterName, String requestHost) {
-        String frontendBaseUrl = resolveFrontendBaseUrl(requestHost);
         String subject = "You've been invited to join " + escapeHtml(orgName) + " on " + BRAND_NAME;
-        String link = frontendBaseUrl + "/dashboard";
+        String link = links.link(requestHost, "/dashboard");
         String safeInviterName = escapeHtml(inviterName);
         String safeOrgName = escapeHtml(orgName);
         String html = buildEmailTemplate(
@@ -136,9 +125,8 @@ public class EmailService {
 
     @Async
     public void sendOrgRegistrationInvite(String toEmail, String token, String orgName, String inviterName, String requestHost) {
-        String frontendBaseUrl = resolveFrontendBaseUrl(requestHost);
         String subject = "You've been invited to join " + escapeHtml(orgName) + " on " + BRAND_NAME;
-        String registrationLink = frontendBaseUrl + "/register/" + token + "?org=true";
+        String registrationLink = links.link(requestHost, "/register/{token}?org=true", token);
         String safeInviterName = escapeHtml(inviterName);
         String safeOrgName = escapeHtml(orgName);
         String html = buildEmailTemplate(
@@ -161,7 +149,7 @@ public class EmailService {
 
     @Async
     public void sendEmailChangeConfirmation(String newEmail, String token, String requestHost) {
-        String actionUrl = "https://" + normalizeHost(requestHost) + "/api/auth/confirm-email?token=" + token;
+        String actionUrl = links.link(requestHost, CONFIRM_EMAIL, token);
 
         String contentHtml = "<p style=\"margin: 0 0 14px; color: #404040; font-size: 16px; line-height: 1.6;\">"
                 + "A request was made to change your email address on <strong>" + BRAND_NAME + "</strong>.</p>"
@@ -178,7 +166,7 @@ public class EmailService {
 
     @Async
     public void sendParticipantVerification(String toEmail, String token, String requestHost) {
-        String actionUrl = "https://" + normalizeHost(requestHost) + "/api/auth/confirm-email?token=" + token;
+        String actionUrl = links.link(requestHost, CONFIRM_EMAIL, token);
 
         String contentHtml = "<p style=\"margin: 0 0 14px; color: #404040; font-size: 16px; line-height: 1.6;\">"
                 + "Your <strong>" + BRAND_NAME + "</strong> account is ready and your game progress is saved to it.</p>"
@@ -195,9 +183,8 @@ public class EmailService {
 
     @Async
     public void sendGameInvite(String toEmail, String gameName, String inviterName, String requestHost) {
-        String frontendBaseUrl = resolveFrontendBaseUrl(requestHost);
         String subject = "You've been invited to operate a game on " + BRAND_NAME;
-        String link = frontendBaseUrl + "/dashboard";
+        String link = links.link(requestHost, "/dashboard");
         String safeInviterName = escapeHtml(inviterName);
         String safeGameName = escapeHtml(gameName);
         String html = buildEmailTemplate(
@@ -225,7 +212,7 @@ public class EmailService {
     @Async
     public void sendModerationAlert(java.util.List<String> recipients, String gameName, String reason, String details, String reporterName) {
         String subject = "Explore listing reported: " + gameName.replaceAll("[\\r\\n]+", " ");
-        String link = frontendUrl + "/admin";
+        String link = links.link(null, "/admin");
         String detailsHtml = details == null || details.isBlank() ? "" : """
                 <p style="margin: 0 0 14px; color: #404040; font-size: 16px; line-height: 1.6; white-space: pre-line;">%s</p>
                 """.formatted(escapeHtml(details));
@@ -269,53 +256,8 @@ public class EmailService {
                 .replace("{{LABEL}}", escapeHtml(label))
                 .replace("{{TITLE}}", escapeHtml(title))
                 .replace("{{CONTENT_HTML}}", contentHtml)
-                .replace("{{ACTION_URL}}", actionUrl)
+                .replace("{{ACTION_URL}}", escapeHtml(actionUrl))
                 .replace("{{CTA_LABEL}}", escapeHtml(ctaLabel));
-    }
-
-    private String resolveFrontendBaseUrl(String requestHost) {
-        String normalizedHost = normalizeHost(requestHost);
-        if (normalizedHost != null && SUPPORTED_FRONTEND_HOSTS.contains(normalizedHost)) {
-            return "https://" + normalizedHost;
-        }
-        return frontendUrl;
-    }
-
-    private String normalizeHost(String rawHost) {
-        if (rawHost == null) {
-            return null;
-        }
-
-        String host = rawHost.trim();
-        if (host.isEmpty()) {
-            return null;
-        }
-
-        int commaIndex = host.indexOf(',');
-        if (commaIndex >= 0) {
-            host = host.substring(0, commaIndex).trim();
-        }
-
-        int schemeSeparatorIndex = host.indexOf("://");
-        if (schemeSeparatorIndex >= 0) {
-            host = host.substring(schemeSeparatorIndex + 3);
-        }
-
-        int slashIndex = host.indexOf('/');
-        if (slashIndex >= 0) {
-            host = host.substring(0, slashIndex);
-        }
-
-        int colonIndex = host.indexOf(':');
-        if (colonIndex >= 0) {
-            host = host.substring(0, colonIndex);
-        }
-
-        host = host.toLowerCase(Locale.ROOT);
-        if (host.endsWith(".")) {
-            host = host.substring(0, host.length() - 1);
-        }
-        return host.isBlank() ? null : host;
     }
 
     private String escapeHtml(String value) {
