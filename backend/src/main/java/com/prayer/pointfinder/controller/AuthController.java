@@ -8,6 +8,7 @@ import com.prayer.pointfinder.dto.response.MessageResponse;
 import com.prayer.pointfinder.dto.response.PlayerAuthResponse;
 import com.prayer.pointfinder.exception.BadRequestException;
 import com.prayer.pointfinder.exception.RateLimitExceededException;
+import com.prayer.pointfinder.security.RateLimitClientAddress;
 import com.prayer.pointfinder.security.RefreshTokenCookies;
 import com.prayer.pointfinder.service.AuthService;
 import com.prayer.pointfinder.service.InviteService;
@@ -70,7 +71,7 @@ public class AuthController {
     public ResponseEntity<PlayerAuthResponse> joinTeam(
             @Valid @RequestBody PlayerJoinRequest request,
             HttpServletRequest httpRequest) {
-        String ip = resolveClientIp(httpRequest);
+        String ip = RateLimitClientAddress.fromRequest(httpRequest);
         if (!playerJoinRateLimiter.tryAcquire(ip, request.getDeviceId())) {
             log.warn("[AUTH] operation=playerJoin result=rateLimited ip={} deviceId={}",
                     ip, request.getDeviceId());
@@ -88,7 +89,7 @@ public class AuthController {
     public ResponseEntity<PlayerAuthResponse> recoverParticipation(
             @Valid @RequestBody PlayerRecoverRequest request,
             HttpServletRequest httpRequest) {
-        String ip = resolveClientIp(httpRequest);
+        String ip = RateLimitClientAddress.fromRequest(httpRequest);
         if (!playerJoinRateLimiter.tryAcquire(ip, request.getDeviceId())) {
             log.warn("[AUTH] operation=playerRecover result=rateLimited ip={} deviceId={}", ip, request.getDeviceId());
             throw new RateLimitExceededException("Too many attempts. Please try again shortly.");
@@ -102,25 +103,13 @@ public class AuthController {
             @Valid @RequestBody ParticipantRegisterRequest request,
             @RequestHeader(value = "X-Forwarded-Host", required = false) String forwardedHost,
             HttpServletRequest httpRequest) {
-        String ip = resolveClientIp(httpRequest);
+        String ip = RateLimitClientAddress.fromRequest(httpRequest);
         if (!playerJoinRateLimiter.tryAcquire(ip, request.getDeviceId())) {
             log.warn("[AUTH] operation=participantRegister result=rateLimited ip={} deviceId={}", ip, request.getDeviceId());
             throw new RateLimitExceededException("Too many attempts. Please try again shortly.");
         }
         AuthResponse response = authService.registerParticipant(request.getEmail().trim(), request.getName(), request.getPassword(), forwardedHost);
         return ResponseEntity.ok(response);
-    }
-
-    private String resolveClientIp(HttpServletRequest request) {
-        // Prefer X-Forwarded-For (first hop) from the reverse proxy; fall back
-        // to the direct remote addr when the app is hit without nginx in
-        // front of it (dev, tests).
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            int comma = forwarded.indexOf(',');
-            return comma > 0 ? forwarded.substring(0, comma).trim() : forwarded.trim();
-        }
-        return request.getRemoteAddr();
     }
 
     @PostMapping("/login")
@@ -149,10 +138,6 @@ public class AuthController {
     public ResponseEntity<MessageResponse> requestRegistration(
             @Valid @RequestBody RequestRegistrationRequest request,
             @RequestHeader(value = "X-Forwarded-Host", required = false) String forwardedHost) {
-        // Audit 12.7: Only use X-Forwarded-Host (set by reverse proxy). Do not fall back
-        // to the raw Host header — it is user-controlled and spoofable. If X-Forwarded-Host
-        // is absent, pass null; EmailService.resolveFrontendBaseUrl falls back to the
-        // configured app.frontend-url.
         authService.requestRegistration(request.getEmail().trim(), forwardedHost);
         return ResponseEntity.ok(new MessageResponse("If eligible, a registration link has been sent."));
     }
@@ -188,7 +173,6 @@ public class AuthController {
     public ResponseEntity<MessageResponse> forgotPassword(
             @Valid @RequestBody ForgotPasswordRequest request,
             @RequestHeader(value = "X-Forwarded-Host", required = false) String forwardedHost) {
-        // Audit 12.7: Only use X-Forwarded-Host. See /request-registration comment.
         authService.requestPasswordReset(request.getEmail(), forwardedHost);
         return ResponseEntity.ok(new MessageResponse("If an account with that email exists, a reset link has been sent."));
     }

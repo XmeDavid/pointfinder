@@ -12,9 +12,7 @@ import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.entity.GameStatus;
 import com.prayer.pointfinder.entity.Team;
 import com.prayer.pointfinder.entity.User;
-import com.prayer.pointfinder.service.PlayerJoinRateLimiter;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -39,9 +37,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class WaveBSecurityIntegrationTest extends IntegrationTestBase {
 
-    @Autowired
-    private PlayerJoinRateLimiter rateLimiter;
-
     // ── Helpers ────────────────────────────────────────────────────────
 
     private Game createLiveGameWithBase(User operator, String baseName, String nfcToken) {
@@ -63,7 +58,6 @@ class WaveBSecurityIntegrationTest extends IntegrationTestBase {
 
     @Test
     void checkInReturns400WithNfcTokenRequiredWhenTokenMissing() {
-        rateLimiter.clear();
         User operator = createOperator("nfc-required-op@test.com", "Password1");
         Game game = createLiveGameWithBase(operator, "Alpha", "nfctkn01");
         Team team = createTeam(game, "Team A", "NFCREQ01");
@@ -101,7 +95,6 @@ class WaveBSecurityIntegrationTest extends IntegrationTestBase {
 
     @Test
     void checkInSucceedsWhenNfcTokenMatches() {
-        rateLimiter.clear();
         User operator = createOperator("nfc-ok-op@test.com", "Password1");
         Game game = createLiveGameWithBase(operator, "Beta", "good-nfc");
         Team team = createTeam(game, "Team B", "NFCOK001");
@@ -137,7 +130,6 @@ class WaveBSecurityIntegrationTest extends IntegrationTestBase {
 
     @Test
     void rejoinWithDifferentTeamSameDeviceReturnsDeviceAlreadyInDifferentTeam() {
-        rateLimiter.clear();
         User operator = createOperator("switch-op@test.com", "Password1");
         Game game = createLiveGameWithBase(operator, "Alpha", "nfc-x");
         Team teamA = createTeam(game, "Team A", "SWITCHAA");
@@ -166,7 +158,6 @@ class WaveBSecurityIntegrationTest extends IntegrationTestBase {
 
     @Test
     void rejoinWithSameTeamSameDeviceSucceedsIdempotently() {
-        rateLimiter.clear();
         User operator = createOperator("idemp-op@test.com", "Password1");
         Game game = createLiveGameWithBase(operator, "Alpha", "nfc-x");
         Team team = createTeam(game, "Team A", "IDEMPOTA");
@@ -193,7 +184,6 @@ class WaveBSecurityIntegrationTest extends IntegrationTestBase {
 
     @Test
     void playerJoinPerDeviceRateLimitTripsAtAttempt21() {
-        rateLimiter.clear();
         User operator = createOperator("rl-op@test.com", "Password1");
         Game game = createLiveGameWithBase(operator, "Alpha", "nfc-x");
         Team team = createTeam(game, "Team A", "RLDEVICE");
@@ -219,7 +209,6 @@ class WaveBSecurityIntegrationTest extends IntegrationTestBase {
 
     @Test
     void playerJoinPerIpRateLimitTripsAtAttempt11() {
-        rateLimiter.clear();
         User operator = createOperator("rl-ip-op@test.com", "Password1");
         Game game = createLiveGameWithBase(operator, "Alpha", "nfc-x");
         Team team = createTeam(game, "Team A", "RLIPTEST");
@@ -247,7 +236,6 @@ class WaveBSecurityIntegrationTest extends IntegrationTestBase {
 
     @Test
     void bumpingTokenVersionRejectsExistingOperatorJwt() {
-        rateLimiter.clear();
         User operator = createOperator("tv-bump-op@test.com", "Password1");
         String originalJwt = operatorAuthHeader(operator); // minted at tv=0
 

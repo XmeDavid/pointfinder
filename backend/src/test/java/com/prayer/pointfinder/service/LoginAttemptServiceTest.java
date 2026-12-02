@@ -1,5 +1,6 @@
 package com.prayer.pointfinder.service;
 
+import com.prayer.pointfinder.service.ratelimit.InMemoryRateLimitStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -13,7 +14,7 @@ class LoginAttemptServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new LoginAttemptService();
+        service = new LoginAttemptService(new InMemoryRateLimitStore());
     }
 
     @Test

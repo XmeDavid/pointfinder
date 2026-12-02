@@ -11,7 +11,6 @@ import com.prayer.pointfinder.entity.Team;
 import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.entity.UserRole;
 import com.prayer.pointfinder.repository.GamePublicationRepository;
-import com.prayer.pointfinder.service.PlayerJoinRateLimiter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,7 +40,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class GameDiscoveryIntegrationTest extends IntegrationTestBase {
 
-    @Autowired private PlayerJoinRateLimiter rateLimiter;
     @Autowired private GamePublicationRepository publicationRepository;
     @Autowired private GamePublicationEventRepository publicationEventRepository;
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
@@ -57,7 +55,6 @@ class GameDiscoveryIntegrationTest extends IntegrationTestBase {
 
     @BeforeEach
     void setUpDiscovery() {
-        rateLimiter.clear();
         String tag = UUID.randomUUID().toString().substring(0, 8);
         owner = createOperator("owner-" + tag + "@test.com", "Password1");
         owner.setName("Lavos Pathfinder");
@@ -168,6 +165,24 @@ class GameDiscoveryIntegrationTest extends IntegrationTestBase {
 
         JsonNode detail = node(call(participant, HttpMethod.GET, "/api/explore/games/" + game.getId(), null));
         assertEquals(game.getName(), detail.get("title").asText());
+    }
+
+    @Test
+    void summaryEditWithoutCoordinatesKeepsPublishedGameNearby() {
+        listedByOwner(game, falcons.getId());
+        Map<String, Object> edit = summary(falcons.getId());
+        edit.remove("lat");
+        edit.remove("lng");
+        edit.put("summary", "Updated coastal trail.");
+        assertEquals(HttpStatus.OK, publicationPut(owner, game, edit).getStatusCode());
+
+        JsonNode nearby = explore(participant, "?lat=40.08&lng=-8.87&radiusKm=3");
+        assertEquals(1, nearby.get("total").asInt());
+        JsonNode item = nearby.get("items").get(0);
+        assertEquals(game.getId().toString(), item.get("gameId").asText());
+        assertEquals("Updated coastal trail.", item.get("summary").asText());
+        assertEquals(40.0797, item.get("lat").asDouble());
+        assertEquals(-8.8708, item.get("lng").asDouble());
     }
 
     // ── title follows the game name ─────────────────────────────────────

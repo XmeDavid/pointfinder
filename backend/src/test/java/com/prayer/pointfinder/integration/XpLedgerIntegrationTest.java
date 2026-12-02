@@ -10,7 +10,6 @@ import com.prayer.pointfinder.repository.XpAwardRepository;
 import com.prayer.pointfinder.repository.XpCycleRepository;
 import com.prayer.pointfinder.repository.XpResultRepository;
 import com.prayer.pointfinder.service.GameSchedulerService;
-import com.prayer.pointfinder.service.PlayerJoinRateLimiter;
 import com.prayer.pointfinder.xp.XpService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,7 +37,6 @@ class XpLedgerIntegrationTest extends IntegrationTestBase {
     @Autowired private XpAwardRepository awardRepository;
     @Autowired private XpResultRepository resultRepository;
     @Autowired private GameSchedulerService scheduler;
-    @Autowired private PlayerJoinRateLimiter rateLimiter;
     @Autowired private TransactionTemplate tx;
 
     private User operator;
@@ -50,7 +48,6 @@ class XpLedgerIntegrationTest extends IntegrationTestBase {
 
     @BeforeEach
     void setUpGame() {
-        rateLimiter.clear();
         operator = createOperator("xp-op-" + UUID.randomUUID() + "@test.com", "Password1");
         game = createGame(operator, "XP Camp " + UUID.randomUUID(), GameStatus.live);
         falcons = createTeam(game, "Falcons", "FALC" + UUID.randomUUID().toString().substring(0, 4).toUpperCase());

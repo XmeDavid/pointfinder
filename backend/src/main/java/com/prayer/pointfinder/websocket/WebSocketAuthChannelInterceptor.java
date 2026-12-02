@@ -3,9 +3,11 @@ package com.prayer.pointfinder.websocket;
 import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.entity.UserRole;
+import com.prayer.pointfinder.realtime.RealtimeEvent.Audience;
 import com.prayer.pointfinder.repository.GameRepository;
 import com.prayer.pointfinder.repository.PlayerRepository;
 import com.prayer.pointfinder.repository.UserRepository;
+import com.prayer.pointfinder.security.RateLimitClientAddress;
 import com.prayer.pointfinder.security.JwtTokenProvider;
 import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
@@ -24,15 +26,18 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
 
-    private static final String GAME_TOPIC_PREFIX = "/topic/games/";
+    private static final String UUID_SEGMENT = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
+    private static final Pattern GAME_TOPIC = Pattern.compile("/topic/games/(?<game>" + UUID_SEGMENT + ")"
+            + "(?:/operator/(?<operator>submission_status|leaderboard)"
+            + "|/team/(?<team>" + UUID_SEGMENT + ")/submission_status)?");
 
     private final BroadcastCodeThrottle broadcastCodeThrottle;
     private final JwtTokenProvider tokenProvider;
@@ -44,13 +49,20 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
         StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
         if (accessor == null) {
+            throw new AccessDeniedException("Expected a STOMP frame");
+        }
+        StompCommand command = accessor.getCommand();
+        if (command == null && accessor.isHeartbeat()) {
             return message;
         }
-
-        if (StompCommand.CONNECT.equals(accessor.getCommand())) {
-            authenticate(accessor);
-        } else if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
-            authorizeSubscribe(accessor);
+        if (command == null) {
+            throw new AccessDeniedException("Missing STOMP command");
+        }
+        switch (command) {
+            case CONNECT -> authenticate(accessor);
+            case SUBSCRIBE -> authorizeSubscribe(accessor);
+            case UNSUBSCRIBE, DISCONNECT -> { }
+            default -> throw new AccessDeniedException("Unsupported inbound STOMP command");
         }
 
         return message;
@@ -79,7 +91,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
     }
 
     private void authenticateBroadcastViewer(String code, StompHeaderAccessor accessor) {
-        String remoteIp = extractRemoteIp(accessor);
+        String remoteIp = RateLimitClientAddress.fromSession(accessor.getSessionAttributes());
         broadcastCodeThrottle.enforce(remoteIp);
 
         var gameOpt = gameRepository.findByBroadcastCodeAndBroadcastEnabledTrue(code);
@@ -94,27 +106,6 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         UsernamePasswordAuthenticationToken authentication =
                 new UsernamePasswordAuthenticationToken(principal, null, authorities);
         accessor.setUser(authentication);
-    }
-
-    private String extractRemoteIp(StompHeaderAccessor accessor) {
-        // Prefer upstream proxy headers so the throttle sees the real client
-        // behind nginx, not the loopback the backend sees directly. Fallback
-        // to the STOMP session id so each session is isolated when no header
-        // is available (tests, direct non-proxied connections).
-        List<String> forwarded = accessor.getNativeHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isEmpty()) {
-            String first = forwarded.get(0);
-            if (StringUtils.hasText(first)) {
-                int comma = first.indexOf(',');
-                return (comma > 0 ? first.substring(0, comma) : first).trim();
-            }
-        }
-        List<String> realIp = accessor.getNativeHeader("X-Real-IP");
-        if (realIp != null && !realIp.isEmpty() && StringUtils.hasText(realIp.get(0))) {
-            return realIp.get(0).trim();
-        }
-        String sessionId = accessor.getSessionId();
-        return StringUtils.hasText(sessionId) ? "session:" + sessionId : "unknown";
     }
 
     private void authenticateUser(String token, StompHeaderAccessor accessor) {
@@ -172,61 +163,35 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
     }
 
     private void authorizeSubscribe(StompHeaderAccessor accessor) {
-        String destination = accessor.getDestination();
-        if (!StringUtils.hasText(destination) || !destination.startsWith(GAME_TOPIC_PREFIX)) {
-            return;
-        }
-
-        UUID gameId = extractGameId(destination)
-                .orElseThrow(() -> new AccessDeniedException("Invalid game topic destination"));
-
-        if (accessor.getUser() == null) {
+        if (!(accessor.getUser() instanceof UsernamePasswordAuthenticationToken auth) || !auth.isAuthenticated()) {
             throw new AccessDeniedException("WebSocket user is not authenticated");
         }
-
-        Object principal = accessor.getUser();
-        if (principal instanceof UsernamePasswordAuthenticationToken auth) {
-            principal = auth.getPrincipal();
-        }
-
-        SubTopic subTopic = parseSubTopic(destination, gameId);
+        Object principal = auth.getPrincipal();
+        GameTopic topic = GameTopic.parse(accessor.getDestination());
 
         if (principal instanceof WebSocketPrincipals.UserPrincipal userPrincipal) {
-            // Operators/admins authenticate the game once; operator/team
-            // sub-topics both resolve to operator visibility. Operators may
-            // introspect any team sub-topic to monitor review decisions.
-            authorizeUserSubscription(userPrincipal, gameId);
+            authorizeUserSubscription(userPrincipal, topic.gameId());
             return;
         }
 
         if (principal instanceof WebSocketPrincipals.PlayerPrincipal playerPrincipal) {
-            if (!playerPrincipal.gameId().equals(gameId)) {
+            if (!topic.gameId().equals(playerPrincipal.gameId())) {
                 throw new AccessDeniedException("Player cannot subscribe to another game topic");
             }
-            // Players MUST NOT tap the operator sub-topic even with a valid
-            // team id — that channel carries points, feedback, and reviewer
-            // ids that the player app is contractually forbidden from
-            // seeing (CLAUDE.md "Players don't see scores or leaderboards").
-            if (subTopic.audience() == Audience.OPERATOR) {
+            if (topic.audience() == Audience.OPERATOR) {
                 throw new AccessDeniedException("Player cannot subscribe to operator sub-topic");
             }
-            // A player-authenticated principal can only read their own team
-            // sub-topic. Cross-team peeks would re-leak submission review
-            // metadata.
-            if (subTopic.audience() == Audience.TEAM
-                    && !playerPrincipal.teamId().equals(subTopic.teamId())) {
+            if (topic.audience() == Audience.TEAM && !topic.teamId().equals(playerPrincipal.teamId())) {
                 throw new AccessDeniedException("Player cannot subscribe to another team sub-topic");
             }
             return;
         }
 
         if (principal instanceof WebSocketPrincipals.BroadcastPrincipal broadcastPrincipal) {
-            if (!broadcastPrincipal.gameId().equals(gameId)) {
+            if (!topic.gameId().equals(broadcastPrincipal.gameId())) {
                 throw new AccessDeniedException("Broadcast viewer cannot subscribe to another game topic");
             }
-            // Broadcast viewers are spectators — never expose the operator
-            // sub-topic or per-team sub-topics to an anonymous viewer.
-            if (subTopic.audience() != Audience.LEGACY) {
+            if (topic.audience() != Audience.ALL) {
                 throw new AccessDeniedException("Broadcast viewer cannot subscribe to scoped sub-topic");
             }
             return;
@@ -235,68 +200,24 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         throw new AccessDeniedException("Unknown WebSocket principal");
     }
 
-    /**
-     * Sub-topic classification derived from the STOMP destination tail. The
-     * destination shape is {@code /topic/games/{gameId}/{tail}} where
-     * {@code tail} is either empty (legacy game-wide channel),
-     * {@code operator/{type}} (operator-only fan-out), or
-     * {@code team/{teamId}/{type}} (team-scoped fan-out).
-     */
-    private record SubTopic(Audience audience, UUID teamId) {
-        static SubTopic legacy() {
-            return new SubTopic(Audience.LEGACY, null);
+    private record GameTopic(UUID gameId, Audience audience, UUID teamId) {
+        static GameTopic parse(String destination) {
+            var match = GAME_TOPIC.matcher(destination == null ? "" : destination);
+            if (!match.matches()) throw new AccessDeniedException("Invalid game topic destination");
+            UUID gameId = UUID.fromString(match.group("game"));
+            if (match.group("operator") != null) return new GameTopic(gameId, Audience.OPERATOR, null);
+            String team = match.group("team");
+            if (team != null) return new GameTopic(gameId, Audience.TEAM, UUID.fromString(team));
+            return new GameTopic(gameId, Audience.ALL, null);
         }
-
-        static SubTopic operator() {
-            return new SubTopic(Audience.OPERATOR, null);
-        }
-
-        static SubTopic team(UUID teamId) {
-            return new SubTopic(Audience.TEAM, teamId);
-        }
-    }
-
-    private enum Audience {
-        /** Legacy {@code /topic/games/{gameId}/...} channels open to all principals that can access the game. */
-        LEGACY,
-        /** {@code /topic/games/{gameId}/operator/...} channels reserved for operators/admins. */
-        OPERATOR,
-        /** {@code /topic/games/{gameId}/team/{teamId}/...} channels restricted to the owning team and operators. */
-        TEAM,
-    }
-
-    private SubTopic parseSubTopic(String destination, UUID gameId) {
-        String tail = destination.substring(GAME_TOPIC_PREFIX.length());
-        int slash = tail.indexOf('/');
-        if (slash < 0) {
-            return SubTopic.legacy();
-        }
-        String rest = tail.substring(slash + 1);
-        if (!StringUtils.hasText(rest)) {
-            return SubTopic.legacy();
-        }
-        if (rest.startsWith("operator/") || rest.equals("operator")) {
-            return SubTopic.operator();
-        }
-        if (rest.startsWith("team/")) {
-            String teamSegment = rest.substring("team/".length());
-            int nextSlash = teamSegment.indexOf('/');
-            String teamIdStr = nextSlash < 0 ? teamSegment : teamSegment.substring(0, nextSlash);
-            if (!StringUtils.hasText(teamIdStr)) {
-                throw new AccessDeniedException("Invalid team sub-topic destination");
-            }
-            try {
-                return SubTopic.team(UUID.fromString(teamIdStr));
-            } catch (IllegalArgumentException ex) {
-                throw new AccessDeniedException("Invalid team id in sub-topic destination");
-            }
-        }
-        return SubTopic.legacy();
     }
 
     private void authorizeUserSubscription(WebSocketPrincipals.UserPrincipal principal, UUID gameId) {
         if (principal.role() == UserRole.admin) {
             return;
+        }
+        if (principal.role() != UserRole.operator) {
+            throw new AccessDeniedException("Operator access required");
         }
 
         UUID userId = principal.userId();
@@ -315,20 +236,6 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
             if (!isCreator) {
                 throw new AccessDeniedException("User cannot subscribe to this game topic");
             }
-        }
-    }
-
-    private Optional<UUID> extractGameId(String destination) {
-        String raw = destination.substring(GAME_TOPIC_PREFIX.length());
-        if (!StringUtils.hasText(raw)) {
-            return Optional.empty();
-        }
-
-        String gameIdSegment = raw.split("/")[0];
-        try {
-            return Optional.of(UUID.fromString(gameIdSegment));
-        } catch (IllegalArgumentException ex) {
-            return Optional.empty();
         }
     }
 

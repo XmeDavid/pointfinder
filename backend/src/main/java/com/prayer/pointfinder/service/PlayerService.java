@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
 import java.util.*;
@@ -46,6 +47,7 @@ public class PlayerService {
     private final PlayerJoinService playerJoinService;
     private final CheckInVerificationService checkInVerificationService;
     private final PlayerNotificationQueryService playerNotificationQueryService;
+    private final QuotaService quotaService;
 
     public PlayerAuthResponse joinTeam(PlayerJoinRequest request) {
         return playerJoinService.joinTeam(request);
@@ -528,7 +530,12 @@ public class PlayerService {
     }
 
     @Transactional(timeout = 10)
-    public SubmissionResponse submitAnswer(UUID gameId, PlayerSubmissionRequest request, Player authPlayer) {
+    public PlayerSubmissionResponse submitAnswer(UUID gameId, PlayerSubmissionRequest request, Player authPlayer) {
+        return submitAnswer(gameId, request, authPlayer, null);
+    }
+
+    @Transactional(timeout = 60)
+    public PlayerSubmissionResponse submitAnswer(UUID gameId, PlayerSubmissionRequest request, Player authPlayer, MultipartFile upload) {
         Player player = loadPlayer(authPlayer);
 
         Team team = player.getTeam();
@@ -536,6 +543,10 @@ public class PlayerService {
         team.getId();
         gameAccessService.ensurePlayerBelongsToGame(player, gameId);
         ensureGameIsLiveForPlayerActions(team);
+        if (upload != null) {
+            // Refuse an over-size file before any other work; storage happens later, after every check.
+            quotaService.enforceFileSizeLimit(gameId, upload.getSize());
+        }
 
         Base base = baseRepository.findById(request.getBaseId())
                 .orElseThrow(() -> new ResourceNotFoundException("Base", request.getBaseId()));
@@ -569,7 +580,7 @@ public class PlayerService {
         submissionRequest.setFileUrls(request.getFileUrls());
         submissionRequest.setIdempotencyKey(request.getIdempotencyKey());
 
-        SubmissionResponse response = submissionService.createSubmission(gameId, submissionRequest);
+        SubmissionResponse response = submissionService.createSubmission(gameId, submissionRequest, upload);
 
         // Durable upload linkage: any completed upload session for this (player, game)
         // whose file_url ended up inside this submission gets its FK populated so that
@@ -583,12 +594,8 @@ public class PlayerService {
 
         // Resolve {{variables}} in completionContent for this team
         String resolvedContent = templateVariableService.resolveTemplate(
-                response.completionContent(), gameId, request.getChallengeId(), team.getId());
-        return new SubmissionResponse(
-                response.id(), response.teamId(), response.challengeId(), response.baseId(),
-                response.answer(), response.fileUrl(), response.fileUrls(), response.status(),
-                response.submittedAt(), response.reviewedBy(), response.feedback(), response.points(),
-                resolvedContent);
+                response.completionContent(), gameId, response.challengeId(), team.getId());
+        return PlayerSubmissionResponse.from(response, resolvedContent);
     }
 
     /**

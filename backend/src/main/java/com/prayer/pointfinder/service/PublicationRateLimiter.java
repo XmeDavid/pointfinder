@@ -1,6 +1,5 @@
 package com.prayer.pointfinder.service;
 
-import com.prayer.pointfinder.service.ratelimit.InMemoryRateLimitStore;
 import com.prayer.pointfinder.service.ratelimit.RateLimitStore;
 import com.prayer.pointfinder.service.ratelimit.RateLimitStoreUnavailableException;
 import org.springframework.dao.DataAccessException;
@@ -29,24 +28,12 @@ public class PublicationRateLimiter {
         this.store = store;
     }
 
-    /** Per-process limiter; used by unit tests of the policy. */
-    public PublicationRateLimiter() {
-        this(new InMemoryRateLimitStore());
-    }
-
     /** Counts one mutation for the account and says whether it may proceed. */
     public boolean tryAcquire(UUID userId) {
         try {
             return store.hit(SCOPE, userId.toString(), WINDOW, Instant.now()).count() <= MAX_MUTATIONS;
         } catch (DataAccessException ex) {
             throw new RateLimitStoreUnavailableException("Publication limiter unavailable", ex);
-        }
-    }
-
-    // visible for testing
-    public void clear() {
-        if (store instanceof InMemoryRateLimitStore memory) {
-            memory.clear();
         }
     }
 }

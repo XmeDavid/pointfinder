@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/msw/server'
+import { readBlobText } from '@/test/readBlobText'
 import { exportFile } from '@/lib/exportFile'
 import i18n from '@/i18n'
 import { render, screen, waitFor } from '@testing-library/react'
@@ -25,7 +26,7 @@ function createWrapper() {
 describe('ResultsOverlay', () => {
   it('exports tied scores as 1, 1, 3 in the standings CSV', async () => {
     server.use(http.get('/api/games/:gameId/monitoring/leaderboard', () => HttpResponse.json([
-      { teamId: 'three', teamName: 'Third team', points: 5, completedChallenges: 1 },
+      { teamId: 'three', teamName: '=HYPERLINK(...)', points: -5, completedChallenges: 1 },
       { teamId: 'one', teamName: 'First team', points: 10, completedChallenges: 2 },
       { teamId: 'two', teamName: 'Second team', points: 10, completedChallenges: 1 },
     ])))
@@ -34,16 +35,32 @@ describe('ResultsOverlay', () => {
     await userEvent.click(screen.getByTestId('export-csv'))
     expect(exportFile).toHaveBeenCalledWith(expect.any(Blob), 'standings.csv')
     const [blob] = vi.mocked(exportFile).mock.lastCall!
-    const text = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(String(reader.result))
-      reader.onerror = () => reject(reader.error)
-      reader.readAsText(blob)
-    })
+    const text = await readBlobText(blob)
     expect(text.split('\n')).toEqual([
       '"Provisional rank","Team","Score","Completed Challenges"',
-      '1,"First team",10,2', '1,"Second team",10,1', '3,"Third team",5,1',
+      '1,"First team",10,2', '1,"Second team",10,1', `3,"'=HYPERLINK(...)",-5,1`,
     ])
+  })
+
+  it('exports detailed results with literal team and challenge names and numeric points', async () => {
+    server.use(http.get('/api/games/:gameId/monitoring/results-export', () => HttpResponse.json({
+      gameName: 'Test Game',
+      challenges: [{ id: 'quiz', title: '@Quiz, "round 1"', maxPoints: 10 }],
+      teams: [{ teamId: 'one', teamName: '=HYPERLINK(...)', color: '#ef4444', totalPoints: -5, challengePoints: { quiz: -5 } }],
+    })))
+    render(<ResultsOverlay gameId="detailed" />, { wrapper: createWrapper() })
+    const button = screen.getByTestId('export-detailed')
+    await waitFor(() => expect(button).toBeEnabled())
+    await userEvent.click(button)
+
+    expect(exportFile).toHaveBeenCalledWith(expect.any(Blob), 'detailed-results.csv')
+    const [blob] = vi.mocked(exportFile).mock.lastCall!
+    expect(await readBlobText(blob)).toBe([
+      `"Team","'@Quiz, ""round 1""","Total Points"`,
+      `"'=HYPERLINK(...)",-5,-5`,
+      '"Max Points",10,10',
+      '',
+    ].join('\n'))
   })
 
   it.each([

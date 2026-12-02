@@ -1,6 +1,5 @@
 package com.prayer.pointfinder.service;
 
-import com.prayer.pointfinder.service.ratelimit.InMemoryRateLimitStore;
 import com.prayer.pointfinder.service.ratelimit.RateLimitStore;
 import com.prayer.pointfinder.service.ratelimit.RateLimitStoreUnavailableException;
 import org.springframework.dao.DataAccessException;
@@ -33,11 +32,6 @@ public class LoginAttemptService {
 
     public LoginAttemptService(RateLimitStore store) {
         this.store = store;
-    }
-
-    /** Per-process limiter; used by unit tests of the policy. */
-    public LoginAttemptService() {
-        this(new InMemoryRateLimitStore());
     }
 
     public boolean isBlocked(String email) {
@@ -76,13 +70,6 @@ public class LoginAttemptService {
                 .filter(bucket -> !bucket.windowExpired(now, WINDOW))
                 .map(RateLimitStore.Bucket::count)
                 .orElse(0);
-    }
-
-    // visible for testing
-    void clear() {
-        if (store instanceof InMemoryRateLimitStore memory) {
-            memory.clear();
-        }
     }
 
     private static String normalize(String email) {

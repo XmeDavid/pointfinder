@@ -7,6 +7,7 @@ import com.prayer.pointfinder.dto.response.AuthResponse;
 import com.prayer.pointfinder.dto.response.MessageResponse;
 import com.prayer.pointfinder.dto.response.PlayerAuthResponse;
 import com.prayer.pointfinder.exception.RateLimitExceededException;
+import com.prayer.pointfinder.security.RateLimitClientAddress;
 import com.prayer.pointfinder.security.RefreshTokenCookies;
 import com.prayer.pointfinder.security.SecurityUtils;
 import com.prayer.pointfinder.service.AccountService;
@@ -102,19 +103,10 @@ public class AccountController {
     }
 
     private void limit(HttpServletRequest httpRequest, String key, String operation) {
-        String ip = resolveClientIp(httpRequest);
+        String ip = RateLimitClientAddress.fromRequest(httpRequest);
         if (!playerJoinRateLimiter.tryAcquire(ip, key)) {
             log.warn("[ACCOUNT] operation={} result=rateLimited ip={} key={}", operation, ip, key);
             throw new RateLimitExceededException("Too many attempts. Please try again shortly.");
         }
-    }
-
-    private static String resolveClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            int comma = forwarded.indexOf(',');
-            return comma > 0 ? forwarded.substring(0, comma).trim() : forwarded.trim();
-        }
-        return request.getRemoteAddr();
     }
 }

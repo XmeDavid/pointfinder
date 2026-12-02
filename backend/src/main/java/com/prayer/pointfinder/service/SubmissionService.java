@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import org.springframework.data.domain.PageRequest;
 
@@ -49,6 +50,8 @@ public class SubmissionService {
     private final GameEventBroadcaster eventBroadcaster;
     private final GameAccessService gameAccessService;
     private final FileStorageService fileStorageService;
+    private final TeamUploadRepository teamUploads;
+    private final QuotaService quotaService;
     private final PlayerRepository playerRepository;
     private final OperatorPushNotificationService operatorPushNotificationService;
     private final TemplateVariableService templateVariableService;
@@ -81,6 +84,11 @@ public class SubmissionService {
 
     @Transactional(timeout = 10)
     public SubmissionResponse createSubmission(UUID gameId, CreateSubmissionRequest request) {
+        return createSubmission(gameId, request, null);
+    }
+
+    @Transactional(timeout = 10)
+    SubmissionResponse createSubmission(UUID gameId, CreateSubmissionRequest request, MultipartFile upload) {
         // The authorization helper returns the resolved Player when the
         // caller is player-authenticated, or null when the caller is an
         // operator. Capturing it here means V36 audit population does not
@@ -111,6 +119,10 @@ public class SubmissionService {
         // Validate and normalize file URLs.
         // Support both legacy single fileUrl and new fileUrls list.
         List<String> validatedFileUrls = validateAndNormalizeFileUrls(request, gameId);
+        if (submittingPlayer != null && validatedFileUrls != null && !validatedFileUrls.isEmpty()
+                && !teamUploads.ownsAll(gameId, submittingPlayer.getTeam().getId(), validatedFileUrls)) {
+            throw new BadRequestException("Referenced file does not exist");
+        }
         request.setFileUrl(validatedFileUrls != null && !validatedFileUrls.isEmpty() ? validatedFileUrls.get(0) : null);
         request.setFileUrls(validatedFileUrls);
 
@@ -224,6 +236,9 @@ public class SubmissionService {
                 }
             }
             throw ex;
+        }
+        if (upload != null) {
+            attachDirectUpload(gameId, submission, upload);
         }
         if (status == SubmissionStatus.approved || status == SubmissionStatus.correct) {
             xpService.awardBaseCompleted(team, base);
@@ -617,6 +632,15 @@ public class SubmissionService {
     }
 
     private static final int MAX_FILES_PER_SUBMISSION = 5;
+
+    private void attachDirectUpload(UUID gameId, Submission submission, MultipartFile upload) {
+        quotaService.enforceFileSizeLimit(gameId, upload.getSize());
+        submissionRepository.flush();
+        String url = fileStorageService.store(upload, gameId);
+        teamUploads.record(gameId, submission.getTeam().getId(), url);
+        submission.setFileUrl(url);
+        submission.setFileUrls(List.of(url));
+    }
 
     private List<String> validateAndNormalizeFileUrls(CreateSubmissionRequest request, UUID gameId) {
         List<String> urls = request.getFileUrls();

@@ -1,5 +1,6 @@
 package com.prayer.pointfinder.service;
 
+import com.prayer.pointfinder.service.ratelimit.InMemoryRateLimitStore;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -11,7 +12,7 @@ class PublicationRateLimiterTest {
 
     @Test
     void allowsTheCeilingThenStopsOneAccountWithoutTouchingAnother() {
-        PublicationRateLimiter limiter = new PublicationRateLimiter();
+        PublicationRateLimiter limiter = new PublicationRateLimiter(new InMemoryRateLimitStore());
         UUID busy = UUID.randomUUID();
         UUID other = UUID.randomUUID();
         for (int i = 0; i < PublicationRateLimiter.MAX_MUTATIONS; i++) {

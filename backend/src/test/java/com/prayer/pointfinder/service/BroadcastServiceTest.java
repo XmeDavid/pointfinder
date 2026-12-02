@@ -2,6 +2,7 @@ package com.prayer.pointfinder.service;
 
 import com.prayer.pointfinder.dto.response.*;
 import com.prayer.pointfinder.entity.*;
+import com.prayer.pointfinder.exception.BroadcastCodeNotFoundException;
 import com.prayer.pointfinder.exception.ResourceNotFoundException;
 import com.prayer.pointfinder.repository.BaseRepository;
 import com.prayer.pointfinder.repository.GameRepository;
@@ -471,7 +472,7 @@ class BroadcastServiceTest {
         when(gameRepository.findByBroadcastCodeAndBroadcastEnabledTrue("NOCODE"))
                 .thenReturn(Optional.empty());
 
-        ResourceNotFoundException ex = assertThrows(ResourceNotFoundException.class,
+        ResourceNotFoundException ex = assertThrows(BroadcastCodeNotFoundException.class,
                 () -> broadcastService.getBroadcastData("nocode"));
 
         assertTrue(ex.getMessage().contains("nocode"));

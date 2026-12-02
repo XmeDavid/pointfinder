@@ -3,7 +3,7 @@ package com.prayer.pointfinder.service;
 import com.prayer.pointfinder.dto.response.*;
 import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.entity.GameStatus;
-import com.prayer.pointfinder.exception.ResourceNotFoundException;
+import com.prayer.pointfinder.exception.BroadcastCodeNotFoundException;
 import com.prayer.pointfinder.repository.BaseRepository;
 import com.prayer.pointfinder.repository.GameRepository;
 import com.prayer.pointfinder.repository.TeamRepository;
@@ -92,6 +92,6 @@ public class BroadcastService {
 
     private Game resolveGame(String code) {
         return gameRepository.findByBroadcastCodeAndBroadcastEnabledTrue(code.toUpperCase())
-                .orElseThrow(() -> new ResourceNotFoundException("Broadcast not found for code: " + code));
+                .orElseThrow(() -> new BroadcastCodeNotFoundException(code));
     }
 }

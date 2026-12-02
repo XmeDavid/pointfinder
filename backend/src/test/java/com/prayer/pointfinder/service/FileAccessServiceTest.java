@@ -36,6 +36,9 @@ class FileAccessServiceTest {
     @Mock
     private SubmissionRepository submissionRepository;
 
+    @Mock
+    private com.prayer.pointfinder.repository.TeamUploadRepository teamUploads;
+
     @InjectMocks
     private FileAccessService fileAccessService;
 
@@ -70,6 +73,17 @@ class FileAccessServiceTest {
     }
 
     @Test
+    void playerReadRequiresAnUploadReceiptAsWellAsASubmission() {
+        UUID gameId = UUID.randomUUID();
+        UUID teamId = UUID.randomUUID();
+        Player player = Player.builder().team(Team.builder().id(teamId).build()).build();
+        when(submissionRepository.existsByTeamIdAndFileUrlIn(eq(teamId), anyList())).thenReturn(true);
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> fileAccessService.ensurePlayerCanReadFile(gameId, "photo.jpg", player));
+    }
+
+    @Test
     void playerCanReadOnlyOwnTeamFileWithinOwnGame() {
         UUID gameId = UUID.randomUUID();
         UUID teamId = UUID.randomUUID();
@@ -80,6 +94,8 @@ class FileAccessServiceTest {
 
         doNothing().when(gameAccessService).ensurePlayerBelongsToGame(player, gameId);
         when(submissionRepository.existsByTeamIdAndFileUrlIn(eq(teamId), anyList()))
+                .thenReturn(true);
+        when(teamUploads.ownsAll(gameId, teamId, List.of("/api/games/" + gameId + "/files/" + filename)))
                 .thenReturn(true);
 
         assertDoesNotThrow(() -> fileAccessService.ensurePlayerCanReadFile(gameId, filename, player));

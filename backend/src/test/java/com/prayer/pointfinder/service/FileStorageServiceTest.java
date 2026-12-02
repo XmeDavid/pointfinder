@@ -1,12 +1,17 @@
 package com.prayer.pointfinder.service;
 
 import com.prayer.pointfinder.exception.BadRequestException;
+import com.prayer.pointfinder.exception.FileStorageException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 
@@ -32,6 +37,29 @@ class FileStorageServiceTest {
         ReflectionTestUtils.setField(fileStorageService, "uploadsPath", tempDir.toString());
         ReflectionTestUtils.setField(fileStorageService, "maxFileSizeBytes", 1024L * 1024L * 1024L);
         fileStorageService.init();
+    }
+
+    @Test
+    void rolledBackDirectUploadRemovesEvenAPartiallyWrittenFile() throws IOException {
+        UUID gameId = UUID.randomUUID();
+        byte[] jpeg = {(byte) 0xff, (byte) 0xd8, (byte) 0xff, 0};
+        var upload = new MockMultipartFile("file", "photo.jpg", "image/jpeg", jpeg) {
+            @Override public void transferTo(Path target) throws IOException {
+                Files.write(target, new byte[]{1});
+                throw new IOException("Interrupted write");
+            }
+        };
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            assertThrows(FileStorageException.class, () -> fileStorageService.store(upload, gameId));
+            TransactionSynchronizationManager.getSynchronizations().forEach(
+                    sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+            try (var files = Files.list(tempDir.resolve(gameId.toString()))) {
+                assertEquals(0, files.count());
+            }
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test

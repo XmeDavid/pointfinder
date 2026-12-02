@@ -119,8 +119,6 @@ function PublicationEditor({
     place: place.trim(),
     category,
     admissionTeamId: teamId || null,
-    lat: null,
-    lng: null,
   };
   const valid = !!request.title && !!request.summary && !!request.place;
   const mutation = useMutation({

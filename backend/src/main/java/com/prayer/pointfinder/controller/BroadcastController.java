@@ -1,12 +1,17 @@
 package com.prayer.pointfinder.controller;
 
 import com.prayer.pointfinder.dto.response.*;
+import com.prayer.pointfinder.exception.BroadcastCodeNotFoundException;
+import com.prayer.pointfinder.security.RateLimitClientAddress;
 import com.prayer.pointfinder.service.BroadcastService;
+import com.prayer.pointfinder.websocket.BroadcastCodeThrottle;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Unauthenticated broadcast endpoints for public game viewers.
@@ -29,24 +34,36 @@ import java.util.List;
 public class BroadcastController {
 
     private final BroadcastService broadcastService;
+    private final BroadcastCodeThrottle throttle;
 
     @GetMapping("/{code}")
-    public ResponseEntity<BroadcastDataResponse> getBroadcastData(@PathVariable String code) {
-        return ResponseEntity.ok(broadcastService.getBroadcastData(code));
+    public ResponseEntity<BroadcastDataResponse> getBroadcastData(@PathVariable String code, HttpServletRequest request) {
+        return lookup(request, () -> broadcastService.getBroadcastData(code));
     }
 
     @GetMapping("/{code}/leaderboard")
-    public ResponseEntity<List<LeaderboardEntry>> getLeaderboard(@PathVariable String code) {
-        return ResponseEntity.ok(broadcastService.getLeaderboard(code));
+    public ResponseEntity<List<LeaderboardEntry>> getLeaderboard(@PathVariable String code, HttpServletRequest request) {
+        return lookup(request, () -> broadcastService.getLeaderboard(code));
     }
 
     @GetMapping("/{code}/locations")
-    public ResponseEntity<List<TeamLocationResponse>> getLocations(@PathVariable String code) {
-        return ResponseEntity.ok(broadcastService.getLocations(code));
+    public ResponseEntity<List<TeamLocationResponse>> getLocations(@PathVariable String code, HttpServletRequest request) {
+        return lookup(request, () -> broadcastService.getLocations(code));
     }
 
     @GetMapping("/{code}/progress")
-    public ResponseEntity<List<TeamBaseProgressResponse>> getProgress(@PathVariable String code) {
-        return ResponseEntity.ok(broadcastService.getProgress(code));
+    public ResponseEntity<List<TeamBaseProgressResponse>> getProgress(@PathVariable String code, HttpServletRequest request) {
+        return lookup(request, () -> broadcastService.getProgress(code));
+    }
+
+    private <T> ResponseEntity<T> lookup(HttpServletRequest request, Supplier<T> read) {
+        String peer = RateLimitClientAddress.fromRequest(request);
+        throttle.checkAllowed(peer);
+        try {
+            return ResponseEntity.ok(read.get());
+        } catch (BroadcastCodeNotFoundException missing) {
+            throttle.recordFailure(peer);
+            throw missing;
+        }
     }
 }

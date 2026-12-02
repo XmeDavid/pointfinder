@@ -192,7 +192,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs backend, web (lint/unit, sharde
 | `CORS_ORIGINS` | Comma-separated allowed origins | `http://localhost:5173` |
 | `MAIL_ENABLED` | Enable Resend email | `false` |
 | `MAIL_PASSWORD` | Resend API key | — |
-| `FRONTEND_URL` | Used in email links | `http://localhost:5173` |
+| `FRONTEND_URL` | Default origin for email links when no configured frontend matches | `http://localhost:5173` |
+| `FRONTEND_ALLOWED_ORIGINS` | Comma-separated public origins selectable for email links; use HTTPS in production | `https://pointfinder.pt,https://pointfinder.ch` |
 | `APNS_ENABLED` | Enable Apple push notifications | `false` |
 | `APNS_KEY_PATH` / `APNS_KEY_ID` / `APNS_TEAM_ID` | APNs credentials | — |
 | `FCM_ENABLED` | Enable Firebase push notifications | `false` |

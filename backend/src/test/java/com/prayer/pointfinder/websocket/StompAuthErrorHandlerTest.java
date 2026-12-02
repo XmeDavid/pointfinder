@@ -1,5 +1,6 @@
 package com.prayer.pointfinder.websocket;
 
+import com.prayer.pointfinder.service.ratelimit.RateLimitStoreUnavailableException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.messaging.Message;
@@ -26,6 +27,13 @@ class StompAuthErrorHandlerTest {
     @BeforeEach
     void setUp() {
         handler = new StompAuthErrorHandler();
+    }
+
+    @Test
+    void unavailableSharedStoreKeepsTheConnectionDenialFrame() {
+        var failure = new RateLimitStoreUnavailableException("Temporarily unavailable", new RuntimeException());
+        var frame = handler.handleClientMessageProcessingError(null, new RuntimeException(failure));
+        assertEquals("WS_ACCESS_DENIED", StompHeaderAccessor.wrap(frame).getFirstNativeHeader("error-code"));
     }
 
     @Test
