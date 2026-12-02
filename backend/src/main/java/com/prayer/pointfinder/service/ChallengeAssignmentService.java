@@ -36,9 +36,20 @@ public class ChallengeAssignmentService {
         List<Team> teams = teamRepository.findByGameId(gameId);
         List<Challenge> challenges = challengeRepository.findByGameId(gameId);
         List<Assignment> existingAssignments = assignmentRepository.findByGameId(gameId);
+        savePlan(plan(game, bases, teams, challenges, existingAssignments).rows());
+    }
 
+    void savePlan(List<Assignment> rows) {
+        if (!rows.isEmpty()) assignmentRepository.saveAll(rows);
+    }
+
+    record Plan(List<Assignment> rows, Set<Base> uncoveredBases) {}
+
+    static Plan plan(Game game, List<Base> bases, List<Team> teams, List<Challenge> challenges,
+                     List<Assignment> existingAssignments) {
+        Set<Base> uncovered = new LinkedHashSet<>();
         if (teams.isEmpty() || challenges.isEmpty()) {
-            return;
+            return new Plan(List.of(), uncovered);
         }
 
         // Collect IDs of challenges used as fixed challenges on any base
@@ -49,7 +60,7 @@ public class ChallengeAssignmentService {
 
         // Build pool: non-location-bound and not already used as fixed challenges
         List<Challenge> randomPool = challenges.stream()
-                .filter(c -> !c.getLocationBound())
+                .filter(c -> !Boolean.TRUE.equals(c.getLocationBound()))
                 .filter(c -> !fixedChallengeIds.contains(c.getId()))
                 .toList();
 
@@ -112,9 +123,7 @@ public class ChallengeAssignmentService {
                             .filter(c -> !usedGlobally.contains(c.getId()))
                             .toList();
                     if (sharedPool.isEmpty()) {
-                        log.warn("Shared challenge pool exhausted at base {} in game {}. " +
-                                        "This should have been caught by go-live validation.",
-                                base.getId(), gameId);
+                        uncovered.add(base);
                         continue;
                     }
                     selected = sharedPool.get(RANDOM.nextInt(sharedPool.size()));
@@ -138,18 +147,13 @@ public class ChallengeAssignmentService {
                                 .game(game).base(base).challenge(selected).team(team).build());
                         usedByTeam.add(selected.getId());
                     } else {
-                        log.warn("Challenge pool exhausted for team {} at base {} in game {}. " +
-                                        "This should have been caught by go-live validation.",
-                                team.getId(), base.getId(), gameId);
+                        uncovered.add(base);
                     }
                 }
             }
         }
 
-        // Use saveAll() to avoid N+1 database writes
-        if (!assignmentsToCreate.isEmpty()) {
-            assignmentRepository.saveAll(assignmentsToCreate);
-        }
+        return new Plan(assignmentsToCreate, uncovered);
     }
 }
 

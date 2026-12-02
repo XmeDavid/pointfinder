@@ -486,7 +486,7 @@ class GameServiceTest {
         Game game = Game.builder().id(gameId).name("G").description("").status(GameStatus.setup)
                 .createdBy(authenticatedUser).build();
         when(gameRepository.findByIdForUpdate(gameId)).thenReturn(Optional.of(game));
-        when(baseRepository.countByGameId(gameId)).thenReturn(0L);
+        when(baseRepository.findByGameId(gameId)).thenReturn(List.of());
 
         BadRequestException ex = assertThrows(BadRequestException.class,
                 () -> gameService.updateStatus(gameId, "live", false));
@@ -518,18 +518,19 @@ class GameServiceTest {
         when(gameRepository.findByIdForUpdate(gameId)).thenReturn(Optional.of(game));
         // All structural readiness checks must pass so that validation
         // reaches the variable-completeness check.
-        when(baseRepository.countByGameId(gameId)).thenReturn(1L);
         // Readiness now walks the bases per check-in method; a linked NFC base
         // keeps the structural checks green.
         when(baseRepository.findByGameId(gameId)).thenReturn(List.of(
                 Base.builder().id(UUID.randomUUID()).game(game).name("B").lat(41.1).lng(-8.6)
                         .nfcLinked(true).build()));
-        when(teamRepository.countByGameId(gameId)).thenReturn(1L);
-        when(challengeRepository.countByGameId(gameId)).thenReturn(1L);
+        when(teamRepository.findByGameId(gameId)).thenReturn(List.of(Team.builder().id(UUID.randomUUID()).build()));
+        var challenge = Challenge.builder().id(UUID.randomUUID()).title("Find it").build();
+        when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(challenge));
         // Challenge content "Find {{missing}}" with no team variable named
         // "missing" — TeamVariableService returns an error entry.
-        when(teamVariableService.validateVariableCompleteness(gameId))
-                .thenReturn(List.of("Challenge 'Find it' references undefined variable {{missing}}"));
+        when(teamVariableService.variableIssues(gameId)).thenReturn(List.of(new com.prayer.pointfinder.dto.response.GameReadinessResponse.Issue(
+                com.prayer.pointfinder.dto.response.GameReadinessResponse.Code.variableReference, challenge.getId(),
+                java.util.Map.of("variable", "missing"), "Challenge 'Find it' references undefined variable {{missing}}")));
 
         BadRequestException ex = assertThrows(BadRequestException.class,
                 () -> gameService.updateStatus(gameId, "live", false));
@@ -548,13 +549,15 @@ class GameServiceTest {
                 .createdBy(authenticatedUser).build();
         when(gameRepository.findByIdForUpdate(gameId)).thenReturn(Optional.of(game));
         // Readiness check: 0 bases → BadRequest (proves we reached the check under the lock)
-        when(baseRepository.countByGameId(gameId)).thenReturn(0L);
+        when(baseRepository.findByGameId(gameId)).thenReturn(List.of());
 
         BadRequestException ex = assertThrows(BadRequestException.class,
                 () -> gameService.updateStatus(gameId, "live", false));
 
         // Lock was acquired before the readiness check fired
-        verify(gameRepository).findByIdForUpdate(gameId);
+        var order = org.mockito.Mockito.inOrder(gameRepository, baseRepository);
+        order.verify(gameRepository).findByIdForUpdate(gameId);
+        order.verify(baseRepository).findByGameId(gameId);
         assertTrue(ex.getMessage().contains("at least one base"));
     }
 

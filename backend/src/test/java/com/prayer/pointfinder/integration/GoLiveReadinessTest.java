@@ -57,6 +57,31 @@ class GoLiveReadinessTest extends IntegrationTestBase {
     // ── Tests ────────────────────────────────────────────────────────
 
     @Test
+    void readinessEndpointAndTransitionAgreeBeforeAndAfterRepair() {
+        GameContext ctx = createGame("parity");
+        String path = "/api/games/" + ctx.gameId + "/readiness";
+        var headers = new HttpEntity<>(ctx.opHeaders);
+        Game game = gameRepository.findById(ctx.gameId).orElseThrow();
+        Base base = createBase(game, "Oak");
+        base.setNfcLinked(false);
+        baseRepository.save(base);
+        createTeam(game, "Team", "PARITY");
+        createChallenge(game, "Clue", AnswerType.text, 10);
+        var blocked = restTemplate.exchange(path, HttpMethod.GET, headers, GameReadinessResponse.class);
+        assertEquals(HttpStatus.OK, blocked.getStatusCode());
+        var issue = blocked.getBody().issues().getFirst();
+        assertEquals(GameReadinessResponse.Code.nfcUnlinked, issue.code());
+        assertEquals(base.getId(), issue.entityId());
+        var rejected = tryGoLive(ctx);
+        assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatusCode());
+        assertTrue(rejected.getBody().contains(issue.code().name()));
+        base.setNfcLinked(true);
+        baseRepository.save(base);
+        assertTrue(restTemplate.exchange(path, HttpMethod.GET, headers, GameReadinessResponse.class).getBody().issues().isEmpty());
+        assertEquals(HttpStatus.OK, tryGoLive(ctx).getStatusCode());
+    }
+
+    @Test
     void noBases_goLiveRejected() {
         GameContext ctx = createGame("nobase");
         Game game = gameRepository.findById(ctx.gameId).orElseThrow();

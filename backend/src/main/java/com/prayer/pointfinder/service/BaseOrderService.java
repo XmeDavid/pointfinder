@@ -1,6 +1,8 @@
 package com.prayer.pointfinder.service;
 
 import com.prayer.pointfinder.dto.response.RouteStatusResponse;
+import com.prayer.pointfinder.dto.response.GameReadinessResponse.Code;
+import com.prayer.pointfinder.dto.response.GameReadinessResponse.Issue;
 import com.prayer.pointfinder.entity.Base;
 import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.entity.Stage;
@@ -197,7 +199,15 @@ public class BaseOrderService {
             List<com.prayer.pointfinder.entity.Challenge> challenges,
             List<Stage> stages,
             List<com.prayer.pointfinder.entity.Assignment> assignments) {
-        if (!anyRouteEnforced(game, stages)) return;
+        dependencyConflicts(game, bases, challenges, stages, assignments).stream().findFirst()
+                .ifPresent(issue -> { throw issue.rejection(); });
+    }
+
+    static List<Issue> dependencyConflicts(Game game,
+            List<Base> bases, List<com.prayer.pointfinder.entity.Challenge> challenges, List<Stage> stages,
+            List<com.prayer.pointfinder.entity.Assignment> assignments) {
+        if (!anyRouteEnforced(game, stages)) return List.of();
+        var issues = new ArrayList<Issue>();
         List<Base> route = bases.stream().sorted(ROUTE_ORDER).toList();
         Map<UUID, Integer> numbers = numberRoutes(route, enforcement(game, stages));
         Map<UUID, UUID> scopeByBase = new HashMap<>();
@@ -214,10 +224,15 @@ public class BaseOrderService {
                                 ? numbers.containsKey(source.getId()) && numbers.get(source.getId()) < targetNumber
                                 : routeComesBefore(scopeByBase.get(source.getId()), targetScope, stageOrder)));
                 if (!reachable) {
-                    throw dependencyConflict(targetNumber);
+                    issues.add(new Issue(Code.routeDependency, target.getId(),
+                            Map.of("name", Objects.toString(target.getName(), target.getId().toString()),
+                                    "challenge", Objects.toString(challenge.getTitle(), challenge.getId().toString()),
+                                    "challengeId", challenge.getId().toString(), "sequenceNumber", Integer.toString(targetNumber)),
+                            "Base " + targetNumber + " must be unlocked by an earlier base in its route. Update its unlock rule or route order."));
                 }
             }
         }
+        return issues;
     }
 
     /** Default route first (always open), then stages by their order. */
@@ -236,10 +251,4 @@ public class BaseOrderService {
                 && a.getBase().getId().equals(source.getId()));
     }
 
-    private static BadRequestException dependencyConflict(int number) {
-        return new BadRequestException("Base " + number
-                + " must be unlocked by an earlier base in its route. Update its unlock rule or route order.",
-                ErrorCode.BASE_ORDER_DEPENDENCY_CONFLICT,
-                Map.of("sequenceNumber", Integer.toString(number)));
-    }
 }
