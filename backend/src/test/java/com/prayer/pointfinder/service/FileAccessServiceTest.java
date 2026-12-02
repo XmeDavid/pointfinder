@@ -36,6 +36,9 @@ class FileAccessServiceTest {
     @Mock
     private SubmissionRepository submissionRepository;
 
+    @Mock
+    private com.prayer.pointfinder.repository.TeamUploadRepository teamUploads;
+
     @InjectMocks
     private FileAccessService fileAccessService;
 
@@ -91,6 +94,8 @@ class FileAccessServiceTest {
 
         doNothing().when(gameAccessService).ensurePlayerBelongsToGame(player, gameId);
         when(submissionRepository.existsByTeamIdAndFileUrlIn(eq(teamId), anyList()))
+                .thenReturn(true);
+        when(teamUploads.ownsAll(gameId, teamId, List.of("/api/games/" + gameId + "/files/" + filename)))
                 .thenReturn(true);
 
         assertDoesNotThrow(() -> fileAccessService.ensurePlayerCanReadFile(gameId, filename, player));

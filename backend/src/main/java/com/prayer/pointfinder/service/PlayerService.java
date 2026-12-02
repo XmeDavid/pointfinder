@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
 import java.util.*;
@@ -529,6 +530,11 @@ public class PlayerService {
 
     @Transactional(timeout = 10)
     public SubmissionResponse submitAnswer(UUID gameId, PlayerSubmissionRequest request, Player authPlayer) {
+        return submitAnswer(gameId, request, authPlayer, null);
+    }
+
+    @Transactional(timeout = 10)
+    public SubmissionResponse submitAnswer(UUID gameId, PlayerSubmissionRequest request, Player authPlayer, MultipartFile upload) {
         Player player = loadPlayer(authPlayer);
 
         Team team = player.getTeam();
@@ -569,7 +575,7 @@ public class PlayerService {
         submissionRequest.setFileUrls(request.getFileUrls());
         submissionRequest.setIdempotencyKey(request.getIdempotencyKey());
 
-        SubmissionResponse response = submissionService.createSubmission(gameId, submissionRequest);
+        SubmissionResponse response = submissionService.createSubmission(gameId, submissionRequest, upload);
 
         // Durable upload linkage: any completed upload session for this (player, game)
         // whose file_url ended up inside this submission gets its FK populated so that

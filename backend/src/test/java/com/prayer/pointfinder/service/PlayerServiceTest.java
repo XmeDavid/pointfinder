@@ -305,7 +305,7 @@ class PlayerServiceTest {
         when(baseRepository.findById(baseId)).thenReturn(Optional.of(base));
         when(checkInRepository.existsByTeamIdAndBaseId(teamId, baseId)).thenReturn(true);
         when(assignmentRepository.findByBaseId(baseId)).thenReturn(List.of());
-        when(submissionService.createSubmission(eq(gameId), any(CreateSubmissionRequest.class))).thenReturn(created);
+        when(submissionService.createSubmission(eq(gameId), any(CreateSubmissionRequest.class), org.mockito.ArgumentMatchers.isNull())).thenReturn(created);
         PlayerSubmissionRequest request = new PlayerSubmissionRequest();
         request.setBaseId(baseId);
         request.setChallengeId(challengeId);
@@ -325,7 +325,7 @@ class PlayerServiceTest {
         verify(gameAccessService).ensurePlayerBelongsToGame(player, gameId);
         ArgumentCaptor<CreateSubmissionRequest> submitted = ArgumentCaptor.forClass(CreateSubmissionRequest.class);
         org.mockito.InOrder order = org.mockito.Mockito.inOrder(submissionService);
-        order.verify(submissionService).createSubmission(eq(gameId), submitted.capture());
+        order.verify(submissionService).createSubmission(eq(gameId), submitted.capture(), org.mockito.ArgumentMatchers.isNull());
         order.verify(submissionService).linkUploadSessionsToSubmission(created, gameId, playerId);
         assertEquals(teamId, submitted.getValue().getTeamId());
         assertEquals(requestId, submitted.getValue().getIdempotencyKey());

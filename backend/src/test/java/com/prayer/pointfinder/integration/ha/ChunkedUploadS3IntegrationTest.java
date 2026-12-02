@@ -110,6 +110,7 @@ class ChunkedUploadS3IntegrationTest extends IntegrationTestBase {
     @Autowired private FcmPushService fcmPushService;
     @Autowired private ChunkedUploadProperties uploadProps;
     @Autowired private QuotaService quotaService;
+    @Autowired private com.prayer.pointfinder.repository.TeamUploadRepository teamUploads;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private jakarta.persistence.EntityManager entityManager;
 
@@ -147,7 +148,7 @@ class ChunkedUploadS3IntegrationTest extends IntegrationTestBase {
         return new ChunkedUploadService(
                 uploadSessionRepository, uploadSessionChunkRepository, new S3ChunkStore(objectStorage),
                 entityManager, playerRepository, playerPushTokenRepository, gameAccessService, fileStorageService, meterRegistry,
-                apnsPushService, fcmPushService, uploadProps, quotaService);
+                apnsPushService, fcmPushService, uploadProps, quotaService, teamUploads);
     }
 
     private <T> T onB(ChunkedUploadService instance, Callable<T> call) {

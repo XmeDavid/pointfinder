@@ -83,6 +83,8 @@ class ChunkedUploadServiceTest {
     private FcmPushService fcmPushService;
     @Mock
     private QuotaService quotaService;
+    @Mock
+    private com.prayer.pointfinder.repository.TeamUploadRepository teamUploads;
 
     private ChunkedUploadService chunkedUploadService;
     private ChunkedUploadProperties testUploadProps;
@@ -115,7 +117,7 @@ class ChunkedUploadServiceTest {
                 apnsPushService,
                 fcmPushService,
                 props,
-                quotaService
+                quotaService, teamUploads
         );
         Counter counter = mock(Counter.class);
         when(meterRegistry.counter(any(String.class))).thenReturn(counter);

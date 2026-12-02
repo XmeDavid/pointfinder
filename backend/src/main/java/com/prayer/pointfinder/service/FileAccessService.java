@@ -3,6 +3,7 @@ package com.prayer.pointfinder.service;
 import com.prayer.pointfinder.entity.Player;
 import com.prayer.pointfinder.exception.ResourceNotFoundException;
 import com.prayer.pointfinder.repository.SubmissionRepository;
+import com.prayer.pointfinder.repository.TeamUploadRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +44,7 @@ public class FileAccessService {
 
     private final GameAccessService gameAccessService;
     private final SubmissionRepository submissionRepository;
+    private final TeamUploadRepository teamUploads;
 
     @Transactional(readOnly = true)
     public void ensureOperatorCanReadFile(UUID gameId, String filename) {
@@ -57,7 +59,10 @@ public class FileAccessService {
     public void ensurePlayerCanReadFile(UUID gameId, String filename, Player player) {
         gameAccessService.ensurePlayerBelongsToGame(player, gameId);
         List<String> candidates = fileUrlCandidates(gameId, filename);
-        if (!submissionRepository.existsByTeamIdAndFileUrlIn(player.getTeam().getId(), candidates)) {
+        UUID teamId = player.getTeam().getId();
+        String canonicalUrl = "/api/games/" + gameId + "/files/" + filename;
+        if (!submissionRepository.existsByTeamIdAndFileUrlIn(teamId, candidates)
+                || !teamUploads.ownsAll(gameId, teamId, List.of(canonicalUrl))) {
             throw new ResourceNotFoundException("File not found: " + filename);
         }
     }
