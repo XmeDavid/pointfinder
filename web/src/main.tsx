@@ -31,9 +31,8 @@ const safeAreaReady = initializeSafeArea().catch((error) => {
 })
 if (import.meta.hot) import.meta.hot.dispose(() => { void safeAreaReady.then((stop) => stop?.()) })
 async function start() {
+  root.render(<LoadingState label={i18n.t('common.loading')} />)
   try {
-    await languageReady
-    root.render(<LoadingState label={i18n.t('common.loading')} />)
     if (isNative()) {
       document.documentElement.classList.add('native-app')
       configureNativeViewport()
@@ -65,7 +64,7 @@ async function start() {
     root.render(<ErrorState title={i18n.t('common.error')} retryLabel={i18n.t('common.retry')} onRetry={() => void start()} />)
   }
 }
-void start()
+void languageReady.then(() => start())
 
 if (import.meta.env.PROD && !import.meta.env.VITE_NATIVE_BUILD && !isNative() && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register('/sw.js').catch((error) => console.warn('Offline shell unavailable', error))
