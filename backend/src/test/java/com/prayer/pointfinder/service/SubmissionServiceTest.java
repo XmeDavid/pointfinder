@@ -3,6 +3,7 @@ package com.prayer.pointfinder.service;
 import com.prayer.pointfinder.dto.request.CreateSubmissionRequest;
 import com.prayer.pointfinder.dto.response.SubmissionResponse;
 import com.prayer.pointfinder.entity.*;
+import com.prayer.pointfinder.exception.BadRequestException;
 import com.prayer.pointfinder.repository.*;
 import com.prayer.pointfinder.websocket.GameEventBroadcaster;
 import org.junit.jupiter.api.AfterEach;
@@ -14,6 +15,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -57,6 +59,10 @@ class SubmissionServiceTest {
     private GameAccessService gameAccessService;
     @Mock
     private FileStorageService fileStorageService;
+    @Mock
+    private TeamUploadRepository teamUploads;
+    @Mock
+    private QuotaService quotaService;
     @Mock
     private PlayerRepository playerRepository;
     @Mock
@@ -252,6 +258,75 @@ class SubmissionServiceTest {
         assertEquals(existingSubmissionId, response.id());
         verify(submissionRepository, times(2))
                 .findByTeamIdAndIdempotencyKeyWithAssociations(teamId, idempotencyKey);
+    }
+
+    @Test
+    void playerAttachmentRequiresReceiptsForEveryCanonicalUrl() {
+        authenticatePlayer();
+        String first = "/api/games/" + gameId + "/files/first.jpg";
+        String second = "/api/games/" + gameId + "/files/second.jpg";
+        String alias = "/uploads/" + gameId + "/first.jpg";
+        CreateSubmissionRequest request = buildDefaultRequest("photos");
+        request.setFileUrls(List.of(alias, second));
+        when(fileStorageService.validateStoredFileUrl(alias, gameId)).thenReturn(first);
+        when(fileStorageService.validateStoredFileUrl(second, gameId)).thenReturn(second);
+
+        assertThrows(BadRequestException.class, () -> submissionService.createSubmission(gameId, request));
+        verify(teamUploads).ownsAll(gameId, teamId, List.of(first, second));
+        verify(submissionRepository, never()).save(any());
+    }
+
+    @Test
+    void playerCanAttachReceiptedTeamMediaUsingTheSingleFileField() {
+        authenticatePlayer();
+        String url = "/api/games/" + gameId + "/files/photo.jpg";
+        CreateSubmissionRequest request = buildDefaultRequest("photo");
+        request.setFileUrl(url);
+        stubDefaultRepositories(url);
+        stubSubmissionSave();
+        when(teamUploads.ownsAll(gameId, teamId, List.of(url))).thenReturn(true);
+
+        assertEquals(List.of(url), submissionService.createSubmission(gameId, request).fileUrls());
+    }
+
+    @Test
+    void multipartReplayReturnsExistingSubmissionWithoutStoringAnotherFile() {
+        authenticatePlayer();
+        var request = buildDefaultRequest("photo");
+        request.setIdempotencyKey(UUID.randomUUID());
+        Submission existing = Submission.builder().id(UUID.randomUUID()).team(team).base(base).challenge(challenge)
+                .status(SubmissionStatus.pending).fileUrl("photo.jpg").build();
+        when(submissionRepository.findByTeamIdAndIdempotencyKeyWithAssociations(teamId, request.getIdempotencyKey()))
+                .thenReturn(Optional.of(existing));
+
+        var result = submissionService.createSubmission(gameId, request, new MockMultipartFile("file", new byte[]{1}));
+
+        assertEquals(existing.getId(), result.id());
+        assertEquals(existing.getFileUrl(), result.fileUrl());
+        org.mockito.Mockito.verifyNoInteractions(fileStorageService, quotaService, teamUploads);
+    }
+
+    @Test
+    void directUploadRecordsTheTeamAfterAcceptingTheSubmission() {
+        authenticatePlayer();
+        var upload = new MockMultipartFile("file", new byte[]{1});
+        String url = "/api/games/" + gameId + "/files/photo.jpg";
+        stubDefaultRepositories(null);
+        stubSubmissionSave();
+        when(fileStorageService.store(upload, gameId)).thenReturn(url);
+        var result = submissionService.createSubmission(gameId, buildDefaultRequest("photo"), upload);
+        assertEquals(List.of(url), result.fileUrls());
+        var order = org.mockito.Mockito.inOrder(quotaService, submissionRepository, fileStorageService, teamUploads);
+        order.verify(quotaService).enforceFileSizeLimit(gameId, upload.getSize());
+        order.verify(submissionRepository).flush();
+        order.verify(fileStorageService).store(upload, gameId);
+        order.verify(teamUploads).record(gameId, teamId, url);
+    }
+
+    private void authenticatePlayer() {
+        Player player = Player.builder().id(UUID.randomUUID()).team(team).build();
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(player, null));
+        when(playerRepository.findById(player.getId())).thenReturn(Optional.of(player));
     }
 
     @Test

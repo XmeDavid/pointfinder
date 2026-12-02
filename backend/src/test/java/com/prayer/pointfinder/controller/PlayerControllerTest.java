@@ -66,11 +66,6 @@ class PlayerControllerTest {
     @MockitoBean
     private FileStorageService fileStorageService;
 
-    // PlayerController now checks the plan's per-file cap before storing a
-    // media submission, so the slice has to supply the service that answers it.
-    @MockitoBean
-    private com.prayer.pointfinder.service.QuotaService quotaService;
-
     // Added by the audit-findings wave to PlayerController; the slice must mock them too.
 
     @MockitoBean
@@ -249,13 +244,16 @@ class PlayerControllerTest {
 
     @Test
     void multipartDelegatesWithoutWritingBeforeSubmissionAcceptance() throws Exception {
+        UUID gameId = UUID.randomUUID();
+        when(playerService.submitAnswer(eq(gameId), any(), eq(testPlayer), any()))
+                .thenThrow(new BadRequestException("Team has not checked in to this base"));
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(
-                        "/api/player/games/{gameId}/submissions/upload", UUID.randomUUID())
+                        "/api/player/games/{gameId}/submissions/upload", gameId)
                         .file("file", new byte[]{1})
                         .param("baseId", UUID.randomUUID().toString())
                         .param("challengeId", UUID.randomUUID().toString())
                         .param("idempotencyKey", UUID.randomUUID().toString()))
-                .andExpect(status().isCreated());
+                .andExpect(status().isBadRequest());
         org.mockito.Mockito.verifyNoInteractions(fileStorageService);
     }
 

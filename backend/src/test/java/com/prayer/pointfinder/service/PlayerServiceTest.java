@@ -55,12 +55,14 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -305,7 +307,8 @@ class PlayerServiceTest {
         when(baseRepository.findById(baseId)).thenReturn(Optional.of(base));
         when(checkInRepository.existsByTeamIdAndBaseId(teamId, baseId)).thenReturn(true);
         when(assignmentRepository.findByBaseId(baseId)).thenReturn(List.of());
-        when(submissionService.createSubmission(eq(gameId), any(CreateSubmissionRequest.class), org.mockito.ArgumentMatchers.isNull())).thenReturn(created);
+        when(submissionService.createSubmission(eq(gameId), any(CreateSubmissionRequest.class), isNull())).thenReturn(created);
+        when(templateVariableService.resolveTemplate("Finished", gameId, challengeId, teamId)).thenReturn("Well done!");
         PlayerSubmissionRequest request = new PlayerSubmissionRequest();
         request.setBaseId(baseId);
         request.setChallengeId(challengeId);
@@ -316,16 +319,17 @@ class PlayerServiceTest {
         var response = playerService.submitAnswer(gameId, request, player);
         assertEquals(created.id(), response.id());
         var json = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules().valueToTree(response);
-        org.junit.jupiter.api.Assertions.assertFalse(json.has("points"));
-        org.junit.jupiter.api.Assertions.assertFalse(json.has("reviewedBy"));
+        assertFalse(json.has("points"));
+        assertFalse(json.has("reviewedBy"));
         assertEquals("Feedback for the team", json.path("feedback").asText());
         assertEquals("approved", json.path("status").asText());
         assertEquals("option-a", json.path("selectedOptionIds").path(0).asText());
+        assertEquals("Well done!", json.path("completionContent").asText());
 
         verify(gameAccessService).ensurePlayerBelongsToGame(player, gameId);
         ArgumentCaptor<CreateSubmissionRequest> submitted = ArgumentCaptor.forClass(CreateSubmissionRequest.class);
         org.mockito.InOrder order = org.mockito.Mockito.inOrder(submissionService);
-        order.verify(submissionService).createSubmission(eq(gameId), submitted.capture(), org.mockito.ArgumentMatchers.isNull());
+        order.verify(submissionService).createSubmission(eq(gameId), submitted.capture(), isNull());
         order.verify(submissionService).linkUploadSessionsToSubmission(created, gameId, playerId);
         assertEquals(teamId, submitted.getValue().getTeamId());
         assertEquals(requestId, submitted.getValue().getIdempotencyKey());

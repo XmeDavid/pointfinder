@@ -533,7 +533,7 @@ public class PlayerService {
         return submitAnswer(gameId, request, authPlayer, null);
     }
 
-    @Transactional(timeout = 10)
+    @Transactional(timeout = 60)
     public PlayerSubmissionResponse submitAnswer(UUID gameId, PlayerSubmissionRequest request, Player authPlayer, MultipartFile upload) {
         Player player = loadPlayer(authPlayer);
 

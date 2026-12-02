@@ -1,12 +1,16 @@
 package com.prayer.pointfinder.integration.ha;
 
 import com.prayer.pointfinder.IntegrationTestBase;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.prayer.pointfinder.config.ChunkedUploadProperties;
 import com.prayer.pointfinder.dto.request.UploadSessionInitRequest;
 import com.prayer.pointfinder.dto.response.UploadSessionResponse;
 import com.prayer.pointfinder.entity.Game;
+import com.prayer.pointfinder.entity.AnswerType;
+import com.prayer.pointfinder.entity.CheckIn;
 import com.prayer.pointfinder.entity.GameStatus;
 import com.prayer.pointfinder.entity.Player;
+import com.prayer.pointfinder.entity.SubmissionStatus;
 import com.prayer.pointfinder.entity.Team;
 import com.prayer.pointfinder.entity.UploadSession;
 import com.prayer.pointfinder.entity.UploadSessionStatus;
@@ -18,6 +22,7 @@ import com.prayer.pointfinder.repository.UploadSessionRepository;
 import com.prayer.pointfinder.service.ApnsPushService;
 import com.prayer.pointfinder.service.ChunkedUploadService;
 import com.prayer.pointfinder.service.FcmPushService;
+import com.prayer.pointfinder.service.FileAccessService;
 import com.prayer.pointfinder.service.FileStorageService;
 import com.prayer.pointfinder.service.GameAccessService;
 import com.prayer.pointfinder.service.ObjectStorageService;
@@ -28,6 +33,11 @@ import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -46,6 +56,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -59,6 +70,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -105,6 +117,7 @@ class ChunkedUploadS3IntegrationTest extends IntegrationTestBase {
     @Autowired private UploadSessionChunkRepository uploadSessionChunkRepository;
     @Autowired private GameAccessService gameAccessService;
     @Autowired private FileStorageService fileStorageService;
+    @Autowired private FileAccessService fileAccessService;
     @Autowired private MeterRegistry meterRegistry;
     @Autowired private ApnsPushService apnsPushService;
     @Autowired private FcmPushService fcmPushService;
@@ -138,7 +151,7 @@ class ChunkedUploadS3IntegrationTest extends IntegrationTestBase {
         player = createPlayer(team, "Ana", "device-ana");
         authPlayer = Player.builder().id(player.getId()).build();
         Team other = createTeam(game, "Foxes", "FOX001");
-        otherTeamPlayer = Player.builder().id(createPlayer(other, "Bea", "device-bea").getId()).build();
+        otherTeamPlayer = createPlayer(other, "Bea", "device-bea");
         image = png(120, 90);
         assertTrue(image.length > 200, "image large enough to need several 64-byte chunks");
     }
@@ -204,6 +217,8 @@ class ChunkedUploadS3IntegrationTest extends IntegrationTestBase {
         UploadSessionResponse completed = onB(nodeB, () -> nodeB.completeSession(game.getId(), id, authPlayer));
         assertEquals(UploadSessionStatus.completed.name(), completed.status());
         assertNotNull(completed.fileUrl());
+        assertTrue(teamUploads.ownsAll(game.getId(), player.getTeam().getId(), List.of(completed.fileUrl())));
+        assertFalse(teamUploads.ownsAll(game.getId(), otherTeamPlayer.getTeam().getId(), List.of(completed.fileUrl())));
 
         String key = game.getId() + "/" + filenameOf(completed.fileUrl());
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -217,6 +232,59 @@ class ChunkedUploadS3IntegrationTest extends IntegrationTestBase {
         assertEquals(completed.fileUrl(), again.fileUrl());
         assertEquals(1, objectStorage.listKeys(game.getId() + "/").size());
         assertNoTempFilesLeft();
+    }
+
+    @Test
+    void directSubmissionStoresOneOriginalAfterCheckInAndNoneOnReplay() {
+        var challenge = createChallenge(game, "Photo", AnswerType.file, 10);
+        var base = createBase(game, "Photo stop");
+        base.setFixedChallenge(challenge);
+        baseRepository.save(base);
+
+        var form = new LinkedMultiValueMap<String, Object>();
+        form.add("baseId", base.getId().toString());
+        form.add("challengeId", challenge.getId().toString());
+        form.add("idempotencyKey", UUID.randomUUID().toString());
+        form.add("file", new ByteArrayResource(image) {
+            @Override public String getFilename() { return "photo.png"; }
+        });
+        var headers = headersWithAuth(playerAuthHeader(player));
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        var request = new HttpEntity<>(form, headers);
+        String endpoint = "/api/player/games/" + game.getId() + "/submissions/upload";
+        assertEquals(HttpStatus.BAD_REQUEST, restTemplate.postForEntity(endpoint, request, JsonNode.class).getStatusCode());
+        assertTrue(objectStorage.listKeys(game.getId() + "/").isEmpty());
+
+        checkInRepository.save(CheckIn.builder().game(game).team(player.getTeam()).base(base).player(player)
+                .checkedInAt(Instant.now()).build());
+        var accepted = restTemplate.postForEntity(endpoint, request, JsonNode.class);
+        assertEquals(HttpStatus.CREATED, accepted.getStatusCode());
+        JsonNode result = accepted.getBody();
+        assertNotNull(result);
+        assertFalse(result.has("points"));
+        assertFalse(result.has("reviewedBy"));
+        String url = result.get("fileUrl").asText();
+        assertTrue(teamUploads.ownsAll(game.getId(), player.getTeam().getId(), List.of(url)));
+        Player teammate = createPlayer(player.getTeam(), "Teammate", "teammate-device");
+        fileAccessService.ensurePlayerCanReadFile(game.getId(), filenameOf(url), teammate);
+        var submission = submissionRepository.findById(UUID.fromString(result.get("id").asText())).orElseThrow();
+        submission.setStatus(SubmissionStatus.approved);
+        submission.setReviewedBy(game.getCreatedBy());
+        submission.setPoints(10);
+        submission.setFeedback("Well done!");
+        submissionRepository.save(submission);
+        var replay = restTemplate.postForEntity(endpoint, request, JsonNode.class);
+        assertEquals(HttpStatus.CREATED, replay.getStatusCode());
+        JsonNode reviewed = replay.getBody();
+        assertNotNull(reviewed);
+        assertEquals(result.get("id"), reviewed.get("id"));
+        assertEquals(url, reviewed.get("fileUrl").asText());
+        assertEquals("approved", reviewed.get("status").asText());
+        assertEquals("Well done!", reviewed.get("feedback").asText());
+        assertFalse(reviewed.has("points"));
+        assertFalse(reviewed.has("reviewedBy"));
+        assertEquals(List.of(game.getId() + "/" + filenameOf(url)), objectStorage.listKeys(game.getId() + "/")
+                .stream().filter(key -> !key.endsWith("_thumb.jpg")).toList());
     }
 
     @Test

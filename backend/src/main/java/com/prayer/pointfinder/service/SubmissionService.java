@@ -22,8 +22,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import org.springframework.data.domain.PageRequest;
@@ -123,7 +121,7 @@ public class SubmissionService {
         List<String> validatedFileUrls = validateAndNormalizeFileUrls(request, gameId);
         if (submittingPlayer != null && validatedFileUrls != null && !validatedFileUrls.isEmpty()
                 && !teamUploads.ownsAll(gameId, submittingPlayer.getTeam().getId(), validatedFileUrls)) {
-            throw new BadRequestException("Media is not available for this team");
+            throw new BadRequestException("Referenced file does not exist");
         }
         request.setFileUrl(validatedFileUrls != null && !validatedFileUrls.isEmpty() ? validatedFileUrls.get(0) : null);
         request.setFileUrls(validatedFileUrls);
@@ -639,12 +637,6 @@ public class SubmissionService {
         quotaService.enforceFileSizeLimit(gameId, upload.getSize());
         submissionRepository.flush();
         String url = fileStorageService.store(upload, gameId);
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status == STATUS_ROLLED_BACK) fileStorageService.deleteFile(url);
-            }
-        });
         teamUploads.record(gameId, submission.getTeam().getId(), url);
         submission.setFileUrl(url);
         submission.setFileUrls(List.of(url));
