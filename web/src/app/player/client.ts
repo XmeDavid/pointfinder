@@ -17,15 +17,20 @@ export function playerQueueStore(store: QueueStore, playerId: () => string | nul
       const owner = playerId()
       return owner ? (await store.list() as OwnedAction[]).filter((a) => a.playerId === owner) : []
     },
-    async upsert(action) {
+    async records() {
+      const owner = playerId()
+      return owner ? (await store.records()).filter(row => row.playerId === owner) : []
+    },
+    async insert(action) {
       const owner = playerId()
       const owned = action as OwnedAction
       // An in-flight request can reject after logout. Preserve its original
       // owner while recording the result; never reassign old work to a new user.
       if (!owned.playerId && !owner) throw new Error('A player session is required to queue actions')
-      await store.upsert({ ...action, playerId: owned.playerId ?? owner } as OwnedAction)
+      await store.insert({ ...action, playerId: owned.playerId ?? owner } as OwnedAction)
     },
-    remove: (id) => store.remove(id),
+    replace: (expected, next) => store.replace(expected, next),
+    onExternalChange: store.onExternalChange?.bind(store),
   }
 }
 export async function createServices(platform?: PlatformServices): Promise<AppServices> {
@@ -46,7 +51,7 @@ export async function createServices(platform?: PlatformServices): Promise<AppSe
   if (playerId()) {
     for (const action of await p.queue.list() as OwnedAction[]) {
       if (!action.playerId && action.gameId === (client.session.current.kind === 'player' ? client.session.current.gameId : null)) {
-        await p.queue.upsert({ ...action, playerId: playerId()! } as OwnedAction)
+        await p.queue.replace(action, { ...action, playerId: playerId()! } as OwnedAction)
       }
     }
   }
@@ -67,6 +72,7 @@ export async function createServices(platform?: PlatformServices): Promise<AppSe
   }
   const queue = new OfflineQueue({
     owner: playerId,
+    teamId: () => client.session.current.kind === 'player' ? client.session.current.teamId : null,
     store: playerQueueStore(p.queue, playerId),
     executor: {
       checkIn: (a) => { requireOwner(a); return client.api.player.checkIn(a.gameId, a.baseId, toCheckInRequest(a.proof)) },

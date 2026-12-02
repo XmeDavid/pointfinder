@@ -1,5 +1,6 @@
 import { ApiError } from '@pointfinder/api'
-import type { PendingAction, QueueStore, MediaStore } from '@pointfinder/game-core'
+import { QueueStore, type QueueRecord, type PendingAction, type MediaStore } from '@pointfinder/game-core'
+import { QueueChanges } from '../queueChanges'
 import type { CachedSnapshot, GameCache, KeyValueStore } from '../contracts'
 
 const DB_NAME = 'pointfinder'
@@ -33,10 +34,48 @@ async function transaction<T>(store: Store, mode: IDBTransactionMode, operation:
     tx.onerror = () => reject(tx.error ?? request.error)
   })
 }
-export class BrowserQueueStore implements QueueStore {
-  list(): Promise<PendingAction[]> { return transaction('queue', 'readonly', (s) => s.getAll()) }
-  async upsert(action: PendingAction): Promise<void> { await transaction('queue', 'readwrite', (s) => s.put(action, action.id)) }
-  async remove(id: string): Promise<void> { await transaction('queue', 'readwrite', (s) => s.delete(id)) }
+export class BrowserQueueStore extends QueueStore {
+  private readonly changes = new QueueChanges()
+  onExternalChange = this.changes.subscribe
+  records(): Promise<QueueRecord[]> { return transaction('queue', 'readonly', store => store.getAll()) }
+
+  async insert(action: PendingAction) {
+    const db = await database()
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(['queue', 'settings'], 'readwrite')
+      const settings = tx.objectStore('settings')
+      const read = settings.get('queue.sequence')
+      read.onsuccess = () => {
+        const sequence = (read.result ?? 0) + 1
+        settings.put(sequence, 'queue.sequence')
+        tx.objectStore('queue').add({ ...action, sequence, revision: crypto.randomUUID() }, action.id)
+      }
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error ?? new Error('Queue insert aborted'))
+    })
+    this.changes.notify()
+  }
+
+  async replace(expected: QueueRecord, next: QueueRecord | null) {
+    const db = await database()
+    const changed = await new Promise<boolean>((resolve, reject) => {
+      const tx = db.transaction('queue', 'readwrite')
+      const store = tx.objectStore('queue')
+      const read: IDBRequest<QueueRecord | undefined> = store.get(expected.id)
+      let matched = false
+      read.onsuccess = () => {
+        const current = read.result
+        if (!current || current.revision !== expected.revision || current.playerId !== expected.playerId) return
+        matched = true
+        if (next) store.put({ ...next, revision: crypto.randomUUID() }, expected.id)
+        else store.delete(expected.id)
+      }
+      tx.oncomplete = () => resolve(matched)
+      tx.onabort = () => reject(tx.error ?? new Error('Queue update aborted'))
+    })
+    if (changed) this.changes.notify()
+    return changed
+  }
 }
 export const browserGameCache: GameCache = {
   async load<T>(key: string) { return (await transaction<CachedSnapshot<T> | undefined>('snapshots', 'readonly', (s) => s.get(key))) ?? null },

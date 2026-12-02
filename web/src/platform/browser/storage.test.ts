@@ -31,24 +31,24 @@ describe('browser offline storage', () => {
   })
   it('retains queued actions across store instances and isolates players', async () => {
     const first = playerQueueStore(new BrowserQueueStore(), () => 'alice')
-    await first.upsert(action)
+    await first.insert(action)
     const reopened = playerQueueStore(new BrowserQueueStore(), () => 'alice')
-    expect(await reopened.list()).toEqual([{ ...action, playerId: 'alice' }])
+    expect(await reopened.list()).toMatchObject([{ ...action, playerId: 'alice' }])
     expect(await playerQueueStore(new BrowserQueueStore(), () => 'bob').list()).toEqual([])
     const unauthenticated = playerQueueStore(new BrowserQueueStore(), () => null)
     expect(await unauthenticated.list()).toEqual([])
-    await expect(unauthenticated.upsert(action)).rejects.toThrow('player session')
-    await reopened.remove(action.id)
+    await expect(unauthenticated.insert(action)).rejects.toThrow('player session')
+    await reopened.replace((await reopened.list())[0], null)
   })
   it('does not replay another player’s actions when sharing the same device', async () => {
     const store = new BrowserQueueStore()
-    await playerQueueStore(store, () => 'alice').upsert({ ...action, id: 'alice-action' })
+    await playerQueueStore(store, () => 'alice').insert({ ...action, id: 'alice-action' })
     const queue = new OfflineQueue({ store: playerQueueStore(store, () => 'bob'), executor: {
       checkIn: () => { throw new Error('must not execute') }, submit: () => { throw new Error('must not execute') },
     } })
     expect((await queue.sync()).outcomes).toEqual([])
     expect(await playerQueueStore(store, () => 'alice').list()).toHaveLength(1)
-    await store.remove('alice-action')
+    await store.replace((await store.list())[0], null)
   })
   it('persists snapshots separately by player and game', async () => {
     await browserGameCache.save('snapshot:alice:g', 7, { secret: 'own-team' })

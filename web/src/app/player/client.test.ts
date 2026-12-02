@@ -6,7 +6,7 @@ import type { CachedSnapshot, PlatformServices } from '@/platform/contracts'
 
 it('migrates the existing player’s unowned native queue and cached snapshots before new sessions can join', async () => {
   const queue = new MemoryQueueStore()
-  await queue.upsert({ id: 'old-action', type: 'check_in', gameId: 'g', baseId: 'b', nfcToken: 'proof', createdAt: '', attempts: 0, nextAttemptAt: 0, state: 'pending' } as unknown as PendingAction)
+  await queue.insert({ id: 'old-action', type: 'check_in', gameId: 'g', baseId: 'b', nfcToken: 'proof', createdAt: '', attempts: 0, nextAttemptAt: 0, state: 'pending' } as unknown as PendingAction)
   const cache = new Map<string, CachedSnapshot<unknown>>([['snapshot:g', { stateVersion: 5, fetchedAt: '', snapshot: { team: 'own-team' } }]])
   const auth: StoredAuth = { kind: 'player', token: 'token', playerId: 'p', teamId: 't', gameId: 'g', displayName: 'Scout', teamName: 'Team', teamColor: '', gameName: 'Game', gameStatus: 'live' }
   const platform: PlatformServices = {

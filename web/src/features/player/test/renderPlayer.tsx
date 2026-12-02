@@ -38,7 +38,7 @@ export async function memoryPlatform(auth: StoredAuth | null = playerAuth, pendi
   const tokens = new MemoryTokenStore()
   if (auth) await tokens.save(auth)
   const queue = new MemoryQueueStore()
-  for (const action of pending) await queue.upsert({ ...action, playerId: auth?.kind === 'player' ? auth.playerId : undefined } as unknown as PendingAction)
+  for (const action of pending) await queue.insert({ ...action, playerId: auth?.kind === 'player' ? auth.playerId : undefined } as unknown as PendingAction)
   const cache = new Map<string, { stateVersion: number; fetchedAt: string; snapshot: unknown }>()
   const settings = new Map<string, string>()
   const secretStore = new Map<string, string>()

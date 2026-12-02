@@ -97,8 +97,8 @@ describe('durable media uploads', () => {
   it('preserves upload checkpoints on a queue failure and cleans bytes only after acknowledgment', async () => {
     const f = fixture()
     const store = new MemoryQueueStore()
-    await store.upsert(f.action)
-    const submit = vi.fn().mockRejectedValueOnce(ApiError.timeout()).mockResolvedValue({ id: 'server-submission' })
+    await store.insert(f.action)
+    const submit = vi.fn().mockRejectedValueOnce(ApiError.timeout()).mockResolvedValue({ id: 'server-submission', baseId: 'b', challengeId: 'c', teamId: 't', status: 'pending', submittedAt: '2026-12-02T12:00:00Z' })
     const onRemoved = vi.fn(async () => {})
     let now = 1
     const queue = new OfflineQueue({ store, now: () => now, onRemoved, executor: {

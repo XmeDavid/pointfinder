@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, type CheckInResponse, type GameDataResponse, type PlayerSnapshotResponse, type SubmissionResponse } from '@pointfinder/api'
-import { baseRoute, missingPreviousBase, type CheckInProof, type PendingAction, type SyncOutcome } from '@pointfinder/game-core'
+import { baseRoute, missingPreviousBase, overlayReceipts, type CheckInProof, type PendingAction, type SyncOutcome } from '@pointfinder/game-core'
 import { useAuth, useServices } from '@/app/player/services'
 import { gameCache } from '@/platform'
 import { buildLogbook, newlyUnlocked, type Logbook } from '@/features/player/logbook'
@@ -10,6 +10,7 @@ import { isDocumentsChange } from '@/features/player/usePlayerDocuments'
 /** Realtime events that change what the player sees. Everything else is operator-only. */
 const SNAPSHOT_EVENTS = new Set(['activity', 'game_status', 'stage_unlock', 'submission_status'])
 const DATA_EVENTS = new Set(['game_config', 'stage_unlock', 'game_status'])
+const NO_PENDING: PendingAction[] = []
 
 export type ActionResult =
   | { state: 'synced'; response?: unknown }
@@ -39,16 +40,19 @@ export function usePlayerGame() {
   const gameId = auth.kind === 'player' ? auth.gameId : null
   const teamId = auth.kind === 'player' ? auth.teamId : null
   const [fromCache, setFromCache] = useState(false)
-  const [pending, setPending] = useState<PendingAction[]>([])
+  const playerId = auth.kind === 'player' ? auth.playerId : null
+  const observation = useMemo(() => queue.observe(playerId ? gameId : null), [queue, gameId, playerId])
+  const queueView = useSyncExternalStore(observation.subscribe, observation.getSnapshot)
+  const pending = queueView?.pending ?? NO_PENDING
   const [needsAuth, setNeedsAuth] = useState(false)
   const previous = useRef<Logbook | null>(null)
   const [unlocked, setUnlocked] = useState<string[]>([])
 
   const cached = useCallback(
-    async <T,>(key: string, fetcher: () => Promise<T>, version: (v: T) => number): Promise<T> => {
+    async <T,>(key: string, fetcher: () => Promise<T>, version: (v: T) => number, saved?: (v: T) => Promise<void>): Promise<T> => {
       try {
         const value = await fetcher()
-        await gameCache.save(key, version(value), value).catch(() => {})
+        await gameCache.save(key, version(value), value).then(() => saved?.(value)).catch(() => {})
         setFromCache(false)
         return value
       } catch (err) {
@@ -73,7 +77,8 @@ export function usePlayerGame() {
   })
   const snapshot = useQuery({
     queryKey: ['snapshot', gameId],
-    queryFn: () => cached(`snapshot:${auth.kind === 'player' ? auth.playerId : ''}:${gameId}`, () => client.api.player.snapshot(gameId!), (s: PlayerSnapshotResponse) => s.stateVersion),
+    queryFn: () => cached(`snapshot:${playerId}:${gameId}`, () => client.api.player.snapshot(gameId!), (s: PlayerSnapshotResponse) => s.stateVersion, value => queue.retireCovered(value, playerId!)),
+    select: useCallback((value: PlayerSnapshotResponse) => queueView ? overlayReceipts(value, queueView.receipts) : undefined, [queueView]),
     enabled: gameId !== null,
     staleTime: 15_000,
     retry: false,
@@ -84,40 +89,13 @@ export function usePlayerGame() {
     void qc.invalidateQueries({ queryKey: ['gameData', gameId] })
   }, [qc, gameId])
 
-  // Local queue, kept in sync with the store.
-  useEffect(() => {
-    let alive = true
-    const refresh = () => queue.list().then((l) => alive && setPending(l.filter((a) => a.gameId === gameId)))
-    void refresh()
-    const off = queue.onChange(() => void refresh())
-    return () => { alive = false; off() }
-  }, [queue, gameId])
-
   // Sync: on mount, when the network returns, and every half minute while something is pending.
   const sync = useCallback(async () => {
     const report = await queue.sync()
     if (report.authRequired) setNeedsAuth(true)
-    if (report.outcomes.some((o) => o.result === 'synced')) {
-      // Keep accepted check-ins in the durable snapshot before a possibly-offline
-      // refresh. Removing a queued proof must never regress the local route.
-      const receipts = report.outcomes.flatMap((o) => {
-        const response = o.result === 'synced' ? o.response as Partial<CheckInResponse> | undefined : undefined
-        return response?.checkInId && response.baseId && response.checkedInAt ? [response as CheckInResponse] : []
-      })
-      if (receipts.length) {
-        const updated = qc.setQueryData<PlayerSnapshotResponse>(['snapshot', gameId], (current) => current ? {
-          ...current,
-          progress: current.progress.map((p) => {
-            const receipt = receipts.find((r) => r.baseId === p.baseId)
-            return receipt ? { ...p, checkedInAt: p.checkedInAt ?? receipt.checkedInAt, status: p.status === 'not_visited' ? 'checked_in' as const : p.status } : p
-          }),
-        } : current)
-        if (updated && auth.kind === 'player') await gameCache.save(`snapshot:${auth.playerId}:${gameId}`, updated.stateVersion, updated).catch(() => {})
-      }
-      invalidate()
-    }
+    if (report.outcomes.some((o) => o.result === 'synced')) invalidate()
     return report
-  }, [queue, invalidate, qc, gameId, auth])
+  }, [queue, invalidate])
 
   useEffect(() => {
     const initialSync = window.setTimeout(() => void sync(), 0)
@@ -207,7 +185,7 @@ export function usePlayerGame() {
     logbook,
     route,
     pending,
-    isLoading: data.isLoading || snapshot.isLoading,
+    isLoading: data.isLoading || snapshot.isLoading || (!!gameId && !queueView),
     error: (data.error ?? snapshot.error) as Error | null,
     fromCache,
     needsAuth,

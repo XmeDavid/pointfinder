@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, HttpClient, createApi, type CheckInResponse } from '@pointfinder/api'
 import type { CheckInProof } from './proof'
-import { MemoryQueueStore, OfflineQueue, backoffMs, sortForSync, type PendingAction, type PendingCheckIn, type QueueExecutor } from './queue'
+import { MemoryQueueStore, OfflineQueue, backoffMs, sortForSync, type PendingAction, type PendingCheckIn, type PendingSubmission, type QueueExecutor } from './queue'
 
 const nfc = (token = 't'): CheckInProof => ({ type: 'nfc', token })
 const receipt = (baseId = 'b'): CheckInResponse => ({ checkInId: 'c', baseId, checkedInAt: 'x', method: 'NFC', verification: 'VERIFIED' })
+const accepted = (action: PendingSubmission) => ({ id: `server-${action.id}`, baseId: action.baseId, challengeId: action.challengeId, teamId: 't', answer: action.answer, status: 'pending' as const, submittedAt: '2026-12-02T12:00:00Z' })
 
 function make(executor: Partial<QueueExecutor> = {}, nowMs = 1_000_000) {
   const store = new MemoryQueueStore()
   let now = nowMs
   const exec: QueueExecutor = {
-    checkIn: executor.checkIn ?? vi.fn(async () => receipt()),
-    submit: executor.submit ?? vi.fn(async () => ({}) as never),
+    checkIn: executor.checkIn ?? vi.fn(async (action) => receipt(action.baseId)),
+    submit: executor.submit ?? vi.fn(async (action) => accepted(action)),
   }
   const queue = new OfflineQueue({ store, executor: exec, now: () => now })
   return { queue, store, exec, tick: (ms: number) => (now += ms) }
@@ -52,7 +53,7 @@ describe('OfflineQueue', () => {
     const store = new MemoryQueueStore()
     store.list = async () => { owner = 'bob'; return [] }
     const queue = new OfflineQueue({ store, owner: () => owner, executor: { checkIn: vi.fn(), submit: vi.fn() } })
-    const write = vi.spyOn(store, 'upsert')
+    const write = vi.spyOn(store, 'insert')
     await expect(queue.enqueueSubmission({ id: 'submit', gameId: 'g', baseId: 'b', challengeId: 'c', answer: 'Alice’s answer' })).rejects.toMatchObject({ status: 401 })
     expect(write).not.toHaveBeenCalled()
   })
@@ -82,7 +83,7 @@ describe('OfflineQueue', () => {
     const calls: string[] = []
     const { queue } = make({
       checkIn: vi.fn(async (a) => { calls.push(`ci:${a.baseId}`); return receipt(a.baseId) }),
-      submit: vi.fn(async (a) => { calls.push(`sub:${a.baseId}:${a.id}`); return {} as never }),
+      submit: vi.fn(async (a) => { calls.push(`sub:${a.baseId}:${a.id}`); return accepted(a) }),
     })
     await queue.enqueueSubmission({ id: 's1', gameId: 'g', baseId: 'b1', challengeId: 'ch', answer: '42' })
     await queue.enqueueCheckIn({ id: 'c1', gameId: 'g', baseId: 'b1', proof: nfc() })
@@ -186,7 +187,7 @@ describe('typed proofs', () => {
 
   it('reads a row written before proofs were typed as an nfc proof', async () => {
     const store = new MemoryQueueStore()
-    await store.upsert({ type: 'check_in', id: 'legacy', gameId: 'g', baseId: 'b', nfcToken: 'ab12cd34', createdAt: '2026-09-05T09:00:00Z', attempts: 0, nextAttemptAt: 0, state: 'pending' } as unknown as PendingAction)
+    await store.insert({ type: 'check_in', id: 'legacy', gameId: 'g', baseId: 'b', nfcToken: 'ab12cd34', createdAt: '2026-09-05T09:00:00Z', attempts: 0, nextAttemptAt: 0, state: 'pending' } as unknown as PendingAction)
     const seen: CheckInProof[] = []
     const queue = new OfflineQueue({ store, executor: { checkIn: vi.fn(async (a) => { seen.push(a.proof); return receipt(a.baseId) }), submit: vi.fn() } })
     expect(await queue.list()).toMatchObject([{ id: 'legacy', proof: { type: 'nfc', token: 'ab12cd34' } }])
@@ -197,7 +198,7 @@ describe('typed proofs', () => {
 
   it('leaves a stored proof alone when both fields somehow exist', async () => {
     const store = new MemoryQueueStore()
-    await store.upsert({ type: 'check_in', id: 'both', gameId: 'g', baseId: 'b', nfcToken: 'old', proof: nfc('new'), createdAt: '', attempts: 0, nextAttemptAt: 0, state: 'pending' } as unknown as PendingAction)
+    await store.insert({ type: 'check_in', id: 'both', gameId: 'g', baseId: 'b', nfcToken: 'old', proof: nfc('new'), createdAt: '', attempts: 0, nextAttemptAt: 0, state: 'pending' } as unknown as PendingAction)
     const queue = new OfflineQueue({ store, executor: { checkIn: vi.fn(async () => receipt()), submit: vi.fn() } })
     expect((await queue.list())[0] as PendingCheckIn).toMatchObject({ proof: { type: 'nfc', token: 'new' } })
   })
@@ -205,7 +206,7 @@ describe('typed proofs', () => {
 
 describe('ordered offline check-ins', () => {
   it('holds later check-ins behind a network failure and syncs them in order after recovery', async () => {
-    const checkIn = vi.fn().mockRejectedValueOnce(ApiError.network(null)).mockResolvedValue(receipt())
+    const checkIn = vi.fn(async (action: PendingCheckIn) => receipt(action.baseId)).mockRejectedValueOnce(ApiError.network(null))
     const { queue, tick } = make({ checkIn })
     await queue.enqueueCheckIn({ id: 'q1', gameId: 'g', baseId: 'b1', proof: nfc() })
     await queue.enqueueCheckIn({ id: 'q2', gameId: 'g', baseId: 'b2', proof: nfc(), prerequisiteCheckInIds: ['q1'] })
