@@ -4,7 +4,7 @@ import com.prayer.pointfinder.IntegrationTestBase;
 import com.prayer.pointfinder.dto.response.PlayerAuthResponse;
 import com.prayer.pointfinder.entity.GameStatus;
 import com.prayer.pointfinder.service.GuestRecoveryService.IssuedCode;
-import com.prayer.pointfinder.service.PlayerJoinRateLimiter;
+import com.prayer.pointfinder.service.ratelimit.RateLimitStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
@@ -17,10 +17,10 @@ import java.util.concurrent.CompletableFuture;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GuestRecoveryIntegrationTest extends IntegrationTestBase {
-    @Autowired PlayerJoinRateLimiter limiter;
+    @Autowired RateLimitStore rateLimits;
 
     @Test void onlyOneConcurrentRedemptionReceivesTheSavedParticipation() {
-        limiter.clear();
+        rateLimits.deleteStale(java.time.Instant.now().plusSeconds(3600), Integer.MAX_VALUE);
         var owner = createOperator("rejoin-" + UUID.randomUUID() + "@example.test", "Password1");
         var game = createGame(owner, "Camp", GameStatus.live);
         var team = createTeam(game, "Falcons", "FALC" + UUID.randomUUID().toString().substring(0, 6));
