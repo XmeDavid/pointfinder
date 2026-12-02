@@ -6,10 +6,8 @@ import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.entity.GameStatus;
 import com.prayer.pointfinder.entity.Team;
 import com.prayer.pointfinder.entity.User;
-import com.prayer.pointfinder.service.PlayerJoinRateLimiter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -30,16 +28,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 class TeamCapacityIntegrationTest extends IntegrationTestBase {
 
-    @Autowired
-    private PlayerJoinRateLimiter rateLimiter;
-
     private User operator;
     private Game game;
     private Team team;
 
     @BeforeEach
     void setUp() {
-        rateLimiter.clear();
         String key = UUID.randomUUID().toString().substring(0, 8);
         operator = createOperator("capacity-" + key + "@test.com", "Password1");
         game = createGame(operator, "Capacity " + key, GameStatus.live);

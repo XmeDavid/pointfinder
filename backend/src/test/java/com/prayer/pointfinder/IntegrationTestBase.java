@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -81,8 +82,12 @@ public abstract class IntegrationTestBase {
     @Autowired
     protected JwtTokenProvider tokenProvider;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @BeforeEach
     void cleanDatabase() {
+        jdbc.update("DELETE FROM rate_limit_buckets");
         submissionRepository.deleteAll();
         checkInRepository.deleteAll();
         assignmentRepository.deleteAll();

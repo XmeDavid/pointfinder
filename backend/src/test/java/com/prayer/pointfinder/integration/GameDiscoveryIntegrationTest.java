@@ -11,7 +11,6 @@ import com.prayer.pointfinder.entity.Team;
 import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.entity.UserRole;
 import com.prayer.pointfinder.repository.GamePublicationRepository;
-import com.prayer.pointfinder.service.PlayerJoinRateLimiter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,7 +40,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class GameDiscoveryIntegrationTest extends IntegrationTestBase {
 
-    @Autowired private PlayerJoinRateLimiter rateLimiter;
     @Autowired private GamePublicationRepository publicationRepository;
     @Autowired private GamePublicationEventRepository publicationEventRepository;
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
@@ -57,7 +55,6 @@ class GameDiscoveryIntegrationTest extends IntegrationTestBase {
 
     @BeforeEach
     void setUpDiscovery() {
-        rateLimiter.clear();
         String tag = UUID.randomUUID().toString().substring(0, 8);
         owner = createOperator("owner-" + tag + "@test.com", "Password1");
         owner.setName("Lavos Pathfinder");

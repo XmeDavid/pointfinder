@@ -1,6 +1,5 @@
 package com.prayer.pointfinder.websocket;
 
-import com.prayer.pointfinder.service.ratelimit.InMemoryRateLimitStore;
 import com.prayer.pointfinder.service.ratelimit.RateLimitStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
@@ -37,11 +36,6 @@ public class BroadcastCodeThrottle {
 
     public BroadcastCodeThrottle(RateLimitStore store) {
         this.store = store;
-    }
-
-    /** Per-process throttle; used by unit tests of the policy. */
-    public BroadcastCodeThrottle() {
-        this(new InMemoryRateLimitStore());
     }
 
     /** Throws {@link AccessDeniedException} when the IP is currently locked out. */
