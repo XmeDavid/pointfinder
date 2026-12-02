@@ -1,5 +1,6 @@
 package com.prayer.pointfinder.config;
 
+import com.prayer.pointfinder.security.RateLimitClientAddress;
 import com.prayer.pointfinder.websocket.StompAuthErrorHandler;
 import com.prayer.pointfinder.websocket.WebSocketAuthChannelInterceptor;
 import lombok.RequiredArgsConstructor;
@@ -30,10 +31,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.setErrorHandler(stompAuthErrorHandler);
+        var clientAddress = new RateLimitClientAddress();
         registry.addEndpoint("/ws")
+                .addInterceptors(clientAddress)
                 .setAllowedOrigins(allowedOrigins.split(","))
                 .withSockJS();
         registry.addEndpoint("/ws-native")
+                .addInterceptors(clientAddress)
                 .setAllowedOrigins(allowedOrigins.split(","));
     }
 

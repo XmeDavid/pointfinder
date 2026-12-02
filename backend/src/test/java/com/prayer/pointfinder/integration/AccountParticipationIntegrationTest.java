@@ -14,7 +14,6 @@ import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.entity.UserRole;
 import com.prayer.pointfinder.repository.EmailChangeTokenRepository;
 import com.prayer.pointfinder.service.EmailService;
-import com.prayer.pointfinder.service.PlayerJoinRateLimiter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,7 +43,6 @@ import static org.mockito.Mockito.verify;
  */
 class AccountParticipationIntegrationTest extends IntegrationTestBase {
 
-    @Autowired private PlayerJoinRateLimiter rateLimiter;
     @Autowired private EmailChangeTokenRepository emailChangeTokenRepository;
     @MockitoBean private EmailService emailService;
     @Autowired private com.prayer.pointfinder.service.AuthService authService;
@@ -55,7 +53,6 @@ class AccountParticipationIntegrationTest extends IntegrationTestBase {
 
     @BeforeEach
     void setUpGame() {
-        rateLimiter.clear();
         User operator = createOperator("acct-op-" + UUID.randomUUID() + "@test.com", "Password1");
         game = createGame(operator, "Account Camp " + UUID.randomUUID(), GameStatus.live);
         falcons = createTeam(game, "Falcons", "FALC" + UUID.randomUUID().toString().substring(0, 4).toUpperCase());

@@ -6,6 +6,7 @@ import com.prayer.pointfinder.entity.UserRole;
 import com.prayer.pointfinder.repository.GameRepository;
 import com.prayer.pointfinder.repository.PlayerRepository;
 import com.prayer.pointfinder.repository.UserRepository;
+import com.prayer.pointfinder.security.RateLimitClientAddress;
 import com.prayer.pointfinder.security.JwtTokenProvider;
 import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
@@ -79,7 +80,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
     }
 
     private void authenticateBroadcastViewer(String code, StompHeaderAccessor accessor) {
-        String remoteIp = extractRemoteIp(accessor);
+        String remoteIp = RateLimitClientAddress.fromSession(accessor.getSessionAttributes());
         broadcastCodeThrottle.enforce(remoteIp);
 
         var gameOpt = gameRepository.findByBroadcastCodeAndBroadcastEnabledTrue(code);
@@ -94,27 +95,6 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         UsernamePasswordAuthenticationToken authentication =
                 new UsernamePasswordAuthenticationToken(principal, null, authorities);
         accessor.setUser(authentication);
-    }
-
-    private String extractRemoteIp(StompHeaderAccessor accessor) {
-        // Prefer upstream proxy headers so the throttle sees the real client
-        // behind nginx, not the loopback the backend sees directly. Fallback
-        // to the STOMP session id so each session is isolated when no header
-        // is available (tests, direct non-proxied connections).
-        List<String> forwarded = accessor.getNativeHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isEmpty()) {
-            String first = forwarded.get(0);
-            if (StringUtils.hasText(first)) {
-                int comma = first.indexOf(',');
-                return (comma > 0 ? first.substring(0, comma) : first).trim();
-            }
-        }
-        List<String> realIp = accessor.getNativeHeader("X-Real-IP");
-        if (realIp != null && !realIp.isEmpty() && StringUtils.hasText(realIp.get(0))) {
-            return realIp.get(0).trim();
-        }
-        String sessionId = accessor.getSessionId();
-        return StringUtils.hasText(sessionId) ? "session:" + sessionId : "unknown";
     }
 
     private void authenticateUser(String token, StompHeaderAccessor accessor) {

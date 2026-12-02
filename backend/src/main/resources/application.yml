@@ -51,6 +51,7 @@ spring:
             enable: true
 
 server:
+  forward-headers-strategy: none
   port: 8080
   shutdown: graceful
 

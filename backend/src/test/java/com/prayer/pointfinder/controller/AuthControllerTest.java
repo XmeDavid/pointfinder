@@ -92,6 +92,8 @@ class AuthControllerTest {
                         new PlayerAuthResponse.GameInfo(UUID.randomUUID(), "Camp", "", "live", "osm-classic", null)));
 
         mockMvc.perform(post("/api/auth/player/recover")
+                        .with(r -> { r.setRemoteAddr("192.0.2.10"); return r; })
+                        .header("X-Forwarded-For", "198.51.100.24")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -99,7 +101,8 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.player.id").value(playerId.toString()))
                 .andExpect(jsonPath("$.player.deviceId").value("device-b"))
                 .andExpect(jsonPath("$.team.name").value("Falcons"));
-        verify(playerJoinRateLimiter).tryAcquire(any(), eq("device-b"));
+        // a public socket peer is the key; its forwarding header is ignored
+        verify(playerJoinRateLimiter).tryAcquire("192.0.2.10", "device-b");
     }
 
     @Test

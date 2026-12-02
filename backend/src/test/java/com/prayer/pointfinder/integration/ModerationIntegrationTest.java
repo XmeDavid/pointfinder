@@ -12,7 +12,6 @@ import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.entity.UserRole;
 import com.prayer.pointfinder.repository.OperatorInviteRepository;
 import com.prayer.pointfinder.service.EmailService;
-import com.prayer.pointfinder.service.PlayerJoinRateLimiter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,7 +49,6 @@ import static org.mockito.Mockito.verify;
 class ModerationIntegrationTest extends IntegrationTestBase {
 
     @MockitoBean private EmailService emailService;
-    @Autowired private PlayerJoinRateLimiter joinRateLimiter;
     @Autowired private OperatorInviteRepository inviteRepository;
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
@@ -62,7 +60,6 @@ class ModerationIntegrationTest extends IntegrationTestBase {
 
     @BeforeEach
     void setUpModeration() {
-        joinRateLimiter.clear();
         String tag = UUID.randomUUID().toString().substring(0, 8);
         owner = createOperator("owner-" + tag + "@test.com", "Password1");
         admin = createAdmin("admin-" + tag + "@test.com", "Password1");

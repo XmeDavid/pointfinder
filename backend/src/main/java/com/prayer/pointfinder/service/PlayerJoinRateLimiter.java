@@ -1,6 +1,5 @@
 package com.prayer.pointfinder.service;
 
-import com.prayer.pointfinder.service.ratelimit.InMemoryRateLimitStore;
 import com.prayer.pointfinder.service.ratelimit.RateLimitStore;
 import com.prayer.pointfinder.service.ratelimit.RateLimitStoreUnavailableException;
 import org.springframework.dao.DataAccessException;
@@ -51,11 +50,6 @@ public class PlayerJoinRateLimiter {
         this.store = store;
     }
 
-    /** Per-process limiter; used by unit tests of the policy. */
-    public PlayerJoinRateLimiter() {
-        this(new InMemoryRateLimitStore());
-    }
-
     /**
      * Record one attempt and return {@code true} if neither bucket is
      * exceeded (i.e. the join should proceed). A {@code false} return means
@@ -88,13 +82,6 @@ public class PlayerJoinRateLimiter {
             return !(ipBlocked || deviceBlocked);
         } catch (DataAccessException ex) {
             throw new RateLimitStoreUnavailableException("Join limiter unavailable", ex);
-        }
-    }
-
-    // visible for testing
-    public void clear() {
-        if (store instanceof InMemoryRateLimitStore memory) {
-            memory.clear();
         }
     }
 

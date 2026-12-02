@@ -4,6 +4,7 @@ import com.prayer.pointfinder.dto.request.PlayerAccountLinkRequest;
 import com.prayer.pointfinder.dto.response.PlayerAccountResponse;
 import com.prayer.pointfinder.entity.Player;
 import com.prayer.pointfinder.exception.RateLimitExceededException;
+import com.prayer.pointfinder.security.RateLimitClientAddress;
 import com.prayer.pointfinder.security.SecurityUtils;
 import com.prayer.pointfinder.service.PlayerAccountService;
 import com.prayer.pointfinder.service.PlayerJoinRateLimiter;
@@ -45,7 +46,7 @@ public class PlayerAccountController {
             HttpServletRequest httpRequest) {
         Player player = SecurityUtils.getCurrentPlayer();
         // Same bucket as join: a player token must not be able to spray signups or password guesses.
-        String ip = resolveClientIp(httpRequest);
+        String ip = RateLimitClientAddress.fromRequest(httpRequest);
         if (!playerJoinRateLimiter.tryAcquire(ip, player.getId().toString())) {
             log.warn("[ACCOUNT] operation=link result=rateLimited ip={} playerId={}", ip, player.getId());
             throw new RateLimitExceededException("Too many attempts. Please try again shortly.");
@@ -58,14 +59,5 @@ public class PlayerAccountController {
     @org.springframework.web.bind.annotation.DeleteMapping("/link")
     public ResponseEntity<PlayerAccountResponse> unlink() {
         return ResponseEntity.ok(playerAccountService.unlink(SecurityUtils.getCurrentPlayer()));
-    }
-
-    private static String resolveClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            int comma = forwarded.indexOf(',');
-            return comma > 0 ? forwarded.substring(0, comma).trim() : forwarded.trim();
-        }
-        return request.getRemoteAddr();
     }
 }

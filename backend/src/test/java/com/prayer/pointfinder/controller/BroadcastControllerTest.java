@@ -1,17 +1,26 @@
 package com.prayer.pointfinder.controller;
 
 import com.prayer.pointfinder.dto.response.*;
+import com.prayer.pointfinder.exception.BroadcastCodeNotFoundException;
 import com.prayer.pointfinder.exception.GlobalExceptionHandler;
 import com.prayer.pointfinder.exception.ResourceNotFoundException;
 import com.prayer.pointfinder.security.JwtAuthenticationFilter;
 import com.prayer.pointfinder.service.BroadcastService;
+import com.prayer.pointfinder.service.ratelimit.InMemoryRateLimitStore;
+import com.prayer.pointfinder.websocket.BroadcastCodeThrottle;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
@@ -19,7 +28,10 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -27,11 +39,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(BroadcastController.class)
 @AutoConfigureMockMvc(addFilters = false)
-@Import(GlobalExceptionHandler.class)
+@Import({GlobalExceptionHandler.class, BroadcastCodeThrottle.class, InMemoryRateLimitStore.class})
 class BroadcastControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private BroadcastCodeThrottle broadcastCodeThrottle;
+
+    @MockitoSpyBean
+    private InMemoryRateLimitStore store;
+
+    @BeforeEach
+    void resetStore() {
+        store.deleteStale(Instant.MAX, Integer.MAX_VALUE);
+    }
 
     @MockitoBean
     private BroadcastService broadcastService;
@@ -46,6 +69,46 @@ class BroadcastControllerTest {
     private static final UUID GAME_ID = UUID.randomUUID();
     private static final UUID TEAM_ID = UUID.randomUUID();
     private static final UUID BASE_ID = UUID.randomUUID();
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "/leaderboard", "/locations", "/progress"})
+    void lockedPeerGetsTheRetryableResponseBeforeAnyLookup(String suffix) throws Exception {
+        String peer = "192.0.2.15";
+        for (int failure = 0; failure < 5; failure++) {
+            broadcastCodeThrottle.recordFailure(peer);
+        }
+        mockMvc.perform(get("/api/broadcast/" + BROADCAST_CODE + suffix)
+                        .with(request -> { request.setRemoteAddr(peer); return request; }))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("RATE_LIMITED"))
+                .andExpect(jsonPath("$.retryable").value(true));
+        verifyNoInteractions(broadcastService);
+    }
+
+    @Test
+    void unavailableAllowanceReturns503WithoutReadingBroadcastData() throws Exception {
+        doThrow(new DataAccessResourceFailureException("unavailable")).when(store).get("broadcast_code", "127.0.0.1");
+        mockMvc.perform(get("/api/broadcast/" + BROADCAST_CODE)).andExpect(status().isServiceUnavailable());
+        verifyNoInteractions(broadcastService);
+    }
+
+    @Test
+    void onlyCodeMissesCountAgainstTheSharedAllowance() throws Exception {
+        String peer = "127.0.0.1";
+        for (int failure = 0; failure < 4; failure++) {
+            broadcastCodeThrottle.recordFailure(peer);
+        }
+        when(broadcastService.getBroadcastData("MISSING")).thenThrow(new BroadcastCodeNotFoundException("MISSING"));
+        when(broadcastService.getProgress(BROADCAST_CODE)).thenThrow(new ResourceNotFoundException("Game not found"));
+
+        mockMvc.perform(get("/api/broadcast/" + BROADCAST_CODE + "/progress")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/broadcast/" + BROADCAST_CODE + "/locations")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/broadcast/MISSING")).andExpect(status().isNotFound());
+        assertThrows(AccessDeniedException.class, () -> broadcastCodeThrottle.enforce(peer));
+        mockMvc.perform(get("/api/broadcast/" + BROADCAST_CODE + "/locations")
+                        .with(request -> { request.setRemoteAddr("192.0.2.17"); return request; }))
+                .andExpect(status().isOk());
+    }
 
     // ── GET /api/broadcast/{code} ─────────────────────────────────────
 

@@ -1,5 +1,6 @@
 package com.prayer.pointfinder.websocket;
 
+import com.prayer.pointfinder.service.ratelimit.RateLimitStoreUnavailableException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.simp.stomp.StompCommand;
@@ -40,9 +41,9 @@ public class StompAuthErrorHandler extends StompSubProtocolErrorHandler {
     public Message<byte[]> handleClientMessageProcessingError(
             Message<byte[]> clientMessage, Throwable ex) {
 
-        Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+        Throwable cause = ex instanceof RateLimitStoreUnavailableException || ex.getCause() == null ? ex : ex.getCause();
 
-        if (cause instanceof AccessDeniedException accessDenied) {
+        if (cause instanceof AccessDeniedException || cause instanceof RateLimitStoreUnavailableException) {
             String sessionId = null;
             String destination = null;
             String principalName = null;
@@ -57,7 +58,7 @@ public class StompAuthErrorHandler extends StompSubProtocolErrorHandler {
                 }
             }
             log.warn("[AUTH] operation=wsAccessDenied sessionId={} destination={} principal={} errorCode=WS_ACCESS_DENIED reason={}",
-                    sessionId, destination, principalName, accessDenied.getMessage());
+                    sessionId, destination, principalName, cause.getMessage());
             return buildErrorFrame(clientMessage,
                     "You are not authorized to connect or subscribe",
                     "WS_ACCESS_DENIED");
