@@ -1,3 +1,4 @@
+import { invalidateSetupResource } from '@/lib/api/readiness'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { teamVariablesApi } from '@/lib/api/team-variables'
 import type { TeamVariablesBulkRequest } from '@/lib/api/team-variables'
@@ -9,7 +10,7 @@ export function useSaveGameVariables(gameId: string) {
     mutationFn: (body: TeamVariablesBulkRequest) =>
       teamVariablesApi.saveGameVariables(gameId, body),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['variables', gameId] })
+      invalidateSetupResource(qc, gameId, 'variables')
     },
   })
 }
@@ -21,7 +22,7 @@ export function useSaveChallengeVariables(gameId: string, challengeId: string) {
     mutationFn: (body: TeamVariablesBulkRequest) =>
       teamVariablesApi.saveChallengeVariables(gameId, challengeId, body),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['variables', gameId, 'challenge', challengeId] })
+      invalidateSetupResource(qc, gameId, 'variables', 'challenge', challengeId)
     },
   })
 }

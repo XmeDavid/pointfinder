@@ -1,3 +1,4 @@
+import { invalidateSetupResource } from '@/lib/api/readiness'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { assignmentsApi, type CreateAssignmentDto } from '@/lib/api/assignments'
 import type { Assignment } from '@/types'
@@ -8,7 +9,7 @@ export function useCreateAssignment(gameId: string) {
     mutationKey: ['assignments', 'create'],
     mutationFn: (dto: CreateAssignmentDto) =>
       assignmentsApi.create({ ...dto, gameId }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['assignments', gameId] }),
+    onSuccess: () => invalidateSetupResource(qc, gameId, 'assignments'),
   })
 }
 
@@ -34,9 +35,9 @@ export function useSetAssignments(gameId: string) {
     },
     onError: (_error, _assignments, context) => {
       if (context?.previous) qc.setQueryData(['assignments', gameId], context.previous)
-      qc.invalidateQueries({ queryKey: ['assignments', gameId] })
+      invalidateSetupResource(qc, gameId, 'assignments')
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['assignments', gameId] }),
+    onSuccess: () => invalidateSetupResource(qc, gameId, 'assignments'),
   })
 }
 
@@ -44,6 +45,6 @@ export function useDeleteAssignment(gameId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (assignmentId: string) => assignmentsApi.delete(assignmentId, gameId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['assignments', gameId] }),
+    onSuccess: () => invalidateSetupResource(qc, gameId, 'assignments'),
   })
 }

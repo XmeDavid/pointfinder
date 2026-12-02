@@ -63,7 +63,7 @@ function Ring({ passed, total, reduced }: { passed: number; total: number; reduc
         transform={`rotate(-90 ${RING_SIZE / 2} ${RING_SIZE / 2})`}
         style={reduced ? undefined : { transition: 'stroke-dashoffset 0.4s ease' }}
       />
-      <text
+      {total > 0 && <text
         x={RING_SIZE / 2}
         y={RING_SIZE / 2}
         textAnchor="middle"
@@ -72,7 +72,7 @@ function Ring({ passed, total, reduced }: { passed: number; total: number; reduc
         data-testid="readiness-count"
       >
         {passed}/{total}
-      </text>
+      </text>}
     </svg>
   )
 }
@@ -100,7 +100,7 @@ export function ReadinessPanel({
   const { t } = useTranslation()
   const reduced = useReducedMotion() ?? false
   const ready = status === 'ready' && blockers.length === 0
-  const passed = Math.max(0, total - blockers.length)
+  const passed = Math.max(0, total - new Set(blockers.map(check => check.issue?.code ?? check.label)).size)
   const transition = reduced ? { duration: 0 } : { duration: 0.25, ease: 'easeInOut' as const }
 
   const note = legacyNote || legacyChoiceNote ? (
@@ -140,11 +140,11 @@ export function ReadinessPanel({
             </div>
           )}
 
-          {status === 'error' && (
-            <div className="space-y-2 px-3 py-3" role="alert" data-testid="readiness-error">
+          {(status === 'error' || status === 'stale') && (
+            <div className="space-y-2 px-3 py-3" role={status === 'error' ? 'alert' : 'status'} data-testid={`readiness-${status}`}>
               <div className="flex items-start gap-2">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
-                <span className="text-sm leading-tight">{t('readiness.unavailable')}</span>
+                <span className="text-sm leading-tight">{t(status === 'error' ? 'readiness.unavailable' : 'readiness.stale')}</span>
               </div>
               <Button variant="outline" size="sm" onClick={onRetry} data-testid="readiness-retry">
                 {t('readiness.retry')}
@@ -205,7 +205,7 @@ export function ReadinessPanel({
                         <button
                           type="button"
                           onClick={() => onOpenCheck(check)}
-                          key={check.label}
+                          key={check.issue ? JSON.stringify(check.issue) : check.label}
                           className="flex w-full min-h-11 items-center gap-2 text-left rounded-md px-1 hover:bg-muted"
                           data-testid="check-fail"
                         >

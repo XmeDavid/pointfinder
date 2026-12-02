@@ -171,6 +171,7 @@ function ReadinessPreview() {
   const variants = [
     { name: 'loading', props: { status: 'loading' as const, blockers: readinessBlockers, legacyNote: false } },
     { name: 'error', props: { status: 'error' as const, blockers: readinessBlockers, legacyNote: false } },
+    { name: 'stale', props: { status: 'stale' as const, blockers: readinessBlockers, legacyNote: false } },
     { name: 'blockers', props: { status: 'ready' as const, blockers: readinessBlockers, legacyNote: true } },
     { name: 'ready', props: { status: 'ready' as const, blockers: [], legacyNote: true } },
     { name: 'launching', props: { status: 'ready' as const, blockers: [], legacyNote: false, launching: true } },

@@ -3,6 +3,9 @@ import { createMockGame } from '../../factories/game'
 import type { GameStatus } from '@/types'
 
 export const gamesHandlers = [
+  http.get('/api/games/:id/readiness', () => HttpResponse.json({
+    issues: [], totalRules: 19, legacyNote: false, legacyChoiceNote: false,
+  })),
   http.get('/api/games', () => {
     return HttpResponse.json([
       createMockGame({ id: 'game-1', name: 'Test Game 1' }),

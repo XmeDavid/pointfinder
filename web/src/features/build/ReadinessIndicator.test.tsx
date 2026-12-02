@@ -1,125 +1,143 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createElement, type ReactNode } from 'react'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { http, HttpResponse } from 'msw'
+import i18n from '@/i18n'
 import { server } from '@/test/msw/server'
-import { createMockBase, resetBaseCounter } from '@/test/factories/base'
-import { createMockGame } from '@/test/factories/game'
-import { createMockChallenge, resetChallengeCounter } from '@/test/factories/challenge'
-import { createMockTeam, resetTeamCounter } from '@/test/factories/team'
-import { createMockAssignment, resetAssignmentCounter } from '@/test/factories/assignment'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { useWorkspaceContext } from '@/stores/workspaceContext'
+import { invalidateSetupResource, readinessKey, type GameReadiness, type ReadinessCode, type ReadinessIssue } from '@/lib/api/readiness'
 import ReadinessIndicator from './ReadinessIndicator'
 
-function createWrapper() {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-    },
-  })
-  return function Wrapper({ children }: { children: ReactNode }) {
-    return createElement(QueryClientProvider, { client: queryClient }, children)
-  }
+const endpoint = '/api/games/:gameId/readiness'
+const ready: GameReadiness = { issues: [], totalRules: 19, legacyNote: false, legacyChoiceNote: false }
+const params = { name: 'Oak', start: '2030-01-01T09:00:00Z', required: '3', available: '1', min: '5', max: '200',
+  challenge: 'Riddle', challengeId: 'clue', other: 'Pine', otherId: 'b2', team: 'Owls', variable: 'color', teamId: 't1' }
+const issue = (code: ReadinessCode): ReadinessIssue => ({ code, entityId: 'entity', params })
+function respond(data: Partial<GameReadiness>) {
+  server.use(http.get(endpoint, () => HttpResponse.json({ ...ready, ...data })))
 }
-
-function setupFullyReadyHandlers() {
-  server.use(
-    http.get('/api/games/:gameId/bases', () =>
-      HttpResponse.json([
-        createMockBase({ id: 'b1', nfcLinked: true, hidden: false }),
-      ]),
-    ),
-    http.get('/api/games/:gameId/challenges', () =>
-      HttpResponse.json([createMockChallenge({ id: 'c1' })]),
-    ),
-    http.get('/api/games/:gameId/teams', () =>
-      HttpResponse.json([createMockTeam({ id: 't1' })]),
-    ),
-    http.get('/api/games/:gameId/assignments', () =>
-      HttpResponse.json([
-        createMockAssignment({ baseId: 'b1', challengeId: 'c1' }),
-      ]),
-    ),
-    http.get('/api/games/:gameId/team-variables/completeness', () =>
-      HttpResponse.json({ complete: true, errors: [] }),
-    ),
-  )
+function Location() { return <output data-testid="path">{useLocation().pathname}</output> }
+function renderIndicator(gameStatus = 'setup') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(<MemoryRouter><QueryClientProvider client={client}>
+    <ReadinessIndicator gameId="game-1" gameStatus={gameStatus} /><Location />
+  </QueryClientProvider></MemoryRouter>)
+  return client
 }
-
-/** One NFC base without a tag and no team: two blockers, everything else passes. */
-function setupPartialHandlers() {
-  server.use(
-    http.get('/api/games/:gameId/bases', () =>
-      HttpResponse.json([
-        createMockBase({ id: 'b1', nfcLinked: false, hidden: false }),
-      ]),
-    ),
-    http.get('/api/games/:gameId/challenges', () =>
-      HttpResponse.json([createMockChallenge({ id: 'c1' })]),
-    ),
-    http.get('/api/games/:gameId/teams', () => HttpResponse.json([])),
-    http.get('/api/games/:gameId/assignments', () =>
-      HttpResponse.json([
-        createMockAssignment({ baseId: 'b1', challengeId: 'c1' }),
-      ]),
-    ),
-    http.get('/api/games/:gameId/team-variables/completeness', () =>
-      HttpResponse.json({ complete: true, errors: [] }),
-    ),
-  )
-}
-
-function renderIndicator(gameStatus?: string) {
-  return render(createElement(ReadinessIndicator, { gameId: 'game-1', gameStatus }), {
-    wrapper: createWrapper(),
-  })
-}
+beforeEach(() => { useWorkspaceStore.getState().reset() })
+afterEach(() => { onlineManager.setOnline(true) })
 
 it('does not offer launch when the server reports a scheduled start', async () => {
-  setupFullyReadyHandlers()
-  server.use(http.get('/api/games/:gameId/readiness', () => HttpResponse.json({
-    issues: [{ code: 'scheduledStart', entityId: 'game-1', params: { start: '2030-01-01T09:00:00Z' } }],
-    totalRules: 15, legacyNote: false, legacyChoiceNote: false,
-  })))
-  renderIndicator('setup')
+  respond({ issues: [issue('scheduledStart')] })
+  renderIndicator()
   expect(await screen.findByTestId('readiness-toggle')).toBeInTheDocument()
   expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
 })
 
-beforeEach(() => {
-  resetBaseCounter()
-  resetChallengeCounter()
-  resetTeamCounter()
-  resetAssignmentCounter()
-  useWorkspaceStore.getState().reset()
+const cases = {
+  alreadyLive: ['already live', 'command'], activeGameLimit: ['active-game limit', 'personal'],
+  orgLiveLimit: ['Oak has reached', 'org'], scheduledStart: ['scheduled to start', 'retry'],
+  noBases: ['first base', 'bases'], nfcUnlinked: ['NFC tag to Oak', 'base'], locationPlan: ['NFC or QR for Oak', 'base'],
+  coordinates: ['coordinates for Oak', 'base'], radius: ['between 5 and 200 m', 'base'], overlap: ['Oak and Pine overlap', 'base'],
+  noTeams: ['at least one team', 'teams'], challengeCount: ['1 of 3', 'challenges'],
+  invalidAssignment: ['conflicting challenge assignment at Oak', 'base'], routeDependency: ['Riddle so an earlier base can unlock Oak', 'route'],
+  gameVariable: ['missing team values for “color”', 'team'], challengeVariable: ['In Oak, fill in', 'challenge'],
+  variableReference: ['“color” for Owls', 'challenge'], locationUnassigned: ['location-bound challenge Oak', 'challenge'],
+  assignmentPool: ['receive a challenge at Oak', 'base'],
+} satisfies Record<ReadinessCode, [string, string]>
+
+it.each(Object.keys(cases) as ReadinessCode[])('renders the %s server issue and opens its repair action', async code => {
+  let reads = 0
+  server.use(http.get(endpoint, () => { reads++; return HttpResponse.json({ ...ready, issues: [issue(code)] }) }))
+  useWorkspaceStore.getState().setReadinessExpanded(true)
+  renderIndicator()
+  const button = await screen.findByRole('button', { name: new RegExp(cases[code][0], 'i') })
+  for (const lang of ['en', 'pt', 'de']) expect(i18n.getResource(lang, 'translation', `readiness.issues.${code}`)).toBeTruthy()
+  expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
+  await userEvent.click(button)
+  const state = useWorkspaceStore.getState()
+  const target = cases[code][1]
+  switch (target) {
+    case 'base': expect(state.selectedBaseId).toBe('entity'); break
+    case 'team': expect(state.selectedTeamId).toBe('entity'); break
+    case 'challenge': expect(state.selectedChallengeId).toBe('entity'); break
+    case 'route': expect(state.selectedChallengeId).toBe('clue'); break
+    case 'command': expect(state.mode).toBe('command'); break
+    case 'retry': await waitFor(() => expect(reads).toBeGreaterThan(1)); break
+    case 'org': case 'personal':
+      expect(screen.getByTestId('path')).toHaveTextContent('/dashboard')
+      expect(useWorkspaceContext.getState().active.type).toBe(target); break
+    default: expect(state.drawerOpen).toBe(true); expect(state.drawerTab).toBe(target)
+  }
 })
 
-describe('ReadinessIndicator when the game is ready', () => {
-  it('omits completed progress when only launching remains', async () => {
-    setupFullyReadyHandlers()
-    renderIndicator()
-    expect(await screen.findByTestId('go-live-btn')).toBeInTheDocument()
-    expect(screen.queryByTestId('readiness-ring')).not.toBeInTheDocument()
-  })
+it('shows only blockers, counts distinct rules, and remembers expansion', async () => {
+  respond({ issues: [issue('nfcUnlinked'), { ...issue('nfcUnlinked'), entityId: 'other' }, issue('noTeams')] })
+  renderIndicator()
+  expect(await screen.findByTestId('readiness-count')).toHaveTextContent('17/19')
+  await userEvent.click(screen.getByRole('button', { name: '3 items remaining' }))
+  expect(screen.getAllByTestId('check-fail')).toHaveLength(3)
+  expect(useWorkspaceStore.getState().readinessExpanded).toBe(true)
+  expect(screen.queryByTestId('check-pass')).not.toBeInTheDocument()
+})
 
-  it('offers Go live directly, with no checklist to open', async () => {
-    setupFullyReadyHandlers()
-    renderIndicator()
+it('shows compatibility notices without blocking a ready game', async () => {
+  respond({ legacyNote: true, legacyChoiceNote: true })
+  renderIndicator()
+  expect(await screen.findByTestId('go-live-btn')).toBeEnabled()
+  expect(screen.getByTestId('readiness-legacy-note')).toBeInTheDocument()
+  expect(screen.getByTestId('readiness-legacy-choice-note')).toBeInTheDocument()
+  expect(screen.queryByTestId('readiness-toggle')).not.toBeInTheDocument()
+})
 
-    expect(await screen.findByTestId('go-live-btn')).toBeInTheDocument()
-    expect(screen.getByTestId('go-live-btn')).toBeInTheDocument()
-    expect(screen.queryByTestId('readiness-toggle')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('readiness-checklist')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('check-fail')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('check-pass')).not.toBeInTheDocument()
-  })
+it('never launches from a pending, offline or invalidated result', async () => {
+  let complete!: () => void
+  const delayed = new Promise<void>(resolve => { complete = resolve })
+  server.use(http.get(endpoint, async () => { await delayed; return HttpResponse.json(ready) }))
+  const client = renderIndicator()
+  expect(await screen.findByTestId('readiness-loading')).toBeInTheDocument()
+  expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
+  complete()
+  expect(await screen.findByTestId('go-live-btn')).toBeEnabled()
+  act(() => onlineManager.setOnline(false))
+  expect(await screen.findByTestId('readiness-stale')).toBeInTheDocument()
+  expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
+  act(() => onlineManager.setOnline(true))
+  await screen.findByTestId('go-live-btn')
+  let repair!: () => void
+  const pending = new Promise<void>(resolve => { repair = resolve })
+  server.use(http.get(endpoint, async () => { await pending; return HttpResponse.json({ ...ready, issues: [issue('noTeams')] }) }))
+  act(() => { void invalidateSetupResource(client, 'game-1', 'teams') })
+  expect(await screen.findByTestId('readiness-stale')).toBeInTheDocument()
+  expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
+  repair()
+  expect(await screen.findByTestId('readiness-toggle')).toBeEnabled()
+})
 
+it.each(['unavailable', 'unrecognized'])('fails closed and retries an %s readiness response', async variant => {
+  server.use(http.get(endpoint, () => variant === 'unavailable' ? new HttpResponse(null, { status: 503 })
+    : HttpResponse.json({ ...ready, issues: [{ code: 'newRule', params: {} }] })))
+  renderIndicator()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Readiness could not be checked')
+  expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
+  respond(ready)
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByTestId('go-live-btn')).toBeEnabled()
+})
+
+it('does not fetch or show setup readiness for a live game', () => {
+  const client = renderIndicator('live')
+  expect(screen.queryByTestId('readiness-indicator')).not.toBeInTheDocument()
+  expect(client.getQueryState(readinessKey('game-1'))).toBeUndefined()
+})
+
+describe('launch transition', () => {
   it('goes live through the server and only then switches to command mode', async () => {
     const user = userEvent.setup()
     let statusBody: Record<string, unknown> = {}
-    setupFullyReadyHandlers()
     server.use(
       http.patch('/api/games/:gameId/status', async ({ request }) => {
         statusBody = (await request.json()) as Record<string, unknown>
@@ -137,7 +155,6 @@ describe('ReadinessIndicator when the game is ready', () => {
   it('keeps the game in setup and shows what the server said when the launch fails, then lets the operator retry', async () => {
     const user = userEvent.setup()
     let launches = 0
-    setupFullyReadyHandlers()
     server.use(
       http.patch('/api/games/:gameId/status', () => {
         launches += 1
@@ -154,337 +171,9 @@ describe('ReadinessIndicator when the game is ready', () => {
     expect(alert).toHaveTextContent('Game changed; check setup again')
     expect(useWorkspaceStore.getState().mode).toBe('build')
 
-    await user.click(screen.getByTestId('go-live-btn'))
+    await user.click(await screen.findByTestId('go-live-btn'))
     await waitFor(() => expect(useWorkspaceStore.getState().mode).toBe('command'))
     expect(launches).toBe(2)
   })
 
-  it('still shows the legacy-apps note when a base is not NFC, without listing passed checks', async () => {
-    server.use(
-      http.get('/api/games/:gameId/bases', () =>
-        HttpResponse.json([
-          createMockBase({ id: 'b1', checkInMethod: 'QR', nfcLinked: false, hidden: false }),
-        ]),
-      ),
-      http.get('/api/games/:gameId/challenges', () =>
-        HttpResponse.json([createMockChallenge({ id: 'c1' })]),
-      ),
-      http.get('/api/games/:gameId/teams', () => HttpResponse.json([createMockTeam({ id: 't1' })])),
-      http.get('/api/games/:gameId/assignments', () =>
-        HttpResponse.json([createMockAssignment({ baseId: 'b1', challengeId: 'c1' })]),
-      ),
-      http.get('/api/games/:gameId/team-variables/completeness', () =>
-        HttpResponse.json({ complete: true, errors: [] }),
-      ),
-    )
-    renderIndicator()
-
-    expect(await screen.findByTestId('go-live-btn')).toBeInTheDocument()
-    expect(screen.getByTestId('readiness-legacy-note')).toHaveTextContent(
-      'The legacy iOS and Android apps cannot complete QR or location bases.',
-    )
-    expect(screen.queryByText('NFC bases linked (0/0)')).not.toBeInTheDocument()
-  })
-
-  it('hides the legacy-apps note when every base is NFC', async () => {
-    setupFullyReadyHandlers()
-    renderIndicator()
-    expect(await screen.findByTestId('go-live-btn')).toBeInTheDocument()
-    expect(screen.queryByTestId('readiness-legacy-note')).not.toBeInTheDocument()
-  })
-
-  it('notes that the legacy apps cannot answer a linked choice question', async () => {
-    setupFullyReadyHandlers()
-    server.use(
-      http.get('/api/games/:gameId/challenges', () =>
-        HttpResponse.json([createMockChallenge({ id: 'c1', answerType: 'single_choice', autoValidate: true,
-          choiceOptions: [{ id: 'a', text: 'Oak', correct: true }, { id: 'b', text: 'Pine', correct: false }] })]),
-      ),
-    )
-    renderIndicator()
-    expect(await screen.findByTestId('go-live-btn')).toBeInTheDocument()
-    expect(screen.getByTestId('readiness-legacy-choice-note')).toHaveTextContent('cannot answer single- or multiple-choice questions')
-    expect(screen.queryByTestId('readiness-legacy-note')).not.toBeInTheDocument()
-  })
-
-  it('is hidden once the game is live', async () => {
-    setupFullyReadyHandlers()
-    renderIndicator('live')
-    expect(screen.queryByTestId('readiness-indicator')).not.toBeInTheDocument()
-  })
-})
-
-describe('ReadinessIndicator with blockers', () => {
-  it('counts what remains and lists only the failing checks', async () => {
-    const user = userEvent.setup()
-    setupPartialHandlers()
-    renderIndicator()
-
-    expect(await screen.findByText('2 items remaining')).toBeInTheDocument()
-    expect(screen.getByTestId('readiness-count')).toHaveTextContent('8/10')
-    expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
-
-    await user.click(screen.getByTestId('readiness-toggle'))
-    expect(await screen.findByTestId('readiness-checklist')).toBeInTheDocument()
-    expect(screen.getAllByTestId('check-fail')).toHaveLength(2)
-    expect(screen.queryByTestId('check-pass')).not.toBeInTheDocument()
-    expect(screen.getByText('At least one team')).toBeInTheDocument()
-    expect(screen.getByText('NFC bases linked (0/1)')).toBeInTheDocument()
-    expect(screen.queryByText('At least one base')).not.toBeInTheDocument()
-    expect(screen.queryByText('All assignments valid')).not.toBeInTheDocument()
-    expect(screen.queryByText('Variables complete')).not.toBeInTheDocument()
-  })
-
-  it('opens the editor that fixes a blocker', async () => {
-    const user = userEvent.setup()
-    setupPartialHandlers()
-    useWorkspaceStore.getState().setMode('command')
-    useWorkspaceStore.getState().setSettingsPanelOpen(true)
-    renderIndicator()
-
-    await user.click(await screen.findByTestId('readiness-toggle'))
-    await user.click(await screen.findByText('At least one team'))
-
-    const state = useWorkspaceStore.getState()
-    expect(state.mode).toBe('build')
-    expect(state.drawerOpen).toBe(true)
-    expect(state.drawerTab).toBe('teams')
-    expect(state.settingsPanelOpen).toBe(false)
-
-    await user.click(screen.getByText('NFC bases linked (0/1)'))
-    expect(useWorkspaceStore.getState().drawerTab).toBe('nfc')
-  })
-
-  it('counts checks correctly with no data', async () => {
-    server.use(
-      http.get('/api/games/:gameId/bases', () => HttpResponse.json([])),
-      http.get('/api/games/:gameId/challenges', () => HttpResponse.json([])),
-      http.get('/api/games/:gameId/teams', () => HttpResponse.json([])),
-      http.get('/api/games/:gameId/assignments', () => HttpResponse.json([])),
-      http.get('/api/games/:gameId/team-variables/completeness', () =>
-        HttpResponse.json({ complete: true, errors: [] }),
-      ),
-    )
-    renderIndicator()
-    // No base, no challenge, no team; the per-base checks pass vacuously.
-    expect(await screen.findByText('3 items remaining')).toBeInTheDocument()
-  })
-
-  it('fails location bases sitting at 0,0 and flags overlapping rings', async () => {
-    const user = userEvent.setup()
-    server.use(
-      http.get('/api/games/:id', () =>
-        HttpResponse.json(createMockGame({ id: 'game-1', defaultCheckInRadiusM: 100 })),
-      ),
-      http.get('/api/games/:gameId/bases', () =>
-        HttpResponse.json([
-          createMockBase({ id: 'b1', checkInMethod: 'LOCATION', lat: 0, lng: 0 }),
-          createMockBase({ id: 'b2', checkInMethod: 'LOCATION', lat: 38.7, lng: -9.1 }),
-          createMockBase({ id: 'b3', checkInMethod: 'LOCATION', lat: 38.7001, lng: -9.1001 }),
-        ]),
-      ),
-      http.get('/api/games/:gameId/challenges', () =>
-        HttpResponse.json([createMockChallenge({ id: 'c1' })]),
-      ),
-      http.get('/api/games/:gameId/teams', () => HttpResponse.json([createMockTeam({ id: 't1' })])),
-      http.get('/api/games/:gameId/assignments', () => HttpResponse.json([])),
-      http.get('/api/games/:gameId/team-variables/completeness', () =>
-        HttpResponse.json({ complete: true, errors: [] }),
-      ),
-    )
-    renderIndicator()
-
-    await user.click(await screen.findByTestId('readiness-toggle'))
-
-    expect(await screen.findByText('Location bases have coordinates (2/3)')).toBeInTheDocument()
-    expect(screen.getByText('Location rings do not overlap')).toBeInTheDocument()
-    expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
-
-    // Both are fixed on the bases themselves.
-    await user.click(screen.getByText('Location rings do not overlap'))
-    expect(useWorkspaceStore.getState().drawerTab).toBe('bases')
-  })
-
-  it('fails a location-bound challenge nobody assigned, and passes it once pinned or assigned', async () => {
-    const user = userEvent.setup()
-    server.use(
-      http.get('/api/games/:gameId/bases', () =>
-        HttpResponse.json([
-          createMockBase({ id: 'b1', nfcLinked: true }),
-          createMockBase({ id: 'b2', nfcLinked: true, fixedChallengeId: 'c2' }),
-        ]),
-      ),
-      http.get('/api/games/:gameId/challenges', () =>
-        HttpResponse.json([
-          createMockChallenge({ id: 'c1', locationBound: true }),
-          createMockChallenge({ id: 'c2', locationBound: true }),
-          createMockChallenge({ id: 'c3', locationBound: true }),
-        ]),
-      ),
-      http.get('/api/games/:gameId/teams', () => HttpResponse.json([createMockTeam({ id: 't1' })])),
-      http.get('/api/games/:gameId/assignments', () =>
-        HttpResponse.json([createMockAssignment({ baseId: 'b1', challengeId: 'c1' })]),
-      ),
-      http.get('/api/games/:gameId/team-variables/completeness', () =>
-        HttpResponse.json({ complete: true, errors: [] }),
-      ),
-    )
-    renderIndicator()
-
-    await user.click(await screen.findByTestId('readiness-toggle'))
-
-    // c1 is assigned, c2 is pinned to b2, c3 is neither: the server would
-    // reject go-live, so the checklist must say so instead of showing green.
-    expect(
-      await screen.findByText('Location-bound challenges assigned to a base (2/3)'),
-    ).toBeInTheDocument()
-    expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
-  })
-
-  it('rejects a location radius outside 5..200', async () => {
-    const user = userEvent.setup()
-    server.use(
-      http.get('/api/games/:gameId/bases', () =>
-        HttpResponse.json([
-          createMockBase({
-            id: 'b1',
-            checkInMethod: 'LOCATION',
-            lat: 38.7,
-            lng: -9.1,
-            checkInRadiusM: 400,
-          }),
-        ]),
-      ),
-      http.get('/api/games/:gameId/challenges', () =>
-        HttpResponse.json([createMockChallenge({ id: 'c1' })]),
-      ),
-      http.get('/api/games/:gameId/teams', () => HttpResponse.json([createMockTeam({ id: 't1' })])),
-      http.get('/api/games/:gameId/assignments', () => HttpResponse.json([])),
-      http.get('/api/games/:gameId/team-variables/completeness', () =>
-        HttpResponse.json({ complete: true, errors: [] }),
-      ),
-    )
-    renderIndicator()
-
-    await user.click(await screen.findByTestId('readiness-toggle'))
-    expect(
-      await screen.findByText('Location radii between 5 and 200 m (0/1)'),
-    ).toBeInTheDocument()
-  })
-})
-
-describe('ReadinessIndicator while the checks cannot be trusted', () => {
-  it('shows a loading state and no Go live while the data is still arriving', async () => {
-    setupFullyReadyHandlers()
-    server.use(
-      http.get('/api/games/:gameId/team-variables/completeness', () => new Promise(() => {})),
-    )
-    renderIndicator()
-
-    expect(await screen.findByTestId('readiness-loading')).toBeInTheDocument()
-    expect(screen.getByText('Checking readiness…')).toBeInTheDocument()
-    expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('readiness-toggle')).not.toBeInTheDocument()
-    expect(screen.queryByText('Ready to launch')).not.toBeInTheDocument()
-  })
-
-  it('shows an error with a retry instead of a ready state when a check fails to load', async () => {
-    const user = userEvent.setup()
-    let available = false
-    setupFullyReadyHandlers()
-    server.use(
-      http.get('/api/games/:gameId/team-variables/completeness', () =>
-        available
-          ? HttpResponse.json({ complete: true, errors: [] })
-          : HttpResponse.json({ message: 'Variables unavailable' }, { status: 503 }),
-      ),
-    )
-    renderIndicator()
-
-    expect(await screen.findByTestId('readiness-error')).toBeInTheDocument()
-    expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
-    expect(screen.queryByText('Ready to launch')).not.toBeInTheDocument()
-
-    available = true
-    await user.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(await screen.findByTestId('go-live-btn')).toBeInTheDocument()
-    expect(screen.queryByTestId('readiness-error')).not.toBeInTheDocument()
-  })
-})
-
-describe('ReadinessIndicator expansion lives in the workspace store', () => {
-  it('renders the checklist when the store says expanded, without a click', async () => {
-    setupPartialHandlers()
-    useWorkspaceStore.getState().setReadinessExpanded(true)
-
-    render(<ReadinessIndicator gameId="game-1" gameStatus="setup" />, { wrapper: createWrapper() })
-
-    expect(await screen.findByTestId('readiness-checklist')).toBeInTheDocument()
-  })
-
-  it('writes the expansion back to the store when the header is pressed', async () => {
-    setupPartialHandlers()
-    const user = userEvent.setup()
-
-    render(<ReadinessIndicator gameId="game-1" gameStatus="setup" />, { wrapper: createWrapper() })
-
-    await user.click(await screen.findByTestId('readiness-toggle'))
-    await waitFor(() => expect(useWorkspaceStore.getState().readinessExpanded).toBe(true))
-  })
-})
-
-describe('ReadinessIndicator location check-in entitlement', () => {
-  function setupLocationGameOnPlan(locationCheckInAllowed: boolean) {
-    server.use(
-      http.get('/api/games/:id', ({ params }) =>
-        HttpResponse.json(createMockGame({ id: String(params.id), locationCheckInAllowed })),
-      ),
-      http.get('/api/games/:gameId/bases', () =>
-        HttpResponse.json([
-          createMockBase({
-            id: 'b1',
-            checkInMethod: 'LOCATION',
-            checkInRadiusM: 20,
-            lat: 41.1,
-            lng: -8.6,
-            nfcLinked: false,
-            hidden: false,
-          }),
-        ]),
-      ),
-      http.get('/api/games/:gameId/challenges', () =>
-        HttpResponse.json([createMockChallenge({ id: 'c1' })]),
-      ),
-      http.get('/api/games/:gameId/teams', () => HttpResponse.json([createMockTeam({ id: 't1' })])),
-      http.get('/api/games/:gameId/assignments', () =>
-        HttpResponse.json([createMockAssignment({ baseId: 'b1', challengeId: 'c1' })]),
-      ),
-      http.get('/api/games/:gameId/team-variables/completeness', () =>
-        HttpResponse.json({ complete: true, errors: [] }),
-      ),
-    )
-  }
-
-  it('adds a failing plan check that opens the game settings', async () => {
-    const user = userEvent.setup()
-    setupLocationGameOnPlan(false)
-    useWorkspaceStore.getState().openDrawer('bases')
-    renderIndicator()
-
-    expect(await screen.findByText('1 item remaining')).toBeInTheDocument()
-    await user.click(screen.getByTestId('readiness-toggle'))
-    await user.click(await screen.findByText('Location check-in included in your plan'))
-
-    const state = useWorkspaceStore.getState()
-    expect(state.settingsPanelOpen).toBe(true)
-    expect(state.drawerOpen).toBe(false)
-  })
-
-  it('shows no plan check when the game includes it', async () => {
-    setupLocationGameOnPlan(true)
-    renderIndicator()
-
-    expect(await screen.findByTestId('go-live-btn')).toBeInTheDocument()
-    expect(screen.queryByText('Location check-in included in your plan')).toBeNull()
-  })
 })

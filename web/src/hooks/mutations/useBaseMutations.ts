@@ -1,3 +1,4 @@
+import { invalidateSetupResource } from '@/lib/api/readiness'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { basesApi } from '@/lib/api/bases'
 import type { CreateBaseDto } from '@/lib/api/bases'
@@ -24,7 +25,7 @@ export function useCreateBase(gameId: string) {
       basesApi.create({ ...dto, gameId }),
     onSuccess: (created) => {
       writeBase(qc, gameId, created)
-      return qc.invalidateQueries({ queryKey: ['bases', gameId] })
+      return invalidateSetupResource(qc, gameId, 'bases')
     },
   })
 }
@@ -37,7 +38,7 @@ export function useUpdateBase(gameId: string) {
       basesApi.update(baseId, { ...dto, gameId }),
     onSuccess: (updated) => {
       writeBase(qc, gameId, updated)
-      qc.invalidateQueries({ queryKey: ['bases', gameId] })
+      invalidateSetupResource(qc, gameId, 'bases')
       qc.invalidateQueries({ queryKey: ['stages', gameId] })
     },
   })
@@ -47,7 +48,7 @@ export function useDeleteBase(gameId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (baseId: string) => basesApi.delete(baseId, gameId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['bases', gameId] }),
+    onSuccess: () => invalidateSetupResource(qc, gameId, 'bases'),
   })
 }
 
@@ -55,6 +56,6 @@ export function useReorderBases(gameId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (ids: string[]) => basesApi.reorder(gameId, ids),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['bases', gameId] }),
+    onSuccess: () => invalidateSetupResource(qc, gameId, 'bases'),
   })
 }

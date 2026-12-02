@@ -1,7 +1,10 @@
 import { useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { getApiErrorMessage } from '@/lib/api/errors'
+import { getApiErrorMessage, getApiValidationErrors } from '@/lib/api/errors'
+import { readinessKey, readinessTargets } from '@/lib/api/readiness'
+import { useWorkspaceContext } from '@/stores/workspaceContext'
 import { useUpdateGameStatus } from '@/hooks/mutations/useGameMutations'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { ReadinessPanel } from './ReadinessPanel'
@@ -22,28 +25,35 @@ export default function ReadinessIndicator({
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const { checks, legacyNote, legacyChoiceNote, status, retry } = useReadinessChecks(gameId)
+  const navigate = useNavigate()
+  const { checks, total, legacyNote, legacyChoiceNote, status, retry } = useReadinessChecks(!gameStatus || gameStatus === 'setup' ? gameId : '')
   const expanded = useWorkspaceStore((s) => s.readinessExpanded)
   const setReadinessExpanded = useWorkspaceStore((s) => s.setReadinessExpanded)
   const setMode = useWorkspaceStore((s) => s.setMode)
-  const openDrawer = useWorkspaceStore((s) => s.openDrawer)
-  const closeDrawer = useWorkspaceStore((s) => s.closeDrawer)
-  const setSettingsPanelOpen = useWorkspaceStore((s) => s.setSettingsPanelOpen)
   const updateStatus = useUpdateGameStatus(gameId)
 
-  const openCheck = useCallback(
-    (check: ReadinessCheck) => {
-      setMode('build')
-      if (check.target === 'settings') {
-        closeDrawer()
-        setSettingsPanelOpen(true)
-        return
-      }
-      setSettingsPanelOpen(false)
-      openDrawer(check.target ?? 'bases')
-    },
-    [setMode, closeDrawer, setSettingsPanelOpen, openDrawer],
-  )
+  function openCheck({ issue }: ReadinessCheck) {
+    if (!issue) return
+    const workspace = useWorkspaceStore.getState()
+    const { entityId, params } = issue
+    setMode('build')
+    switch (readinessTargets[issue.code]) {
+      case 'command': void queryClient.invalidateQueries({ queryKey: ['game', gameId] }); setMode('command'); break
+      case 'personalGames':
+      case 'orgGames':
+        useWorkspaceContext.getState().setActive(issue.code === 'orgLiveLimit' && entityId
+          ? { type: 'org', orgId: entityId, orgName: params.name } : { type: 'personal' })
+        navigate('/dashboard?view=organize'); break
+      case 'recheck': void retry(); break
+      case 'route': workspace.selectChallenge(params.challengeId); break
+      case 'base': workspace.selectBase(entityId); workspace.openDrawer('bases'); break
+      case 'challenge': workspace.selectChallenge(entityId); workspace.openDrawer('challenges'); break
+      case 'team': workspace.selectTeam(entityId); workspace.openDrawer('teams'); break
+      case 'bases': workspace.selectBase(null); workspace.openDrawer('bases'); break
+      case 'challenges': workspace.selectChallenge(null); workspace.openDrawer('challenges'); break
+      case 'teams': workspace.selectTeam(null); workspace.openDrawer('teams'); break
+    }
+  }
 
   const goLive = useCallback(() => {
     updateStatus.mutate(
@@ -53,9 +63,7 @@ export default function ReadinessIndicator({
         // The server saw something this pill did not; refresh what it checks so
         // the blocker shows up instead of a stale "ready".
         onError: () => {
-          for (const key of ['game', 'bases', 'challenges', 'teams', 'assignments', 'variables']) {
-            void queryClient.invalidateQueries({ queryKey: [key, gameId] })
-          }
+          void queryClient.invalidateQueries({ queryKey: readinessKey(gameId) })
         },
       },
     )
@@ -68,7 +76,7 @@ export default function ReadinessIndicator({
     <ReadinessPanel
       status={status}
       blockers={checks.filter((check) => !check.passed)}
-      total={checks.length}
+      total={total}
       legacyNote={legacyNote}
       legacyChoiceNote={legacyChoiceNote}
       expanded={expanded}
@@ -78,7 +86,8 @@ export default function ReadinessIndicator({
       onGoLive={goLive}
       launching={updateStatus.isPending}
       launchError={
-        updateStatus.isError ? getApiErrorMessage(updateStatus.error, t('build.compose.launchFailed')) : null
+        updateStatus.isError ? (getApiValidationErrors(updateStatus.error).readinessCode
+          ? t('readiness.changed') : getApiErrorMessage(updateStatus.error, t('build.compose.launchFailed'))) : null
       }
     />
   )

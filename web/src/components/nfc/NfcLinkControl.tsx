@@ -1,3 +1,4 @@
+import { invalidateSetupResource } from '@/lib/api/readiness'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -16,7 +17,7 @@ export function NfcLinkControl({ base, gameId }: { base: Base; gameId: string })
   const [message, setMessage] = useState<{ tone: 'success' | 'destructive' | 'warning'; text: string } | null>(null)
   const link = useMutation({
     mutationFn: () => basesApi.markNfcLinked(base.id, gameId),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ['bases', gameId] }),
+    onSuccess: () => invalidateSetupResource(queries, gameId, 'bases'),
   })
 
   async function write() {
