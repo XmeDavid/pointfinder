@@ -61,7 +61,7 @@ class PlayerLocationFieldsTest extends IntegrationTestBase {
             }));
             try {
                 Assertions.assertTrue(written.await(10, TimeUnit.SECONDS));
-                var refused = Assertions.assertThrows(org.springframework.dao.CannotAcquireLockException.class,
+                var refused = Assertions.assertThrows(org.springframework.dao.DataAccessException.class,
                         () -> jdbc.queryForObject("SELECT 1 FROM games WHERE id=? FOR UPDATE NOWAIT", Integer.class, game));
                 assertEquals("55P03", ((java.sql.SQLException) refused.getMostSpecificCause()).getSQLState());
             } finally { commit.countDown(); }
