@@ -2006,6 +2006,10 @@
     },
     "welcome": {
       "title": "PointFinder",
+      "androidExpiredRecovery": "Your session expired. To send saved work, ask the organizer for a rejoin code for your original guest, then choose Join a game. A team code creates a new guest and cannot restore that work.",
+      "androidLegacyQueue": "Older offline work without a verified owner is kept on this device. It cannot be sent automatically. Keep the app installed and contact the organizer for help.",
+      "androidLeaveNotice": "Leaving deletes your unsent check-ins, answers and queued media from this device. Stay and sync first if you want to keep them.",
+      "androidEraseNotice": "Delete your player account and its unsent work, including queued media? If the app closes during deletion, it will finish removing the local work the next time it opens. This cannot be undone.",
       "subtitle": "Explore, discover, and complete challenges with your team.",
       "joinGame": "Join a game",
       "operatorLogin": "Sign in"

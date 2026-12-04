@@ -9,6 +9,9 @@ class TokenAuthenticator(
     private val tokenRefresher: TokenRefresher,
 ) : Authenticator {
     override fun authenticate(route: Route?, response: Response): Request? {
+        if (response.request.tag(PlayerParticipation::class.java) != null ||
+            response.request.tag(PlayerSessionGuard::class.java) != null
+        ) return null
         // Avoid retry loops if refresh is not possible or has already failed.
         if (responseCount(response) >= 2) return null
 

@@ -160,7 +160,10 @@
     <string name="disclosure_camera_detail">Scan QR codes to join and submit photos for challenges.</string>
     <string name="disclosure_footer">You can change these permissions later in Settings.</string>
     <string name="dialog_leave_game_title">Leave Game?</string>
-    <string name="dialog_leave_game_message">You will be disconnected from the current game. You can rejoin with the same code.</string>
+    <string name="dialog_leave_game_message">Leaving deletes your unsent check-ins, answers and queued media from this device. Stay and sync first if you want to keep them.</string>
+    <string name="player_expiry_recovery">Your session expired. To send saved work, ask the organizer for a rejoin code for your original guest, then choose Join a game. A team code creates a new guest and cannot restore that work.</string>
+    <string name="player_legacy_queue">Older offline work without a verified owner is kept on this device. It cannot be sent automatically. Keep the app installed and contact the organizer for help.</string>
+    <string name="player_erase_notice">Delete your player account and its unsent work, including queued media? If the app closes during deletion, it will finish removing the local work the next time it opens. This cannot be undone.</string>
     <string name="dialog_delete_account_message">This will permanently delete your player account data for PointFinder. This action cannot be undone.</string>
     <string name="dialog_delete_account_confirm">Delete</string>
     <!-- Hints -->

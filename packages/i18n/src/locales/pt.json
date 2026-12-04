@@ -2006,6 +2006,10 @@
     },
     "welcome": {
       "title": "PointFinder",
+      "androidExpiredRecovery": "A tua sessão expirou. Para enviares o trabalho guardado, pede ao organizador um código de reentrada para o teu convidado original e escolhe Entrar num jogo. Um código de equipa cria um novo convidado e não recupera esse trabalho.",
+      "androidLegacyQueue": "O trabalho offline antigo sem titular confirmado fica neste dispositivo. Não pode ser enviado automaticamente. Mantém a aplicação instalada e pede ajuda ao organizador.",
+      "androidLeaveNotice": "Se saíres, os registos de chegada, as respostas e os ficheiros por enviar serão eliminados deste dispositivo. Para os manteres, fica no jogo e sincroniza primeiro.",
+      "androidEraseNotice": "Eliminar a tua conta de jogador e o trabalho por enviar, incluindo os ficheiros em fila? Se a aplicação fechar durante a eliminação, terminará de remover o trabalho local na próxima abertura. Não é possível anular esta ação.",
       "subtitle": "Explora, descobre e completa desafios com a tua equipa.",
       "joinGame": "Entrar num jogo",
       "operatorLogin": "Iniciar sessão"
