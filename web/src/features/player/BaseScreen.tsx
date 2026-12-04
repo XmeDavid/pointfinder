@@ -137,10 +137,10 @@ function BaseContent() {
       return
     }
     const intake = capturedTag(location.state, game.pending, baseId)
-    if (!intake || autoToken.current === intake.id || !view || intake.proof.type === 'geo') return
+    if (!intake || autoToken.current === intake.id || !view || game.refreshingCachedRoute || intake.proof.type === 'geo') return
     autoToken.current = intake.id
     const mode = proofTypeForMethod(view.checkInMethod)
-    if (mode === 'geo' || !needsCheckIn || !gameLive) { void queue.discard(intake.id); return }
+    if (mode === 'geo') { void queue.discard(intake.id); return }
     if (token !== null) setParams({}, { replace: true, state: location.state })
     void checkInWith({ type: mode, token: intake.proof.token }, intake)
   }

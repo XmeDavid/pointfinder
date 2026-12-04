@@ -2027,6 +2027,8 @@
       "uploadWaiting": "Waiting to send",
       "retryNow": "Retry now",
       "upgradeBlocked": "Close other PointFinder tabs, then retry to finish updating offline storage.",
+      "validatingVisit": "Checking the route for your scan…",
+      "savingMedia": "Saving your files on this device…",
       "uploadDone": "Sent"
     },
     "status": {

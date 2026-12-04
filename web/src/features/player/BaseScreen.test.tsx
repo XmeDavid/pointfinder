@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/msw/server'
-import { renderPlayer } from '@/features/player/test/renderPlayer'
+import { memoryPlatform, renderPlayer } from '@/features/player/test/renderPlayer'
 import BaseScreen from './BaseScreen'
 import * as platform from '@/platform'
 import * as nfc from '@/platform/nfc'
@@ -206,13 +206,34 @@ describe('BaseScreen', () => {
 
 
 describe('BaseScreen ordered route', () => {
+  it('keeps a physical scan while completed disk progress is replaced after a reset', async () => {
+    const key = 'snapshot:p1:g1'
+    const { cache } = await memoryPlatform()
+    const load = vi.spyOn(platform.gameCache, 'load').mockImplementation(cache.load)
+    const save = vi.spyOn(platform.gameCache, 'save').mockImplementation(cache.save)
+    const snapshot = { stateVersion: 1, game: { id: 'g1', status: 'live' }, team: { id: 'team1' }, progress: [{ ...NOT_VISITED, status: 'completed', checkedInAt: '2026-09-05T10:00:00Z' }], submissions: [], uploadSessions: [] }
+    await platform.gameCache.save(key, 1, snapshot)
+    let refresh!: () => void
+    const hold = new Promise<void>(resolve => { refresh = resolve })
+    const posted = vi.fn()
+    server.use(http.get('/api/games/g1/snapshot', async () => { await hold; return HttpResponse.json({ ...snapshot, stateVersion: 2, progress: [NOT_VISITED] }) }),
+      http.post('/api/player/games/g1/bases/b1/check-in', () => { posted(); return HttpResponse.json({ checkInId: 'ci', baseId: 'b1', checkedInAt: '2026-12-04T12:00:00Z' }) }))
+    try {
+      const { services } = await renderPlayer(<BaseScreen />, { route: '/base/b1?token=fresh', path: '/base/:baseId' })
+      await screen.findByText('Checking the route for your scan…')
+      expect(await services.queue.list()).toMatchObject([{ proof: { token: 'fresh' } }])
+      await act(async () => refresh())
+      await waitFor(() => expect(posted).toHaveBeenCalledTimes(1))
+    } finally { refresh(); load.mockRestore(); save.mockRestore() }
+  })
   it('captures a direct tag while the initial game snapshot is still loading', async () => {
     let release!: () => void
     const hold = new Promise<void>(resolve => { release = resolve })
     server.use(http.get('/api/games/g1/snapshot', async () => { await hold; return HttpResponse.error() }))
     const { services } = await renderPlayer(<BaseScreen />, { route: '/base/b1?token=early', path: '/base/:baseId' })
     try {
-      await waitFor(async () => expect(await services.queue.list()).toMatchObject([{ state: 'failed', playerId: 'p1', lastErrorCode: 'ROUTE_INTAKE_INTERRUPTED', proof: { token: 'early' } }]))
+      await waitFor(async () => expect(await services.queue.list()).toMatchObject([{ playerId: 'p1', lastErrorCode: 'ROUTE_VALIDATING', proof: { token: 'early' } }]))
+      expect(screen.queryByRole('button', { name: 'Discard' })).not.toBeInTheDocument()
       expect((await services.queue.sync()).outcomes).toEqual([])
     } finally { release() }
   })
@@ -259,7 +280,7 @@ describe('BaseScreen ordered route', () => {
     expect(screen.getByRole('link', { name: 'Show Base 1' })).toHaveAttribute('href', '/base/b1')
     await screen.findByText('Visit the required base, then return and scan this tag again.')
     expect(sent).not.toHaveBeenCalled()
-    expect(await services.queue.list()).toEqual([])
+    await waitFor(async () => expect(await services.queue.list()).toEqual([]))
   })
 
   it('never links or discloses a hidden missing base', async () => {

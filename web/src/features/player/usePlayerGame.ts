@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import { onlineManager, useQueryClient } from '@tanstack/react-query'
 import { type CheckInResponse, type GameDataResponse, type SubmissionResponse } from '@pointfinder/api'
-import { baseRoute, routeVisit, overlayReceipts, type CheckInProof, type PendingAction, type PendingCheckIn, type SyncOutcome } from '@pointfinder/game-core'
+import { baseRoute, capturedRouteVisit, isPreparing, overlayReceipts, type CheckInProof, type PendingAction, type PendingCheckIn, type SyncOutcome } from '@pointfinder/game-core'
 import { useAuth, useServices } from '@/app/player/services'
 import { useGameResource } from '@/app/player/gameResource'
 import { buildLogbook, newlyUnlocked, type Logbook } from '@/features/player/logbook'
@@ -81,7 +81,7 @@ export function usePlayerGame() {
   const snapshot = useMemo(() => raw.data && queueView && !queueView.error ? overlayReceipts(raw.data, queueView.receipts) : undefined, [raw.data, queueView])
 
   const logbook = useMemo(
-    () => (snapshot && data.data ? buildLogbook(snapshot.progress, data.data.bases, pending) : null),
+    () => (snapshot && data.data ? buildLogbook(snapshot.progress, data.data.bases, pending.filter(row => !isPreparing(row))) : null),
     [snapshot, data.data, pending],
   )
 
@@ -96,32 +96,33 @@ export function usePlayerGame() {
 
   const checkIn = useCallback(async (baseId: string, proof: CheckInProof, intake?: PendingCheckIn): Promise<ActionResult> => {
     if (!gameId) return { state: 'auth' }
-    let decision = routeVisit(snapshot?.game ?? data.data, snapshot?.progress ?? data.data?.progress ?? [], pending, baseId, route, intake?.earlierVisits)
-    let missing = decision.missing
-    const action = intake ?? await queue.enqueueCheckIn({ id: crypto.randomUUID(), gameId, baseId, proof, prerequisiteCheckInIds: decision.prerequisiteCheckInIds }, missing !== null)
-    if (action.lastErrorCode === 'ROUTE_INTAKE_INTERRUPTED') {
-      if (missing !== null && onlineManager.isOnline() && navigator.onLine !== false) {
-        const updated = await raw.refetch()
+    const action = intake ?? await queue.enqueueCheckIn({ id: crypto.randomUUID(), gameId, baseId, proof }, true)
+    if (isPreparing(action) || action.lastErrorCode === 'ROUTE_INTAKE_INTERRUPTED') {
+      let decision = capturedRouteVisit(snapshot?.game ?? data.data, snapshot?.progress ?? data.data?.progress ?? [], action)
+      if (decision.missing !== null && onlineManager.isOnline() && navigator.onLine !== false) {
+        const updated = await queue.duringPreparation(action, () => raw.refetch())
         if (updated.isSuccess && updated.data) {
           const view = await queue.view(gameId)
           const current = overlayReceipts(updated.data, view.receipts)
-          decision = routeVisit(current.game, current.progress, pending, baseId, undefined, action.earlierVisits)
-          missing = decision.missing
+          decision = capturedRouteVisit(current.game, current.progress, action)
         }
       }
-      if (missing !== null) await queue.discard(action.id)
-      else if (!await queue.releaseRouteIntake(action.id, decision.prerequisiteCheckInIds, proof)) return { state: 'failed', error: '', code: 'ROUTE_INTAKE_INTERRUPTED' }
+      const missing = decision.missing
+      if (missing !== null) {
+        await queue.discard(action.id)
+        return missing === undefined
+          ? { state: 'failed', error: 'Connect to refresh the base order before checking in.', code: 'ROUTE_STATE_UNAVAILABLE' }
+          : { state: 'failed', error: `Visit Base ${missing} first`, code: 'PREVIOUS_BASE_REQUIRED', details: { nextRequiredBaseNumber: String(missing) } }
+      }
+      if (!await queue.releaseRouteIntake(action.id, decision.prerequisiteCheckInIds, proof)) return { state: 'queued' }
     }
-    if (missing !== null) return missing === undefined
-      ? { state: 'failed', error: 'Connect to refresh the base order before checking in.', code: 'ROUTE_STATE_UNAVAILABLE' }
-      : { state: 'failed', error: `Visit Base ${missing} first`, code: 'PREVIOUS_BASE_REQUIRED', details: { nextRequiredBaseNumber: String(missing) } }
     const report = await sync()
     const remaining = (await queue.list()).find((a) => a.id === action.id)
     const r = remaining?.state === 'failed'
       ? { state: 'failed' as const, error: remaining.lastError ?? '', code: remaining.lastErrorCode, details: remaining.lastErrorDetails }
       : fromOutcome(report.outcomes.find((o) => o.id === action.id))
     return r.state === 'synced' ? { state: 'synced', response: r.response as CheckInResponse | undefined } : r
-  }, [gameId, queue, sync, raw, snapshot, data.data, pending, route])
+  }, [gameId, queue, sync, raw, snapshot, data.data])
 
   /** A text, check-in-only or choice answer; a choice answer carries the chosen option ids. */
   const submit = useCallback(async (baseId: string, challengeId: string, answer: string, selectedOptionIds?: string[]): Promise<ActionResult> => {
@@ -152,6 +153,7 @@ export function usePlayerGame() {
     isLoading: data.isLoading || raw.isLoading || (!!gameId && !queueView),
     error: (data.error ?? raw.error ?? queueView?.error ?? null) as Error | null,
     fromCache: data.fromCache || raw.fromCache,
+    refreshingCachedRoute: raw.refreshingCache,
     needsAuth,
     unlocked,
     clearUnlocked: () => setUnlocked([]),

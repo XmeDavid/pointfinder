@@ -2027,6 +2027,8 @@
       "uploadWaiting": "À espera de envio",
       "retryNow": "Tentar de novo agora",
       "upgradeBlocked": "Feche os outros separadores do PointFinder e tente novamente para concluir a atualização do armazenamento offline.",
+      "validatingVisit": "A verificar o percurso desta leitura…",
+      "savingMedia": "A guardar os ficheiros neste dispositivo…",
       "uploadDone": "Enviado"
     },
     "status": {

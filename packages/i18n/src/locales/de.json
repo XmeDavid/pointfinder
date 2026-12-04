@@ -2027,6 +2027,8 @@
       "uploadWaiting": "Wartet auf Senden",
       "retryNow": "Jetzt erneut versuchen",
       "upgradeBlocked": "Schließe die anderen PointFinder-Tabs und versuche es erneut, um den Offline-Speicher zu aktualisieren.",
+      "validatingVisit": "Die Route für deinen Scan wird geprüft…",
+      "savingMedia": "Deine Dateien werden auf diesem Gerät gespeichert…",
       "uploadDone": "Gesendet"
     },
     "status": {

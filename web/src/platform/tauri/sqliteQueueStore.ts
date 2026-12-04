@@ -21,7 +21,8 @@ export class SqliteQueueStore extends QueueStore {
   onExternalChange = this.changes.subscribe
 
   async records(gameId?: string): Promise<QueueRecord[]> {
-    const rows = await (await db()).select<Row[]>(`SELECT payload FROM queue ${gameId ? 'WHERE game_id = $1' : ''} ORDER BY rowid`, gameId ? [gameId] : [])
+    const filter = gameId ? 'WHERE game_id = $1' : ''
+    const rows = await (await db()).select<Row[]>(`SELECT payload FROM queue ${filter} UNION ALL SELECT payload FROM discarded_visits ${filter}`, gameId ? [gameId] : [])
     return rows.map((row) => JSON.parse(row.payload) as QueueRecord)
   }
 

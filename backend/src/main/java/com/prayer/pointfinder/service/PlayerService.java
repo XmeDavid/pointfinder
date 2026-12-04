@@ -601,7 +601,9 @@ public class PlayerService {
         // Resolve {{variables}} in completionContent for this team
         String resolvedContent = templateVariableService.resolveTemplate(
                 response.completionContent(), gameId, response.challengeId(), team.getId());
-        return PlayerSubmissionResponse.from(response, resolvedContent);
+        String acknowledgedAnswer = assignedChallenge.getAnswerType() == AnswerType.none && "".equals(request.getAnswer())
+                ? "" : response.answer();
+        return PlayerSubmissionResponse.from(response, resolvedContent, acknowledgedAnswer);
     }
 
     /**

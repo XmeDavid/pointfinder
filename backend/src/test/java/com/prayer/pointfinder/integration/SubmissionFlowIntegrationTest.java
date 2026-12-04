@@ -24,6 +24,39 @@ import static org.junit.jupiter.api.Assertions.*;
 class SubmissionFlowIntegrationTest extends IntegrationTestBase {
 
     @Test
+    void blankLegacyCompletionAcknowledgesAnOperatorRescueWithoutChangingItsRecord() {
+        var owner = createOperator("arrival@example.com", "password123");
+        var game = createGame(owner, "Arrival", GameStatus.live);
+        var team = createTeam(game, "Blue", "WALK01");
+        var player = createPlayer(team, "Scout", "phone");
+        var base = createBase(game, "Start");
+        var challenge = createChallenge(game, "Arrive", AnswerType.none, 4);
+        base.setFixedChallenge(challenge);
+        baseRepository.save(base);
+        var operator = headersWithAuth(operatorAuthHeader(owner));
+        var path = "/api/games/" + game.getId() + "/teams/" + team.getId();
+        assertEquals(HttpStatus.CREATED, restTemplate.postForEntity(path + "/check-in/" + base.getId(),
+                new HttpEntity<>(null, operator), CheckInResponse.class).getStatusCode());
+        var rescue = new MarkCompletedRequest();
+        rescue.setChallengeId(challenge.getId());
+        rescue.setReason("Confirmed arrival");
+        var resolved = restTemplate.postForEntity(path + "/bases/" + base.getId() + "/mark-completed",
+                new HttpEntity<>(rescue, operator), SubmissionResponse.class).getBody();
+        var request = new PlayerSubmissionRequest();
+        request.setAnswer("");
+        request.setBaseId(base.getId());
+        request.setChallengeId(challenge.getId());
+        request.setIdempotencyKey(UUID.randomUUID());
+        var ack = restTemplate.postForEntity("/api/player/games/" + game.getId() + "/submissions",
+                new HttpEntity<>(request, headersWithAuth(playerAuthHeader(player))), PlayerSubmissionResponse.class).getBody();
+        assertEquals(resolved.id(), ack.id());
+        assertEquals("", ack.answer());
+        var rows = submissionRepository.findByTeamIdAndChallengeIdAndBaseId(team.getId(), challenge.getId(), base.getId());
+        assertEquals(1, rows.size());
+        assertEquals("[Operator marked complete]", rows.getFirst().getAnswer());
+    }
+
+    @Test
     void independentClientsCompleteAnExistingVisitOnlyOnce() throws Exception {
         var game = createGame(createOperator("legacy@flow.test", "password123"), "Legacy", GameStatus.live);
         var base = createBase(game, "Start");

@@ -32,7 +32,8 @@ const safeAreaReady = initializeSafeArea().catch((error) => {
 })
 if (import.meta.hot) import.meta.hot.dispose(() => { void safeAreaReady.then((stop) => stop?.()) })
 function renderStartError(error: unknown, retrying = false) {
-  root.render(<ErrorState title={i18n.t('common.error')} description={error instanceof OfflineUpgradeBlocked ? i18n.t('playerApp.sync.upgradeBlocked') : undefined} retryLabel={i18n.t('common.retry')} retrying={retrying} onRetry={() => void start(error)} />)
+  const outdated = error instanceof DOMException && error.name === 'VersionError'
+  root.render(<ErrorState title={i18n.t('common.error')} description={error instanceof OfflineUpgradeBlocked || outdated ? i18n.t('playerApp.sync.upgradeBlocked') : undefined} retryLabel={i18n.t('common.retry')} retrying={retrying} onRetry={() => outdated ? window.location.reload() : void start(error)} />)
 }
 async function start(previousError?: unknown) {
   if (previousError instanceof OfflineUpgradeBlocked) renderStartError(previousError, true)

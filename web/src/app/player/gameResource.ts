@@ -42,6 +42,6 @@ export function useGameResource<T>(kind: 'gameData' | 'snapshot', gameId: string
     } })
   const denied = !!live.error && !transient(live.error)
   const data = denied ? undefined : live.data ?? disk.data ?? undefined
-  return { data, fromCache: !!data && (!live.data || !!live.error || live.isPaused), isLoading: !data && (disk.isLoading || live.isLoading),
+  return { data, refreshingCache: !!disk.data && !live.data && live.isFetching, fromCache: !!data && (!live.data || !!live.error || live.isPaused), isLoading: !data && (disk.isLoading || live.isLoading),
     error: data ? null : live.error ?? disk.error, refetch: live.refetch }
 }

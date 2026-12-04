@@ -23,13 +23,15 @@ export function createMediaService(store: MediaStore, queue: OfflineQueue, auth:
         if (!input.files.length || input.files.some(file => !file.size)) throw new ApiError({ status: 422, code: 'MEDIA_EMPTY', message: 'Selected media is empty' })
         const media: PendingMedia[] = input.files.map(file => ({ id: crypto.randomUUID(), name: file.name, contentType: file.type || 'application/octet-stream', size: file.size, uploadedBytes: 0 }))
         const draft = await queue.enqueueSubmission({ id: input.id, gameId: input.gameId, baseId: input.baseId, challengeId: input.challengeId, answer: input.answer, fileUrls: input.fileUrls, media }, true)
-        if (draft.lastErrorCode !== 'MEDIA_RESELECT_REQUIRED') return draft
+        if (draft.lastErrorCode !== 'MEDIA_STAGING' || draft.media?.[0]?.id !== media[0]?.id) return draft
         try {
-          for (const [index, file] of input.files.entries()) await store.put(media[index]!.id, file)
-          const current = auth()
-          if (current.kind !== 'player' || current.playerId !== owner.playerId || current.token !== owner.token) {
-            throw new ApiError({ status: 401, code: 'UNAUTHENTICATED', message: 'Player session changed while saving media' })
-          }
+          await queue.duringPreparation(draft, async () => {
+            for (const [index, file] of input.files.entries()) await store.put(media[index]!.id, file)
+            const current = auth()
+            if (current.kind !== 'player' || current.playerId !== owner.playerId || current.token !== owner.token) {
+              throw new ApiError({ status: 401, code: 'UNAUTHENTICATED', message: 'Player session changed while saving media' })
+            }
+          })
           return await queue.finishMediaDraft(draft)
         } catch (error) {
           await Promise.allSettled(media.map((item) => store.remove(item.id)))

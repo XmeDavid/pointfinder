@@ -18,7 +18,7 @@ describe('media submission intake', () => {
     f.media.put = vi.fn(() => new Promise((resolve) => { finish = resolve }))
     const pending = f.service.enqueueSubmission(submission)
     await vi.waitFor(() => expect(f.media.put).toHaveBeenCalled())
-    expect(await f.queue.list()).toMatchObject([{ state: 'failed', lastErrorCode: 'MEDIA_RESELECT_REQUIRED', media: [{ name: 'photo.jpg' }] }])
+    expect(await f.queue.list()).toMatchObject([{ lastErrorCode: 'MEDIA_STAGING', media: [{ name: 'photo.jpg' }] }])
     await f.queue.retry('submission')
     expect((await f.queue.sync()).outcomes).toEqual([])
     finish()

@@ -1,5 +1,6 @@
 import type { ApiError, CheckInResponse, EntityId, PlayerSnapshotResponse, SubmissionResponse } from '@pointfinder/api'
 import type { CheckInProof } from './proof'
+import { eligibleVisits } from './baseOrder'
 import { receiptFor, type ObservedSnapshot, type QueueReceipt } from './receipts'
 
 /**
@@ -26,6 +27,7 @@ export interface PendingActionBase {
   sequence?: number
   revision?: string
   lease?: { token: string; until: number }
+  preparingUntil?: number
   attempts: number
   /** Earliest time the next attempt may run, epoch ms. */
   nextAttemptAt: number
@@ -66,6 +68,15 @@ export interface PendingMedia {
 }
 
 export type PendingAction = PendingCheckIn | PendingSubmission
+
+export function isPreparing(row: PendingAction) {
+  return row.lastErrorCode === 'ROUTE_VALIDATING' || row.lastErrorCode === 'MEDIA_STAGING'
+}
+
+function preparationState(row: PendingAction, now: number): PendingAction {
+  if (!isPreparing(row) || (row.preparingUntil ?? 0) > now) return row
+  return { ...row, preparingUntil: undefined, lastErrorCode: row.type === 'check_in' ? 'ROUTE_INTAKE_INTERRUPTED' : 'MEDIA_RESELECT_REQUIRED' }
+}
 
 type DiscardedVisit = Pick<PendingCheckIn, 'id' | 'playerId' | 'gameId' | 'baseId' | 'revision'> & { type: 'check_in'; state: 'discarded' }
 export type QueueRecord = PendingAction | QueueReceipt | DiscardedVisit
@@ -135,7 +146,7 @@ export class OfflineQueue {
 
   /** Every read of the durable store goes through here, so old rows arrive in today's shape. */
   private async stored(): Promise<PendingAction[]> {
-    return (await this.options.store.list()).map(normalizeAction)
+    return (await this.options.store.list()).map(row => preparationState(normalizeAction(row), this.now()))
   }
 
   onChange(listener: () => void): () => void {
@@ -146,7 +157,7 @@ export class OfflineQueue {
   async view(gameId: string) {
     const records = await this.options.store.records(gameId)
     return {
-      pending: sortForSync(records.filter(isPending).map(normalizeAction)),
+      pending: sortForSync(records.filter(isPending).map(row => preparationState(normalizeAction(row), this.now()))),
       receipts: records.filter((row): row is QueueReceipt => row.state === 'acknowledged').sort((left, right) => (left.sequence ?? 0) - (right.sequence ?? 0)),
     }
   }
@@ -157,16 +168,22 @@ export class OfflineQueue {
       getSnapshot: () => view,
       subscribe: (notify: () => void) => {
         let version = 0
+        let expiry: ReturnType<typeof setTimeout> | undefined
         const refresh = async () => {
           const read = ++version
           const next = gameId ? await this.view(gameId).catch((cause: unknown) => ({ pending: [], receipts: [], error: cause instanceof Error ? cause : new Error('Offline storage unavailable') })) : { pending: [], receipts: [] }
-          if (read === version) { view = next; notify() }
+          if (read === version) {
+            clearTimeout(expiry)
+            const deadline = Math.min(...next.pending.flatMap(row => isPreparing(row) && row.preparingUntil ? [row.preparingUntil] : []))
+            if (Number.isFinite(deadline)) expiry = setTimeout(update, Math.max(0, deadline - this.now()))
+            view = next; notify()
+          }
         }
         const update = () => { void refresh() }
         const off = this.onChange(update)
         const offExternal = this.options.store.onExternalChange?.(update)
         update()
-        return () => { version++; off(); offExternal?.() }
+        return () => { version++; clearTimeout(expiry); off(); offExternal?.() }
       },
     }
   }
@@ -221,24 +238,28 @@ export class OfflineQueue {
   }
 
   async failedCount(): Promise<number> {
-    return (await this.stored()).filter((a) => a.state === 'failed').length
+    return (await this.stored()).filter((a) => a.state === 'failed' && !isPreparing(a)).length
   }
 
-  async enqueueCheckIn(input: { id: string; gameId: EntityId; baseId: EntityId; proof: CheckInProof; prerequisiteCheckInIds?: string[] }, holdForRoute = false): Promise<PendingCheckIn> {
+  async savedVisit(gameId: string, baseId: string, id: string) {
+    return (await this.options.store.records(gameId)).find(row => row.type === 'check_in' && row.id === id && row.baseId === baseId && row.playerId === this.options.owner?.())
+  }
+
+  async enqueueCheckIn(input: { id: string; gameId: EntityId; baseId: EntityId; proof: CheckInProof; prerequisiteCheckInIds?: string[] }, holdForRoute = false, capturedAt = this.now()): Promise<PendingCheckIn> {
     const owner = this.options.owner?.()
     const actions = await this.stored()
     const existing = actions.find(
-      (a): a is PendingCheckIn => a.type === 'check_in' && a.gameId === input.gameId && a.baseId === input.baseId && a.state !== 'failed',
+      (a): a is PendingCheckIn => a.type === 'check_in' && a.gameId === input.gameId && a.baseId === input.baseId && (a.id === input.id || (!holdForRoute && a.state !== 'failed')),
     )
     this.requireSameOwner(owner)
     if (existing) return existing
-    const earlierVisits = holdForRoute ? actions.filter(row => row.gameId === input.gameId && row.type === 'check_in' && row.state !== 'failed').map(({ id, baseId }) => ({ id, baseId })) : undefined
-    const action: PendingCheckIn = { type: 'check_in', ...input, ...fresh(this.now()), ...(holdForRoute ? { state: 'failed', lastErrorCode: 'ROUTE_INTAKE_INTERRUPTED', earlierVisits } as const : {}), ...(owner ? { playerId: owner } : {}) }
+    const earlierVisits = holdForRoute ? eligibleVisits(actions).filter(row => row.gameId === input.gameId && !(Date.parse(row.createdAt) > capturedAt)).map(({ id, baseId }) => ({ id, baseId })) : undefined
+    const action: PendingCheckIn = { type: 'check_in', ...input, ...fresh(capturedAt), ...(holdForRoute ? { state: 'failed', lastErrorCode: 'ROUTE_VALIDATING', preparingUntil: this.now() + LEASE_MS, earlierVisits } as const : {}), ...(owner ? { playerId: owner } : {}) }
     await this.options.store.insert(action)
     // A fresh tag scan supersedes refused proofs at this base. Preserve their dependent
     // failures: those later scans happened before the prerequisite was accepted.
     for (const previous of actions) {
-      if (previous.type !== 'check_in' || previous.gameId !== input.gameId || previous.baseId !== input.baseId || previous.state !== 'failed') continue
+      if (previous.type !== 'check_in' || previous.gameId !== input.gameId || previous.baseId !== input.baseId || previous.state !== 'failed' || isPreparing(previous)) continue
       await this.discardAction(previous)
     }
     this.emit()
@@ -247,8 +268,8 @@ export class OfflineQueue {
 
   async releaseRouteIntake(id: string, prerequisiteCheckInIds: string[], proof: CheckInProof) {
     const action = (await this.stored()).find(row => row.id === id)
-    if (action?.type !== 'check_in' || action.lastErrorCode !== 'ROUTE_INTAKE_INTERRUPTED' ||
-      !await this.options.store.replace(action, { ...action, earlierVisits: undefined, proof, prerequisiteCheckInIds, state: 'pending', lastErrorCode: null })) return false
+    if (action?.type !== 'check_in' || !['ROUTE_VALIDATING', 'ROUTE_INTAKE_INTERRUPTED'].includes(action.lastErrorCode ?? '') ||
+      !await this.options.store.replace(action, { ...action, preparingUntil: undefined, earlierVisits: undefined, proof, prerequisiteCheckInIds, state: 'pending', lastErrorCode: null })) return false
     this.emit()
     return true
   }
@@ -268,7 +289,7 @@ export class OfflineQueue {
     this.requireSameOwner(owner)
     if (existing?.type === 'check_in') throw new Error('Action ID already belongs to a check-in')
     if (existing && !(stageMedia && existing.lastErrorCode === 'MEDIA_RESELECT_REQUIRED')) return existing
-    const action: PendingSubmission = { type: 'submission', ...input, ...fresh(this.now()), ...(stageMedia ? { state: 'failed', lastErrorCode: 'MEDIA_RESELECT_REQUIRED' } as const : {}), ...(owner ? { playerId: owner } : {}) }
+    const action: PendingSubmission = { type: 'submission', ...input, ...fresh(this.now()), ...(stageMedia ? { state: 'failed', lastErrorCode: 'MEDIA_STAGING', preparingUntil: this.now() + LEASE_MS } as const : {}), ...(owner ? { playerId: owner } : {}) }
     if (existing) {
       if (!await this.options.store.replace(existing, action)) throw new Error('Media draft changed')
       await this.options.onRemoved?.(existing).catch(() => {})
@@ -279,17 +300,30 @@ export class OfflineQueue {
 
   async finishMediaDraft(draft: PendingSubmission) {
     const row = (await this.stored()).find(action => action.id === draft.id)
-    if (row?.type !== 'submission' || row.lastErrorCode !== 'MEDIA_RESELECT_REQUIRED' || row.media?.[0]?.id !== draft.media?.[0]?.id) throw new Error('Media draft changed')
-    const ready = { ...row, state: 'pending' as const, lastErrorCode: null }
+    if (row?.type !== 'submission' || !['MEDIA_STAGING', 'MEDIA_RESELECT_REQUIRED'].includes(row.lastErrorCode ?? '') || row.media?.[0]?.id !== draft.media?.[0]?.id) throw new Error('Media draft changed')
+    const ready = { ...row, preparingUntil: undefined, state: 'pending' as const, lastErrorCode: null }
     if (!await this.options.store.replace(row, ready)) throw new Error('Media draft changed')
     this.emit()
     return ready
   }
 
+  async duringPreparation<T>(action: PendingAction, prepare: () => Promise<T>) {
+    const update = async (until: number) => {
+      const row = (await this.options.store.list()).find(item => item.id === action.id && item.playerId === action.playerId)
+      if (!row || !isPreparing(row) || (row.type === 'submission' && action.type === 'submission' && row.media?.[0]?.id !== action.media?.[0]?.id)) return
+      if (await this.options.store.replace(row, preparationState({ ...row, preparingUntil: until }, this.now()))) this.emit()
+    }
+    let writing = Promise.resolve()
+    const heartbeat = setInterval(() => { writing = writing.then(() => update(this.now() + LEASE_MS)).catch(() => {}) }, LEASE_MS / 2)
+    try { return await prepare() }
+    catch (error) { clearInterval(heartbeat); await writing; await update(0); throw error }
+    finally { clearInterval(heartbeat); await writing }
+  }
+
   /** Put a failed action back in line, e.g. after the player fixed the cause. */
   async retry(id: string): Promise<void> {
     const a = (await this.stored()).find((x) => x.id === id)
-    if (!a || liveLease(a, this.now()) || requiresRescan(a) || a.lastErrorCode === 'MEDIA_RESELECT_REQUIRED') return
+    if (!a || liveLease(a, this.now()) || isPreparing(a) || requiresRescan(a) || a.lastErrorCode === 'MEDIA_RESELECT_REQUIRED') return
     await this.options.store.replace(a, { ...a, lease: undefined, state: 'pending', attempts: 0, nextAttemptAt: 0, lastError: null, lastErrorCode: null })
     this.emit()
   }

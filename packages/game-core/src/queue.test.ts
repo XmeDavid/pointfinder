@@ -49,6 +49,17 @@ describe('OfflineQueue', () => {
     expect(await reopened.list()).toMatchObject([{ id: 'two', state: 'failed', lastErrorCode: 'PREVIOUS_CHECK_IN_FAILED' }])
     expect(exec.checkIn).toHaveBeenCalledTimes(1)
   })
+
+  it('recovers an abandoned preparation after its owner stops, without replaying the proof', async () => {
+    let now = Date.now()
+    const store = new MemoryQueueStore()
+    const open = () => new OfflineQueue({ store, now: () => now, executor: { checkIn: vi.fn(), submit: vi.fn() } })
+    await open().enqueueCheckIn({ id: 'visit', gameId: 'g', baseId: 'start', proof: nfc() }, true)
+    expect(await open().failedCount()).toBe(0)
+    now += 121_000
+    expect(await open().list()).toMatchObject([{ lastErrorCode: 'ROUTE_INTAKE_INTERRUPTED' }])
+    expect((await open().sync()).outcomes).toEqual([])
+  })
   it.each([
     ['other file', ['/api/games/g/files/other.jpg']],
     ['other game', ['/api/games/other/files/mine.jpg']],
