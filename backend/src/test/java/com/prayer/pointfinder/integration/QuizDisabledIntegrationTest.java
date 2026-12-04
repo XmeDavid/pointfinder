@@ -16,6 +16,7 @@ class QuizDisabledIntegrationTest extends IntegrationTestBase {
         var headers = headersWithAuth(operatorAuthHeader(owner)); headers.setIfNoneMatch("*");
         var path = "/api/games/"+game.getId()+"/bases/"+base.getId()+"/quiz";
         var body = Map.of("challengeId",host.getId(),"minPassMarks",1,"questions",List.of());
+        assertEquals(Map.of("authoringEnabled",false),restTemplate.exchange("/api/games/"+game.getId()+"/quizzes/capabilities",HttpMethod.GET,new HttpEntity<>(headers),Map.class).getBody());
         assertEquals(403,restTemplate.exchange(path,HttpMethod.PUT,new HttpEntity<>(body,headers),String.class).getStatusCode().value());
         assertEquals(404,restTemplate.exchange(path,HttpMethod.GET,new HttpEntity<>(headers),String.class).getStatusCode().value());
     }

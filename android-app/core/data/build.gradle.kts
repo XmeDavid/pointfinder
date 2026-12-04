@@ -10,6 +10,8 @@ android {
     namespace = "com.prayer.pointfinder.core.data"
     compileSdk = 35
 
+    sourceSets["test"].resources.srcDir("schemas")
+
     defaultConfig {
         minSdk = 26
 
@@ -63,4 +65,5 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }

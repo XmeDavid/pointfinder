@@ -124,6 +124,7 @@ export { CHOICE_ANSWER_TYPES, isChoiceAnswerType } from "./challenge";
 import type { AnswerType, ChoiceOption } from "./challenge";
 
 export interface Challenge {
+  quizRef?: import('@pointfinder/api').QuizRef;
   id: string;
   gameId: string;
   title: string;

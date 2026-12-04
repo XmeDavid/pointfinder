@@ -16,6 +16,7 @@ export interface KeyValueStore {
   remove(key: string): Promise<void>
 }
 export interface AtomicSettings extends KeyValueStore {
+  keys(prefix: string): Promise<string[]>
   compareExchange(key: string, expected: string, next: string | null): Promise<boolean>
   removeRange(start: string, endExclusive: string): Promise<void>
 }

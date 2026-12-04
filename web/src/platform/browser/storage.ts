@@ -120,6 +120,10 @@ export const browserGameCache: GameCache = {
   },
 }
 export const browserSettings: AtomicSettings = {
+  async keys(prefix: string) {
+    const range = IDBKeyRange.bound(prefix, prefix + '\uffff')
+    return (await transaction('settings', 'readonly', store => store.getAllKeys(range))).map(String)
+  },
   async get(key) { return (await transaction<string | undefined>('settings', 'readonly', (s) => s.get(key))) ?? null },
   async set(key, value) { await transaction('settings', 'readwrite', (s) => s.put(value, key)) },
   async remove(key) { await transaction('settings', 'readwrite', (s) => s.delete(key)) },

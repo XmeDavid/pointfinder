@@ -23,6 +23,7 @@ interface MockClientOptions {
   onConnect?: OnConnectFn;
   onStompError?: (frame: { headers: Record<string, string> }) => void;
   onWebSocketError?: () => void;
+  onWebSocketClose?: () => void;
   reconnectDelay?: number;
   heartbeatIncoming?: number;
   heartbeatOutgoing?: number;
@@ -34,6 +35,7 @@ class MockClient {
   public readonly options: MockClientOptions;
   public activated = false;
   public deactivated = false;
+  get active() { return this.activated && !this.deactivated; }
   public subscribed: Array<{ destination: string; handler: (msg: { body: string }) => void }> = [];
 
   constructor(opts: MockClientOptions) {
@@ -99,6 +101,20 @@ describe("connectWebSocket reconnect tokenProvider", () => {
     vi.resetModules();
     return await import("./websocket");
   }
+
+  it('marks quiz receipts stale on transport close and keeps the new inspector subscription on handoff', async () => {
+    const { connectWebSocket, disconnectWebSocket } = await importFresh();
+    const first = connectWebSocket('game', vi.fn());
+    const degraded = vi.fn();
+    const current = connectWebSocket('game', vi.fn(), degraded);
+    const broker = current as unknown as MockClient;
+    await broker.fireConnect();
+    expect(broker.subscribed.map(topic => topic.destination)).toContain('/topic/games/game/operator/quiz_state_changed');
+    disconnectWebSocket(first);
+    expect(broker.deactivated).toBe(false);
+    broker.options.onWebSocketClose?.();
+    expect(degraded).toHaveBeenCalledWith('errors.liveUpdatesRetrying');
+  });
 
   it("does not invoke tokenProvider on the first connect", async () => {
     mockGetValidAccessToken.mockResolvedValue("initial-token");

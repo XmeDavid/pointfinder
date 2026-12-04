@@ -8,11 +8,12 @@ import type { ChoiceOption } from '@/types'
  * order, marked when the team chose it and when it is correct. The server
  * already graded it; this is for the operator to read, not to decide.
  */
-export function ChoiceReview({ options, selectedOptionIds, answer }: {
+export function ChoiceReview({ options, selectedOptionIds, answer, showGradingNote = true }: {
   options: ChoiceOption[]
   selectedOptionIds: string[]
   /** The chosen texts as the team saw them, kept for options edited or removed since. */
   answer?: string
+  showGradingNote?: boolean
 }) {
   const { t } = useTranslation()
   const chosen = new Set(selectedOptionIds)
@@ -56,7 +57,7 @@ export function ChoiceReview({ options, selectedOptionIds, answer }: {
           {t('submissions.optionRemoved')}
         </p>
       )}
-      <p className="mt-1 text-[10px] text-muted-foreground">{t('submissions.choiceGraded')}</p>
+      {showGradingNote && <p className="mt-1 text-[10px] text-muted-foreground">{t('submissions.choiceGraded')}</p>}
     </div>
   )
 }
