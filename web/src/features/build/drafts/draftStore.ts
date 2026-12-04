@@ -27,7 +27,7 @@ export interface DraftRecord<T = unknown> {
   updatedAt: number
 }
 
-export type DraftEntity = 'base' | 'challenge' | 'document'
+export type DraftEntity = 'base' | 'challenge' | 'document' | 'quiz'
 
 export function draftKey(accountId: string | null | undefined, gameId: string, entity: DraftEntity, entityId: string): string {
   return `draft:${accountId || 'anonymous'}:${gameId}:${entity}:${entityId}`
@@ -42,7 +42,8 @@ interface DraftStoreState {
 export function hasSetupDraft(state: DraftStoreState, accountId: string | undefined, gameId: string): boolean {
   const base = draftKey(accountId, gameId, 'base', '')
   const challenge = draftKey(accountId, gameId, 'challenge', '')
-  return Object.entries(state.records).some(([key, record]) => record != null && (key.startsWith(base) || key.startsWith(challenge)))
+  const quiz = draftKey(accountId, gameId, 'quiz', '')
+  return Object.entries(state.records).some(([key, record]) => record != null && (key.startsWith(base) || key.startsWith(challenge) || key.startsWith(quiz)))
 }
 
 interface DraftStoreActions {
