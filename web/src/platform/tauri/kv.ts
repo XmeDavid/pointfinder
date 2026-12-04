@@ -12,4 +12,7 @@ export const kv = {
   async remove(key: string): Promise<void> {
     await (await db()).execute('DELETE FROM kv WHERE key = $1', [key])
   },
+  async removeIfValue(key: string, expected: string): Promise<void> {
+    await (await db()).execute('DELETE FROM kv WHERE key = $1 AND value = $2', [key, expected])
+  },
 }

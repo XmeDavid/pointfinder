@@ -34,5 +34,20 @@ pub fn migrations() -> Vec<Migration> {
             );
         ",
         kind: MigrationKind::Up,
+    }, Migration {
+        version: 2,
+        description: "isolate discarded visit markers from installed queue readers",
+        sql: "
+            CREATE TABLE discarded_visits (id TEXT PRIMARY KEY, game_id TEXT NOT NULL, payload TEXT NOT NULL);
+            CREATE INDEX discarded_visits_game ON discarded_visits (game_id);
+            INSERT INTO discarded_visits SELECT id, game_id, payload FROM queue WHERE state = 'discarded';
+            DELETE FROM queue WHERE state = 'discarded';
+            CREATE TRIGGER isolate_discarded_visit AFTER UPDATE OF state ON queue WHEN NEW.state = 'discarded'
+            BEGIN
+                INSERT INTO discarded_visits VALUES (NEW.id, NEW.game_id, NEW.payload);
+                DELETE FROM queue WHERE id = NEW.id;
+            END;
+        ",
+        kind: MigrationKind::Up,
     }]
 }

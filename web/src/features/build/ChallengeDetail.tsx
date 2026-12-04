@@ -33,7 +33,7 @@ import { useWorkspaceContext } from '@/stores/workspaceContext'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
-import { RichTextEditor } from '@/components/editor/RichTextEditor'
+import { LazyRichTextEditor } from '@/components/editor/LazyRichTextEditor'
 import { ResourcePicker } from '@/components/editor/ResourcePicker'
 import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
 import { VariableAwareChipInput, type VariableAwareChipInputHandle } from '@/components/inputs/VariableAwareChipInput'
@@ -690,7 +690,7 @@ export function ChallengeDetail({ challengeId, gameId }: ChallengeDetailProps) {
                 dangerouslySetInnerHTML={{ __html: resolvedContentHtml }}
               />
             ) : (
-              <RichTextEditor
+              <LazyRichTextEditor
                 key={`content-${draft.generation}`}
                 content={localContent}
                 onChange={setLocalContent}
@@ -913,7 +913,7 @@ export function ChallengeDetail({ challengeId, gameId }: ChallengeDetailProps) {
                 dangerouslySetInnerHTML={{ __html: resolvedCompletionHtml }}
               />
             ) : (
-              <RichTextEditor
+              <LazyRichTextEditor
                 key={`completion-${draft.generation}`}
                 content={localCompletionContent}
                 onChange={setLocalCompletionContent}

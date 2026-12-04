@@ -2,7 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import './styles/variable-tag.css'
-import i18n from './i18n'
+import i18n, { isLoadingCatalog, languageReady } from './i18n'
 import { restoreNativeOperator } from './lib/auth/store'
 import { getServices } from './app/player/client'
 import { isNative, kv } from './platform'
@@ -25,18 +25,20 @@ applyTheme()
 dark.addEventListener('change', applyTheme)
 window.addEventListener('storage', (event) => { if (event.key === 'pointfinder-theme') applyTheme() })
 // A tab from before a deploy reloads once when the server no longer has its lazy chunks.
-if (!isNative()) recoverFromStaleBundle()
+if (!isNative()) recoverFromStaleBundle(window, isLoadingCatalog)
+const applyDocumentLanguage = () => { document.documentElement.lang = i18n.resolvedLanguage ?? 'en' }
+i18n.on('languageChanged', applyDocumentLanguage)
 const root = createRoot(document.getElementById('root')!)
 const safeAreaReady = initializeSafeArea().catch((error) => {
   console.warn('Native safe areas unavailable; using CSS safe areas', error)
 })
 if (import.meta.hot) import.meta.hot.dispose(() => { void safeAreaReady.then((stop) => stop?.()) })
 function renderStartError(error: unknown, retrying = false) {
-  root.render(<ErrorState title={i18n.t('common.error')} description={error instanceof OfflineUpgradeBlocked ? i18n.t('playerApp.sync.upgradeBlocked') : undefined} retryLabel={i18n.t('common.retry')} retrying={retrying} onRetry={() => void start(error)} />)
+  const outdated = error instanceof DOMException && error.name === 'VersionError'
+  root.render(<ErrorState title={i18n.t('common.error')} description={error instanceof OfflineUpgradeBlocked || outdated ? i18n.t('playerApp.sync.upgradeBlocked') : undefined} retryLabel={i18n.t('common.retry')} retrying={retrying} onRetry={() => outdated ? window.location.reload() : void start(error)} />)
 }
 async function start(previousError?: unknown) {
   if (previousError instanceof OfflineUpgradeBlocked) renderStartError(previousError, true)
-  else root.render(<LoadingState label={i18n.t('common.loading')} />)
   try {
     if (isNative()) {
       document.documentElement.classList.add('native-app')
@@ -48,11 +50,8 @@ async function start(previousError?: unknown) {
       // The last authorized screen is known before the router decides where `/` goes.
       await preloadResumeTarget()
     }
-    document.documentElement.lang = i18n.resolvedLanguage ?? 'en'
-    i18n.on('languageChanged', (language) => {
-      document.documentElement.lang = language
-      if (isNative()) void kv.set('language', language)
-    })
+    applyDocumentLanguage()
+    if (!(previousError instanceof OfflineUpgradeBlocked)) root.render(<LoadingState label={i18n.t('common.loading')} />)
     if (import.meta.env.DEV && import.meta.env.VITE_LOCAL_DESIGN && !crypto.randomUUID) {
       // Local HTTP phone previews still have cryptographic random bytes, but no randomUUID helper.
       crypto.randomUUID = () => {
@@ -64,12 +63,13 @@ async function start(previousError?: unknown) {
     }
     const services = await getServices()
     const { default: App } = await import('./App')
+    if (isNative()) i18n.on('languageChanged', (preferred) => { void kv.set('language', preferred) })
     root.render(<StrictMode><ErrorBoundary fallback={<AppErrorFallback />}><App services={services} /></ErrorBoundary></StrictMode>)
   } catch (error) {
     renderStartError(error)
   }
 }
-void start()
+void languageReady.then(() => start())
 
 if (import.meta.env.PROD && !import.meta.env.VITE_NATIVE_BUILD && !isNative() && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register('/sw.js').catch((error) => console.warn('Offline shell unavailable', error))

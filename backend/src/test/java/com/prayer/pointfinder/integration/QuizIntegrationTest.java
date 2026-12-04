@@ -94,6 +94,14 @@ class QuizIntegrationTest extends IntegrationTestBase {
         assertEquals(awarded,stages.findById(stage.getId()).orElseThrow().getIsActive());
     }
 
+    @Test void checkingInToAQuizHostWithNoLegacyAnswerDoesNotCompleteItsQuiz() {
+        challenge.setAnswerType(AnswerType.none);
+        challengeRepository.save(challenge);
+        var visit = expect(200,call(POST,playerQuiz.replace("/quiz","/check-in"),secondPhone,checkInRequestFor(base)));
+        assertEquals(revision,visit.at("/challenge/quizRef/revisionId").asText());
+        assertTrue(submissionRepository.findByTeamIdAndChallengeIdAndBaseId(team.getId(),challenge.getId(),base.getId()).isEmpty());
+    }
+
     @Test void exactReplaySurvivesEndButNotErasure() {
         var body = finalizeBody(true,1);
         var original = expect(201,call(POST,playerQuiz+"/attempts",phone,body));

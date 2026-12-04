@@ -1,5 +1,7 @@
 import type { BaseProgress, RouteStatus } from '@pointfinder/api'
-import type { PendingAction } from './queue'
+import type { PendingAction, PendingCheckIn } from './queue'
+
+type Visit = Pick<PendingCheckIn, 'baseId' | 'id'>
 
 /** Key of a base's route: its stage id, or this for bases without a stage. */
 export const DEFAULT_ROUTE = 'default'
@@ -23,7 +25,7 @@ export function routeKey(base: { stageId?: string | null } | undefined): string 
 /** Advance only through actual check-ins or a contiguous chain of pending tag proofs.
  * Never infer route progression from challenge completion or the set of visible bases.
  */
-function frontier(enabled: boolean, authority: number | null | undefined, rows: BaseProgress[], pending: PendingAction[]): RouteFrontier {
+function frontier(enabled: boolean, authority: number | null | undefined, rows: BaseProgress[], visits: readonly Visit[]): RouteFrontier {
   let next = authority
   const ids: string[] = []
   if (enabled && typeof next === 'number') {
@@ -32,7 +34,7 @@ function frontier(enabled: boolean, authority: number | null | undefined, rows: 
       // A missing visible base may be hidden: the frontier must stop there.
       if (!base) break
       if (base.checkedInAt) { next++; continue }
-      const proof = pending.find((a) => a.type === 'check_in' && a.baseId === base.baseId && a.state !== 'failed' && !a.prerequisiteCheckInIds?.some((id) => pending.some((p) => p.id === id && p.state === 'failed')))
+      const proof = visits.find(visit => visit.baseId === base.baseId)
       if (!proof) break
       ids.push(proof.id)
       next++
@@ -57,14 +59,15 @@ export function baseRoute(
   progress: BaseProgress[],
   pending: PendingAction[],
 ): BaseRoute {
+  const visits = eligibleVisits(pending)
   const scopes: Record<string, RouteFrontier> = {}
   if (game?.routes && game.routes.length > 0) {
     for (const r of game.routes) {
       const key = r.stageId ?? DEFAULT_ROUTE
-      scopes[key] = frontier(r.enforceBaseOrder, r.nextRequiredBaseNumber, progress.filter((p) => routeKey(p) === key), pending)
+      scopes[key] = frontier(r.enforceBaseOrder, r.nextRequiredBaseNumber, progress.filter((p) => routeKey(p) === key), visits)
     }
   } else {
-    scopes[DEFAULT_ROUTE] = frontier(game?.enforceBaseOrder === true, game?.nextRequiredBaseNumber, progress, pending)
+    scopes[DEFAULT_ROUTE] = frontier(game?.enforceBaseOrder === true, game?.nextRequiredBaseNumber, progress, visits)
   }
   const enforced = Object.values(scopes).filter((s) => s.enabled)
   const lead = enforced.find((s) => s.nextRequiredBaseNumber !== null) ?? enforced[0]
@@ -87,4 +90,42 @@ export function missingPreviousBase(route: BaseRoute, base: BaseProgress | undef
   if (!scope.enabled || scope.nextRequiredBaseNumber === null) return null
   if (typeof base?.sequenceNumber !== 'number' || scope.nextRequiredBaseNumber === undefined) return undefined
   return base.sequenceNumber > scope.nextRequiredBaseNumber ? scope.nextRequiredBaseNumber : null
+}
+
+export function eligibleVisits(pending: PendingAction[], includeValidating = false) {
+  const failed = new Set(pending.filter(row => row.state === 'failed' && !(includeValidating && row.lastErrorCode === 'ROUTE_VALIDATING')).map(row => row.id))
+  return pending.filter((row): row is PendingCheckIn => row.type === 'check_in' && !failed.has(row.id) && !row.prerequisiteCheckInIds?.some(id => failed.has(id)))
+}
+
+export function routeVisit(game: Parameters<typeof baseRoute>[0], progress: BaseProgress[], pending: PendingAction[], baseId: string, route = baseRoute(game, progress, pending)) {
+  const base = progress.find(row => row.baseId === baseId)
+  const scope = route.scopes?.[game?.routes?.length ? routeKey(base) : DEFAULT_ROUTE]
+  if (base && game?.routes?.length && !scope) return { missing: null, prerequisiteCheckInIds: [] }
+  return visitDecision(scope ?? route, base, progress, pending)
+}
+
+function visitDecision(scope: RouteFrontier, base: BaseProgress | undefined, progress: BaseProgress[], visits: readonly Visit[]) {
+  const missing = missingPreviousBase(scope, base)
+  const provisional = new Set(scope.provisionalCheckInIds)
+  const prerequisiteCheckInIds = visits.filter(visit => {
+    const prior = progress.find(row => row.baseId === visit.baseId)
+    return provisional.has(visit.id) && !base?.checkedInAt &&
+      typeof prior?.sequenceNumber === 'number' && typeof base?.sequenceNumber === 'number' && prior.sequenceNumber < base.sequenceNumber
+  }).map(row => row.id)
+  return { missing, prerequisiteCheckInIds }
+}
+
+export function capturedRouteVisit(game: Parameters<typeof baseRoute>[0], progress: BaseProgress[], intake: Pick<PendingCheckIn, 'baseId' | 'createdAt' | 'earlierVisits'>) {
+  const target = progress.find(row => row.baseId === intake.baseId)
+  const staged = !!game?.routes?.length
+  const scope = staged ? game?.routes?.find(route => routeKey(route) === routeKey(target)) : game
+  let next = scope?.nextRequiredBaseNumber
+  const capturedAt = Date.parse(intake.createdAt)
+  const rows = progress.filter(row => !staged || routeKey(row) === routeKey(target)).map(row => {
+    if (!row.checkedInAt || !(Date.parse(row.checkedInAt) > capturedAt)) return row
+    if (typeof row.sequenceNumber === 'number' && next !== undefined) next = Math.min(next ?? Infinity, row.sequenceNumber)
+    return { ...row, checkedInAt: null }
+  })
+  const visits = intake.earlierVisits ?? []
+  return visitDecision(frontier(scope?.enforceBaseOrder === true, next, rows, visits), rows.find(row => row.baseId === intake.baseId), rows, visits)
 }

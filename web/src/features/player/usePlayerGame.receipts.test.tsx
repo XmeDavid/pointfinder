@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { server } from '@/test/msw/server'
 import { gameCache } from '@/platform'
 import { playerFixtures } from '@/test/msw/handlers/player'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { createServices } from '@/app/player/client'
 import { ServicesProvider } from '@/app/player/services'
@@ -22,6 +22,35 @@ function openGame(services: Awaited<ReturnType<typeof createServices>>) {
 }
 
 beforeEach(() => gameCache.clear('snapshot:p1:g1'))
+
+it('does not retain a logbook after access to its snapshot is revoked', async () => {
+  const services = await createServices(await memoryPlatform())
+  const game = openGame(services)
+  await waitFor(() => expect(game.result.current.logbook?.entries.length).toBeGreaterThan(0))
+  server.use(http.get('/api/games/g1/snapshot', () => new HttpResponse(null, { status: 403 })))
+  await act(async () => game.result.current.refetch())
+  await waitFor(() => expect(game.result.current.error).toMatchObject({ status: 403 }))
+  expect(game.result.current.logbook).toBeNull()
+  expect(await gameCache.load('snapshot:p1:g1')).toBeNull()
+  server.use(http.get('/api/games/g1/snapshot', () => new HttpResponse(null, { status: 503 })))
+  await act(async () => game.result.current.refetch())
+  await waitFor(() => expect(game.result.current.error).toMatchObject({ status: 503 }))
+  expect(game.result.current.logbook).toBeNull()
+})
+
+it.each(['offline', 'gateway'])('opens the durable logbook during a %s outage', async mode => {
+  const services = await createServices(await memoryPlatform())
+  const first = openGame(services)
+  await waitFor(() => expect(first.result.current.logbook?.entries.length).toBeGreaterThan(0))
+  first.unmount()
+  server.use(http.get('/api/games/g1/snapshot', () => new HttpResponse(null, { status: 503 })))
+  if (mode === 'offline') onlineManager.setOnline(false)
+  try {
+    const reopened = openGame(services)
+    await waitFor(() => expect(reopened.result.current.logbook?.entries.length).toBeGreaterThan(0))
+    expect(reopened.result.current.fromCache).toBe(true)
+  } finally { onlineManager.setOnline(true) }
+})
 
 it('returns the newer cached reset to a reader whose older response arrives last', async () => {
   const platform = await memoryPlatform()
