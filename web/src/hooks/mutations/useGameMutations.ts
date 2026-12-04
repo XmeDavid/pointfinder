@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { gamesApi } from '@/lib/api/games'
 import type { CreateGameDto, GameImportData } from '@/lib/api/games'
 import type { Game, GameStatus } from '@/types'
+import { canLaunch, readinessKey, setupWriteOptions } from '@/lib/api/readiness'
 
 export function useCreateGame() {
   const qc = useQueryClient()
@@ -15,6 +16,7 @@ export function useCreateGame() {
 export function useUpdateGame(gameId: string) {
   const qc = useQueryClient()
   return useMutation({
+    ...setupWriteOptions(qc, gameId),
     mutationKey: ['game', 'update'],
     mutationFn: (dto: Partial<CreateGameDto>) => {
       const current = qc.getQueryData<Game>(['game', gameId])
@@ -66,17 +68,37 @@ export function useDeleteGame() {
   })
 }
 
-export function useUpdateGameStatus(gameId: string) {
+function useStatusOptions(gameId: string) {
   const qc = useQueryClient()
-  return useMutation({
+  return {
     mutationKey: ['game', 'status'],
-    mutationFn: ({ status, resetProgress }: { status: GameStatus; resetProgress?: boolean }) =>
-      gamesApi.updateStatus(gameId, status, resetProgress),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['bases', gameId] })
       qc.invalidateQueries({ queryKey: ['game', gameId] })
       qc.invalidateQueries({ queryKey: ['games'] })
     },
+  }
+}
+
+export function useUpdateGameStatus(gameId: string) {
+  return useMutation({
+    ...useStatusOptions(gameId),
+    mutationFn: ({ status, resetProgress }: { status: Exclude<GameStatus, 'live'>; resetProgress?: boolean }) =>
+      gamesApi.updateStatus(gameId, status, resetProgress),
+  })
+}
+
+export function useLaunchGame(gameId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    ...useStatusOptions(gameId),
+    networkMode: 'always',
+    retry: false,
+    mutationFn: () => {
+      if (!canLaunch(client, gameId)) throw new Error('Fresh online readiness required')
+      return gamesApi.updateStatus(gameId, 'live')
+    },
+    onError: () => client.invalidateQueries({ queryKey: readinessKey(gameId) }),
   })
 }
 

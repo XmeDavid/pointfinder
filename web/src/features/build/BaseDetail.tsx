@@ -55,7 +55,8 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
   const { data: game } = useGame(gameId)
   const { data: bases = [] } = useBases(gameId)
   const { data: assignments = [] } = useAssignments(gameId)
-  const { data: challenges = [] } = useChallenges(gameId)
+  const challengeQuery = useChallenges(gameId)
+  const challenges = challengeQuery.data
   const { data: teams = [] } = useTeams(gameId)
   const updateBase = useUpdateBase(gameId)
   const deleteBase = useDeleteBase(gameId)
@@ -96,7 +97,8 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
           lng: Number.parseFloat(fields.lng),
           hidden: fields.hidden,
           tagIds: current.tagIds,
-          fixedChallengeId: current.fixedChallengeId,
+          stageId: current.stageId,
+          fixedChallengeId: fields.clearUnavailablePin === current.fixedChallengeId ? undefined : current.fixedChallengeId,
           checkInMethod: fields.method,
           checkInRadiusM: fields.method === 'LOCATION' && radius.ok ? radius.value : null,
         },
@@ -147,7 +149,7 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
   const fixedChallenge = useMemo(
     () =>
       base?.fixedChallengeId
-        ? challenges.find((c) => c.id === base.fixedChallengeId)
+        ? challenges?.find((c) => c.id === base.fixedChallengeId)
         : null,
     [base, challenges],
   )
@@ -278,7 +280,7 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
         gameId={gameId}
         baseId={baseId}
         assignments={assignments}
-        challenges={challenges}
+        challenges={challenges ?? []}
         teams={teams}
         beforeOpenChallenge={ensureSavedBeforeChallenge}
         onOpenChallenge={(id) => openBaseChallenge(baseId, id)}
@@ -598,7 +600,7 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
         />
       </section>
       {/* Fixed Challenge */}
-      {fixedChallenge && (
+      {base.fixedChallengeId && (fixedChallenge || (challengeQuery.isSuccess && !challengeQuery.isFetching)) && (
         <>
           <section className="border-t border-border pt-4 mt-4">
             <div className="flex items-center justify-between mb-2">
@@ -623,9 +625,13 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">
-                No fixed challenge -- uses assignment rules
-              </p>
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">{t('build.unavailablePin')}</p>
+                <Button type="button" variant="outline" disabled={!canSave || !draft.hydrated} onClick={() => {
+                  update({ clearUnavailablePin: base.fixedChallengeId })
+                  void draft.saveNow()
+                }}>{t('build.clearUnavailablePin')}</Button>
+              </div>
             )}
           </section>
         </>

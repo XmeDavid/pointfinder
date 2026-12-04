@@ -66,7 +66,7 @@ class AssignmentServiceTest {
     @Test
     void createAssignment_rejectsSameChallengeForSameTeamAtDifferentBase() {
         // Given: challenge is already assigned to team at base1
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(baseRepository.findById(base2.getId())).thenReturn(Optional.of(base2));
         when(challengeRepository.findById(challenge.getId())).thenReturn(Optional.of(challenge));
         when(teamRepository.findById(team.getId())).thenReturn(Optional.of(team));
@@ -91,7 +91,7 @@ class AssignmentServiceTest {
     @Test
     void createAssignment_rejectsSameChallengeForAllTeamsAtDifferentBase() {
         // Given: challenge is already assigned as "all teams" at base1
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(baseRepository.findById(base2.getId())).thenReturn(Optional.of(base2));
         when(challengeRepository.findById(challenge.getId())).thenReturn(Optional.of(challenge));
         when(assignmentRepository.existsByGameIdAndBaseIdAndTeamIdIsNull(gameId, base2.getId()))
@@ -115,7 +115,7 @@ class AssignmentServiceTest {
     void createAssignment_allowsDifferentChallengesForSameTeamAtDifferentBases() {
         Challenge challenge2 = Challenge.builder().id(UUID.randomUUID()).game(game).build();
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(baseRepository.findById(base2.getId())).thenReturn(Optional.of(base2));
         when(challengeRepository.findById(challenge2.getId())).thenReturn(Optional.of(challenge2));
         when(teamRepository.findById(team.getId())).thenReturn(Optional.of(team));
@@ -141,7 +141,7 @@ class AssignmentServiceTest {
 
     @Test
     void bulkSetAssignments_rejectsSameChallengeForSameTeamAcrossBases() {
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
 
         CreateAssignmentRequest req1 = new CreateAssignmentRequest();
         req1.setBaseId(base1.getId());
@@ -160,7 +160,7 @@ class AssignmentServiceTest {
 
     @Test
     void bulkSetAssignments_rejectsSameChallengeForAllTeamsAcrossBases() {
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
 
         CreateAssignmentRequest req1 = new CreateAssignmentRequest();
         req1.setBaseId(base1.getId());
@@ -181,7 +181,7 @@ class AssignmentServiceTest {
     void bulkSetAssignments_allowsSameChallengeForDifferentTeams() {
         Team team2 = Team.builder().id(UUID.randomUUID()).game(game).build();
 
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(baseRepository.findById(base1.getId())).thenReturn(Optional.of(base1));
         when(baseRepository.findById(base2.getId())).thenReturn(Optional.of(base2));
         when(challengeRepository.findById(challenge.getId())).thenReturn(Optional.of(challenge));
