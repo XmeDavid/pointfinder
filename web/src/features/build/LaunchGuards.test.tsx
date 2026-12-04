@@ -75,6 +75,31 @@ it('requires a successful fresh online check and a new confirmation to resume', 
   } finally { reconnect.release() }
 })
 
+it('waits for the draft debounce, save, and readiness response before allowing launch', async () => {
+  const gameId = 'draft-launch'
+  const base = createMockBase({ id: 'oak', gameId, checkInMethod: 'QR', nfcLinked: false })
+  const events: string[] = []
+  const recheck = gate()
+  server.use(http.get(`/api/games/${gameId}/readiness`, async () => {
+    if (events.includes('save')) await recheck.pending
+    return HttpResponse.json(ready)
+  }), http.get(`/api/games/${gameId}/bases`, () => HttpResponse.json([base])),
+  http.put(`/api/games/${gameId}/bases/oak`, () => { events.push('save'); return HttpResponse.json({ ...base, checkInMethod: 'NFC' }) }),
+  http.patch(`/api/games/${gameId}/status`, () => { events.push('launch'); return HttpResponse.json({ status: 'live' }) }))
+  mount(<><ReadinessIndicator gameId={gameId} gameStatus="setup"/><BaseDetail gameId={gameId} baseId="oak"/></>)
+  await screen.findByTestId('go-live-btn')
+  await userEvent.click(await screen.findByTestId('base-checkin-method-nfc'))
+  try {
+    const launch = screen.queryByTestId('go-live-btn')
+    if (launch) await userEvent.click(launch)
+    await waitFor(() => expect(events).toContain('save'), { timeout: 4000 })
+    expect(events).toEqual(['save'])
+    expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
+  } finally { recheck.release() }
+  await userEvent.click(await screen.findByTestId('go-live-btn'))
+  await waitFor(() => expect(events).toEqual(['save', 'launch']))
+})
+
 it('blocks only the edited game through its write and the following readiness response', async () => {
   const write = gate(), recheck = gate()
   let started = false, reads = 0

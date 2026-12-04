@@ -63,6 +63,7 @@ public class ChallengeAssignmentService {
 
         List<Assignment> assignmentsToCreate = new ArrayList<>();
         Map<UUID, List<Challenge>> remainingByTeam = new HashMap<>();
+        List<UniformGap> partial = new ArrayList<>();
 
         for (Base base : bases.stream().sorted(Comparator.comparing((Base item) -> item.getFixedChallenge() == null)
                 .thenComparing(Base::getId)).toList()) {
@@ -92,27 +93,21 @@ public class ChallengeAssignmentService {
                 // Every team meets the same challenge at a base: reuse the one
                 // already placed there for the teams that lack it, draw once
                 // for a base nobody has yet.
-                Challenge selected;
                 if (!atBase.isEmpty()) {
-                    selected = atBase.stream().map(Assignment::getChallenge)
+                    var candidates = atBase.stream().map(Assignment::getChallenge).distinct()
                             .filter(candidate -> missingTeams.stream().noneMatch(team ->
                                     teamAssignedChallenges.get(team.getId()).contains(candidate.getId())))
-                            .min(Comparator.comparing(Challenge::getId)).orElse(null);
-                    if (selected == null) {
-                        uncovered.add(base);
-                        continue;
-                    }
-                } else {
-                    List<Challenge> sharedPool = randomPool.stream()
-                            .filter(c -> !usedGlobally.contains(c.getId()))
-                            .toList();
-                    if (sharedPool.isEmpty()) {
-                        uncovered.add(base);
-                        continue;
-                    }
-                    selected = sharedPool.get(RANDOM.nextInt(sharedPool.size()));
-                    usedGlobally.add(selected.getId());
+                            .sorted(Comparator.comparing(Challenge::getId)).toList();
+                    partial.add(new UniformGap(base, missingTeams, candidates));
+                    continue;
                 }
+                List<Challenge> sharedPool = randomPool.stream().filter(c -> !usedGlobally.contains(c.getId())).toList();
+                if (sharedPool.isEmpty()) {
+                    uncovered.add(base);
+                    continue;
+                }
+                Challenge selected = sharedPool.get(RANDOM.nextInt(sharedPool.size()));
+                usedGlobally.add(selected.getId());
                 for (Team team : missingTeams) {
                     assignmentsToCreate.add(Assignment.builder()
                             .game(game).base(base).challenge(selected).team(team).build());
@@ -138,7 +133,63 @@ public class ChallengeAssignmentService {
             }
         }
 
+        var selected = matchUniformGaps(partial);
+        for (var gap : partial) {
+            var challenge = selected.get(gap.base());
+            if (challenge == null) uncovered.add(gap.base());
+            else for (Team team : gap.teams()) assignmentsToCreate.add(Assignment.builder()
+                    .game(game).base(gap.base()).challenge(challenge).team(team).build());
+        }
         return new Plan(assignmentsToCreate, uncovered);
+    }
+
+    private record UniformGap(Base base, List<Team> teams, List<Challenge> candidates) {}
+
+    private static Map<Base, Challenge> matchUniformGaps(List<UniformGap> gaps) {
+        Map<Base, Challenge> selected = new HashMap<>();
+        Map<UUID, UniformGap> owners = new HashMap<>();
+        gaps.sort(Comparator.comparingInt(gap -> gap.candidates().size()));
+        for (var gap : gaps) matchDistinct(gap, owners, selected, new HashSet<>());
+        if (selected.size() == gaps.size() || gaps.getFirst().candidates().isEmpty()) return selected;
+
+        var commonTeams = new HashSet<>(gaps.getFirst().teams());
+        for (var gap : gaps) commonTeams.retainAll(gap.teams());
+        if (!commonTeams.isEmpty()) return selected;
+
+        Map<Base, Challenge> shared = new HashMap<>();
+        return matchDisjointTeams(gaps, 0, new HashMap<>(), shared) ? shared : selected;
+    }
+
+    private static boolean matchDistinct(UniformGap gap, Map<UUID, UniformGap> owners, Map<Base, Challenge> selected,
+                                         Set<UUID> visited) {
+        for (var candidate : gap.candidates()) {
+            var id = candidate.getId();
+            if (!visited.add(id)) continue;
+            var owner = owners.get(id);
+            if (owner == null || matchDistinct(owner, owners, selected, visited)) {
+                owners.put(id, gap);
+                selected.put(gap.base(), candidate);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean matchDisjointTeams(List<UniformGap> gaps, int index, Map<UUID, Set<Team>> recipients,
+                                              Map<Base, Challenge> selected) {
+        if (index == gaps.size()) return true;
+        var gap = gaps.get(index);
+        for (var candidate : gap.candidates()) {
+            var teams = recipients.computeIfAbsent(candidate.getId(), unused -> new HashSet<>());
+            if (!Collections.disjoint(teams, gap.teams())) continue;
+            teams.addAll(gap.teams());
+            if (matchDisjointTeams(gaps, index + 1, recipients, selected)) {
+                selected.put(gap.base(), candidate);
+                return true;
+            }
+            teams.removeAll(gap.teams());
+        }
+        return false;
     }
 }
 

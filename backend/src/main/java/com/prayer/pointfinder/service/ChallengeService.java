@@ -60,7 +60,7 @@ public class ChallengeService {
 
     @Transactional(timeout = 10)
     public void reorderChallenges(UUID gameId, ReorderRequest request) {
-        gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        gameAccessService.getAccessibleGameForEdit(gameId);
         List<UUID> ids = request.getIds();
         for (int i = 0; i < ids.size(); i++) {
             challengeRepository.updateOrderIndex(ids.get(i), gameId, i);

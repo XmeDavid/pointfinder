@@ -127,6 +127,43 @@ class GameReadinessEvaluationTest {
         }
     }
 
+    @Test void uniformFillReservesTheOnlyCompatibleChallengeForTheNextBase() {
+        game.setUniformAssignment(true);
+        var pine = base("Pine"); var birch = base("Birch");
+        oak.setId(new UUID(0, 1)); pine.setId(new UUID(0, 2)); birch.setId(new UUID(0, 3));
+        var blue = Team.builder().id(UUID.randomUUID()).name("Blue").build();
+        var green = Team.builder().id(UUID.randomUUID()).name("Green").build();
+        var alternate = challenge("Alternate"); var taken = challenge("Taken"); var last = challenge("Last");
+        clue.setId(new UUID(0, 1)); alternate.setId(new UUID(0, 2));
+        bases.addAll(List.of(pine, birch)); teams.addAll(List.of(blue, green));
+        challenges.addAll(List.of(alternate, taken, last));
+        assignments.addAll(List.of(row(oak, team, clue), row(oak, blue, alternate), row(pine, team, taken),
+                row(pine, blue, clue), row(birch, team, last), row(birch, blue, last), row(birch, green, taken)));
+        assertTrue(validator.evaluate(game).issues().isEmpty());
+        var fill = validator.validateGoLivePrerequisites(game);
+        assertEquals(2, fill.size());
+        assertTrue(fill.stream().allMatch(row -> row.getTeam() == green));
+        assertTrue(fill.stream().anyMatch(row -> row.getBase() == oak && row.getChallenge() == alternate));
+        assertTrue(fill.stream().anyMatch(row -> row.getBase() == pine && row.getChallenge() == clue));
+    }
+
+    @Test void disjointMissingTeamsCanReuseTheOnlyCompatibleChallenge() {
+        game.setUniformAssignment(true);
+        var pine = base("Pine"); bases.add(pine);
+        var blue = Team.builder().id(UUID.randomUUID()).name("Blue").build();
+        var green = Team.builder().id(UUID.randomUUID()).name("Green").build();
+        var fourth = Team.builder().id(UUID.randomUUID()).name("Fourth").build();
+        teams.addAll(List.of(blue, green, fourth));
+        var alternate = challenge("Alternate"); challenges.add(alternate);
+        assignments.addAll(List.of(row(oak, team, clue), row(oak, blue, alternate), row(oak, fourth, alternate),
+                row(pine, fourth, clue), row(pine, green, alternate), row(pine, team, alternate)));
+        var fill = validator.validateGoLivePrerequisites(game);
+        assertEquals(2, fill.size());
+        assertTrue(fill.stream().allMatch(row -> row.getChallenge() == clue));
+        assertTrue(fill.stream().anyMatch(row -> row.getBase() == oak && row.getTeam() == green));
+        assertTrue(fill.stream().anyMatch(row -> row.getBase() == pine && row.getTeam() == blue));
+    }
+
     private Assignment row(Base base, Team team, Challenge challenge) {
         return Assignment.builder().base(base).team(team).challenge(challenge).build();
     }

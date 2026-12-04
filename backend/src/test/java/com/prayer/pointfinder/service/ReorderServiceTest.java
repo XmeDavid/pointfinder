@@ -125,9 +125,11 @@ class ReorderServiceTest {
 
             challengeService.reorderChallenges(gameId, req);
 
-            verify(challengeRepository).updateOrderIndex(id0, gameId, 0);
-            verify(challengeRepository).updateOrderIndex(id1, gameId, 1);
-            verify(eventBroadcaster).broadcastGameConfig(gameId, "challenges", "reordered");
+            var ordered = inOrder(gameAccessService, challengeRepository, eventBroadcaster);
+            ordered.verify(gameAccessService).getAccessibleGameForEdit(gameId);
+            ordered.verify(challengeRepository).updateOrderIndex(id0, gameId, 0);
+            ordered.verify(challengeRepository).updateOrderIndex(id1, gameId, 1);
+            ordered.verify(eventBroadcaster).broadcastGameConfig(gameId, "challenges", "reordered");
         }
 
         @Test

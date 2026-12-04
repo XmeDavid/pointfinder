@@ -1,5 +1,7 @@
 import { onlineManager, type MutationFilters, type QueryClient } from '@tanstack/react-query'
 import apiClient from './client'
+import { hasSetupDraft, useDraftStore } from '@/features/build/drafts/draftStore'
+import { useAuthStore } from '@/lib/auth/store'
 
 export const readinessTargets = {
   alreadyLive: 'command', activeGameLimit: 'personalGames', orgLiveLimit: 'orgGames', scheduledStart: 'recheck',
@@ -32,7 +34,8 @@ export function setupWrites(gameId: string): MutationFilters {
 
 export function canLaunch(client: QueryClient, gameId: string) {
   const state = client.getQueryState<GameReadiness>(readinessKey(gameId))
-  return onlineManager.isOnline() && client.isMutating(setupWrites(gameId)) === 0 &&
+  return onlineManager.isOnline() && !hasSetupDraft(useDraftStore.getState(), useAuthStore.getState().user?.id, gameId) &&
+    client.isMutating(setupWrites(gameId)) === 0 &&
     state?.status === 'success' && state.fetchStatus === 'idle' && !state.isInvalidated &&
     Date.now() - state.dataUpdatedAt < readinessLifetime && state.data?.issues.length === 0
 }
