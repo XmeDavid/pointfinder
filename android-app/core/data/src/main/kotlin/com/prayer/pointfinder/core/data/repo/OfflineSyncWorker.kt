@@ -25,12 +25,14 @@ class OfflineSyncWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        sessionStore.resumeDeparture { playerRepository.clearAll(discardQueueFor = it) }
+        playerRepository.finishCleanup()
         val auth = sessionStore.currentAuthType()
         if (auth !is AuthType.Player) return Result.success()
 
         return when (playerRepository.trySyncPendingActions(auth)) {
             QueueSyncResult.Retry -> Result.retry()
-            QueueSyncResult.Finished, QueueSyncResult.AwaitingSession -> Result.success()
+            QueueSyncResult.Finished, QueueSyncResult.AwaitingSession, QueueSyncResult.CredentialsRejected -> Result.success()
         }
     }
 

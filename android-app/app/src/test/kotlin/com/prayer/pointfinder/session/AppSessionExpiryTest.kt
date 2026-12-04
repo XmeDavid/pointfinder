@@ -2,6 +2,7 @@ package com.prayer.pointfinder.session
 
 import android.content.Context
 import android.util.Log
+import com.prayer.pointfinder.core.data.repo.SessionStore
 import com.prayer.pointfinder.core.data.repo.AuthRepository
 import com.prayer.pointfinder.core.data.repo.PlayerRepository
 import com.prayer.pointfinder.core.i18n.LocaleManager
@@ -36,6 +37,8 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppSessionExpiryTest {
     private val player = AuthType.Player("token", "player", "team", "game", "Player")
+    private val store = mockk<SessionStore>(relaxed = true)
+    private val rejected = MutableStateFlow<String?>(null)
     private val repo = mockk<PlayerRepository>(relaxed = true)
     private val auth = mockk<AuthRepository>(relaxed = true)
     private val denied = slot<() -> Unit>()
@@ -55,7 +58,9 @@ class AppSessionExpiryTest {
         coEvery { auth.restoreAuth() } returns player
         every { repo.pendingCountFlow(player) } returns flowOf(1)
         every { repo.failedCountFlow(player) } returns flowOf(0)
-        session = AppSessionViewModel(auth, repo, mockk(relaxed = true), mockk(relaxed = true), network,
+        every { store.rejectedPlayerToken } returns rejected
+        every { repo.hasQuarantine() } returns flowOf(false)
+        session = AppSessionViewModel(auth, repo, mockk(relaxed = true), store, network,
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), realtime, context)
         assertEquals(player, session.state.value.authType)
     }
@@ -79,10 +84,19 @@ class AppSessionExpiryTest {
         assertExpiredWithoutDiscard()
     }
 
+    @Test
+    fun `a replay rejection only expires the matching foreground session`() {
+        rejected.value = "retired-token"
+        assertEquals(player, session.state.value.authType)
+        rejected.value = player.token
+        assertExpiredWithoutDiscard()
+    }
+
     private fun assertExpiredWithoutDiscard() {
         val state = runBlocking { withTimeout(5000) { session.state.first { it.authType == AuthType.None } } }
         assertEquals("Expired", state.errorMessage)
-        coVerify(exactly = 1) { auth.clearSession() }
+        assertEquals(true, state.playerRecovery)
+        coVerify(exactly = 1) { store.expirePlayer(player) }
         coVerify(exactly = 1) { repo.clearAll(discardQueueFor = null) }
         coVerify(exactly = 0) { repo.clearAll(discardQueueFor = player) }
     }

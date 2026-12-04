@@ -92,7 +92,10 @@ fun AppNavigation(
         modifier = modifier.semantics { testTagsAsResourceId = true },
     ) {
         composable(Routes.WELCOME) {
+            val quarantine by sessionViewModel.hasQuarantine.collectAsStateWithLifecycle(initialValue = false)
             WelcomeScreen(
+                playerRecovery = sessionState.playerRecovery,
+                hasQuarantine = quarantine,
                 onJoinGame = {
                     sessionViewModel.clearError()
                     navController.navigate(Routes.PLAYER_JOIN)
@@ -181,18 +184,20 @@ fun AppNavigation(
         composable(Routes.PLAYER_HOME) {
             val auth = sessionState.authType as? AuthType.Player
             if (auth == null) return@composable
-            PlayerRootScreen(
-                auth = auth,
-                sessionViewModel = sessionViewModel,
-                isOnline = sessionState.isOnline,
-                pendingActionsCount = sessionState.pendingActionsCount,
-                failedActionsCount = sessionState.failedActionsCount, // Audit 11.2
-                currentLanguage = sessionState.currentLanguage,
-                currentThemeMode = sessionState.themeMode,
-                isDeletingAccount = sessionState.isDeletingAccount,
-                sessionErrorMessage = sessionState.errorMessage,
-                showPermissionDisclosure = sessionState.showPermissionDisclosure,
-            )
+            androidx.compose.runtime.key(auth.playerId, auth.teamId, auth.gameId, auth.token) {
+                PlayerRootScreen(
+                    auth = auth,
+                    sessionViewModel = sessionViewModel,
+                    isOnline = sessionState.isOnline,
+                    pendingActionsCount = sessionState.pendingActionsCount,
+                    failedActionsCount = sessionState.failedActionsCount, // Audit 11.2
+                    currentLanguage = sessionState.currentLanguage,
+                    currentThemeMode = sessionState.themeMode,
+                    isDeletingAccount = sessionState.isDeletingAccount,
+                    sessionErrorMessage = sessionState.errorMessage,
+                    showPermissionDisclosure = sessionState.showPermissionDisclosure,
+                )
+            }
         }
 
         composable(Routes.OPERATOR_HOME) {

@@ -337,16 +337,12 @@ class PlayerRepositoryTest {
         coVerify { pendingActionDao.upsert(any()) }
     }
 
-    // --- pendingCount ---
-
     @Test
-    fun `pendingCount delegates to DAO`() = runTest {
-        coEvery { pendingActionDao.pendingCount() } returns 5
-
-        val count = repo.pendingCount()
-
-        assertEquals(5, count)
-        coVerify { pendingActionDao.pendingCount() }
+    fun `a full active participation cannot grow its queue`() = runTest {
+        coEvery { pendingActionDao.pendingCount("game-1", "team-1", "player-1") } returns PlayerRepository.MAX_PENDING_ACTIONS
+        val result = runCatching { repo.submitText(playerAuth, "base", "c", "draft", online = false) }
+        assertTrue(result.exceptionOrNull() is OfflineQueueFullException)
+        coVerify(exactly = 0) { pendingActionDao.upsert(any()) }
     }
 
     // --- clearAll ---
@@ -355,7 +351,7 @@ class PlayerRepositoryTest {
     fun `explicit logout clears only the departing participation and cached data`() = runTest {
         repo.clearAll(discardQueueFor = playerAuth)
 
-        coVerify { pendingActionDao.clearOwned("game-1", "team-1", "player-1") }
+        coVerify { pendingActionDao.retireOwned("game-1", "team-1", "player-1") }
         coVerify { progressDao.clearAll() }
         coVerify { challengeDao.clearAll() }
     }

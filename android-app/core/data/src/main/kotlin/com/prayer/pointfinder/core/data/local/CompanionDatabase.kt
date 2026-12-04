@@ -94,18 +94,22 @@ data class CachedChallengeEntity(
 
 private const val OWNED = "gameId = :gameId AND teamId = :teamId AND playerId = :playerId"
 
+data class MediaReferences(val mediaLocalPath: String?, val mediaSourceUri: String?, val mediaItemsJson: String?)
+
+private const val ACTIVE = "type != 'cleanup' AND permanentlyFailed = 0"
+
 @Dao
 interface PendingActionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: PendingActionEntity)
 
-    @Query("SELECT * FROM pending_actions WHERE $OWNED AND permanentlyFailed = 0 ORDER BY createdAtEpochMs ASC")
+    @Query("SELECT * FROM pending_actions WHERE $OWNED AND $ACTIVE ORDER BY createdAtEpochMs ASC")
     suspend fun pendingActions(gameId: String, teamId: String, playerId: String): List<PendingActionEntity>
 
-    @Query("SELECT COUNT(*) FROM pending_actions WHERE permanentlyFailed = 0")
-    suspend fun pendingCount(): Int
+    @Query("SELECT COUNT(*) FROM pending_actions WHERE $OWNED AND $ACTIVE")
+    suspend fun pendingCount(gameId: String, teamId: String, playerId: String): Int
 
-    @Query("SELECT COUNT(*) FROM pending_actions WHERE $OWNED AND permanentlyFailed = 0")
+    @Query("SELECT COUNT(*) FROM pending_actions WHERE $OWNED AND $ACTIVE")
     fun pendingCountFlow(gameId: String, teamId: String, playerId: String): Flow<Int>
 
     @Query(
@@ -151,17 +155,29 @@ interface PendingActionDao {
     )
     suspend fun updateNeedsReselect(id: String, requiresReselect: Boolean, lastError: String?)
 
-    @Query("DELETE FROM pending_actions WHERE $OWNED")
-    suspend fun clearOwned(gameId: String, teamId: String, playerId: String)
+    @Query("SELECT EXISTS(SELECT 1 FROM pending_actions WHERE playerId IS NULL OR teamId IS NULL)")
+    fun hasQuarantine(): Flow<Boolean>
+
+    @Query("SELECT * FROM pending_actions WHERE type = 'cleanup'")
+    suspend fun cleanupJournal(): List<PendingActionEntity>
+
+    @Query("SELECT mediaLocalPath,mediaSourceUri,mediaItemsJson FROM pending_actions WHERE type != 'cleanup' AND (mediaLocalPath IS NOT NULL OR mediaSourceUri IS NOT NULL OR mediaItemsJson IS NOT NULL)")
+    suspend fun retainedMedia(): List<MediaReferences>
+
+    @Query("UPDATE pending_actions SET type = 'cleanup', answer = NULL, nfcToken = NULL WHERE id = :id")
+    suspend fun retireRow(id: String)
+
+    @Query("UPDATE pending_actions SET type = 'cleanup', answer = NULL, nfcToken = NULL WHERE $OWNED")
+    suspend fun retireOwned(gameId: String, teamId: String, playerId: String)
 
     @Query("UPDATE pending_actions SET permanentlyFailed = 1, failureReason = :reason WHERE id = :id")
     suspend fun markPermanentlyFailed(id: String, reason: String)
 
-    @Query("SELECT COUNT(*) FROM pending_actions WHERE $OWNED AND permanentlyFailed = 1")
+    @Query("SELECT COUNT(*) FROM pending_actions WHERE $OWNED AND type != 'cleanup' AND permanentlyFailed = 1")
     suspend fun getPermanentlyFailedCount(gameId: String, teamId: String, playerId: String): Int
 
     // Audit 11.2: reactive flow so the UI can show failed count
-    @Query("SELECT COUNT(*) FROM pending_actions WHERE $OWNED AND permanentlyFailed = 1")
+    @Query("SELECT COUNT(*) FROM pending_actions WHERE $OWNED AND type != 'cleanup' AND permanentlyFailed = 1")
     fun failedCountFlow(gameId: String, teamId: String, playerId: String): Flow<Int>
 }
 

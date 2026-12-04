@@ -33,7 +33,12 @@ class ParticipationAuthTest {
         assertThrows(ParticipationChangedException::class.java) { client.newCall(request).execute().close() }
         current = owner.copy(token = "renewed-token")
         client.newCall(request).execute().close()
-        assertEquals(listOf("Bearer renewed-token"), sent)
+        val erase = Request.Builder().url("https://example.test/").delete()
+            .tag(PlayerSessionGuard::class.java, PlayerSessionGuard(owner)).build()
+        assertThrows(ParticipationChangedException::class.java) { client.newCall(erase).execute().close() }
+        current = owner
+        client.newCall(erase).execute().close()
+        assertEquals(listOf("Bearer renewed-token", "Bearer owner-token"), sent)
     }
 
     @Test

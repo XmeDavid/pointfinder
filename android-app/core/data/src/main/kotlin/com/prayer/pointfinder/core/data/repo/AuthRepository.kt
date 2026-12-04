@@ -4,6 +4,7 @@ import com.prayer.pointfinder.core.model.AuthType
 import com.prayer.pointfinder.core.model.OperatorLoginRequest
 import com.prayer.pointfinder.core.model.PlayerJoinRequest
 import com.prayer.pointfinder.core.network.CompanionApi
+import com.prayer.pointfinder.core.network.PlayerSessionGuard
 import com.prayer.pointfinder.core.network.TokenRefresher
 import java.util.Locale
 import java.util.UUID
@@ -102,9 +103,8 @@ class AuthRepository @Inject constructor(
         }
     }
 
-    suspend fun deletePlayerAccount() {
-        api.deleteMyPlayerData()
-        sessionStore.clearSession()
+    suspend fun deletePlayerAccount(player: AuthType.Player) {
+        api.deleteMyPlayerData(PlayerSessionGuard(player))
     }
 
     suspend fun deleteOperatorAccount() {

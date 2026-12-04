@@ -166,10 +166,10 @@ internal fun PlayerRootScreen(
         viewModel.refresh(auth, isOnline)
     }
 
-    LaunchedEffect(state.authExpired) {
-        if (state.authExpired) {
+    LaunchedEffect(state.expiredPlayer) {
+        state.expiredPlayer?.let { rejected ->
             viewModel.clearAuthExpired()
-            sessionViewModel.onPlayerSessionExpired(auth)
+            sessionViewModel.onPlayerSessionExpired(rejected)
         }
     }
 
@@ -239,12 +239,6 @@ internal fun PlayerRootScreen(
         val toProcess = uris.take(remaining)
         val newItems = mutableListOf<MediaItem>()
         for (uri in toProcess) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                )
-            }
             val metadata = resolvePickedMediaMetadata(context, uri)
             val isVideo = metadata.mimeType.startsWith("video/")
 
@@ -611,7 +605,9 @@ internal fun PlayerRootScreen(
             }
 
             else -> {
+                val quarantine by sessionViewModel.hasQuarantine.collectAsStateWithLifecycle(initialValue = false)
                 PlayerSettingsScreen(
+                    hasQuarantine = quarantine,
                     gameName = auth.gameName,
                     gameStatus = gameStatus,
                     teamName = auth.teamName,

@@ -186,7 +186,7 @@ interface CompanionApi {
     suspend fun registerUserPushToken(@Body request: PushTokenRequest)
 
     @DELETE("api/player/me")
-    suspend fun deleteMyPlayerData()
+    suspend fun deleteMyPlayerData(@Tag session: PlayerSessionGuard)
 
     @HTTP(method = "DELETE", path = "api/users/me", hasBody = false)
     suspend fun deleteAccount(): Response<Unit>
@@ -571,6 +571,10 @@ data class PlayerParticipation(val playerId: String, val teamId: String, val gam
 val AuthType.Player.participation: PlayerParticipation
     get() = PlayerParticipation(playerId, teamId, gameId)
 
+class PlayerSessionGuard(private val expected: AuthType.Player) {
+    fun matches(player: AuthType.Player): Boolean = expected.token == player.token && expected.participation == player.participation
+}
+
 class ParticipationChangedException : java.io.IOException("Player participation changed")
 
 class AuthInterceptor(
@@ -579,7 +583,12 @@ class AuthInterceptor(
     override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
         val request = chain.request()
         val expected = request.tag(PlayerParticipation::class.java)
-        val token = if (expected == null) tokenProvider.currentToken() else {
+        val session = request.tag(PlayerSessionGuard::class.java)
+        val token = if (session != null) {
+            val player = tokenProvider.authType() as? AuthType.Player ?: throw ParticipationChangedException()
+            if (!session.matches(player)) throw ParticipationChangedException()
+            player.token
+        } else if (expected == null) tokenProvider.currentToken() else {
             val player = tokenProvider.authType() as? AuthType.Player
             player?.takeIf { it.participation == expected }?.token ?: throw ParticipationChangedException()
         }

@@ -1,6 +1,7 @@
 package com.prayer.pointfinder.core.data.repo
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -12,10 +13,14 @@ import com.prayer.pointfinder.core.model.GameStatus
 import com.prayer.pointfinder.core.model.OperatorAuthResponse
 import com.prayer.pointfinder.core.model.PlayerAuthResponse
 import com.prayer.pointfinder.core.network.AuthTokenProvider
+import com.prayer.pointfinder.core.network.ParticipationChangedException
+import com.prayer.pointfinder.core.network.participation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,8 +28,9 @@ import kotlinx.coroutines.sync.withLock
 private val Context.sessionDataStore by preferencesDataStore(name = "companion_session")
 
 @Singleton
-class SessionStore @Inject constructor(
-    @ApplicationContext private val context: Context,
+class SessionStore internal constructor(
+    private val context: Context,
+    private val securePrefs: SharedPreferences,
 ) : AuthTokenProvider {
 
     /**
@@ -35,17 +41,14 @@ class SessionStore @Inject constructor(
     @Volatile
     private var cachedAuthType: AuthType? = null
     private val sessionLock = Mutex()
-    private val masterKey = MasterKey.Builder(context)
-        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-        .build()
 
-    private val securePrefs = EncryptedSharedPreferences.create(
+    @Inject constructor(@ApplicationContext context: Context) : this(context, EncryptedSharedPreferences.create(
         context,
         "companion_tokens",
-        masterKey,
+        MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
         EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-    )
+    ))
 
     suspend fun savePlayerSession(response: PlayerAuthResponse) = sessionLock.withLock {
         val previousKey = context.sessionDataStore.data.first()[PLAYER_TOKEN_KEY] ?: KEY_PLAYER_TOKEN
@@ -53,6 +56,8 @@ class SessionStore @Inject constructor(
         securePrefs.edit().remove(previousKey).putString(tokenKey, response.token).apply()
         context.sessionDataStore.edit { prefs ->
             prefs[PLAYER_TOKEN_KEY] = tokenKey
+            prefs.remove(REJECTED_KEY)
+            prefs.remove(PLAYER_RECOVERY)
             prefs[AUTH_TYPE] = AUTH_PLAYER
             prefs[PLAYER_ID] = response.player.id
             prefs[TEAM_ID] = response.team.id
@@ -73,6 +78,8 @@ class SessionStore @Inject constructor(
             .putString(KEY_OPERATOR_REFRESH, response.refreshToken)
             .apply()
         context.sessionDataStore.edit { prefs ->
+            prefs.remove(REJECTED_KEY)
+            prefs.remove(PLAYER_RECOVERY)
             prefs[AUTH_TYPE] = AUTH_OPERATOR
             prefs[OPERATOR_ID] = response.user.id
             prefs[OPERATOR_NAME] = response.user.name
@@ -86,21 +93,71 @@ class SessionStore @Inject constructor(
             .putString(KEY_OPERATOR_REFRESH, refreshToken)
             .apply()
         context.sessionDataStore.edit { prefs ->
+            prefs.remove(REJECTED_KEY)
+            prefs.remove(PLAYER_RECOVERY)
             prefs[AUTH_TYPE] = AUTH_OPERATOR
             prefs[OPERATOR_ID] = userId
         }
         cachedAuthType = readAuthType()
     }
 
-    suspend fun clearSession(): Unit = sessionLock.withLock {
+    private fun matches(expected: AuthType.Player): Boolean {
+        val current = authType() as? AuthType.Player ?: return false
+        return current.token == expected.token && current.participation == expected.participation
+    }
+
+    suspend fun <T> withPlayer(expected: AuthType.Player, block: suspend () -> T): T = sessionLock.withLock {
+        if (!matches(expected)) throw ParticipationChangedException()
+        block()
+    }
+
+    suspend fun markRejected(player: AuthType.Player) = sessionLock.withLock {
+        if (matches(player)) context.sessionDataStore.edit { it[REJECTED_KEY] = it[PLAYER_TOKEN_KEY] ?: KEY_PLAYER_TOKEN }
+    }
+
+    val rejectedPlayerToken = context.sessionDataStore.data.map { prefs ->
+        prefs[REJECTED_KEY]?.let { securePrefs.getString(it, null) }
+    }.distinctUntilChanged()
+
+    suspend fun needsPlayerRecovery() = context.sessionDataStore.data.first()[PLAYER_RECOVERY] != null
+
+    suspend fun expirePlayer(player: AuthType.Player) = withPlayer(player) { clearLocked(true) }
+
+    suspend fun departPlayer(player: AuthType.Player, discard: suspend () -> Unit, remote: suspend () -> Unit = {}) = withPlayer(player) {
+        context.sessionDataStore.edit { it[DEPARTING_KEY] = it[PLAYER_TOKEN_KEY] ?: KEY_PLAYER_TOKEN }
+        try {
+            remote()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (err: Exception) {
+            context.sessionDataStore.edit { it.remove(DEPARTING_KEY) }
+            throw err
+        }
+        discard()
+        clearLocked(false)
+    }
+
+    suspend fun resumeDeparture(discard: suspend (AuthType.Player) -> Unit) = sessionLock.withLock {
+        val prefs = context.sessionDataStore.data.first()
+        if (prefs[DEPARTING_KEY] != (prefs[PLAYER_TOKEN_KEY] ?: KEY_PLAYER_TOKEN)) return@withLock
+        val player = readAuthType() as? AuthType.Player ?: return@withLock
+        discard(player)
+        clearLocked(false)
+    }
+
+    suspend fun clearSession() = sessionLock.withLock { clearLocked(false) }
+
+    private suspend fun clearLocked(expiredPlayer: Boolean) {
         cachedAuthType = AuthType.None
-        val savedLanguage = preferredLanguage()
-        val savedTheme = preferredTheme()
+        context.sessionDataStore.edit { prefs ->
+            val language = prefs[PREFERRED_LANGUAGE]
+            val theme = prefs[PREFERRED_THEME]
+            prefs.clear()
+            language?.let { prefs[PREFERRED_LANGUAGE] = it }
+            theme?.let { prefs[PREFERRED_THEME] = it }
+            if (expiredPlayer) prefs[PLAYER_RECOVERY] = "true"
+        }
         securePrefs.edit().clear().apply()
-        context.sessionDataStore.edit { it.clear() }
-        // Restore device-level preferences
-        savedLanguage?.let { setPreferredLanguage(it) }
-        savedTheme?.let { setPreferredTheme(it) }
     }
 
     suspend fun currentAuthType(): AuthType = sessionLock.withLock {
@@ -216,6 +273,9 @@ class SessionStore @Inject constructor(
         private const val AUTH_PLAYER = "player"
         private const val AUTH_OPERATOR = "operator"
 
+        private val DEPARTING_KEY = stringPreferencesKey("departing_player_token_key")
+        private val REJECTED_KEY = stringPreferencesKey("rejected_player_token_key")
+        private val PLAYER_RECOVERY = stringPreferencesKey("player_recovery")
         private val AUTH_TYPE = stringPreferencesKey("auth_type")
         private val PLAYER_ID = stringPreferencesKey("player_id")
         private val PLAYER_TOKEN_KEY = stringPreferencesKey("player_token_key")

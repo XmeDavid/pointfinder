@@ -57,6 +57,7 @@ fun PlayerSettingsScreen(
     isDeletingAccount: Boolean,
     onDeleteAccount: () -> Unit,
     onLogout: () -> Unit,
+    hasQuarantine: Boolean = false,
     errorMessage: String? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -211,10 +212,14 @@ fun PlayerSettingsScreen(
             }
         }
 
+        if (hasQuarantine) {
+            item { Text(stringResource(R.string.player_legacy_queue)) }
+        }
+
         // Account actions
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { showLeaveDialog = true }, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { showLeaveDialog = true }, enabled = !isDeletingAccount, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.action_leave_game))
                 }
                 TextButton(
@@ -250,6 +255,7 @@ fun PlayerSettingsScreen(
                         showLeaveDialog = false
                         onLogout()
                     },
+                    enabled = !isDeletingAccount,
                 ) {
                     Text(stringResource(R.string.action_leave_game))
                 }
@@ -266,7 +272,7 @@ fun PlayerSettingsScreen(
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text(stringResource(R.string.action_delete_account)) },
-            text = { Text(stringResource(R.string.dialog_delete_account_message)) },
+            text = { Text(stringResource(R.string.player_erase_notice)) },
             confirmButton = {
                 TextButton(
                     onClick = {

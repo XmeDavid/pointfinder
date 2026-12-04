@@ -1934,6 +1934,10 @@
     },
     "welcome": {
       "title": "PointFinder",
+      "androidExpiredRecovery": "Deine Sitzung ist abgelaufen. Bitte die Spielleitung um einen Wiedereinstiegscode für deinen ursprünglichen Gastzugang. Wähle dann „Spiel beitreten“, um gespeicherte Beiträge zu senden. Ein Teamcode erstellt einen neuen Gastzugang und stellt diese Beiträge nicht wieder her.",
+      "androidLegacyQueue": "Ältere Offline-Beiträge ohne bestätigte Zuordnung bleiben auf diesem Gerät. Sie können nicht automatisch gesendet werden. Lass die App installiert und bitte die Spielleitung um Hilfe.",
+      "androidLeaveNotice": "Beim Verlassen werden deine ungesendeten Check-ins, Antworten und Mediendateien von diesem Gerät gelöscht. Bleibe im Spiel und synchronisiere zuerst, wenn du sie behalten möchtest.",
+      "androidEraseNotice": "Dein Spielerkonto und ungesendete Beiträge einschließlich wartender Medien löschen? Wird die App dabei geschlossen, entfernt sie beim nächsten Öffnen die restlichen lokalen Beiträge. Dies lässt sich nicht rückgängig machen.",
       "subtitle": "Erkunde, entdecke und löse Aufgaben mit deinem Team.",
       "joinGame": "Einem Spiel beitreten",
       "operatorLogin": "Anmelden"

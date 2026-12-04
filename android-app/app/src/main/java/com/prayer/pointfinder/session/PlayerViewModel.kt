@@ -29,6 +29,9 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
+import com.prayer.pointfinder.core.model.PendingMediaItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -57,7 +60,7 @@ data class PlayerState(
     val solveError: String? = null,
     val isSubmitting: Boolean = false,
     val latestSubmission: SubmissionResponse? = null,
-    val authExpired: Boolean = false,
+    val expiredPlayer: AuthType.Player? = null,
     val realtimeConnected: Boolean = false,
     val notifications: List<PlayerNotificationResponse> = emptyList(),
     val unseenNotificationCount: Long = 0,
@@ -188,7 +191,7 @@ class PlayerViewModel @Inject constructor(
                     isLoading = false,
                     progress = result.progress,
                     gameStatus = freshStatus,
-                    authExpired = false,
+                    expiredPlayer = null,
                 )
                 val apiStatus = result.gameStatus
                 if (apiStatus != null) {
@@ -199,7 +202,7 @@ class PlayerViewModel @Inject constructor(
                 _state.value = _state.value.copy(
                     isLoading = false,
                     solveError = if (authExpired) null else friendlyError(err),
-                    authExpired = _state.value.authExpired || authExpired,
+                    expiredPlayer = if (authExpired) auth else _state.value.expiredPlayer,
                 )
             }
         }
@@ -238,7 +241,7 @@ class PlayerViewModel @Inject constructor(
                 _state.value = _state.value.copy(
                     progress = snapshot.progress,
                     gameStatus = snapshot.game.status,
-                    authExpired = false,
+                    expiredPlayer = null,
                 )
                 launch { sessionStore.updateGameStatus(snapshot.game.status) }
                 android.util.Log.i(
@@ -248,7 +251,7 @@ class PlayerViewModel @Inject constructor(
             }.onFailure { err ->
                 val authExpired = ApiErrorParser.isAuthExpired(err)
                 if (authExpired) {
-                    _state.value = _state.value.copy(authExpired = true)
+                    _state.value = _state.value.copy(expiredPlayer = auth)
                 } else {
                     // Recovery call — log and carry on, never block UI.
                     android.util.Log.w(
@@ -304,7 +307,7 @@ class PlayerViewModel @Inject constructor(
                     _state.value = _state.value.copy(
                         activeCheckIn = result.response,
                         scanError = null,
-                        authExpired = false,
+                        expiredPlayer = null,
                     )
                     refresh(auth, online)
                 }
@@ -312,7 +315,7 @@ class PlayerViewModel @Inject constructor(
                 val authExpired = ApiErrorParser.isAuthExpired(err)
                 _state.value = _state.value.copy(
                     scanError = if (authExpired) null else friendlyError(err),
-                    authExpired = _state.value.authExpired || authExpired,
+                    expiredPlayer = if (authExpired) auth else _state.value.expiredPlayer,
                 )
             }
         }
@@ -395,7 +398,7 @@ class PlayerViewModel @Inject constructor(
                     latestSubmission = result.response,
                     solveError = null,
                     presenceVerified = false,
-                    authExpired = false,
+                    expiredPlayer = null,
                 )
                 updateLocalBaseStatus(baseId, BaseStatus.SUBMITTED)
                 if (result.queued) {
@@ -409,7 +412,7 @@ class PlayerViewModel @Inject constructor(
                 _state.value = _state.value.copy(
                     isSubmitting = false,
                     solveError = if (authExpired) null else friendlyError(err),
-                    authExpired = _state.value.authExpired || authExpired,
+                    expiredPlayer = if (authExpired) auth else _state.value.expiredPlayer,
                 )
             }
         }
@@ -439,7 +442,7 @@ class PlayerViewModel @Inject constructor(
                     solveError = null,
                     answerText = "",
                     presenceVerified = false,
-                    authExpired = false,
+                    expiredPlayer = null,
                 )
                 updateLocalBaseStatus(baseId, BaseStatus.SUBMITTED)
                 // If the action was queued offline, trigger sync immediately
@@ -456,7 +459,7 @@ class PlayerViewModel @Inject constructor(
                 _state.value = _state.value.copy(
                     isSubmitting = false,
                     solveError = if (authExpired) null else friendlyError(err),
-                    authExpired = _state.value.authExpired || authExpired,
+                    expiredPlayer = if (authExpired) auth else _state.value.expiredPlayer,
                 )
             }
         }
@@ -516,64 +519,10 @@ class PlayerViewModel @Inject constructor(
             return
         }
 
-        val pendingItems = mutableListOf<com.prayer.pointfinder.core.model.PendingMediaItem>()
-        for (item in mediaItemDataList) {
-            val resolvedContentType = item.contentType.ifBlank { "image/jpeg" }
-            val resolvedSizeBytes = item.sizeBytes.takeIf { it > 0 }
-                ?: item.bytes?.size?.toLong()
-                ?: 0L
-            if (resolvedSizeBytes <= 0L) {
-                _state.value = _state.value.copy(
-                    solveError = context.getString(StringR.string.error_photo_required),
-                )
-                return
-            }
-
-            val guaranteedCopyPath: String?
-            val queuedSourceUri: String?
-            if (resolvedSizeBytes <= MEDIA_COPY_THRESHOLD_BYTES) {
-                guaranteedCopyPath = try {
-                    createGuaranteedMediaCopy(
-                        mediaBytes = item.bytes,
-                        mediaSourceUri = item.sourceUri,
-                        contentType = resolvedContentType,
-                        originalFileName = item.fileName,
-                    )
-                } catch (_: IOException) {
-                    null
-                }
-                if (guaranteedCopyPath == null) {
-                    _state.value = _state.value.copy(
-                        solveError = context.getString(StringR.string.error_photo_required),
-                    )
-                    return
-                }
-                queuedSourceUri = null
-            } else {
-                if (item.sourceUri.isNullOrBlank()) {
-                    _state.value = _state.value.copy(
-                        solveError = context.getString(StringR.string.hint_media_reselect_required),
-                    )
-                    return
-                }
-                guaranteedCopyPath = null
-                queuedSourceUri = item.sourceUri
-            }
-
-            pendingItems.add(
-                com.prayer.pointfinder.core.model.PendingMediaItem(
-                    localPath = guaranteedCopyPath,
-                    sourceUri = queuedSourceUri,
-                    contentType = resolvedContentType,
-                    sizeBytes = resolvedSizeBytes,
-                    fileName = item.fileName,
-                ),
-            )
-        }
-
         viewModelScope.launch {
             _state.value = _state.value.copy(isSubmitting = true, solveError = null)
             runCatching {
+                val pendingItems = stageMedia(mediaItemDataList)
                 playerRepository.submitMultiMedia(
                     auth = auth,
                     baseId = baseId,
@@ -587,7 +536,7 @@ class PlayerViewModel @Inject constructor(
                     latestSubmission = result.response,
                     solveError = null,
                     presenceVerified = false,
-                    authExpired = false,
+                    expiredPlayer = null,
                 )
                 updateLocalBaseStatus(baseId, BaseStatus.SUBMITTED)
                 launch { playerRepository.trySyncPendingActions(auth) }
@@ -600,9 +549,50 @@ class PlayerViewModel @Inject constructor(
                 _state.value = _state.value.copy(
                     isSubmitting = false,
                     solveError = if (authExpired) null else friendlyError(err),
-                    authExpired = _state.value.authExpired || authExpired,
+                    expiredPlayer = if (authExpired) auth else _state.value.expiredPlayer,
                 )
             }
+        }
+    }
+
+    private suspend fun stageMedia(mediaItemDataList: List<MediaItemData>): List<PendingMediaItem> {
+        val pendingItems = mutableListOf<PendingMediaItem>()
+        try {
+            withContext(Dispatchers.IO) {
+                for (item in mediaItemDataList) {
+                    val resolvedContentType = item.contentType.ifBlank { "image/jpeg" }
+                    val resolvedSizeBytes = item.sizeBytes.takeIf { it > 0 }
+                        ?: item.bytes?.size?.toLong()
+                        ?: 0L
+                    if (resolvedSizeBytes <= 0L) throw IllegalArgumentException(context.getString(StringR.string.error_photo_required))
+
+                    val guaranteedCopyPath: String?
+                    val queuedSourceUri: String?
+                    if (resolvedSizeBytes <= MEDIA_COPY_THRESHOLD_BYTES) {
+                        guaranteedCopyPath = createGuaranteedMediaCopy(item.bytes, item.sourceUri, resolvedContentType, item.fileName)
+                            ?: throw IllegalArgumentException(context.getString(StringR.string.error_photo_required))
+                        queuedSourceUri = null
+                    } else {
+                        if (item.sourceUri.isNullOrBlank()) throw IllegalArgumentException(context.getString(StringR.string.hint_media_reselect_required))
+                        guaranteedCopyPath = null
+                        queuedSourceUri = item.sourceUri
+                    }
+
+                    pendingItems.add(
+                        PendingMediaItem(
+                            localPath = guaranteedCopyPath,
+                            sourceUri = queuedSourceUri,
+                            contentType = resolvedContentType,
+                            sizeBytes = resolvedSizeBytes,
+                            fileName = item.fileName,
+                        ),
+                    )
+                }
+            }
+            return pendingItems
+        } catch (err: Exception) {
+            playerRepository.releaseUnqueued(pendingItems)
+            throw err
         }
     }
 
@@ -618,16 +608,21 @@ class PlayerViewModel @Inject constructor(
         }
         val extension = extensionForContentType(contentType, originalFileName)
         val target = File(pendingDir, "${UUID.randomUUID()}.$extension")
-        if (mediaBytes != null) {
-            target.writeBytes(mediaBytes)
-            return target.absolutePath
+        try {
+            if (mediaBytes != null) {
+                target.writeBytes(mediaBytes)
+                return target.absolutePath
+            }
+            val uri = mediaSourceUri?.let(Uri::parse) ?: return null
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+                return target.absolutePath
+            }
+            return null
+        } catch (err: Exception) {
+            target.delete()
+            throw err
         }
-        val uri = mediaSourceUri?.let(Uri::parse) ?: return null
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            target.outputStream().use { output -> input.copyTo(output) }
-            return target.absolutePath
-        }
-        return null
     }
 
     private fun extensionForContentType(contentType: String, originalFileName: String?): String {
@@ -697,7 +692,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun clearAuthExpired() {
-        _state.value = _state.value.copy(authExpired = false)
+        _state.value = _state.value.copy(expiredPlayer = null)
     }
 
     fun setSolveError(message: String) {

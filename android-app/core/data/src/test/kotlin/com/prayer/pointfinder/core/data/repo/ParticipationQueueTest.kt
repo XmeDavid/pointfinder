@@ -5,12 +5,17 @@ import androidx.room.Room
 import com.prayer.pointfinder.core.data.local.CompanionDatabase
 import com.prayer.pointfinder.core.data.local.MIGRATION_8_9
 import com.prayer.pointfinder.core.model.AuthType
+import com.prayer.pointfinder.core.model.GameStatus
+import com.prayer.pointfinder.core.model.PlayerAuthResponse
 import com.prayer.pointfinder.core.model.PendingMediaItem
 import com.prayer.pointfinder.core.network.CompanionApi
 import com.prayer.pointfinder.core.network.participation
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.flow.first
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -49,6 +54,24 @@ class ParticipationQueueTest {
     fun close() = db.close()
 
     @Test
+    fun `discard wins against a late transport failure but permits a fresh session`() = runTest {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        coEvery { api.submitAnswer(any(), any(), any()) } coAnswers {
+            entered.complete(Unit)
+            release.await()
+            throw IOException("offline")
+        }
+        val late = async { runCatching { repo.submitText(owner, "base", "c", "late", online = true) } }
+        entered.await()
+        repo.clearAll(discardQueueFor = owner)
+        val fresh = repo.submitText(owner.copy(token = "renewed"), "base", "c", "fresh", online = false)
+        release.complete(Unit)
+        assertTrue(late.await().isFailure)
+        assertEquals(listOf(fresh.response.id), repo.pendingActions(owner).map { it.id })
+    }
+
+    @Test
     fun `only the original participation can replay its saved answer after rejoining`() = runTest {
         val saved = repo.submitText(owner, "base", "challenge", "answer", online = false)
         for (other in listOf(owner.copy(playerId = "other"), owner.copy(teamId = "other"), owner.copy(gameId = "other"))) {
@@ -66,7 +89,7 @@ class ParticipationQueueTest {
         val saved = repo.submitText(owner, "base", "challenge", "answer", online = false)
         coEvery { api.submitAnswer(any(), any(), owner.participation) } throws
             HttpException(Response.error<Unit>(401, "".toResponseBody()))
-        repeat(6) { assertEquals(QueueSyncResult.AwaitingSession, repo.trySyncPendingActions(owner)) }
+        repeat(6) { assertEquals(QueueSyncResult.CredentialsRejected, repo.trySyncPendingActions(owner)) }
         repo.clearAll()
         val row = repo.pendingActions(owner).single()
         assertEquals(saved.response.id, row.id)
@@ -101,6 +124,86 @@ class ParticipationQueueTest {
         assertEquals("media", media.readText())
     }
 
+    private val join = PlayerAuthResponse(owner.token,
+        PlayerAuthResponse.PlayerInfo(owner.playerId, "Player", "device"),
+        PlayerAuthResponse.TeamInfo(owner.teamId, "team", "blue"),
+        PlayerAuthResponse.GameInfo(owner.gameId, "game", "", GameStatus.LIVE))
+
+    private fun store() = SessionStore(context, context.getSharedPreferences("test-tokens", Context.MODE_PRIVATE))
+
+    @Test
+    fun `interrupted acknowledged erase finishes before restoring a player or replaying work`() = runTest {
+        val store = store()
+        store.savePlayerSession(join)
+        repo.submitText(owner, "b", "c", "answer", false)
+        var acknowledged = false
+        val interruption = runCatching {
+            store.departPlayer(owner, remote = { acknowledged = true }, discard = { error("interrupted local cleanup") })
+        }
+        assertTrue(acknowledged && interruption.isFailure)
+        val restored = store()
+        restored.resumeDeparture { repo.clearAll(discardQueueFor = it) }
+        assertEquals(AuthType.None, restored.currentAuthType())
+        assertTrue(repo.pendingActions(owner).isEmpty())
+    }
+
+    @Test
+    fun `rejected erase preserves work and late media cannot enter a replacement session`() = runTest {
+        val store = store()
+        store.savePlayerSession(join)
+        val fenced = PlayerRepository(api, db, context, store)
+        val saved = fenced.submitText(owner, "b", "c", "answer", false)
+        runCatching { store.departPlayer(owner, discard = { repo.clearAll(owner) }, remote = { throw IOException("unavailable") }) }
+        store.resumeDeparture { error("failed remote request did not authorize a later discard") }
+        assertEquals(saved.response.id, fenced.pendingActions(owner).single().id)
+        store.markRejected(owner)
+        assertEquals(owner.token, store().rejectedPlayerToken.first())
+        store.expirePlayer(owner)
+        assertTrue(store().needsPlayerRecovery())
+        store.savePlayerSession(join.copy(token = "renewed"))
+        store.markRejected(owner)
+        assertNull(store.rejectedPlayerToken.first())
+        val staged = context.filesDir.resolve("pending-media").apply { mkdirs() }.resolve("late").apply { writeText("media") }
+        val item = PendingMediaItem(staged.path, null, "image/jpeg", staged.length())
+        assertTrue(runCatching { fenced.submitMultiMedia(owner, "b", "c", "late", listOf(item)) }.isFailure)
+        assertFalse(staged.exists())
+        assertEquals(listOf(saved.response.id), fenced.pendingActions(owner).map { it.id })
+        assertTrue(fenced.submitText(owner.copy(token = "renewed"), "b", "c", "fresh", false).queued)
+    }
+
+    @Test
+    fun `resuming cleanup removes staged files but retains quarantined references and external originals`() = runTest {
+        val stage = context.filesDir.resolve("pending-media").apply { mkdirs() }
+        val held = stage.resolve("held").apply { writeText("held") }
+        val unique = stage.resolve("owned").apply { writeText("owned") }
+        val original = context.filesDir.resolve("original").apply { writeText("original") }
+        val items = listOf(held, unique, original).map { PendingMediaItem(it.path, null, "image/jpeg", it.length()) }
+        val id = repo.submitMultiMedia(owner, "b", "c", "notes", items).response.id
+        val dao = db.pendingActionDao()
+        dao.upsert(dao.findById(id)!!.copy(id = "legacy", playerId = null, teamId = null, mediaItemsJson = null))
+        dao.markPermanentlyFailed(id, "fixture")
+        dao.retireOwned(owner.gameId, owner.teamId, owner.playerId)
+        assertFalse(repo.hasPermanentlyFailedActions(owner))
+        PlayerRepository(api, db, context).finishCleanup()
+        assertNull(dao.findById(id))
+        assertTrue(held.exists()); assertTrue(original.exists()); assertFalse(unique.exists())
+        assertEquals("notes", dao.findById("legacy")!!.answer)
+    }
+
+    @Test
+    fun `replay reports the credential actually rejected on the wire`() = runTest {
+        val store = mockk<SessionStore>(relaxed = true)
+        repo.submitText(owner, "b", "c", "answer", false)
+        val raw = okhttp3.Response.Builder().request(okhttp3.Request.Builder().url("https://example.test/")
+            .header("Authorization", "Bearer renewed-token").build()).protocol(okhttp3.Protocol.HTTP_1_1)
+            .code(401).message("expired").build()
+        coEvery { api.submitAnswer(any(), any(), any()) } throws HttpException(Response.error<Unit>("".toResponseBody(), raw))
+        val result = PlayerRepository(api, db, context, store).trySyncPendingActions(owner)
+        assertEquals(QueueSyncResult.CredentialsRejected, result)
+        coVerify { store.markRejected(owner.copy(token = "renewed-token")) }
+        assertEquals(0, repo.pendingActions(owner).single().retryCount)
+    }
+
     @Test
     fun `opening v8 preserves unowned work without displaying replaying or deleting it`() = runTest {
         val name = "upgrade.db"
@@ -123,6 +226,7 @@ class ParticipationQueueTest {
         db.close()
         db = Room.databaseBuilder(context, CompanionDatabase::class.java, name).addMigrations(MIGRATION_8_9).build()
         val upgraded = PlayerRepository(api, db, context)
+        assertTrue(upgraded.hasQuarantine().first())
         assertTrue(upgraded.pendingActions(owner).isEmpty())
         upgraded.trySyncPendingActions(owner)
         upgraded.clearAll(discardQueueFor = owner)
