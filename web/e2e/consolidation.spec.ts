@@ -35,6 +35,7 @@ for (const [language, guidance] of Object.entries({ en: 'Close other PointFinder
     await expect(alert).toContainText(guidance)
     await page.close()
     await expect(app.locator('form input').first()).toBeVisible()
+    await app.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated')
   })
 }
 
