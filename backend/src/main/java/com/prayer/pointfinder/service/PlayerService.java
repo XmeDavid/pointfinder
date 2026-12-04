@@ -56,6 +56,7 @@ public class PlayerService {
 
     @Transactional(timeout = 10)
     public CheckInResponse checkIn(UUID gameId, UUID baseId, Player authPlayer, CheckInRequest request) {
+        quizCatalog.lock(gameId);
         Player player = loadPlayer(authPlayer);
 
         Team team = player.getTeam();
@@ -78,7 +79,7 @@ public class PlayerService {
         // rescue the operator already granted, never turns into an error.
         Optional<CheckIn> existing = checkInRepository.findByTeamIdAndBaseId(team.getId(), baseId);
         if (existing.isPresent()) {
-            return buildCheckInResponse(existing.get(), base, team, gameId);
+            return completeCheckIn(existing.get(), base, team, gameId);
         }
 
         // Route order before proof: a team blocked by the route must not learn
@@ -118,7 +119,7 @@ public class PlayerService {
             // Concurrent check-in won the race — return the existing one
             CheckIn existing2 = checkInRepository.findByTeamIdAndBaseId(team.getId(), baseId)
                     .orElseThrow(() -> new BadRequestException("Check-in failed"));
-            return buildCheckInResponse(existing2, base, team, gameId);
+            return completeCheckIn(existing2, base, team, gameId);
         }
 
         xpService.awardCheckIn(team, base);
@@ -158,7 +159,7 @@ public class PlayerService {
         eventBroadcaster.broadcastActivityEvent(gameId, event);
         operatorPushNotificationService.notifyOperatorsForCheckIn(base.getGame(), team, base);
 
-        return buildCheckInResponse(checkIn, base, team, gameId);
+        return completeCheckIn(checkIn, base, team, gameId);
     }
 
     @Transactional(readOnly = true)
@@ -639,7 +640,7 @@ public class PlayerService {
                 .orElseThrow(() -> new ResourceNotFoundException("Player", playerId));
     }
 
-    private CheckInResponse buildCheckInResponse(CheckIn checkIn, Base base, Team team, UUID gameId) {
+    private CheckInResponse completeCheckIn(CheckIn checkIn, Base base, Team team, UUID gameId) {
         List<Assignment> baseAssignments2 = assignmentRepository.findByBaseId(base.getId());
         List<Assignment> sortedBaseAssignments2 = baseAssignments2.stream()
                 .sorted(AssignmentResolver.RECENCY_COMPARATOR).toList();
@@ -647,6 +648,15 @@ public class PlayerService {
 
         CheckInResponse.ChallengeInfo challengeInfo = null;
         if (challenge != null) {
+            var quiz = quizCatalog.ref(challenge.getId());
+            if (challenge.getAnswerType() == AnswerType.none && quiz == null) {
+                var completion = new CreateSubmissionRequest();
+                completion.setTeamId(team.getId());
+                completion.setBaseId(base.getId());
+                completion.setChallengeId(challenge.getId());
+                completion.setAnswer("");
+                submissionService.createSubmission(gameId, completion);
+            }
             // Wave F: `points` is omitted from CheckInResponse.ChallengeInfo.
             challengeInfo = new CheckInResponse.ChallengeInfo(
                     challenge.getId(),
@@ -658,7 +668,7 @@ public class PlayerService {
                             challenge.getCompletionContent(), gameId, challenge.getId(), team.getId()),
                     challenge.getAnswerType().name(),
                     challenge.getRequirePresenceToSubmit(),
-                    playerOptions(challenge, gameId, team.getId()),quizCatalog.ref(challenge.getId()));
+                    playerOptions(challenge, gameId, team.getId()), quiz);
         }
 
         // P1 Phase 4 W4: player-facing naming contract — CheckInResponse

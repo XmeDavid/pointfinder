@@ -24,6 +24,83 @@ import static org.junit.jupiter.api.Assertions.*;
 class SubmissionFlowIntegrationTest extends IntegrationTestBase {
 
     @Test
+    void independentClientsCompleteAnExistingVisitOnlyOnce() throws Exception {
+        var game = createGame(createOperator("legacy@flow.test", "password123"), "Legacy", GameStatus.live);
+        var base = createBase(game, "Start");
+        var challenge = createChallenge(game, "Arrive", AnswerType.none, 4);
+        base.setFixedChallenge(challenge);
+        baseRepository.save(base);
+        var team = createTeam(game, "Blue", "LEGACY");
+        var player = createPlayer(team, "Scout", "phone");
+        checkInRepository.save(CheckIn.builder().game(game).team(team).base(base).player(player).checkedInAt(java.time.Instant.now()).build());
+        var headers = headersWithAuth(playerAuthHeader(player));
+        var start = new java.util.concurrent.CyclicBarrier(2);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var calls = java.util.stream.IntStream.range(0, 2).mapToObj(index -> pool.submit(() -> {
+                var request = new PlayerSubmissionRequest();
+                request.setAnswer("");
+                request.setBaseId(base.getId());
+                request.setChallengeId(challenge.getId());
+                request.setIdempotencyKey(UUID.randomUUID());
+                start.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                var result = restTemplate.postForEntity("/api/player/games/" + game.getId() + "/submissions",
+                        new HttpEntity<>(request, headers), PlayerSubmissionResponse.class);
+                assertEquals(HttpStatus.CREATED, result.getStatusCode());
+                return result.getBody().id();
+            })).toList();
+            assertEquals(calls.getFirst().get(), calls.getLast().get());
+        }
+        assertEquals(1, submissionRepository.findByTeamIdAndChallengeIdAndBaseId(team.getId(), challenge.getId(), base.getId()).size());
+    }
+
+    @Test
+    void checkInCompletesOncePerCycleIncludingLegacySubmissions() throws Exception {
+        var owner = createOperator("cycle@flow.test", "password123");
+        var game = createGame(owner, "Cycle", GameStatus.live);
+        var base = createBase(game, "Start");
+        var challenge = createChallenge(game, "Arrive", AnswerType.none, 4);
+        base.setFixedChallenge(challenge);
+        baseRepository.save(base);
+        var team = createTeam(game, "Blue", "BLUE01");
+        var headers = headersWithAuth(playerAuthHeader(createPlayer(team, "Scout", "phone")));
+        var path = "/api/player/games/" + game.getId();
+        UUID previous = null;
+        for (int cycle = 0; cycle < 2; cycle++) {
+            var visit = restTemplate.postForEntity(path + "/bases/" + base.getId() + "/check-in",
+                    new HttpEntity<>(checkInRequestFor(base), headers), CheckInResponse.class);
+            assertEquals(HttpStatus.OK, visit.getStatusCode());
+            var active = submissionRepository.findByTeamIdAndChallengeIdAndBaseId(team.getId(), challenge.getId(), base.getId());
+            assertEquals(1, active.size());
+            assertEquals(SubmissionStatus.approved, active.getFirst().getStatus());
+            var expected = active.getFirst().getId();
+            assertNotEquals(previous, expected);
+            previous = expected;
+            try (var pool = java.util.concurrent.Executors.newFixedThreadPool(3)) {
+                var calls = java.util.stream.IntStream.range(0, 3).mapToObj(index -> pool.submit(() -> {
+                    var request = new PlayerSubmissionRequest();
+                    request.setAnswer("");
+                    request.setChallengeId(challenge.getId());
+                    request.setBaseId(base.getId());
+                    if (index != 0) request.setIdempotencyKey(UUID.randomUUID());
+                    var result = restTemplate.postForEntity(path + "/submissions", new HttpEntity<>(request, headers), PlayerSubmissionResponse.class);
+                    assertEquals(HttpStatus.CREATED, result.getStatusCode());
+                    return result.getBody().id();
+                })).toList();
+                for (var call : calls) assertEquals(expected, call.get());
+            }
+            if (cycle == 0) {
+                for (String status : List.of("setup", "live")) {
+                    var change = new UpdateGameStatusRequest();
+                    change.setStatus(status);
+                    change.setResetProgress(status.equals("setup"));
+                    assertEquals(HttpStatus.OK, restTemplate.exchange("/api/games/" + game.getId() + "/status", HttpMethod.PATCH,
+                            new HttpEntity<>(change, headersWithAuth(operatorAuthHeader(owner))), GameResponse.class).getStatusCode());
+                }
+            }
+        }
+    }
+
+    @Test
     void fullSubmissionFlowGoldenPath() {
         // ── Step 1: Operator setup ──────────────────────────────────
         User operator = createOperator("operator@flow.com", "password123");

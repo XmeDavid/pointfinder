@@ -26,6 +26,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -149,6 +150,7 @@ class SubmissionServiceTest {
         // Default: gameRepository returns the live game
         org.mockito.Mockito.lenient().when(gameRepository.findByIdForUpdate(gameId))
                 .thenReturn(Optional.of(game));
+        org.mockito.Mockito.lenient().when(challengeRepository.findById(challengeId)).thenReturn(Optional.of(challenge));
 
         // Default: resolveTemplates passes through the input list unchanged
         org.mockito.Mockito.lenient().when(templateVariableService.resolveTemplate(any(), any(), any(), any()))
@@ -169,7 +171,6 @@ class SubmissionServiceTest {
     private void stubDefaultRepositories(String fileUrl) {
         when(fileStorageService.validateStoredFileUrl(fileUrl, gameId)).thenReturn(fileUrl);
         when(teamRepository.findById(teamId)).thenReturn(Optional.of(team));
-        when(challengeRepository.findById(challengeId)).thenReturn(Optional.of(challenge));
         when(baseRepository.findById(baseId)).thenReturn(Optional.of(base));
     }
 
@@ -469,6 +470,7 @@ class SubmissionServiceTest {
         challenge.setAnswerType(AnswerType.none);
 
         CreateSubmissionRequest request = buildDefaultRequest("");
+        request.setIdempotencyKey(UUID.randomUUID());
 
         stubDefaultRepositories(null);
         stubSubmissionSave();
@@ -479,9 +481,32 @@ class SubmissionServiceTest {
         verify(submissionRepository).save(submissionCaptor.capture());
         assertEquals(SubmissionStatus.approved, submissionCaptor.getValue().getStatus());
         assertEquals(SubmissionStatus.approved.name(), response.status());
+        assertNotEquals(request.getIdempotencyKey(), submissionCaptor.getValue().getIdempotencyKey());
+        verify(submissionRepository, never()).findByTeamIdAndIdempotencyKeyWithAssociations(teamId, request.getIdempotencyKey());
         assertEquals(challenge.getPoints(), submissionCaptor.getValue().getPoints());
         // A completed base may open a trigger stage (OW-21).
         verify(stageService).openTriggeredStagesAfterCommit(gameId, request.getBaseId());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = AnswerType.class, names = {"text", "file"})
+    void separateManualAttemptsKeepTheirOwnKeys(AnswerType type) {
+        authenticatePlayer();
+        challenge.setAnswerType(type);
+        String url = type == AnswerType.file ? "/api/games/" + gameId + "/files/photo.jpg" : null;
+        stubDefaultRepositories(url);
+        if (url != null) when(teamUploads.ownsAll(gameId, teamId, List.of(url))).thenReturn(true);
+        stubSubmissionSave();
+        var keys = List.of(UUID.randomUUID(), UUID.randomUUID());
+        for (UUID key : keys) {
+            var request = buildDefaultRequest("same answer");
+            request.setIdempotencyKey(key);
+            request.setFileUrl(url);
+            submissionService.createSubmission(gameId, request);
+        }
+        var saved = ArgumentCaptor.forClass(Submission.class);
+        verify(submissionRepository, times(2)).save(saved.capture());
+        assertEquals(keys, saved.getAllValues().stream().map(Submission::getIdempotencyKey).toList());
     }
 
     @Test
