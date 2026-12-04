@@ -6,10 +6,14 @@ import type { AtomicSettings, PlatformServices, GameCache, KeyValueStore } from 
 
 export { isNative } from './runtime'
 export type { PlatformServices } from './contracts'
-export const kv: AtomicSettings = {
+export const kv: AtomicSettings & { remove(key: string, expected?: string): Promise<void> } = {
   get: async (key) => isNative() ? (await import('./tauri/kv')).kv.get(key) : browserSettings.get(key),
   set: async (key, value) => isNative() ? (await import('./tauri/kv')).kv.set(key, value) : browserSettings.set(key, value),
-  remove: async (key) => isNative() ? (await import('./tauri/kv')).kv.remove(key) : browserSettings.remove(key),
+  remove: async (key: string, expected?: string) => {
+    const store = isNative() ? (await import('./tauri/kv')).kv : browserSettings
+    if (expected === undefined) await store.remove(key)
+    else await store.compareExchange(key, expected, null)
+  },
   removeRange: async (start, end) => (isNative() ? (await import('./tauri/kv')).kv : browserSettings).removeRange(start, end),
   compareExchange: async (key, expected, next) => (isNative() ? (await import('./tauri/kv')).kv : browserSettings).compareExchange(key, expected, next),
 }

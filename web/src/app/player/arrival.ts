@@ -5,14 +5,10 @@ import { buildCandidates } from '@/features/player/arrivalCandidates'
 import type { AppServices } from './client'
 import { setArrivalDwell, useLocationStore } from './locationStore'
 import { pushArrivalNotice } from './arrivalNotices'
+import { playerResource } from './gameResource'
 
 /** Refusals the player never asked for. They are dropped instead of nagging in the sync banner. */
 const SILENT_REFUSALS = new Set(['CHECK_IN_OUT_OF_RANGE', 'PREVIOUS_BASE_REQUIRED', 'CHECK_IN_FIX_TOO_COARSE', 'CHECK_IN_FIX_STALE'])
-
-function playerGameId(services: AppServices): string | null {
-  const auth = services.client.session.current
-  return auth.kind === 'player' ? auth.gameId : null
-}
 
 /**
  * The watch runs whenever the game is live, because operators rely on team
@@ -22,12 +18,12 @@ function playerGameId(services: AppServices): string | null {
 export function playerGameIsLive(services: AppServices, queries: QueryClient): boolean {
   const auth = services.client.session.current
   if (auth.kind !== 'player') return false
-  const snapshot = queries.getQueryData<PlayerSnapshotResponse>(['snapshot', auth.gameId])
+  const snapshot = playerResource<PlayerSnapshotResponse>(queries, 'snapshot', auth.gameId, auth.playerId)
   return (snapshot?.game.status ?? auth.gameStatus ?? 'live') === 'live'
 }
 
-function titleFor(queries: QueryClient, gameId: string, baseId: string): string | null {
-  const snapshot = queries.getQueryData<PlayerSnapshotResponse>(['snapshot', gameId])
+function titleFor(queries: QueryClient, gameId: string, playerId: string, baseId: string): string | null {
+  const snapshot = playerResource<PlayerSnapshotResponse>(queries, 'snapshot', gameId, playerId)
   const row = snapshot?.progress.find((p) => p.baseId === baseId)
   return row?.challengeTitle?.trim() ? row.challengeTitle : null
 }
@@ -42,9 +38,9 @@ export function startArrivalDetector(services: AppServices, queries: QueryClient
   let working = false
   let latest: Fix | null = null
 
-  const candidatesFor = async (gameId: string): Promise<ArrivalCandidate[]> => {
-    const data = queries.getQueryData<GameDataResponse>(['gameData', gameId])
-    const snapshot = queries.getQueryData<PlayerSnapshotResponse>(['snapshot', gameId])
+  const candidatesFor = async (gameId: string, playerId: string): Promise<ArrivalCandidate[]> => {
+    const data = playerResource<GameDataResponse>(queries, 'gameData', gameId, playerId)
+    const snapshot = playerResource<PlayerSnapshotResponse>(queries, 'snapshot', gameId, playerId)
     if (!data || !snapshot) return []
     const { pending, receipts } = await services.queue.view(gameId)
     const visited = new Set(applicableReceipts(snapshot, receipts).filter(receipt => receipt.type === 'check_in').map(receipt => receipt.baseId))
@@ -56,13 +52,13 @@ export function startArrivalDetector(services: AppServices, queries: QueryClient
     })
   }
 
-  const fire = async (gameId: string, candidate: ArrivalCandidate, fix: Fix) => {
+  const fire = async (gameId: string, playerId: string, candidate: ArrivalCandidate, fix: Fix) => {
     const action = await services.queue.enqueueCheckIn({
       id: crypto.randomUUID(),
       gameId,
       baseId: candidate.baseId,
       proof: { type: 'geo', lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy, capturedAt: new Date(fix.capturedAt).toISOString(), claimed: false },
-      prerequisiteCheckInIds: [],
+      prerequisiteCheckInIds: candidate.prerequisiteCheckInIds,
     })
     const report = await services.queue.sync()
     const outcome = report.outcomes.find((o) => o.id === action.id)
@@ -70,7 +66,7 @@ export function startArrivalDetector(services: AppServices, queries: QueryClient
       await queries.invalidateQueries({ queryKey: ['snapshot', gameId] })
       await queries.invalidateQueries({ queryKey: ['gameData', gameId] })
       if (!alive) return
-      pushArrivalNotice({ baseId: candidate.baseId, title: titleFor(queries, gameId, candidate.baseId), state: 'synced', hidden: candidate.hidden })
+      pushArrivalNotice({ baseId: candidate.baseId, title: titleFor(queries, gameId, playerId, candidate.baseId), state: 'synced', hidden: candidate.hidden })
       return
     }
     if (outcome?.result === 'failed') {
@@ -84,7 +80,7 @@ export function startArrivalDetector(services: AppServices, queries: QueryClient
       return
     }
     if (!alive) return
-    pushArrivalNotice({ baseId: candidate.baseId, title: titleFor(queries, gameId, candidate.baseId), state: 'queued', hidden: candidate.hidden })
+    pushArrivalNotice({ baseId: candidate.baseId, title: titleFor(queries, gameId, playerId, candidate.baseId), state: 'queued', hidden: candidate.hidden })
   }
 
   const run = async () => {
@@ -92,11 +88,12 @@ export function startArrivalDetector(services: AppServices, queries: QueryClient
     const fix = latest
     latest = null
     if (!fix) return
-    const gameId = playerGameId(services)
-    if (!gameId || !playerGameIsLive(services, queries)) return
+    const auth = services.client.session.current
+    if (auth.kind !== 'player' || !playerGameIsLive(services, queries)) return
+    const { gameId, playerId } = auth
     working = true
     try {
-      const candidates = await candidatesFor(gameId)
+      const candidates = await candidatesFor(gameId, playerId)
       if (!candidates.length) {
         setArrivalDwell({}, {})
         return
@@ -108,8 +105,8 @@ export function startArrivalDetector(services: AppServices, queries: QueryClient
         Object.fromEntries(result.claimable.map((baseId) => [baseId, true])),
       )
       for (const candidate of result.fire) {
-        if (!alive) break
-        try { await fire(gameId, candidate, fix) }
+        if (!alive || auth !== services.client.session.current) break
+        try { await fire(gameId, playerId, candidate, fix) }
         catch { /* Storage or network failures stay in the durable queue for the next fix. */ }
       }
     } finally {

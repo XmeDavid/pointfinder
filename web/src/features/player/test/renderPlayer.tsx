@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, type Location } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryTokenStore, type StoredAuth } from '@pointfinder/api'
 import { MemoryQueueStore, type PendingAction } from '@pointfinder/game-core'
@@ -81,7 +81,7 @@ export interface RenderPlayerOptions {
   platform?: PlatformServices
   auth?: StoredAuth | null
   pending?: PendingAction[]
-  route?: string
+  route?: string | Partial<Location>
   /** Route pattern for `ui`, e.g. "/base/:baseId". Defaults to matching everything. */
   path?: string
   /** A signed-in account on the phone, next to the player session. */

@@ -8,15 +8,15 @@ type Store = 'queue' | 'snapshots' | 'settings' | 'media'
 let connection: Promise<IDBDatabase> | undefined
 function database(): Promise<IDBDatabase> {
   connection ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 3)
+    const request = indexedDB.open(DB_NAME, 4)
     let blocked = false
     request.onupgradeneeded = () => {
       for (const name of ['queue', 'snapshots', 'settings', 'media']) {
         if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name)
       }
       const queue = request.transaction!.objectStore('queue')
-      queue.createIndex('gameId', 'gameId')
-      queue.createIndex('state', 'state')
+      if (!queue.indexNames.contains('gameId')) queue.createIndex('gameId', 'gameId')
+      if (!queue.indexNames.contains('state')) queue.createIndex('state', 'state')
     }
     request.onsuccess = () => {
       if (blocked) { request.result.close(); return }

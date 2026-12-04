@@ -4,7 +4,7 @@ import { kv } from '@/platform'
 
 type Player = Extract<AuthState, { kind: 'player' }>
 type Owner = Pick<Player, 'playerId' | 'teamId' | 'gameId'>
-type Intent = { tag: TagPayload; owner: string | null }
+type Intent = { tag: TagPayload; intentId: string; capturedAt: number; owner: string | null }
 type TagState = { tagJoinId: string; tagOwner?: string }
 
 const prefix = 'pf.tag-join.'
@@ -26,9 +26,10 @@ const timestamp = (time: number) => String(time).padStart(16, '0')
 
 export async function startTagJoin(tag: TagPayload): Promise<TagState> {
   const now = Date.now()
-  const tagJoinId = `${timestamp(now + lifetime)}:${crypto.randomUUID()}`
+  const intentId = crypto.randomUUID()
+  const tagJoinId = `${timestamp(now + lifetime)}:${intentId}`
   await kv.removeRange(prefix, prefix + timestamp(now + 1))
-  await kv.set(prefix + tagJoinId, JSON.stringify({ tag, owner: null } satisfies Intent))
+  await kv.set(prefix + tagJoinId, JSON.stringify({ tag, intentId, capturedAt: now, owner: null } satisfies Intent))
   return { tagJoinId }
 }
 
@@ -46,8 +47,8 @@ export async function bindTagJoin(state: TagState | null, owner: Owner): Promise
   return kv.compareExchange(prefix + state.tagJoinId, JSON.stringify(intent), JSON.stringify({ ...intent, owner: identity }))
 }
 
-export async function acknowledgeTagJoin(state: TagState | null, owner: Owner, path: string): Promise<void> {
+export async function acknowledgeTagJoin(state: TagState | null, owner: Owner, path: string, visitId: string | null): Promise<void> {
   if (!state || state.tagOwner !== tagOwner(owner)) return
   const intent = await joinIntent(state)
-  if (intent && intent.owner === state.tagOwner && tagDestination(intent.tag) === path) await kv.compareExchange(prefix + state.tagJoinId, JSON.stringify(intent), null)
+  if (intent && intent.intentId === visitId && intent.owner === state.tagOwner && tagDestination(intent.tag) === path) await kv.compareExchange(prefix + state.tagJoinId, JSON.stringify(intent), null)
 }

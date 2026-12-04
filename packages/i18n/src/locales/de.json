@@ -11,6 +11,7 @@
     "copy": "Kopieren",
     "back": "Zurück",
     "loading": "Wird geladen...",
+    "languageUnavailable": "Die gewählte Sprache konnte nicht geladen werden. Du kannst die App weiter nutzen oder sie bei bestehender Verbindung neu laden.",
     "sending": "Wird gesendet...",
     "all": "Alle",
     "active": "Aktiv",
@@ -2029,6 +2030,8 @@
       "uploadWaiting": "Wartet auf Senden",
       "retryNow": "Jetzt erneut versuchen",
       "upgradeBlocked": "Schließe die anderen PointFinder-Tabs und versuche es erneut, um den Offline-Speicher zu aktualisieren.",
+      "validatingVisit": "Die Route für deinen Scan wird geprüft…",
+      "savingMedia": "Deine Dateien werden auf diesem Gerät gespeichert…",
       "uploadDone": "Gesendet"
     },
     "status": {
@@ -2278,6 +2281,7 @@
       "addNote": "Notiz zur Einreichung hinzufügen...",
       "mediaSelected": "{{count}} von {{max}} ausgewählt",
       "processingMedia": "Medien werden verarbeitet…",
+      "reselectMedia": "Deine Notiz wurde gespeichert. Öffne diese Basis und wähle die Dateien erneut aus, um deine Antwort zu speichern.",
       "mediaUnavailable": "Foto-Antworten sind in dieser Version noch nicht verfügbar.",
       "gameNotLive": "Dieses Spiel ist derzeit nicht aktiv",
       "gameNotLiveExplanation": "Einreichungen sind deaktiviert, da das Spiel beendet ist oder noch nicht aktiv ist. Kontaktiere deinen Operator für weitere Informationen.",

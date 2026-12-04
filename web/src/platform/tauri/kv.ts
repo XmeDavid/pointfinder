@@ -20,7 +20,7 @@ export const kv: AtomicSettings = {
     const database = await db()
     const result = next === null
       ? await database.execute('DELETE FROM kv WHERE key = $1 AND value = $2', [key, expected])
-      : await database.execute('UPDATE kv SET value = $3 WHERE key = $1 AND value = $2', [key, expected, next])
+      : await database.execute('UPDATE kv SET value = $1 WHERE key = $2 AND value = $3', [next, key, expected])
     return result.rowsAffected === 1
   },
 }
