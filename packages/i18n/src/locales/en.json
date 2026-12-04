@@ -2260,6 +2260,7 @@
       "addNote": "Add a note about the submission...",
       "mediaSelected": "{{count}} of {{max}} selected",
       "processingMedia": "Processing media…",
+      "reselectMedia": "Your note was saved. Open this base and select the files again to finish saving your answer.",
       "mediaUnavailable": "Photo answers aren't available in this build yet.",
       "gameNotLive": "This game is not currently active",
       "gameNotLiveExplanation": "Submissions are disabled because the game has ended or is not yet live. Contact your operator for more information.",

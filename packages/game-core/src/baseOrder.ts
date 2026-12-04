@@ -88,3 +88,18 @@ export function missingPreviousBase(route: BaseRoute, base: BaseProgress | undef
   if (typeof base?.sequenceNumber !== 'number' || scope.nextRequiredBaseNumber === undefined) return undefined
   return base.sequenceNumber > scope.nextRequiredBaseNumber ? scope.nextRequiredBaseNumber : null
 }
+
+export function routeVisit(game: Parameters<typeof baseRoute>[0], progress: BaseProgress[], pending: PendingAction[], baseId: string, route = baseRoute(game, progress, pending), earlierVisits: { id: string; baseId: string }[] = []) {
+  const base = progress.find(row => row.baseId === baseId)
+  const scope = route.scopes?.[game?.routes?.length ? routeKey(base) : DEFAULT_ROUTE]
+  if (base && game?.routes?.length && !scope) return { missing: null, prerequisiteCheckInIds: [] }
+  const missing = missingPreviousBase(scope ?? route, base)
+  const provisional = new Set(scope?.provisionalCheckInIds)
+  const visits = [...pending.filter(row => provisional.has(row.id)), ...earlierVisits]
+  const prerequisiteCheckInIds = [...new Set(visits.filter(visit => {
+    const prior = progress.find(row => row.baseId === visit.baseId)
+    return scope?.enabled && !base?.checkedInAt && (!game?.routes?.length || routeKey(prior) === routeKey(base)) &&
+      typeof prior?.sequenceNumber === 'number' && typeof base?.sequenceNumber === 'number' && prior.sequenceNumber < base.sequenceNumber
+  }).map(row => row.id))]
+  return { missing, prerequisiteCheckInIds }
+}

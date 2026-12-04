@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BaseProgress } from '@pointfinder/api'
-import { baseRoute, missingPreviousBase } from './baseOrder'
+import { baseRoute, missingPreviousBase, routeVisit } from './baseOrder'
 import type { PendingAction } from './queue'
 
 const bases = [1, 2, 3].map((n) => ({ baseId: `b${n}`, sequenceNumber: n, status: 'not_visited', checkedInAt: null })) as BaseProgress[]
@@ -84,6 +84,10 @@ describe('routes per stage', () => {
   it('treats a base of an unknown route as needing fresh authority', () => {
     const route = baseRoute(staged, rows, [])
     expect(missingPreviousBase(route, { baseId: 'x', stageId: 'stage-new', sequenceNumber: 2 } as BaseProgress)).toBeUndefined()
+  })
+  it('leaves a known base in an unreported stage to the server, not another route’s frontier', () => {
+    const base = { ...rows[3], stageId: 'stage-new' }
+    expect(routeVisit(staged, [...rows.slice(0, 3), base], [{ ...proof(1), baseId: 'r1' }], base.baseId)).toEqual({ missing: null, prerequisiteCheckInIds: [] })
   })
   it('reads an older server without routes as one default route', () => {
     const route = baseRoute(game, bases, [])

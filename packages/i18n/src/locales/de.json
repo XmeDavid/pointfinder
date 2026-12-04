@@ -2260,6 +2260,7 @@
       "addNote": "Notiz zur Einreichung hinzufügen...",
       "mediaSelected": "{{count}} von {{max}} ausgewählt",
       "processingMedia": "Medien werden verarbeitet…",
+      "reselectMedia": "Deine Notiz wurde gespeichert. Öffne diese Basis und wähle die Dateien erneut aus, um deine Antwort zu speichern.",
       "mediaUnavailable": "Foto-Antworten sind in dieser Version noch nicht verfügbar.",
       "gameNotLive": "Dieses Spiel ist derzeit nicht aktiv",
       "gameNotLiveExplanation": "Einreichungen sind deaktiviert, da das Spiel beendet ist oder noch nicht aktiv ist. Kontaktiere deinen Operator für weitere Informationen.",

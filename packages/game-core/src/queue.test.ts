@@ -20,6 +20,35 @@ function make(executor: Partial<QueueExecutor> = {}, nowMs = 1_000_000) {
 }
 
 describe('OfflineQueue', () => {
+  it('does not replace an unrelated visit with a media draft that reuses its ID', async () => {
+    const { queue } = make()
+    await queue.enqueueCheckIn({ id: 'visit', gameId: 'g', baseId: 'b', proof: nfc() })
+    await expect(queue.enqueueSubmission({ id: 'visit', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '', media: [] }, true)).rejects.toThrow()
+    expect(await queue.list()).toMatchObject([{ type: 'check_in', id: 'visit' }])
+  })
+
+  it('leaves a due visit unclaimed while offline so another tab can replay immediately', async () => {
+    const { store, exec } = make()
+    const offline = new OfflineQueue({ store, executor: exec, isOnline: () => false })
+    await offline.enqueueCheckIn({ id: 'visit', gameId: 'g', baseId: 'b', proof: nfc() })
+    expect((await offline.sync()).outcomes).toEqual([])
+    expect(await offline.list()).toMatchObject([{ state: 'pending', attempts: 0, nextAttemptAt: 0 }])
+    const reopened = new OfflineQueue({ store, executor: exec, isOnline: () => true })
+    expect((await reopened.sync()).outcomes).toMatchObject([{ id: 'visit', result: 'synced' }])
+  })
+
+  it('remembers a discarded visit across restart but accepts missing legacy dependencies', async () => {
+    const { queue, store, exec } = make()
+    await queue.enqueueCheckIn({ id: 'prior', gameId: 'g', baseId: 'one', proof: nfc() })
+    await queue.discard('prior')
+    const reopened = new OfflineQueue({ store, executor: exec })
+    for (const [baseId, prerequisite] of [['two', 'prior'], ['legacy', 'old-ack']] as const) {
+      await reopened.enqueueCheckIn({ id: baseId, gameId: 'g', baseId, proof: nfc(), prerequisiteCheckInIds: [prerequisite] })
+    }
+    await reopened.sync()
+    expect(await reopened.list()).toMatchObject([{ id: 'two', state: 'failed', lastErrorCode: 'PREVIOUS_CHECK_IN_FAILED' }])
+    expect(exec.checkIn).toHaveBeenCalledTimes(1)
+  })
   it.each([
     ['other file', ['/api/games/g/files/other.jpg']],
     ['other game', ['/api/games/other/files/mine.jpg']],

@@ -41,6 +41,7 @@ export interface PendingCheckIn extends PendingActionBase {
   proof: CheckInProof
   /** Pending earlier route check-ins that must sync before this proof. */
   prerequisiteCheckInIds?: string[]
+  earlierVisits?: { id: string; baseId: string }[]
 }
 
 export interface PendingSubmission extends PendingActionBase {
@@ -66,7 +67,12 @@ export interface PendingMedia {
 
 export type PendingAction = PendingCheckIn | PendingSubmission
 
-export type QueueRecord = PendingAction | QueueReceipt
+type DiscardedVisit = Pick<PendingCheckIn, 'id' | 'playerId' | 'gameId' | 'baseId' | 'revision'> & { type: 'check_in'; state: 'discarded' }
+export type QueueRecord = PendingAction | QueueReceipt | DiscardedVisit
+
+function isPending(row: QueueRecord): row is PendingAction {
+  return row.state !== 'acknowledged' && row.state !== 'discarded'
+}
 
 export abstract class QueueStore {
   abstract records(gameId?: string): Promise<QueueRecord[]>
@@ -74,7 +80,7 @@ export abstract class QueueStore {
   abstract replace(expected: QueueRecord, next: QueueRecord | null): Promise<boolean>
   onExternalChange?(listener: () => void): () => void
   async list(): Promise<PendingAction[]> {
-    return (await this.records()).filter((row): row is PendingAction => row.state !== 'acknowledged')
+    return (await this.records()).filter(isPending)
   }
 }
 
@@ -99,6 +105,7 @@ export interface SyncReport {
 export interface OfflineQueueOptions {
   store: QueueStore
   executor: QueueExecutor
+  isOnline?: () => boolean
   now?: () => number
   /** Backoff cap for retryable failures. */
   maxBackoffMs?: number
@@ -139,7 +146,7 @@ export class OfflineQueue {
   async view(gameId: string) {
     const records = await this.options.store.records(gameId)
     return {
-      pending: sortForSync(records.filter((row): row is PendingAction => row.state !== 'acknowledged').map(normalizeAction)),
+      pending: sortForSync(records.filter(isPending).map(normalizeAction)),
       receipts: records.filter((row): row is QueueReceipt => row.state === 'acknowledged').sort((left, right) => (left.sequence ?? 0) - (right.sequence ?? 0)),
     }
   }
@@ -217,7 +224,7 @@ export class OfflineQueue {
     return (await this.stored()).filter((a) => a.state === 'failed').length
   }
 
-  async enqueueCheckIn(input: { id: string; gameId: EntityId; baseId: EntityId; proof: CheckInProof; prerequisiteCheckInIds?: string[] }): Promise<PendingCheckIn> {
+  async enqueueCheckIn(input: { id: string; gameId: EntityId; baseId: EntityId; proof: CheckInProof; prerequisiteCheckInIds?: string[] }, holdForRoute = false): Promise<PendingCheckIn> {
     const owner = this.options.owner?.()
     const actions = await this.stored()
     const existing = actions.find(
@@ -225,17 +232,25 @@ export class OfflineQueue {
     )
     this.requireSameOwner(owner)
     if (existing) return existing
-    const action: PendingCheckIn = { type: 'check_in', ...input, ...fresh(this.now()), ...(owner ? { playerId: owner } : {}) }
+    const earlierVisits = holdForRoute ? actions.filter(row => row.gameId === input.gameId && row.type === 'check_in' && row.state !== 'failed').map(({ id, baseId }) => ({ id, baseId })) : undefined
+    const action: PendingCheckIn = { type: 'check_in', ...input, ...fresh(this.now()), ...(holdForRoute ? { state: 'failed', lastErrorCode: 'ROUTE_INTAKE_INTERRUPTED', earlierVisits } as const : {}), ...(owner ? { playerId: owner } : {}) }
     await this.options.store.insert(action)
     // A fresh tag scan supersedes refused proofs at this base. Preserve their dependent
     // failures: those later scans happened before the prerequisite was accepted.
     for (const previous of actions) {
       if (previous.type !== 'check_in' || previous.gameId !== input.gameId || previous.baseId !== input.baseId || previous.state !== 'failed') continue
-      await this.failRouteDependents(previous.id)
-      if (await this.options.store.replace(previous, null)) await this.options.onRemoved?.(previous).catch(() => {})
+      await this.discardAction(previous)
     }
     this.emit()
     return action
+  }
+
+  async releaseRouteIntake(id: string, prerequisiteCheckInIds: string[], proof: CheckInProof) {
+    const action = (await this.stored()).find(row => row.id === id)
+    if (action?.type !== 'check_in' || action.lastErrorCode !== 'ROUTE_INTAKE_INTERRUPTED' ||
+      !await this.options.store.replace(action, { ...action, earlierVisits: undefined, proof, prerequisiteCheckInIds, state: 'pending', lastErrorCode: null })) return false
+    this.emit()
+    return true
   }
 
   async enqueueSubmission(input: {
@@ -247,21 +262,34 @@ export class OfflineQueue {
     selectedOptionIds?: string[] | null
     fileUrls?: string[] | null
     media?: PendingMedia[]
-  }): Promise<PendingSubmission> {
+  }, stageMedia = false): Promise<PendingSubmission> {
     const owner = this.options.owner?.()
     const existing = (await this.stored()).find((a) => a.id === input.id)
     this.requireSameOwner(owner)
-    if (existing?.type === 'submission') return existing
-    const action: PendingSubmission = { type: 'submission', ...input, ...fresh(this.now()), ...(owner ? { playerId: owner } : {}) }
-    await this.options.store.insert(action)
+    if (existing?.type === 'check_in') throw new Error('Action ID already belongs to a check-in')
+    if (existing && !(stageMedia && existing.lastErrorCode === 'MEDIA_RESELECT_REQUIRED')) return existing
+    const action: PendingSubmission = { type: 'submission', ...input, ...fresh(this.now()), ...(stageMedia ? { state: 'failed', lastErrorCode: 'MEDIA_RESELECT_REQUIRED' } as const : {}), ...(owner ? { playerId: owner } : {}) }
+    if (existing) {
+      if (!await this.options.store.replace(existing, action)) throw new Error('Media draft changed')
+      await this.options.onRemoved?.(existing).catch(() => {})
+    } else await this.options.store.insert(action)
     this.emit()
     return action
+  }
+
+  async finishMediaDraft(draft: PendingSubmission) {
+    const row = (await this.stored()).find(action => action.id === draft.id)
+    if (row?.type !== 'submission' || row.lastErrorCode !== 'MEDIA_RESELECT_REQUIRED' || row.media?.[0]?.id !== draft.media?.[0]?.id) throw new Error('Media draft changed')
+    const ready = { ...row, state: 'pending' as const, lastErrorCode: null }
+    if (!await this.options.store.replace(row, ready)) throw new Error('Media draft changed')
+    this.emit()
+    return ready
   }
 
   /** Put a failed action back in line, e.g. after the player fixed the cause. */
   async retry(id: string): Promise<void> {
     const a = (await this.stored()).find((x) => x.id === id)
-    if (!a || liveLease(a, this.now()) || requiresRescan(a)) return
+    if (!a || liveLease(a, this.now()) || requiresRescan(a) || a.lastErrorCode === 'MEDIA_RESELECT_REQUIRED') return
     await this.options.store.replace(a, { ...a, lease: undefined, state: 'pending', attempts: 0, nextAttemptAt: 0, lastError: null, lastErrorCode: null })
     this.emit()
   }
@@ -279,11 +307,17 @@ export class OfflineQueue {
 
   async discard(id: string): Promise<void> {
     const action = (await this.stored()).find((a) => a.id === id)
-    if (!action) return
+    if (action) await this.discardAction(action)
+  }
+
+  private async discardAction(action: PendingAction): Promise<void> {
     if (liveLease(action, this.now())) throw new Error('Cannot discard an action while it is syncing')
     // A discarded prerequisite did not reach the server; its later proofs must be rescanned.
-    await this.failRouteDependents(id)
-    if (await this.options.store.replace(action, null)) await this.options.onRemoved?.(action).catch(() => {})
+    const { id, playerId, gameId, baseId } = action
+    if (await this.options.store.replace(action, action.type === 'check_in' ? { id, gameId, baseId, playerId, type: 'check_in', state: 'discarded' } : null)) {
+      if (action.type === 'check_in') await this.failRouteDependents(id)
+      await this.options.onRemoved?.(action).catch(() => {})
+    }
     this.emit()
   }
 
@@ -314,15 +348,23 @@ export class OfflineQueue {
     const outcomes: SyncOutcome[] = []
     const actions = sortForSync(await this.stored())
     for (const action of actions) {
+      if (action.state === 'failed') continue
       if (action.type === 'submission' || action.prerequisiteCheckInIds?.length) {
-        const dependencies = queueDependencies(action, await this.stored())
+        const records = action.type === 'submission' ? await this.stored() : await this.options.store.records(action.gameId)
+        const discarded = action.type === 'check_in' && records.find(row => row.state === 'discarded' && action.prerequisiteCheckInIds?.includes(row.id))
+        if (discarded) {
+          await this.failRouteDependents(discarded.id)
+          continue
+        }
+        const dependencies = queueDependencies(action, records.filter(isPending))
         const refused = dependencies.find(row => row.state === 'failed')
         if (action.type === 'check_in' && refused) await this.failRouteDependents(refused.id)
         if (dependencies.length) continue
       }
       const now = this.now()
-      if (action.state === 'failed' || liveLease(action, now)) continue
+      if (liveLease(action, now)) continue
       if (!this.retryDue(action, now)) continue
+      if (this.options.isOnline?.() === false) break
       const token = crypto.randomUUID()
       const claimed = { ...action, state: 'in_flight' as const, lease: { token, until: now + LEASE_MS } }
       const teamId = this.options.teamId?.()
@@ -510,7 +552,7 @@ export class MemoryQueueStore extends QueueStore {
 
 /** A refused route proof may only be replaced by a fresh scan at the base. */
 export function requiresRescan(action: PendingAction): boolean {
-  return action.type === 'check_in' && ['PREVIOUS_BASE_REQUIRED', 'PREVIOUS_CHECK_IN_FAILED'].includes(action.lastErrorCode ?? '')
+  return action.type === 'check_in' && ['PREVIOUS_BASE_REQUIRED', 'PREVIOUS_CHECK_IN_FAILED', 'ROUTE_INTAKE_INTERRUPTED'].includes(action.lastErrorCode ?? '')
 }
 
 /**

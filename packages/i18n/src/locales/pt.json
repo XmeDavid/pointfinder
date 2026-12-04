@@ -2260,6 +2260,7 @@
       "addNote": "Adiciona uma nota sobre a submissão...",
       "mediaSelected": "{{count}} de {{max}} selecionados",
       "processingMedia": "A processar média…",
+      "reselectMedia": "A tua nota foi guardada. Abre esta base e seleciona novamente os ficheiros para terminar de guardar a resposta.",
       "mediaUnavailable": "As respostas com foto ainda não estão disponíveis nesta versão.",
       "gameNotLive": "Este jogo não está ativo no momento",
       "gameNotLiveExplanation": "Os envios estão desativados porque o jogo terminou ou ainda não está ativo. Fala com o teu operador para mais informações.",

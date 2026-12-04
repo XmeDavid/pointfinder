@@ -67,7 +67,7 @@ export function SyncBanner({ fromCache, pending, needsAuth, onRetry, onDiscard }
           <div className="flex flex-col gap-2">
             <span>{a.lastErrorCode === 'PREVIOUS_BASE_REQUIRED' ? `${t('baseOrder.visitFirst', { number: a.lastErrorDetails?.nextRequiredBaseNumber ?? '?' })}. ${t('baseOrder.rescan')}` : a.lastErrorCode === 'PREVIOUS_CHECK_IN_FAILED' ? t('baseOrder.dependencyFailed') : describeFailedAction(a.lastErrorCode, a.lastErrorDetails, a.lastError, t)}</span>
             <div className="flex gap-2">
-              {!requiresRescan(a) && <Button size="sm" variant="outline" onClick={() => onRetry(a.id)}>{t('sync.retry')}</Button>}
+              {!requiresRescan(a) && a.lastErrorCode !== 'MEDIA_RESELECT_REQUIRED' && <Button size="sm" variant="outline" onClick={() => onRetry(a.id)}>{t('sync.retry')}</Button>}
               <Button size="sm" variant="ghost" onClick={() => onDiscard(a.id)}>{t('sync.discard')}</Button>
             </div>
           </div>

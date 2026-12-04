@@ -5,9 +5,10 @@ import { Alert, buttonVariants } from '@/components'
 import type { Logbook } from '@/features/player/logbook'
 
 /** Only visible progress can provide a recovery link, title, or destination. */
-export function BaseRouteNotice({ route, logbook, missingNumber, rescanRequired = false }: {
+export function BaseRouteNotice({ route, logbook, stageId, missingNumber, rescanRequired = false }: {
   route: BaseRoute | undefined
   logbook: Logbook | null
+  stageId?: string | null
   missingNumber?: number | null
   rescanRequired?: boolean
 }) {
@@ -15,7 +16,7 @@ export function BaseRouteNotice({ route, logbook, missingNumber, rescanRequired 
   if (!route?.enabled && missingNumber == null) return null
   const number = missingNumber ?? route?.nextRequiredBaseNumber
   if (number === undefined) return null
-  const target = logbook?.entries.find((e) => e.kind === 'open' && e.view.sequenceNumber === number)
+  const target = logbook?.entries.find((e) => e.kind === 'open' && e.view.sequenceNumber === number && (stageId === undefined || (e.view.stageId ?? null) === stageId))
   // We cannot infer another hidden base beyond the locally advanced frontier.
   if (missingNumber == null && !target && route?.provisionalCheckInIds.length) return null
   return (

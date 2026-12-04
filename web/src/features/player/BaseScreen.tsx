@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, Nfc, QrCode } from 'lucide-react'
@@ -22,7 +22,8 @@ import { SyncBanner } from '@/features/player/components/SyncBanner'
 import { LocationCheckInPanel } from '@/features/player/components/LocationCheckInPanel'
 import { QrScannerOverlay } from '@/features/player/components/QrScannerOverlay'
 import { describeError, describeFailedAction } from '@/app/player/errors'
-import { useAuth } from '@/app/player/services'
+import { useAuth, useServices } from '@/app/player/services'
+import { captureTag, capturedTag, tagNavigation } from '@/app/player/tagVisit'
 import { useLocationStore } from '@/app/player/locationStore'
 
 type Notice = { tone: 'success' | 'info' | 'warning' | 'destructive'; text: string }
@@ -45,6 +46,7 @@ function BaseContent() {
   const [params, setParams] = useSearchParams()
   const location = useLocation()
   const game = usePlayerGame()
+  const { queue } = useServices()
   const [missingNumber, setMissingNumber] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -57,7 +59,7 @@ function BaseContent() {
   const fix = useLocationStore((s) => s.fix)
   const claimable = useLocationStore((s) => s.claimable[baseId] === true)
   const dwell = useLocationStore((s) => s.dwell[baseId])
-  useEffect(() => () => scanAbort.current?.abort(), [])
+  const scannerRef = useCallback((node: HTMLDivElement | null) => { if (node) return () => scanAbort.current?.abort() }, [])
 
   const entry = game.logbook?.entries.find((e) => e.baseId === baseId) ?? null
   const view = entry?.kind === 'open' ? entry.view : null
@@ -72,6 +74,7 @@ function BaseContent() {
   // One attempt per team: a wrong choice answer closes the question.
   const isChoice = challenge?.answerType === 'single_choice' || challenge?.answerType === 'multiple_choice'
   const pendingSubmission = game.pending.find((a) => a.type === 'submission' && a.baseId === baseId)
+  const draft = pendingSubmission?.type === 'submission' && pendingSubmission.challengeId === challenge?.id && pendingSubmission.lastErrorCode === 'MEDIA_RESELECT_REQUIRED' ? pendingSubmission : undefined
   const latestSubmission = game.snapshot?.submissions.filter((s) => s.baseId === baseId).sort((a, b) => compareInstants(b.submittedAt, a.submittedAt))[0]
   const serverSubmission = !lastSubmission || latestSubmission?.id === lastSubmission.id || compareInstants(latestSubmission?.submittedAt, lastSubmission.submittedAt) >= 0
     ? latestSubmission : undefined
@@ -108,12 +111,12 @@ function BaseContent() {
     }
   }
 
-  async function checkInWith(proof: CheckInProof) {
+  async function checkInWith(proof: CheckInProof, intake?: ReturnType<typeof capturedTag>) {
     setBusy(true)
     setNotice(null)
     setMissingNumber(null)
     try {
-      report(await game.checkIn(baseId, proof), 'check_in')
+      report(await game.checkIn(baseId, proof, intake), 'check_in')
     } catch (err) {
       setNotice({ tone: 'destructive', text: describeError(err, t) })
     } finally {
@@ -122,31 +125,25 @@ function BaseContent() {
   }
 
   // Arrived straight from a tag: check in without another tap.
-  useEffect(() => {
+  function enterTag(node: HTMLSpanElement | null) {
+    if (!node || !game.gameId) return
     const token = params.get('token')
-    const scanKey = `${location.key}:${token}`
-    if (token === null || scanKey === autoToken.current || !view || !needsCheckIn || !gameLive) return
-    // A token in the link proves the tag or the printed code; the base says which.
+    if (token !== null && !tagNavigation(location.state)) {
+      if (autoToken.current === location.key) return
+      autoToken.current = location.key
+      void captureTag(queue, game.gameId, baseId, token).then(state => {
+        if (node.isConnected && node.dataset.visit === location.key) setParams(params, { replace: true, state })
+      }).catch(err => setNotice({ tone: 'destructive', text: describeError(err, t) }))
+      return
+    }
+    const intake = capturedTag(location.state, game.pending, baseId)
+    if (!intake || autoToken.current === intake.id || !view || intake.proof.type === 'geo') return
+    autoToken.current = intake.id
     const mode = proofTypeForMethod(view.checkInMethod)
-    autoToken.current = scanKey
-    setParams({}, { replace: true })
-    // A location base has no token proof; the detector owns its check-in.
-    if (mode === 'geo') return
-    // Kick the check-in off after this render commits rather than inside the effect body.
-    const proof: CheckInProof = { type: mode, token }
-    void Promise.resolve().then(() => checkInWith(proof))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, needsCheckIn, params, gameLive, location.key])
-
-  // Check-in-only challenges complete themselves once the team is checked in (old app behaviour).
-  const autoSubmitted = useRef(false)
-  useEffect(() => {
-    if (!gameLive || !challenge || challenge.answerType !== 'none' || status !== 'checked_in' || autoSubmitted.current || busy) return
-    autoSubmitted.current = true
-    setBusy(true)
-    game.submit(baseId, challenge.id, '').then((r) => report(r, 'submit')).catch((err) => setNotice({ tone: 'destructive', text: describeError(err, t) })).finally(() => setBusy(false))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [challenge?.id, status, gameLive])
+    if (mode === 'geo' || !needsCheckIn || !gameLive) { void queue.discard(intake.id); return }
+    if (token !== null) setParams({}, { replace: true, state: location.state })
+    void checkInWith({ type: mode, token: intake.proof.token }, intake)
+  }
 
   async function tapTag() {
     setNotice(null)
@@ -264,7 +261,7 @@ function BaseContent() {
     setNotice(null)
     try {
       if (!(await confirmPresence())) return
-      report(await game.submitMedia(baseId, challenge.id, note, files), 'submit')
+      report(await game.submitMedia(baseId, challenge.id, note, files, draft?.id), 'submit')
     } catch (err) {
       setNotice({ tone: 'destructive', text: describeError(err, t) })
     } finally {
@@ -283,11 +280,13 @@ function BaseContent() {
 
   const unlockedCount = game.unlocked.length
   const routeBlock = game.route ? missingPreviousBase(game.route, view ?? undefined) : null
+  const visitStage = (game.snapshot?.game ?? game.data)?.routes?.length && view ? view.stageId ?? null : undefined
 
-  if (scanning) return <QrScannerOverlay onBack={() => scanAbort.current?.abort()} caption={t('checkIn.scanQr')} testId="player-base-qr-scanner" />
+  if (scanning) return <div ref={scannerRef}><QrScannerOverlay onBack={() => scanAbort.current?.abort()} caption={t('checkIn.scanQr')} testId="player-base-qr-scanner" /></div>
 
   return (
     <Screen>
+      <span hidden ref={enterTag} data-visit={location.key} />
       <Link to="/map" className="inline-flex items-center gap-1 text-sm text-muted-foreground" onClick={() => game.clearUnlocked()}>
         <ChevronLeft className="h-4 w-4" aria-hidden /> {t('common.back')}
       </Link>
@@ -301,7 +300,7 @@ function BaseContent() {
       {entry?.kind === 'locked' && <Alert variant="info">{t('logbook.lockedHint')}</Alert>}
 
       {!view && game.logbook && <BaseRouteNotice route={game.route} logbook={game.logbook} />}
-      {(missingNumber ?? routeBlock) != null && <BaseRouteNotice route={game.route} logbook={game.logbook} missingNumber={missingNumber ?? routeBlock} rescanRequired={missingNumber != null} />}
+      {(missingNumber ?? routeBlock) != null && <BaseRouteNotice route={game.route} logbook={game.logbook} stageId={visitStage} missingNumber={missingNumber ?? routeBlock} rescanRequired={missingNumber != null} />}
 
       {view && (
         <>
@@ -379,11 +378,11 @@ function BaseContent() {
                     {needsPresence && <p className="text-xs text-muted-foreground">{t('solve.presenceHelp')}</p>}
                   </form>
                 )}
-                {gameLive && status === 'rejected' && challenge.answerType === 'none' && (
+                {gameLive && !challenge.quizRef && (status === 'rejected' || (status === 'checked_in' && view.checkedInAt)) && challenge.answerType === 'none' && (
                   <Button size="lg" disabled={busy} onClick={() => void retryCompletion()}>{t('challenge.markDone')}</Button>
                 )}
                 {gameLive && (status === 'checked_in' || status === 'rejected') && challenge.answerType === 'file' && (
-                  <MediaAnswer busy={busy} onSubmit={(files, note) => void sendMedia(files, note)} />
+                  <MediaAnswer key={draft?.id} initialNote={draft?.answer} busy={busy} onSubmit={(files, note) => void sendMedia(files, note)} />
                 )}
                 {gameLive && status === 'checked_in' && isChoice && (
                   <ChoiceAnswer
