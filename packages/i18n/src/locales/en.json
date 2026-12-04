@@ -11,6 +11,7 @@
     "copy": "Copy",
     "back": "Back",
     "loading": "Loading...",
+    "languageUnavailable": "The selected language couldn’t load. You can keep using the app or reload when connected to try again.",
     "sending": "Sending...",
     "all": "All",
     "active": "Active",

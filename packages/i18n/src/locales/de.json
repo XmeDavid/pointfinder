@@ -11,6 +11,7 @@
     "copy": "Kopieren",
     "back": "Zurück",
     "loading": "Wird geladen...",
+    "languageUnavailable": "Die gewählte Sprache konnte nicht geladen werden. Du kannst die App weiter nutzen oder sie bei bestehender Verbindung neu laden.",
     "sending": "Wird gesendet...",
     "all": "Alle",
     "active": "Aktiv",

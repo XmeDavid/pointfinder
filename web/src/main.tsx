@@ -26,6 +26,8 @@ dark.addEventListener('change', applyTheme)
 window.addEventListener('storage', (event) => { if (event.key === 'pointfinder-theme') applyTheme() })
 // A tab from before a deploy reloads once when the server no longer has its lazy chunks.
 if (!isNative()) recoverFromStaleBundle()
+const applyDocumentLanguage = () => { document.documentElement.lang = i18n.resolvedLanguage ?? 'en' }
+i18n.on('languageChanged', applyDocumentLanguage)
 const root = createRoot(document.getElementById('root')!)
 const safeAreaReady = initializeSafeArea().catch((error) => {
   console.warn('Native safe areas unavailable; using CSS safe areas', error)
@@ -36,7 +38,6 @@ function renderStartError(error: unknown, retrying = false) {
 }
 async function start(previousError?: unknown) {
   if (previousError instanceof OfflineUpgradeBlocked) renderStartError(previousError, true)
-  else root.render(<LoadingState label={i18n.t('common.loading')} />)
   try {
     if (isNative()) {
       document.documentElement.classList.add('native-app')
@@ -48,11 +49,8 @@ async function start(previousError?: unknown) {
       // The last authorized screen is known before the router decides where `/` goes.
       await preloadResumeTarget()
     }
-    document.documentElement.lang = i18n.resolvedLanguage ?? 'en'
-    i18n.on('languageChanged', (language) => {
-      document.documentElement.lang = language
-      if (isNative()) void kv.set('language', language)
-    })
+    applyDocumentLanguage()
+    if (!(previousError instanceof OfflineUpgradeBlocked)) root.render(<LoadingState label={i18n.t('common.loading')} />)
     if (import.meta.env.DEV && import.meta.env.VITE_LOCAL_DESIGN && !crypto.randomUUID) {
       // Local HTTP phone previews still have cryptographic random bytes, but no randomUUID helper.
       crypto.randomUUID = () => {
@@ -64,6 +62,7 @@ async function start(previousError?: unknown) {
     }
     const services = await getServices()
     const { default: App } = await import('./App')
+    if (isNative()) i18n.on('languageChanged', (preferred) => { void kv.set('language', preferred) })
     root.render(<StrictMode><ErrorBoundary fallback={<AppErrorFallback />}><App services={services} /></ErrorBoundary></StrictMode>)
   } catch (error) {
     renderStartError(error)

@@ -1,36 +1,64 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isStaleChunkError, recoverFromStaleBundle } from './staleBundle'
+import { isStaleChunkError, recoverFromStaleBundle, reloadAppShell } from './staleBundle'
 
 function fakeWindow() {
   const listeners = new Map<string, EventListener[]>()
   const store = new Map<string, string>()
   const reload = vi.fn()
+  const fetch = vi.fn(async () => new Response('', { headers: { 'content-type': 'text/html' } }))
   const win = {
     addEventListener: (type: string, fn: EventListener) => listeners.set(type, [...(listeners.get(type) ?? []), fn]),
     removeEventListener: (type: string, fn: EventListener) => listeners.set(type, (listeners.get(type) ?? []).filter((f) => f !== fn)),
     sessionStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) },
     location: { reload },
+    navigator: { onLine: true },
+    fetch,
   } as unknown as Window
   const fire = (type: string, event: Event) => (listeners.get(type) ?? []).forEach((fn) => fn(event))
-  return { win, fire, reload, store }
+  return { win, fire, reload, store, fetch }
 }
 
 describe('recoverFromStaleBundle', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('reloads once on a failed chunk preload, then stops so a broken build cannot loop', () => {
+  it('reloads once on a failed chunk preload, then stops so a broken build cannot loop', async () => {
     const { win, fire, reload, store } = fakeWindow()
     recoverFromStaleBundle(win)
     const event = new Event('vite:preloadError', { cancelable: true })
     fire('vite:preloadError', event)
-    expect(reload).toHaveBeenCalledTimes(1)
-    expect(event.defaultPrevented).toBe(true)
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    expect(event.defaultPrevented).toBe(false)
     fire('vite:preloadError', new Event('vite:preloadError', { cancelable: true }))
     expect(reload).toHaveBeenCalledTimes(1)
     expect(store.size).toBe(1)
   })
 
-  it('reloads on a rejected dynamic import but leaves other rejections alone', () => {
+  it('does not discard the page or spend the reload on a disconnected shell', async () => {
+    const { win, store, fetch, reload } = fakeWindow()
+    fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await reloadAppShell(win, true)
+    expect(reload).not.toHaveBeenCalled()
+    expect(store.size).toBe(0)
+    await reloadAppShell(win, true)
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it('permits an explicit retry after the automatic reload was spent', async () => {
+    const { win, reload } = fakeWindow()
+    await Promise.all([reloadAppShell(win, true), reloadAppShell(win, true)])
+    expect(reload).toHaveBeenCalledOnce()
+    await reloadAppShell(win)
+    expect(reload).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not automatically reload if the loop guard cannot be persisted', async () => {
+    const { win, reload } = fakeWindow()
+    vi.spyOn(win.sessionStorage, 'setItem').mockImplementation(() => { throw new Error('Storage blocked') })
+    await reloadAppShell(win, true)
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('reloads on a rejected dynamic import but leaves other rejections alone', async () => {
     const { win, fire, reload } = fakeWindow()
     recoverFromStaleBundle(win)
     const other = { reason: new Error('Network error'), preventDefault: vi.fn() } as unknown as Event
@@ -38,7 +66,7 @@ describe('recoverFromStaleBundle', () => {
     expect(reload).not.toHaveBeenCalled()
     const stale = { reason: new TypeError('error loading dynamically imported module: https://x/assets/Welcome-1.js'), preventDefault: vi.fn() } as unknown as Event
     fire('unhandledrejection', stale)
-    expect(reload).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
   })
 
   it('recognises the chunk failure messages of the major browsers', () => {

@@ -13,22 +13,25 @@ export function isStaleChunkError(reason: unknown): boolean {
   return /dynamically imported module|Importing a module script failed|Failed to fetch dynamically imported module/i.test(message)
 }
 
-export function recoverFromStaleBundle(win: Window = window): () => void {
-  const reload = (event: Event) => {
-    let alreadyTried = false
-    try {
-      alreadyTried = win.sessionStorage.getItem(FLAG) === '1'
-      if (!alreadyTried) win.sessionStorage.setItem(FLAG, '1')
-    } catch {
-      /* storage blocked: reload once anyway, the flag was only a loop guard */
+export async function reloadAppShell(win: Window, once = false): Promise<void> {
+  try {
+    if (once && (!win.navigator.onLine || win.sessionStorage.getItem(FLAG) === '1')) return
+    const shell = await win.fetch('/index.html', { cache: 'no-store' })
+    if (!shell.ok || shell.redirected || !shell.headers.get('content-type')?.startsWith('text/html')) return
+    if (once) {
+      if (win.sessionStorage.getItem(FLAG) === '1') return
+      win.sessionStorage.setItem(FLAG, '1')
     }
-    if (alreadyTried) return
-    event.preventDefault()
     win.location.reload()
+  } catch {
+    return
   }
-  const onPreloadError = (event: Event) => reload(event)
+}
+
+export function recoverFromStaleBundle(win: Window = window): () => void {
+  const onPreloadError = () => { void reloadAppShell(win, true) }
   const onRejection = (event: PromiseRejectionEvent) => {
-    if (isStaleChunkError(event.reason)) reload(event)
+    if (isStaleChunkError(event.reason)) void reloadAppShell(win, true)
   }
   win.addEventListener('vite:preloadError', onPreloadError)
   win.addEventListener('unhandledrejection', onRejection)
