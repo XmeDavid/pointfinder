@@ -55,7 +55,7 @@ describe('SettingsScreen', () => {
     server.use(
       http.get('/api/player/account', () => unlinked.mock.calls.length ? HttpResponse.json({ linked: false, email: null, name: null, emailVerified: false }) : HttpResponse.json({ linked: true, email: 'ana@example.com', name: 'Ana', emailVerified: false })),
       http.post('/api/account/resend-verification', () => { resent(); return HttpResponse.json({ message: 'sent' }) }),
-      http.delete('/api/player/account/link', () => { unlinked(); return HttpResponse.json({ linked: false, email: null, name: null, emailVerified: false }) }),
+      http.delete('/api/player/account/link', async ({ request }) => { expect(await request.json()).toEqual({ accountAccessToken: accountAuth.accessToken }); unlinked(); return HttpResponse.json({ linked: false, email: null, name: null, emailVerified: false }) }),
       http.delete('/api/account', () => { deleted(); return new HttpResponse(null, { status: 204 }) }),
     )
     await renderPlayer(<SettingsScreen />, { account: accountAuth })

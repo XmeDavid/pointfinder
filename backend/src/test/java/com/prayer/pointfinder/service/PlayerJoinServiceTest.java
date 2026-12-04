@@ -29,7 +29,7 @@ class PlayerJoinServiceTest {
     @InjectMocks private PlayerJoinService playerJoinService;
 
     @Test
-    void joinTeamReusesExistingPlayerByDeviceInGameAndOverwritesDisplayName() {
+    void aDeviceLabelAloneStartsANewParticipation() {
         UUID gameId = UUID.randomUUID();
         UUID teamId = UUID.randomUUID();
         UUID playerId = UUID.randomUUID();
@@ -62,21 +62,21 @@ class PlayerJoinServiceTest {
         request.setDeviceId(deviceId);
 
         when(teamRepository.findByJoinCode(joinCode)).thenReturn(Optional.of(team));
-        when(playerRepository.findFirstByDeviceIdAndTeamGameIdOrderByCreatedAtDesc(deviceId, gameId))
+        org.mockito.Mockito.lenient().when(playerRepository.findFirstByDeviceIdAndTeamGameIdOrderByCreatedAtDesc(deviceId, gameId))
                 .thenReturn(Optional.of(existingPlayer));
-        when(playerRepository.save(any(Player.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(tokenProvider.generatePlayerToken(playerId, teamId, gameId)).thenReturn("jwt-token");
+        when(playerRepository.save(any(Player.class))).thenAnswer(invocation -> {
+            Player saved = invocation.getArgument(0);
+            if (saved.getId() == null) saved.setId(UUID.randomUUID());
+            return saved;
+        });
 
         PlayerAuthResponse response = playerJoinService.joinTeam(request);
 
-        assertEquals(playerId, response.player().id());
+        org.junit.jupiter.api.Assertions.assertNotEquals(playerId, response.player().id());
         assertEquals("New Name", response.player().displayName());
         assertEquals(teamId, response.team().id());
-        assertEquals("jwt-token", response.token());
-        assertEquals("New Name", existingPlayer.getDisplayName());
-        verify(playerRepository).findFirstByDeviceIdAndTeamGameIdOrderByCreatedAtDesc(deviceId, gameId);
-        verify(playerRepository).save(existingPlayer);
-        verify(activityEventRepository, org.mockito.Mockito.never()).save(any());
+        assertEquals("Old Name", existingPlayer.getDisplayName());
+        verify(activityEventRepository).save(any());
     }
 
     @Test

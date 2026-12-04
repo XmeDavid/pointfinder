@@ -7,6 +7,8 @@ import lombok.Data;
 /** A signed-in phone joins a game: recovers the account's participation there, or joins and links. */
 @Data
 public class AccountJoinRequest {
+    @lombok.ToString.Exclude @Size(max = 128)
+    private String resumeSecret;
     @NotBlank
     @Size(min = 6, max = 20, message = "Join code must be between 6 and 20 characters")
     private String joinCode;

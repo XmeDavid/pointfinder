@@ -86,6 +86,7 @@ test('browser player submissions survive an offline reload and sync after reconn
   await page.route('**/api/**', async (route) => {
     if (!online) return route.abort('internetdisconnected')
     if (route.request().method() === 'POST') {
+      if (!new URL(route.request().url()).pathname.endsWith('/submissions')) return route.fulfill({ json: {} })
       submissions.push(route.request().postDataJSON())
       return route.fulfill({ json: { ...route.request().postDataJSON(), id: 'submission', teamId: 't', status: 'pending', submittedAt: new Date().toISOString() } })
     }

@@ -59,6 +59,7 @@ export const playerHandlers = [
   }),
   http.get('/api/player/games/:gameId/files', () => HttpResponse.json(playerFixtures.files)),
   http.get('/api/player/account', () => HttpResponse.json({ linked: false, email: null, name: null, emailVerified: false })),
+  http.post('/api/player/guest-resume', () => HttpResponse.json({ joinCode: null })),
   http.delete('/api/player/account/link', () => HttpResponse.json({ linked: false, email: null, name: null, emailVerified: false })),
   http.post('/api/auth/participant/register', async ({ request }) => {
     const body = (await request.json()) as { email: string; name: string; password: string }
