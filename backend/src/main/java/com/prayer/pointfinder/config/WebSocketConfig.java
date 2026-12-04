@@ -21,6 +21,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private String allowedOrigins;
     private final WebSocketAuthChannelInterceptor webSocketAuthChannelInterceptor;
     private final StompAuthErrorHandler stompAuthErrorHandler;
+    private final com.prayer.pointfinder.websocket.OrgCreatorDeliveryGuard orgCreatorDeliveryGuard;
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
@@ -43,6 +44,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(webSocketAuthChannelInterceptor);
+        registration.interceptors(webSocketAuthChannelInterceptor, orgCreatorDeliveryGuard);
+    }
+
+    @Override
+    public void configureClientOutboundChannel(ChannelRegistration registration) {
+        registration.interceptors(orgCreatorDeliveryGuard);
     }
 }

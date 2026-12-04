@@ -25,12 +25,14 @@ export type CheckInVerification = 'VERIFIED' | 'CLAIMED' | 'OPERATOR'
 // ---------------------------------------------------------------- auth
 
 export interface PlayerJoinRequest {
+  resumeSecret?: string
   joinCode: string
   displayName: string
   deviceId: string
 }
 
 export interface PlayerAuthResponse {
+  guestResume?: { joinCode: string; secret: string }
   token: string
   player: { id: EntityId; displayName: string; deviceId: string }
   team: { id: EntityId; name: string; color: string }
@@ -73,6 +75,7 @@ export interface ParticipantRegisterRequest {
 }
 
 export interface AccountJoinRequest {
+  resumeSecret?: string
   joinCode: string
   displayName: string
   deviceId: string

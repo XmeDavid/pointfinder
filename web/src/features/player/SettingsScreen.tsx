@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useCallback, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BrandLockup } from '@/components/brand'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
@@ -11,7 +11,7 @@ import { useAccountSession, useAuth, useServices } from '@/app/player/services'
 import { getDeviceId } from '@/app/player/device'
 import { describeError } from '@/app/player/errors'
 import { getThemePreference, setThemePreference, type ThemePreference } from '@/lib/theme'
-import { onPushPermissionChange, pushPermission, requestPushPermission, type PushPermission } from '@/platform/push'
+import { onPushPermissionChange, pushPermission, requestPushPermission } from '@/platform/push'
 import { usePlayerGame } from '@/features/player/usePlayerGame'
 import { Screen } from '@/features/player/components/Screen'
 import { usePlayerTour } from '@/features/player/components/PlayerTour'
@@ -41,28 +41,18 @@ function Row({ label, value, testId }: { label: string; value: React.ReactNode; 
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation(undefined, { keyPrefix: 'playerApp' })
   const auth = useAuth()
-  const { client, account: accountServices } = useServices()
+  const { client, account: accountServices, guestResume } = useServices()
   const navigate = useNavigate()
   const game = usePlayerGame()
   const [theme, setTheme] = useState<ThemePreference>(() => getThemePreference())
-  const [deviceId, setDeviceId] = useState('')
-  const [push, setPush] = useState<PushPermission>('unavailable')
+  const { data: deviceId } = useQuery({ queryKey: ['platform', 'deviceId'], queryFn: getDeviceId, staleTime: Infinity })
+  const { data: push = 'unavailable' } = useQuery({ queryKey: ['platform', 'push'], queryFn: pushPermission })
+  const queries = useQueryClient()
+  const pushRef = useCallback((node: HTMLDivElement | null) => node ? onPushPermissionChange(() => { void queries.invalidateQueries({ queryKey: ['platform', 'push'] }) }) : undefined, [queries])
   const [leaving, setLeaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    getDeviceId().then(setDeviceId).catch(() => setDeviceId(''))
-  }, [])
-
-  useEffect(() => {
-    let alive = true
-    const refresh = () => pushPermission().then((p) => alive && setPush(p)).catch(() => {})
-    void refresh()
-    const off = onPushPermissionChange(() => void refresh())
-    return () => { alive = false; off() }
-  }, [])
 
   const link = useQuery({ queryKey: ['account', 'link'], queryFn: () => client.api.player.account(), enabled: auth.kind === 'player' })
   const session = useAccountSession()
@@ -74,7 +64,13 @@ export default function SettingsScreen() {
   }
   async function unlink() {
     setAccountAction(null)
-    try { await client.api.player.unlinkAccount(); await link.refetch() } catch (err) { setError(describeError(err, t)) }
+    try {
+      const token = await accountServices.accessToken()
+      if (!token || auth.kind !== 'player') { setError(t('join.unlinkSignIn')); return }
+      await client.api.player.unlinkAccount(token)
+      guestResume.reset(auth.playerId)
+      await link.refetch()
+    } catch (err) { setError(describeError(err, t)) }
   }
 
   if (auth.kind !== 'player') return null
@@ -148,6 +144,7 @@ export default function SettingsScreen() {
       </Section>
 
       <Section title={t('settings.notifications')}>
+        <div ref={pushRef}>
         <Row
           label={t('settings.notifications')}
           testId="settings-push-status"
@@ -156,9 +153,10 @@ export default function SettingsScreen() {
         {push === 'prompt' && (
           <div className="flex flex-col gap-2 px-4 py-3">
             <p className="text-sm text-muted-foreground">{t('settings.notificationsHint')}</p>
-            <Button type="button" variant="outline" onClick={() => void requestPushPermission().then(setPush).catch(() => {})} data-testid="settings-enable-push-btn">{t('settings.enableNotifications')}</Button>
+            <Button type="button" variant="outline" onClick={() => void requestPushPermission().then(value => queries.setQueryData(['platform', 'push'], value)).catch(() => {})} data-testid="settings-enable-push-btn">{t('settings.enableNotifications')}</Button>
           </div>
         )}
+        </div>
       </Section>
 
       <Section title={t('settings.device')}>
@@ -179,7 +177,9 @@ export default function SettingsScreen() {
               </div>
             )}
             <div className="flex flex-wrap gap-2 pt-1">
-              <Button type="button" variant="outline" size="sm" onClick={() => setAccountAction('unlink')} data-testid="settings-unlink">{t('account.unlink')}</Button>
+              {session.kind === 'operator' && session.email.toLowerCase() === link.data?.email?.toLowerCase()
+                ? <Button type="button" variant="outline" size="sm" onClick={() => setAccountAction('unlink')} data-testid="settings-unlink">{t('account.unlink')}</Button>
+                : <Link to="/join/account?mode=signIn&next=/settings" className="text-primary underline">{t('join.unlinkSignIn')}</Link>}
               {session.kind === 'operator' && <Button type="button" variant="outline" size="sm" onClick={() => setAccountAction('signOut')} data-testid="settings-sign-out">{t('account.signOut')}</Button>}
               <Link to="/profile" className="inline-flex min-h-11 items-center px-3 text-sm font-medium">{t("settings.manageAccount")}</Link>
             </div>

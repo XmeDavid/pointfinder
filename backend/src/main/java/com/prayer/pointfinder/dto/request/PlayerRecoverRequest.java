@@ -10,6 +10,8 @@ import java.util.UUID;
 /** Recover an account's existing participation on this device. The game comes from either field. */
 @Data
 public class PlayerRecoverRequest {
+    @lombok.ToString.Exclude @Size(max = 4096)
+    private String guestToken;
     @NotBlank @Email @Size(max = 255)
     private String email;
 
