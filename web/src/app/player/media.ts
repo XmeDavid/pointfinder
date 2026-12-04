@@ -1,5 +1,5 @@
 import { ApiError, type AuthState } from '@pointfinder/api'
-import type { MediaStore, OfflineQueue, PendingMedia, PendingSubmission } from '@pointfinder/game-core'
+import type { MediaStore, OfflineQueue, PendingMedia, LegacySubmission } from '@pointfinder/game-core'
 
 export interface MediaSubmissionInput {
   id: string
@@ -12,9 +12,9 @@ export interface MediaSubmissionInput {
 }
 
 export function createMediaService(store: MediaStore, queue: OfflineQueue, auth: () => AuthState) {
-  const staging = new Map<string, Promise<PendingSubmission>>()
+  const staging = new Map<string, Promise<LegacySubmission>>()
   return {
-    enqueueSubmission(input: MediaSubmissionInput): Promise<PendingSubmission> {
+    enqueueSubmission(input: MediaSubmissionInput): Promise<LegacySubmission> {
       const existing = staging.get(input.id)
       if (existing) return existing
       const run = (async () => {

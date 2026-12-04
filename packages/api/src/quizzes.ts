@@ -48,7 +48,7 @@ export function quizEndpoints(http: Pick<HttpClient, 'get' | 'put' | 'post' | 'd
       { headers: revision === null ? { 'If-None-Match': '*' } : { 'If-Match': `"${revision}"` } }),
     detach: (game: string, id: string, revision: EntityId) => http.delete(base(game, id), { headers: { 'If-Match': `"${revision}"` } }),
     player: (game: string, id: string) => http.get<QuizPlayerView>(player(game, id)),
-    finalize: (game: string, id: string, body: QuizFinalize) => http.post<QuizReceipt>(`${player(game, id)}/attempts`, body),
+    finalize: (game: string, id: string, body: QuizFinalize, signal?: AbortSignal) => http.post<QuizReceipt>(`${player(game, id)}/attempts`, body, { signal }),
     teams: (game: string, id: string, cursor?: string, limit?: number) => http.get<QuizPage<QuizStatus>>(`${base(game, id)}/teams`, { query: { cursor, limit } }),
     attempts: (game: string, teamId: string, host: string, cursor?: string, limit?: number) => http.get<QuizDetail>(`${team(game, teamId, host)}/attempts`, { query: { cursor, limit } }),
     grant: (game: string, teamId: string, host: string, body: QuizAction) => http.post<QuizActionReceipt>(`${team(game, teamId, host)}/retry-grants`, body),

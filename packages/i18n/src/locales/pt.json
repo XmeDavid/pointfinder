@@ -1962,6 +1962,33 @@
     "declined": "Convite recusado."
   },
   "playerApp": {
+    "quiz": {
+      "title": "Questionário da equipa",
+      "questionOf": "Pergunta {{number}} de {{total}}",
+      "next": "Seguinte",
+      "review": "Rever respostas",
+      "answered": "{{answered}} de {{total}} perguntas respondidas",
+      "submitTeam": "Enviar pela equipa",
+      "savedHere": "Rascunho guardado neste dispositivo",
+      "queued": "As tuas respostas estão em espera neste dispositivo.",
+      "slotStale": "A tua equipa já respondeu.",
+      "staleRevision": "O questionário mudou. Não é possível enviar respostas da versão anterior.",
+      "staleRun": "Estas respostas pertencem a um jogo anterior e não podem ser usadas nesta partida.",
+      "duplicateKept": "A tua equipa já respondeu. As tuas respostas ficaram guardadas para a organização.",
+      "localConflict": "Já foram entregues respostas diferentes neste dispositivo. As tuas alterações não foram enviadas.",
+      "cacheFailed": "Não foi possível guardar este questionário para uso offline. Mantém a ligação para o consultares.",
+      "oldContentUnavailable": "As perguntas desta versão já não estão disponíveis neste dispositivo. As respostas que entregaste não foram alteradas.",
+      "passed": "A tua equipa passou.",
+      "failed": "A tua equipa não passou.",
+      "exhausted": "Não restam tentativas. Pede uma nova tentativa à organização.",
+      "rescued": "A organização marcou esta base como concluída pela tua equipa.",
+      "closed": "Este questionário está encerrado.",
+      "visitFailed": "A visita não foi sincronizada. Volta a ler o código desta base ou pede ajuda à organização.",
+      "downloadNeeded": "Liga-te à Internet para descarregar o questionário.",
+      "unavailable": "Este questionário não está disponível.",
+      "authorization": "A tua sessão não tem acesso ao questionário. Volta a entrar no jogo para continuar.",
+      "storage": "Não foi possível guardar neste dispositivo. Nada foi enviado. Tenta novamente."
+    },
     "app": {
       "name": "PointFinder"
     },

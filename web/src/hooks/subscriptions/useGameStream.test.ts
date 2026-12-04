@@ -92,6 +92,15 @@ describe('useGameStream', () => {
     expect(result.current).toBeNull()
   })
 
+  it('invalidates quiz reads for the event’s game without caching an attempt payload', () => {
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const write = vi.spyOn(queryClient, 'setQueryData')
+    renderHook(() => useGameStream('game-1'), { wrapper })
+    act(() => getConnectArgs().onMessage({ type: 'quiz_state_changed', data: { baseId: 'base' } }))
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['quizzes', 'game-1', 'base'] })
+    expect(write).not.toHaveBeenCalled()
+  })
+
   // -- Error handling ------------------------------------------------------
 
   it('reports connection error from onError callback', () => {

@@ -18,6 +18,7 @@ import { RichContent } from '@/features/player/components/RichContent'
 import { SubmissionResult, type SubmissionOutcome } from '@/features/player/components/SubmissionResult'
 import { MediaAnswer } from '@/features/player/components/MediaAnswer'
 import { ChoiceAnswer } from '@/features/player/components/ChoiceAnswer'
+import { BaseQuiz } from './components/BaseQuiz'
 import { SyncBanner } from '@/features/player/components/SyncBanner'
 import { LocationCheckInPanel } from '@/features/player/components/LocationCheckInPanel'
 import { QrScannerOverlay } from '@/features/player/components/QrScannerOverlay'
@@ -73,8 +74,8 @@ function BaseContent() {
   const needsPresence = Boolean(challenge?.requirePresenceToSubmit) && isNative()
   // One attempt per team: a wrong choice answer closes the question.
   const isChoice = challenge?.answerType === 'single_choice' || challenge?.answerType === 'multiple_choice'
-  const pendingSubmission = game.pending.find((a) => a.type === 'submission' && a.baseId === baseId)
-  const draft = pendingSubmission?.type === 'submission' && pendingSubmission.challengeId === challenge?.id && pendingSubmission.lastErrorCode === 'MEDIA_RESELECT_REQUIRED' ? pendingSubmission : undefined
+  const pendingSubmission = game.pending.find((a) => a.type === 'submission' && !a.submissionKind && a.baseId === baseId)
+  const draft = pendingSubmission?.type === 'submission' && !pendingSubmission.submissionKind && pendingSubmission.challengeId === challenge?.id && pendingSubmission.lastErrorCode === 'MEDIA_RESELECT_REQUIRED' ? pendingSubmission : undefined
   const latestSubmission = game.snapshot?.submissions.filter((s) => s.baseId === baseId).sort((a, b) => compareInstants(b.submittedAt, a.submittedAt))[0]
   const serverSubmission = !lastSubmission || latestSubmission?.id === lastSubmission.id || compareInstants(latestSubmission?.submittedAt, lastSubmission.submittedAt) >= 0
     ? latestSubmission : undefined
@@ -350,11 +351,15 @@ function BaseContent() {
             </Card>
           )}
 
-          {displayedOutcome && (
+          {!needsCheckIn && challenge?.quizRef && game.gameId && game.teamId && game.playerId && !game.error && <BaseQuiz
+            scope={{ playerId: game.playerId, teamId: game.teamId, gameId: game.gameId, baseId }} quiz={challenge.quizRef} challengeId={challenge.id}
+            title={entry?.kind === 'open' && entry.title === challenge.title ? t('quiz.title') : challenge.title} live={gameLive} needsPresence={needsPresence} confirmPresence={confirmPresence} game={game} />}
+
+          {displayedOutcome && !challenge?.quizRef && (
             <SubmissionResult outcome={displayedOutcome} feedback={!serverSubmission || serverSubmission.status === lastSubmission?.status ? lastSubmission?.feedback : undefined} completionContent={lastSubmission?.completionContent ?? challenge?.completionContent} unlockedCount={unlockedCount} finalAttempt={isChoice} />
           )}
 
-          {!needsCheckIn && challenge && (!displayedOutcome || (displayedOutcome === 'rejected' && !isChoice)) && (
+          {!needsCheckIn && challenge && !challenge.quizRef && (!displayedOutcome || (displayedOutcome === 'rejected' && !isChoice)) && (
             <Card>
               <CardHeader>
                 <CardTitle>{challenge.title}</CardTitle>

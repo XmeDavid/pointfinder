@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiError, HttpClient, createApi, type CheckInResponse, type PlayerSnapshotResponse, type SubmissionResponse } from '@pointfinder/api'
 import { overlayReceipts } from './receipts'
 import type { CheckInProof } from './proof'
-import { MemoryQueueStore, OfflineQueue, backoffMs, sortForSync, type PendingAction, type PendingCheckIn, type PendingSubmission, type QueueExecutor } from './queue'
+import { MemoryQueueStore, OfflineQueue, backoffMs, sortForSync, type PendingAction, type PendingCheckIn, type LegacySubmission, type QueueExecutor } from './queue'
 
 const nfc = (token = 't'): CheckInProof => ({ type: 'nfc', token })
 const receipt = (baseId = 'b'): CheckInResponse => ({ checkInId: 'c', baseId, checkedInAt: '2026-12-02T12:00:00Z', method: 'NFC', verification: 'VERIFIED' })
-const accepted = (action: PendingSubmission): SubmissionResponse => ({ id: `server-${action.id}`, baseId: action.baseId, challengeId: action.challengeId, teamId: 't', answer: action.answer, status: 'pending', submittedAt: '2026-12-02T12:00:00Z' })
+const accepted = (action: LegacySubmission): SubmissionResponse => ({ id: `server-${action.id}`, baseId: action.baseId, challengeId: action.challengeId, teamId: 't', answer: action.answer, status: 'pending', submittedAt: '2026-12-02T12:00:00Z' })
 
 function make(executor: Partial<QueueExecutor> = {}, nowMs = 1_000_000) {
   const store = new MemoryQueueStore()
@@ -182,7 +182,7 @@ describe('OfflineQueue', () => {
       return replace(current, next)
     })
     const cleanup = vi.fn(async () => {})
-    const submit = vi.fn(async (action: PendingSubmission) => ({ ...accepted(action), fileUrls: ['/files/clip'] }))
+    const submit = vi.fn(async (action: LegacySubmission) => ({ ...accepted(action), fileUrls: ['/files/clip'] }))
     const queue = new OfflineQueue({ store, now: () => now, onRemoved: cleanup, executor: { checkIn: vi.fn(), submit } })
     await queue.enqueueSubmission({ gameId: 'g', id: 'original', baseId: 'b', challengeId: 'c', answer: '', media: [{ id: 'clip', name: 'clip', contentType: 'video/mp4', size: 8, uploadedBytes: 8, fileUrl: '/files/clip' }] })
     await expect(queue.sync()).rejects.toThrow('Storage unavailable')
@@ -198,7 +198,7 @@ describe('OfflineQueue', () => {
     let duringCleanup: unknown
     const cleanup = vi.fn(async () => { duringCleanup = (await store.records())[0] })
     let valid = false
-    const submit = vi.fn(async (action: PendingSubmission) => {
+    const submit = vi.fn(async (action: LegacySubmission) => {
       const good = accepted(action)
       return valid ? good : (typeof override === 'object' && Object.keys(override).length ? { ...good, ...override } : override) as typeof good
     })
@@ -224,7 +224,7 @@ describe('OfflineQueue', () => {
   it('releases the runner after a response-body timeout', async () => {
     const stalled = new ReadableStream<Uint8Array>({ start() {} })
     const http = new HttpClient({ baseUrl: 'https://api.test', defaultTimeoutMs: 10, fetch: async () => new Response(stalled, { headers: { 'content-type': 'application/json' } }) })
-    const submit = vi.fn(async (action: PendingSubmission) => accepted(action)).mockImplementationOnce(action => createApi(http).player.submit(action.gameId, { ...action, idempotencyKey: action.id }))
+    const submit = vi.fn(async (action: LegacySubmission) => accepted(action)).mockImplementationOnce(action => createApi(http).player.submit(action.gameId, { ...action, idempotencyKey: action.id }))
     const { queue, tick } = make({ submit })
     await queue.enqueueSubmission({ id: 'original', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '' })
     expect((await queue.sync()).outcomes[0]).toMatchObject({ result: 'retry_later' })

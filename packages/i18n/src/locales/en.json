@@ -1962,6 +1962,33 @@
     "declined": "Invitation declined."
   },
   "playerApp": {
+    "quiz": {
+      "title": "Team quiz",
+      "questionOf": "Question {{number}} of {{total}}",
+      "next": "Next",
+      "review": "Review answers",
+      "answered": "{{answered}} of {{total}} questions answered",
+      "submitTeam": "Submit for team",
+      "savedHere": "Draft saved on this device",
+      "queued": "Your answers are queued on this device.",
+      "slotStale": "Your team has already submitted.",
+      "staleRevision": "The quiz has changed. Answers from the previous version cannot be submitted.",
+      "staleRun": "These answers belong to an earlier game and cannot be used in this run.",
+      "duplicateKept": "Your team already submitted. Your answers were kept for the organizer.",
+      "localConflict": "Different answers were already submitted from this device. Your changes were not sent.",
+      "cacheFailed": "This quiz could not be saved for offline use. Keep your connection to view it.",
+      "oldContentUnavailable": "The questions for this version are no longer available on this device. Your submitted answers have not been changed.",
+      "passed": "Your team passed.",
+      "failed": "Your team did not pass.",
+      "exhausted": "No attempts left. Ask the organizer about a retry.",
+      "rescued": "The organizer marked this base complete for your team.",
+      "closed": "This quiz is closed.",
+      "visitFailed": "Your check-in did not sync. Rescan this base or ask the organizer for help.",
+      "downloadNeeded": "Connect to download the quiz.",
+      "unavailable": "This quiz is not available.",
+      "authorization": "Your session cannot access this quiz. Rejoin the game to continue.",
+      "storage": "Could not save on this device. Nothing was sent. Try again."
+    },
     "app": {
       "name": "PointFinder"
     },

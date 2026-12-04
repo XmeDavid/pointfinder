@@ -23,8 +23,8 @@ export const secrets: KeyValueStore = {
 }
 export const gameCache: GameCache = {
   load: async (key) => isNative() ? (await import('./tauri/gameCache')).gameCache.load(key) : browserGameCache.load(key),
-  save: async (key, version, snapshot) => isNative() ? (await import('./tauri/gameCache')).gameCache.save(key, version, snapshot) : browserGameCache.save(key, version, snapshot),
-  clear: async (key) => isNative() ? (await import('./tauri/gameCache')).gameCache.clear(key) : browserGameCache.clear(key),
+  save: async (key, version, snapshot, mode) => isNative() ? (await import('./tauri/gameCache')).gameCache.save(key, version, snapshot, mode) : browserGameCache.save(key, version, snapshot, mode),
+  clear: async (key, expectedId) => isNative() ? (await import('./tauri/gameCache')).gameCache.clear(key, expectedId) : browserGameCache.clear(key, expectedId),
 }
 export async function createPlatformServices(): Promise<PlatformServices> {
   if (isNative()) {
