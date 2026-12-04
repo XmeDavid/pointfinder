@@ -1,6 +1,9 @@
 package com.prayer.pointfinder.security;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -62,7 +65,7 @@ class RateLimitClientAddressTest {
 
     @Test
     void ipv6ClientsAndPrivateRangesAreRecognised() {
-        assertEquals("2001:db8:0:0:0:0:0:7",
+        assertEquals("2001:db8:0:0::/64",
                 RateLimitClientAddress.fromRequest(request("fd00::5", "2001:db8::7")));
         assertEquals("198.51.100.7", RateLimitClientAddress.fromRequest(request("100.64.3.2", "198.51.100.7")));
         assertEquals("198.51.100.7", RateLimitClientAddress.fromRequest(request("127.0.0.1", "198.51.100.7")));
@@ -75,8 +78,37 @@ class RateLimitClientAddressTest {
         assertNull(RateLimitClientAddress.parseLiteral("1.2.3"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"2001:DB8:ABCD:FFFF::1", "2001:0db8:abcd:ffff:1234:0:ffff:beef"})
+    void ipv6KeyUsesExactlyTheFirst64Bits(String peer) {
+        assertEquals("2001:db8:abcd:ffff::/64", RateLimitClientAddress.fromRequest(request(peer, "192.0.2.5")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"192.0.2.5", "::ffff:192.0.2.5", "0:0:0:0:0:FFFF:C000:0205"})
+    void mappedAndNativeIpv4ShareTheSamePerAddressKey(String peer) {
+        assertEquals("192.0.2.5", RateLimitClientAddress.fromRequest(request(peer)));
+        assertEquals("192.0.2.5", RateLimitClientAddress.fromRequest(request("10.0.1.5", peer)));
+    }
+
     @Test
-    void blankPeerUsesTheSharedUnknownKey() {
-        assertEquals("unknown", RateLimitClientAddress.fromRequest(request("")));
+    void ipv6ChainSkipsOnlyTrustedHopsBeforeNormalizing() {
+        assertEquals("2001:db8:cafe:42::/64", RateLimitClientAddress.fromRequest(request("fd01::1",
+                "192.0.2.7, 2001:db8:cafe:42::1", "::ffff:10.0.1.5, fe80::7")));
+        assertEquals("fd01:0:0:1::/64", RateLimitClientAddress.fromRequest(request("fd01::1",
+                "192.0.2.7, unknown, fd01:0:0:1::9")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"fe80::1%eth0", "fe80::aa%4"})
+    void socketZoneDoesNotChangeTheKeyOrGrantTrustToTheHeader(String peer) {
+        assertEquals("fe80:0:0:0::/64", RateLimitClientAddress.fromRequest(request(peer, "192.0.2.7")));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "unknown", "example.org", "2001:db8:::7", "198.51.100.1%eth0", "fe80::1%", "fe80::1%a%b"})
+    void unidentifiablePeerGetsOnlyTheConservativeFallback(String peer) {
+        assertEquals("unknown", RateLimitClientAddress.fromRequest(request(peer, "192.0.2.7")));
     }
 }

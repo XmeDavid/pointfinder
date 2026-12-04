@@ -7,8 +7,10 @@ import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 
+import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -26,6 +28,11 @@ import java.util.regex.Pattern;
  * a client wrote into the header itself sit to the left of that address and
  * are never reached. A request whose socket peer is public is keyed by that
  * peer and its header is ignored.
+ *
+ * <p>Once selected, IPv4 (including mapped IPv4) keeps its per-address key.
+ * IPv6 shares a budget across the /64, including households or carriers on
+ * that prefix. A socket zone may be discarded for keying, never for granting
+ * proxy trust. Unidentifiable peers share only the reserved unknown bucket.
  */
 public final class RateLimitClientAddress implements HandshakeInterceptor {
     private static final String ATTRIBUTE = RateLimitClientAddress.class.getName();
@@ -33,6 +40,7 @@ public final class RateLimitClientAddress implements HandshakeInterceptor {
     private static final String FORWARDED_FOR = "X-Forwarded-For";
     private static final Pattern IPV4 = Pattern.compile("(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)");
     private static final Pattern IPV6 = Pattern.compile("[0-9a-fA-F:.]*:[0-9a-fA-F:.]*");
+    private static final Pattern SCOPED_IPV6 = Pattern.compile("(" + IPV6.pattern() + ")%[a-zA-Z0-9_.-]+");
 
     public static String fromRequest(HttpServletRequest request) {
         String peer = request.getRemoteAddr();
@@ -40,22 +48,37 @@ public final class RateLimitClientAddress implements HandshakeInterceptor {
             return UNKNOWN;
         }
         InetAddress peerAddress = parseLiteral(peer);
-        if (peerAddress == null || !isTrustedProxy(peerAddress)) {
-            return peer;
+        if (peerAddress == null) {
+            var scoped = SCOPED_IPV6.matcher(peer);
+            return scoped.matches() ? key(parseLiteral(scoped.group(1))) : UNKNOWN;
+        }
+        if (!isTrustedProxy(peerAddress)) {
+            return key(peerAddress);
         }
         List<String> hops = forwardedHops(request);
-        String client = peer;
+        InetAddress client = peerAddress;
         for (int i = hops.size() - 1; i >= 0; i--) {
             InetAddress hop = parseLiteral(hops.get(i));
             if (hop == null) {
                 break;
             }
-            client = hop.getHostAddress();
+            client = hop;
             if (!isTrustedProxy(hop)) {
                 break;
             }
         }
-        return client;
+        return key(client);
+    }
+
+    private static String key(InetAddress address) {
+        if (address == null) {
+            return UNKNOWN;
+        }
+        if (address instanceof Inet4Address) {
+            return address.getHostAddress();
+        }
+        var bytes = ByteBuffer.wrap(address.getAddress());
+        return "%x:%x:%x:%x::/64".formatted(bytes.getShort(), bytes.getShort(), bytes.getShort(), bytes.getShort());
     }
 
     public static String fromSession(Map<String, Object> attributes) {

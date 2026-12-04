@@ -86,6 +86,20 @@ class BroadcastControllerTest {
     }
 
     @Test
+    void ipv6BudgetIsSharedWithinOnePrefixButNotTheNext() throws Exception {
+        when(broadcastService.getBroadcastData("MISSING")).thenThrow(new BroadcastCodeNotFoundException("MISSING"));
+        for (int failure = 0; failure < 5; failure++) {
+            mockMvc.perform(get("/api/broadcast/MISSING").header("X-Forwarded-For", "2001:db8:1:2::11"))
+                    .andExpect(status().isNotFound());
+        }
+        mockMvc.perform(get("/api/broadcast/" + BROADCAST_CODE + "/locations").header("X-Forwarded-For", "2001:db8:1:2::22"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+        mockMvc.perform(get("/api/broadcast/" + BROADCAST_CODE + "/locations").header("X-Forwarded-For", "2001:db8:1:3::22"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void unavailableAllowanceReturns503WithoutReadingBroadcastData() throws Exception {
         doThrow(new DataAccessResourceFailureException("unavailable")).when(store).get("broadcast_code", "127.0.0.1");
         mockMvc.perform(get("/api/broadcast/" + BROADCAST_CODE)).andExpect(status().isServiceUnavailable());
