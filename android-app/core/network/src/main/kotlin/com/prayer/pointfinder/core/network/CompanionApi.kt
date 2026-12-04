@@ -87,6 +87,7 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Tag
 
 interface CompanionApi {
     @POST("api/auth/player/join")
@@ -106,6 +107,7 @@ interface CompanionApi {
         @Path("gameId") gameId: String,
         @Path("baseId") baseId: String,
         @Body body: CheckInRequest = CheckInRequest(),
+        @Tag participation: PlayerParticipation,
     ): CheckInResponse
 
     @GET("api/player/games/{gameId}/progress")
@@ -131,12 +133,14 @@ interface CompanionApi {
     suspend fun submitAnswer(
         @Path("gameId") gameId: String,
         @Body request: PlayerSubmissionRequest,
+        @Tag participation: PlayerParticipation,
     ): SubmissionResponse
 
     @POST("api/player/games/{gameId}/uploads/sessions")
     suspend fun createUploadSession(
         @Path("gameId") gameId: String,
         @Body request: UploadSessionInitRequest,
+        @Tag participation: PlayerParticipation,
     ): UploadSessionResponse
 
     @PUT("api/player/games/{gameId}/uploads/sessions/{sessionId}/chunks/{chunkIndex}")
@@ -145,12 +149,14 @@ interface CompanionApi {
         @Path("sessionId") sessionId: String,
         @Path("chunkIndex") chunkIndex: Int,
         @Body chunkBody: RequestBody,
+        @Tag participation: PlayerParticipation,
     ): UploadSessionResponse
 
     @GET("api/player/games/{gameId}/uploads/sessions/{sessionId}")
     suspend fun getUploadSession(
         @Path("gameId") gameId: String,
         @Path("sessionId") sessionId: String,
+        @Tag participation: PlayerParticipation,
     ): UploadSessionResponse
 
     @POST("api/player/games/{gameId}/uploads/sessions/{sessionId}/complete")
@@ -158,6 +164,7 @@ interface CompanionApi {
         @Path("gameId") gameId: String,
         @Path("sessionId") sessionId: String,
         @Body body: EmptyBody = EmptyBody,
+        @Tag participation: PlayerParticipation,
     ): UploadSessionResponse
 
     @DELETE("api/player/games/{gameId}/uploads/sessions/{sessionId}")
@@ -559,12 +566,23 @@ interface TokenRefresher {
     fun refreshTokenBlocking(): String?
 }
 
+data class PlayerParticipation(val playerId: String, val teamId: String, val gameId: String)
+
+val AuthType.Player.participation: PlayerParticipation
+    get() = PlayerParticipation(playerId, teamId, gameId)
+
+class ParticipationChangedException : java.io.IOException("Player participation changed")
+
 class AuthInterceptor(
     private val tokenProvider: AuthTokenProvider,
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
         val request = chain.request()
-        val token = tokenProvider.currentToken()
+        val expected = request.tag(PlayerParticipation::class.java)
+        val token = if (expected == null) tokenProvider.currentToken() else {
+            val player = tokenProvider.authType() as? AuthType.Player
+            player?.takeIf { it.participation == expected }?.token ?: throw ParticipationChangedException()
+        }
         if (token.isNullOrBlank()) {
             return chain.proceed(request)
         }

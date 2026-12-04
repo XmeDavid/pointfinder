@@ -169,7 +169,7 @@ internal fun PlayerRootScreen(
     LaunchedEffect(state.authExpired) {
         if (state.authExpired) {
             viewModel.clearAuthExpired()
-            sessionViewModel.logout()
+            sessionViewModel.onPlayerSessionExpired(auth)
         }
     }
 
@@ -383,7 +383,7 @@ internal fun PlayerRootScreen(
             // base name. Falls back to null so the sheet picks a
             // generic type-based label (e.g. "Submission").
             val progressList = state.progress
-            viewModel.loadPendingActions().map { e ->
+            viewModel.loadPendingActions(auth).map { e ->
                 val label = progressList.firstOrNull { it.baseId == e.baseId }?.challengeTitle
                 PendingActionUiItem(
                     id = e.id,

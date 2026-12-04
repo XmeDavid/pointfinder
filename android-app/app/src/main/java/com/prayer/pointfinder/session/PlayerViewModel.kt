@@ -733,8 +733,8 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    suspend fun loadPendingActions(): List<PendingActionEntity> =
-        playerRepository.pendingActions()
+    suspend fun loadPendingActions(auth: AuthType.Player): List<PendingActionEntity> =
+        playerRepository.pendingActions(auth)
 
     fun openNotifications() {
         _state.value = _state.value.copy(showingNotifications = true, isLoadingNotifications = true, notificationError = null)

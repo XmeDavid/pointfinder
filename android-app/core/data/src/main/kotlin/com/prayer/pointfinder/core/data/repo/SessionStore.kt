@@ -13,9 +13,12 @@ import com.prayer.pointfinder.core.model.OperatorAuthResponse
 import com.prayer.pointfinder.core.model.PlayerAuthResponse
 import com.prayer.pointfinder.core.network.AuthTokenProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 private val Context.sessionDataStore by preferencesDataStore(name = "companion_session")
 
@@ -31,6 +34,7 @@ class SessionStore @Inject constructor(
      */
     @Volatile
     private var cachedAuthType: AuthType? = null
+    private val sessionLock = Mutex()
     private val masterKey = MasterKey.Builder(context)
         .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
         .build()
@@ -43,9 +47,12 @@ class SessionStore @Inject constructor(
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
     )
 
-    suspend fun savePlayerSession(response: PlayerAuthResponse) {
-        securePrefs.edit().putString(KEY_PLAYER_TOKEN, response.token).apply()
+    suspend fun savePlayerSession(response: PlayerAuthResponse) = sessionLock.withLock {
+        val previousKey = context.sessionDataStore.data.first()[PLAYER_TOKEN_KEY] ?: KEY_PLAYER_TOKEN
+        val tokenKey = "${KEY_PLAYER_TOKEN}_${UUID.randomUUID()}"
+        securePrefs.edit().remove(previousKey).putString(tokenKey, response.token).apply()
         context.sessionDataStore.edit { prefs ->
+            prefs[PLAYER_TOKEN_KEY] = tokenKey
             prefs[AUTH_TYPE] = AUTH_PLAYER
             prefs[PLAYER_ID] = response.player.id
             prefs[TEAM_ID] = response.team.id
@@ -57,10 +64,10 @@ class SessionStore @Inject constructor(
             prefs[GAME_STATUS] = response.game.status.name.lowercase()
             response.game.tileSource?.let { prefs[TILE_SOURCE] = it }
         }
-        cachedAuthType = currentAuthType()
+        cachedAuthType = readAuthType()
     }
 
-    suspend fun saveOperatorSession(response: OperatorAuthResponse) {
+    suspend fun saveOperatorSession(response: OperatorAuthResponse) = sessionLock.withLock {
         securePrefs.edit()
             .putString(KEY_OPERATOR_ACCESS, response.accessToken)
             .putString(KEY_OPERATOR_REFRESH, response.refreshToken)
@@ -70,10 +77,10 @@ class SessionStore @Inject constructor(
             prefs[OPERATOR_ID] = response.user.id
             prefs[OPERATOR_NAME] = response.user.name
         }
-        cachedAuthType = currentAuthType()
+        cachedAuthType = readAuthType()
     }
 
-    suspend fun updateOperatorTokens(accessToken: String, refreshToken: String, userId: String) {
+    suspend fun updateOperatorTokens(accessToken: String, refreshToken: String, userId: String) = sessionLock.withLock {
         securePrefs.edit()
             .putString(KEY_OPERATOR_ACCESS, accessToken)
             .putString(KEY_OPERATOR_REFRESH, refreshToken)
@@ -82,25 +89,29 @@ class SessionStore @Inject constructor(
             prefs[AUTH_TYPE] = AUTH_OPERATOR
             prefs[OPERATOR_ID] = userId
         }
-        cachedAuthType = currentAuthType()
+        cachedAuthType = readAuthType()
     }
 
-    suspend fun clearSession() {
+    suspend fun clearSession(): Unit = sessionLock.withLock {
+        cachedAuthType = AuthType.None
         val savedLanguage = preferredLanguage()
         val savedTheme = preferredTheme()
         securePrefs.edit().clear().apply()
         context.sessionDataStore.edit { it.clear() }
-        cachedAuthType = AuthType.None
         // Restore device-level preferences
         savedLanguage?.let { setPreferredLanguage(it) }
         savedTheme?.let { setPreferredTheme(it) }
     }
 
-    suspend fun currentAuthType(): AuthType {
+    suspend fun currentAuthType(): AuthType = sessionLock.withLock {
+        readAuthType().also { cachedAuthType = it }
+    }
+
+    private suspend fun readAuthType(): AuthType {
         val prefs = context.sessionDataStore.data.first()
-        val resolved = when (prefs[AUTH_TYPE]) {
+        return when (prefs[AUTH_TYPE]) {
             AUTH_PLAYER -> {
-                val token = securePrefs.getString(KEY_PLAYER_TOKEN, null)
+                val token = securePrefs.getString(prefs[PLAYER_TOKEN_KEY] ?: KEY_PLAYER_TOKEN, null)
                 val playerId = prefs[PLAYER_ID]
                 val teamId = prefs[TEAM_ID]
                 val gameId = prefs[GAME_ID]
@@ -140,15 +151,13 @@ class SessionStore @Inject constructor(
 
             else -> AuthType.None
         }
-        cachedAuthType = resolved
-        return resolved
     }
 
-    suspend fun updateGameStatus(status: GameStatus) {
+    suspend fun updateGameStatus(status: GameStatus) = sessionLock.withLock {
         context.sessionDataStore.edit { prefs ->
             prefs[GAME_STATUS] = status.name.lowercase()
         }
-        cachedAuthType = currentAuthType()
+        cachedAuthType = readAuthType()
     }
 
     suspend fun setPreferredLanguage(languageCode: String) {
@@ -182,8 +191,8 @@ class SessionStore @Inject constructor(
     }
 
     override fun currentToken(): String? {
-        return when (authType()) {
-            is AuthType.Player -> securePrefs.getString(KEY_PLAYER_TOKEN, null)
+        return when (val auth = authType()) {
+            is AuthType.Player -> auth.token
             is AuthType.Operator -> securePrefs.getString(KEY_OPERATOR_ACCESS, null)
             AuthType.None -> null
         }
@@ -197,7 +206,6 @@ class SessionStore @Inject constructor(
         return cachedAuthType ?: AuthType.None
     }
 
-    fun playerToken(): String? = securePrefs.getString(KEY_PLAYER_TOKEN, null)
     fun operatorToken(): String? = securePrefs.getString(KEY_OPERATOR_ACCESS, null)
 
     companion object {
@@ -210,6 +218,7 @@ class SessionStore @Inject constructor(
 
         private val AUTH_TYPE = stringPreferencesKey("auth_type")
         private val PLAYER_ID = stringPreferencesKey("player_id")
+        private val PLAYER_TOKEN_KEY = stringPreferencesKey("player_token_key")
         private val TEAM_ID = stringPreferencesKey("team_id")
         private val GAME_ID = stringPreferencesKey("game_id")
         private val DISPLAY_NAME = stringPreferencesKey("display_name")

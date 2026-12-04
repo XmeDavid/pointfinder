@@ -28,6 +28,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -89,6 +93,7 @@ class AppSessionViewModel @Inject constructor(
     // this flag, a flapping socket would enqueue one logout() per reconnect
     // attempt.
     private val forcedLogoutInFlight = AtomicBoolean(false)
+    private val activePlayer = state.map { it.authType as? AuthType.Player }.distinctUntilChanged()
 
     init {
         configureRealtimeTokenProvider()
@@ -152,7 +157,7 @@ class AppSessionViewModel @Inject constructor(
      * iOS parity (`AppState.forceLogout`): the offline queue is preserved
      * across forced logouts so that in-flight work (pending check-ins and
      * submissions) survives a server-initiated kick. Voluntary `logout()`
-     * continues to clear everything since that is an explicit user choice.
+     * discards only the departing player's own actions.
      */
     private fun triggerForcedLogout() {
         if (!forcedLogoutInFlight.compareAndSet(false, true)) return
@@ -165,7 +170,7 @@ class AppSessionViewModel @Inject constructor(
                     // tokenProvider while it's still running.
                     authRepository.clearSession()
                 }
-                playerRepository.clearAll(preserveOfflineQueue = true)
+                playerRepository.clearAll()
                 operatorRepository.clearCache()
                 locationService.stop()
                 realtimeClient.disconnect()
@@ -186,13 +191,17 @@ class AppSessionViewModel @Inject constructor(
         }
     }
 
+    fun onPlayerSessionExpired(player: AuthType.Player) {
+        if ((_state.value.authType as? AuthType.Player)?.token == player.token) triggerForcedLogout()
+    }
+
     private fun observeNetwork() {
         viewModelScope.launch {
-            networkMonitor.isOnline.collectLatest { online ->
+            combine(networkMonitor.isOnline, activePlayer) { online, player -> online to player }.collectLatest { (online, player) ->
                 _state.value = _state.value.copy(isOnline = online)
-                if (online && _state.value.authType is AuthType.Player && _state.value.pendingActionsCount > 0) {
-                    launch { playerRepository.trySyncPendingActions(_state.value.authType as AuthType.Player) }
+                if (online && player != null && playerRepository.pendingCountFlow(player).first() > 0) {
                     OfflineSyncWorker.enqueue(context)
+                    playerRepository.trySyncPendingActions(player)
                 }
             }
         }
@@ -200,14 +209,15 @@ class AppSessionViewModel @Inject constructor(
 
     private fun observePendingCount() {
         viewModelScope.launch {
-            playerRepository.pendingCountFlow().collectLatest { count ->
-                _state.value = _state.value.copy(pendingActionsCount = count)
-            }
-        }
-        // Audit 11.2: also observe permanently failed actions count
-        viewModelScope.launch {
-            playerRepository.failedCountFlow().collectLatest { count ->
-                _state.value = _state.value.copy(failedActionsCount = count)
+            activePlayer.collectLatest { player ->
+                _state.value = _state.value.copy(pendingActionsCount = 0, failedActionsCount = 0)
+                if (player != null) {
+                    combine(playerRepository.pendingCountFlow(player), playerRepository.failedCountFlow(player)) { pending, failed ->
+                        pending to failed
+                    }.collect { (pending, failed) ->
+                        _state.value = _state.value.copy(pendingActionsCount = pending, failedActionsCount = failed)
+                    }
+                }
             }
         }
     }
@@ -307,12 +317,13 @@ class AppSessionViewModel @Inject constructor(
     }
 
     fun logout() {
+        val player = _state.value.authType as? AuthType.Player
         viewModelScope.launch {
             val currentLanguage = _state.value.currentLanguage
             val currentTheme = _state.value.themeMode
             val isOnline = _state.value.isOnline
             authRepository.clearSession()
-            playerRepository.clearAll()
+            playerRepository.clearAll(discardQueueFor = player)
             operatorRepository.clearCache()
             locationService.stop()
             realtimeClient.disconnect()
@@ -351,7 +362,7 @@ class AppSessionViewModel @Inject constructor(
     }
 
     fun deletePlayerAccount() {
-        if (_state.value.authType !is AuthType.Player) return
+        val player = _state.value.authType as? AuthType.Player ?: return
         viewModelScope.launch {
             val currentLanguage = _state.value.currentLanguage
             val currentTheme = _state.value.themeMode
@@ -360,7 +371,7 @@ class AppSessionViewModel @Inject constructor(
             runCatching {
                 authRepository.deletePlayerAccount()
             }.onSuccess {
-                playerRepository.clearAll()
+                playerRepository.clearAll(discardQueueFor = player)
                 locationService.stop()
                 realtimeClient.disconnect()
                 _state.value = AppSessionState(

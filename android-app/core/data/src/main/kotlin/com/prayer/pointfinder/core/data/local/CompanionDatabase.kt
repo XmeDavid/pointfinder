@@ -22,6 +22,7 @@ import com.prayer.pointfinder.core.model.CheckInResponse
     indices = [
         Index(value = ["gameId", "baseId", "type"]),
         Index(value = ["permanentlyFailed"]),
+        Index(value = ["gameId", "teamId", "playerId"]),
     ],
 )
 data class PendingActionEntity(
@@ -48,6 +49,8 @@ data class PendingActionEntity(
     val permanentlyFailed: Boolean = false,
     val failureReason: String? = null,
     val nfcToken: String? = null,
+    val playerId: String? = null,
+    val teamId: String? = null,
 )
 
 /**
@@ -89,25 +92,27 @@ data class CachedChallengeEntity(
     val requirePresenceToSubmit: Boolean = false,
 )
 
+private const val OWNED = "gameId = :gameId AND teamId = :teamId AND playerId = :playerId"
+
 @Dao
 interface PendingActionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: PendingActionEntity)
 
-    @Query("SELECT * FROM pending_actions ORDER BY createdAtEpochMs ASC")
-    suspend fun pendingActions(): List<PendingActionEntity>
+    @Query("SELECT * FROM pending_actions WHERE $OWNED AND permanentlyFailed = 0 ORDER BY createdAtEpochMs ASC")
+    suspend fun pendingActions(gameId: String, teamId: String, playerId: String): List<PendingActionEntity>
 
     @Query("SELECT COUNT(*) FROM pending_actions WHERE permanentlyFailed = 0")
     suspend fun pendingCount(): Int
 
-    @Query("SELECT COUNT(*) FROM pending_actions WHERE permanentlyFailed = 0")
-    fun pendingCountFlow(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM pending_actions WHERE $OWNED AND permanentlyFailed = 0")
+    fun pendingCountFlow(gameId: String, teamId: String, playerId: String): Flow<Int>
 
     @Query(
         "SELECT COUNT(*) > 0 FROM pending_actions " +
-            "WHERE gameId = :gameId AND baseId = :baseId AND type = 'check_in'",
+            "WHERE $OWNED AND baseId = :baseId AND type = 'check_in'",
     )
-    suspend fun hasPendingCheckIn(gameId: String, baseId: String): Boolean
+    suspend fun hasPendingCheckIn(gameId: String, teamId: String, playerId: String, baseId: String): Boolean
 
     @Query("DELETE FROM pending_actions WHERE id = :id")
     suspend fun deleteById(id: String)
@@ -146,21 +151,18 @@ interface PendingActionDao {
     )
     suspend fun updateNeedsReselect(id: String, requiresReselect: Boolean, lastError: String?)
 
-    @Query("DELETE FROM pending_actions")
-    suspend fun clearAll()
+    @Query("DELETE FROM pending_actions WHERE $OWNED")
+    suspend fun clearOwned(gameId: String, teamId: String, playerId: String)
 
     @Query("UPDATE pending_actions SET permanentlyFailed = 1, failureReason = :reason WHERE id = :id")
     suspend fun markPermanentlyFailed(id: String, reason: String)
 
-    @Query("SELECT * FROM pending_actions WHERE permanentlyFailed = 1")
-    suspend fun getFailedActions(): List<PendingActionEntity>
-
-    @Query("SELECT COUNT(*) FROM pending_actions WHERE gameId = :gameId AND permanentlyFailed = 1")
-    suspend fun getPermanentlyFailedCount(gameId: String): Int
+    @Query("SELECT COUNT(*) FROM pending_actions WHERE $OWNED AND permanentlyFailed = 1")
+    suspend fun getPermanentlyFailedCount(gameId: String, teamId: String, playerId: String): Int
 
     // Audit 11.2: reactive flow so the UI can show failed count
-    @Query("SELECT COUNT(*) FROM pending_actions WHERE permanentlyFailed = 1")
-    fun failedCountFlow(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM pending_actions WHERE $OWNED AND permanentlyFailed = 1")
+    fun failedCountFlow(gameId: String, teamId: String, playerId: String): Flow<Int>
 }
 
 @Dao
@@ -202,13 +204,21 @@ interface ChallengeDao {
         CachedProgressEntity::class,
         CachedChallengeEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class CompanionDatabase : RoomDatabase() {
     abstract fun pendingActionDao(): PendingActionDao
     abstract fun progressDao(): ProgressDao
     abstract fun challengeDao(): ChallengeDao
+}
+
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE pending_actions ADD COLUMN playerId TEXT")
+        db.execSQL("ALTER TABLE pending_actions ADD COLUMN teamId TEXT")
+        db.execSQL("CREATE INDEX index_pending_actions_gameId_teamId_playerId ON pending_actions (gameId, teamId, playerId)")
+    }
 }
 
 val MIGRATION_3_4 = object : Migration(3, 4) {
