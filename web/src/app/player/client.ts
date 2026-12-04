@@ -6,9 +6,10 @@ import type { PlatformServices } from '@/platform/contracts'
 import { createMediaService, type PlayerMediaService } from './media'
 import { createAccountServices, type AccountServices } from './account'
 import { secrets } from '@/platform'
+import { GuestResumeStore } from '@/platform/guestResume'
 import { quizDraftKey } from './quizStorage'
 
-export interface AppServices { client: PointFinderClient; queue: OfflineQueue; media: PlayerMediaService; account: AccountServices; cache: PlatformServices['cache'] }
+export interface AppServices { client: PointFinderClient; queue: OfflineQueue; media: PlayerMediaService; account: AccountServices; guestResume: GuestResumeStore; cache: PlatformServices['cache'] }
 type OwnedAction = PendingAction & { playerId?: string }
 
 /** Each session sees and replays only its own durable actions. */
@@ -35,7 +36,8 @@ export function playerQueueStore(store: QueueStore, playerId: () => string | nul
 }
 export async function createServices(platform?: PlatformServices): Promise<AppServices> {
   const p = platform ?? await createPlatformServices()
-  const client = createClient({ baseUrl: apiOrigin(), fetch: p.fetch, tokenStore: p.tokens, socketFactory: p.socketFactory })
+  const guestResume = new GuestResumeStore(p.secrets ?? secrets, p.fetch, apiOrigin())
+  const client: PointFinderClient = createClient({ baseUrl: apiOrigin(), fetch: guestResume.observe(() => client.session.current), tokenStore: p.tokens, socketFactory: p.socketFactory })
   await client.session.restore()
   // The account session is restored right after the player one, before any runtime starts.
   const account = createAccountServices({ baseUrl: apiOrigin(), fetch: p.fetch, secrets: p.secrets ?? secrets })
@@ -104,7 +106,7 @@ export async function createServices(platform?: PlatformServices): Promise<AppSe
       else await Promise.allSettled((action.media ?? []).map((item) => p.media.remove(item.id)))
     },
   })
-  return { client, queue, media: createMediaService(p.media, queue, () => client.session.current), account, cache: p.cache }
+  return { client, queue, media: createMediaService(p.media, queue, () => client.session.current), account, guestResume, cache: p.cache }
 }
 let services: Promise<AppServices> | undefined
 export function getServices(): Promise<AppServices> {

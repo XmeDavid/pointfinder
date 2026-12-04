@@ -1,3 +1,4 @@
+import { setupWriteOptions } from '@/lib/api/readiness'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { assignmentsApi, type CreateAssignmentDto } from '@/lib/api/assignments'
 import type { Assignment } from '@/types'
@@ -5,6 +6,7 @@ import type { Assignment } from '@/types'
 export function useCreateAssignment(gameId: string) {
   const qc = useQueryClient()
   return useMutation({
+    ...setupWriteOptions(qc, gameId),
     mutationKey: ['assignments', 'create'],
     mutationFn: (dto: CreateAssignmentDto) =>
       assignmentsApi.create({ ...dto, gameId }),
@@ -20,6 +22,7 @@ export function useCreateAssignment(gameId: string) {
 export function useSetAssignments(gameId: string) {
   const qc = useQueryClient()
   return useMutation({
+    ...setupWriteOptions(qc, gameId),
     mutationKey: ['assignments', 'set'],
     mutationFn: (assignments: Omit<Assignment, 'id'>[]) =>
       assignmentsApi.bulkSet(gameId, assignments),
@@ -43,6 +46,7 @@ export function useSetAssignments(gameId: string) {
 export function useDeleteAssignment(gameId: string) {
   const qc = useQueryClient()
   return useMutation({
+    ...setupWriteOptions(qc, gameId),
     mutationFn: (assignmentId: string) => assignmentsApi.delete(assignmentId, gameId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['assignments', gameId] }),
   })

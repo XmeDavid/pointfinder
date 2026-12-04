@@ -6,13 +6,17 @@ import com.prayer.pointfinder.entity.Player;
 import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.entity.UserRole;
 import com.prayer.pointfinder.exception.BadRequestException;
+import com.prayer.pointfinder.exception.ConflictException;
 import com.prayer.pointfinder.exception.ForbiddenException;
 import com.prayer.pointfinder.exception.ResourceNotFoundException;
 import com.prayer.pointfinder.repository.GameRepository;
 import com.prayer.pointfinder.repository.OrgMembershipRepository;
 import com.prayer.pointfinder.security.SecurityUtils;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
@@ -23,6 +27,18 @@ public class GameAccessService {
 
     private final GameRepository gameRepository;
     private final OrgMembershipRepository orgMembershipRepository;
+    private final EntityManager entityManager;
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Game getAccessibleGameForEdit(UUID gameId) {
+        Game game = getAccessibleGame(gameId);
+        var observedStatus = game.getStatus();
+        entityManager.refresh(game, LockModeType.PESSIMISTIC_WRITE);
+        if (game.getStatus() != observedStatus) {
+            throw new ConflictException("Game status changed during this edit. Refresh before retrying.");
+        }
+        return game;
+    }
 
     @Transactional(readOnly = true)
     public Game getAccessibleGame(UUID gameId) {
@@ -47,6 +63,9 @@ public class GameAccessService {
 
         UUID currentUserId = currentUser.getId();
         if (game.getCreatedBy() != null && game.getCreatedBy().getId().equals(currentUserId)) {
+            if (game.getOrganization() != null && gameRepository.isDepartedImplicitCreator(game.getId(), currentUserId)) {
+                throw new ForbiddenException("You do not have access to this game");
+            }
             return;
         }
 
@@ -76,6 +95,11 @@ public class GameAccessService {
         if (currentUser.getRole() != UserRole.admin) {
             throw new ForbiddenException("Only administrators can perform this action");
         }
+    }
+
+    public boolean isCurrentCreator(Game game, UUID userId) {
+        return game.getCreatedBy() != null && game.getCreatedBy().getId().equals(userId)
+                && (game.getOrganization() == null || orgMembershipRepository.existsByOrganizationIdAndUserId(game.getOrganization().getId(), userId));
     }
 
     public void ensurePlayerBelongsToGame(Player player, UUID gameId) {

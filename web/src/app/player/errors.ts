@@ -30,6 +30,8 @@ export function describeError(err: unknown, t: TFunction): string {
     }
     if (err.code && ANSWER_CODES.has(err.code)) return t(`errors.${err.code}`)
     switch (err.code) {
+      case 'REJOIN_CODE_INVALID_OR_EXPIRED': return t('join.rejoinExpired')
+      case 'GUEST_RESUME_INVALID': return t('join.resumeUnavailable')
       case 'INVALID_JOIN_CODE':
       case 'TEAM_NOT_FOUND':
         return t('join.invalidCode')

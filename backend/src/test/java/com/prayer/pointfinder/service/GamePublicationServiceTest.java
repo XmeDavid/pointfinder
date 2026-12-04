@@ -32,8 +32,9 @@ class GamePublicationServiceTest {
     private final GameRepository games = mock();
     private final GamePublicationRepository publications = mock();
     private final PublicationRateLimiter rateLimiter = mock();
+    private final GameAccessService access = mock();
     private final GamePublicationService service = new GamePublicationService(
-            publications, games, mock(), mock(), mock(), mock(), mock(), rateLimiter);
+            publications, games, mock(), access, mock(), mock(), mock(), rateLimiter);
     private final UUID gameId = UUID.randomUUID();
 
     @BeforeEach
@@ -44,6 +45,7 @@ class GamePublicationServiceTest {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(owner, null));
         when(games.findByIdForUpdate(gameId)).thenReturn(Optional.of(game));
         when(rateLimiter.tryAcquire(owner.getId())).thenReturn(true);
+        when(access.isCurrentCreator(game, owner.getId())).thenReturn(true);
         when(publications.findById(gameId)).thenReturn(Optional.of(publication));
         when(publications.saveAndFlush(publication)).thenReturn(publication);
     }

@@ -69,7 +69,7 @@ public class PlayerAccountService {
      */
     @Transactional(timeout = 10)
     public PlayerAccountResponse link(Player authPlayer, PlayerAccountLinkRequest request, String requestHost) {
-        Player player = load(authPlayer);
+        Player player = lock(authPlayer);
         UUID gameId = player.getGame().getId();
         User user;
         if (request.getAccountAccessToken() != null && !request.getAccountAccessToken().isBlank()) {
@@ -94,6 +94,7 @@ public class PlayerAccountService {
             throw alreadyInGame(existing, player);
         });
 
+        player.clearGuestProofs();
         player.setUser(user);
         try {
             playerRepository.saveAndFlush(player);
@@ -111,11 +112,15 @@ public class PlayerAccountService {
 
     /** The row becomes a guest again. Progress stays with the team; the phone keeps playing. */
     @Transactional(timeout = 10)
-    public PlayerAccountResponse unlink(Player authPlayer) {
-        Player player = load(authPlayer);
+    public PlayerAccountResponse unlink(Player authPlayer, String accountToken) {
+        Player player = lock(authPlayer);
         if (player.getUser() != null) {
+            if (accountToken == null || accountToken.isBlank() || !userFromAccessToken(accountToken).getId().equals(player.getUser().getId())) {
+                throw new BadRequestException("Sign in to the linked account", ErrorCode.INVALID_CREDENTIALS);
+            }
             log.info("[ACCOUNT] operation=unlink playerId={} userId={}", player.getId(), player.getUser().getId());
             player.setUser(null);
+            player.clearGuestProofs();
             playerRepository.save(player);
             xpService.reassignPlayer(player.getId(), null);
         }
@@ -127,14 +132,19 @@ public class PlayerAccountService {
     public PlayerAuthResponse recover(PlayerRecoverRequest request) {
         User user = authenticate(request.getEmail().trim(), request.getPassword());
         Game game = resolveGame(request.getJoinCode(), request.getGameId());
-        return recoverFor(user, game, request.getDeviceId());
+        return recoverFor(user, game, request.getDeviceId(), request.getGuestToken());
     }
 
     /** Same, for a phone that is already signed in. */
     @Transactional(timeout = 10)
     public PlayerAuthResponse recoverForAccount(User authUser, UUID gameId, String deviceId) {
+        return recoverForAccount(authUser, gameId, deviceId, null);
+    }
+
+    @Transactional(timeout = 10)
+    public PlayerAuthResponse recoverForAccount(User authUser, UUID gameId, String deviceId, String guestToken) {
         User user = userRepository.findById(authUser.getId()).orElseThrow(() -> new BadRequestException("User not found"));
-        return recoverFor(user, resolveGame(null, gameId), deviceId);
+        return recoverFor(user, resolveGame(null, gameId), deviceId, guestToken);
     }
 
     /**
@@ -144,13 +154,19 @@ public class PlayerAccountService {
      */
     @Transactional(timeout = 10)
     public PlayerAuthResponse joinForAccount(User authUser, String joinCode, String displayName, String deviceId) {
+        return joinForAccount(authUser, joinCode, displayName, deviceId, null);
+    }
+
+    @Transactional(timeout = 10)
+    public PlayerAuthResponse joinForAccount(User authUser, String joinCode, String displayName, String deviceId, String resumeSecret) {
         User user = userRepository.findById(authUser.getId()).orElseThrow(() -> new BadRequestException("User not found"));
         Game game = resolveGame(joinCode, null);
         if (playerRepository.findByUserIdAndGameId(user.getId(), game.getId()).isPresent()) {
-            return recoverFor(user, game, deviceId);
+            return recoverFor(user, game, deviceId, null);
         }
         PlayerJoinRequest join = new PlayerJoinRequest();
         join.setJoinCode(joinCode.trim());
+        join.setResumeSecret(resumeSecret);
         join.setDisplayName(displayName);
         join.setDeviceId(deviceId);
         PlayerAuthResponse joined = playerJoinService.joinTeam(join);
@@ -160,6 +176,7 @@ public class PlayerAccountService {
             throw new BadRequestException("This device already belongs to another account's participation in this game",
                     ErrorCode.DEVICE_ALREADY_IN_DIFFERENT_TEAM);
         }
+        player.clearGuestProofs();
         player.setUser(user);
         try {
             playerRepository.saveAndFlush(player);
@@ -168,19 +185,19 @@ public class PlayerAccountService {
         }
         xpService.reassignPlayer(player.getId(), user.getId());
         log.info("[ACCOUNT] operation=joinForAccount playerId={} userId={} gameId={}", player.getId(), user.getId(), game.getId());
-        return joined;
+        return new PlayerAuthResponse(joined.token(), joined.player(), joined.team(), joined.game());
     }
 
     // --- helpers ---
 
-    private PlayerAuthResponse recoverFor(User user, Game game, String deviceId) {
+    private PlayerAuthResponse recoverFor(User user, Game game, String deviceId, String guestToken) {
         if (game.getStatus() == GameStatus.ended) {
             throw new BadRequestException("Game has ended");
         }
         Player player = playerRepository.findByUserIdAndGameId(user.getId(), game.getId())
                 .orElseThrow(() -> new BadRequestException("This account has not joined this game", ErrorCode.NO_PARTICIPATION_FOUND));
 
-        releaseDevice(deviceId, game.getId(), player);
+        releaseDevice(guestToken, deviceId, game.getId(), player);
         player.setDeviceId(deviceId);
         player = playerRepository.save(player);
         Team team = player.getTeam();
@@ -189,20 +206,19 @@ public class PlayerAccountService {
         return PlayerAuthResponse.of(jwt, player, team, game);
     }
 
-    /**
-     * A device holds one identity per game, which join enforces. Switching a phone to
-     * the account's participation retires the guest row that phone had here, so a later
-     * guest rejoin resolves to the recovered row. The row itself stays: its check-ins,
-     * submissions and locations belong to the team and cascade from the row. A row that
-     * belongs to another account is never taken over. The switch is audited.
-     */
-    private void releaseDevice(String deviceId, UUID gameId, Player recovered) {
-        Player holder = playerRepository.findFirstByDeviceIdAndTeamGameIdOrderByCreatedAtDesc(deviceId, gameId).orElse(null);
+    private void releaseDevice(String guestToken, String deviceId, UUID gameId, Player recovered) {
+        if (guestToken == null) return;
+        if (!tokenProvider.validateToken(guestToken) || !"player".equals(tokenProvider.getTokenType(guestToken))) {
+            throw new BadRequestException("Invalid player session", ErrorCode.INVALID_CREDENTIALS);
+        }
+        Player holder = playerRepository.lockById(tokenProvider.getUserIdFromToken(guestToken))
+                .filter(row -> row.participates() && row.getGame().getId().equals(gameId)).orElse(null);
         if (holder == null || holder.getId().equals(recovered.getId())) return;
         if (holder.getUser() != null) {
             throw new BadRequestException("This device already belongs to another account's participation in this game",
                     ErrorCode.DEVICE_ALREADY_IN_DIFFERENT_TEAM);
         }
+        holder.clearGuestProofs();
         holder.setDeviceId(Player.RETIRED_DEVICE_PREFIX + UUID.randomUUID());
         playerRepository.save(holder);
         // The phone re-registers under the recovered row; the retired row must not keep ringing it.
@@ -225,11 +241,16 @@ public class PlayerAccountService {
                 .sourceSurface("player_app")
                 .metadata(metadata)
                 .build());
-        log.info("[ACCOUNT] operation=recover retiredGuestPlayerId={} deviceId={} gameId={}", holder.getId(), deviceId, gameId);
+        log.info("[ACCOUNT] operation=recover retiredGuestPlayerId={} gameId={}", holder.getId(), gameId);
     }
 
     private Player load(Player authPlayer) {
         return playerRepository.findById(authPlayer.getId())
+                .orElseThrow(() -> new BadRequestException("Player not found"));
+    }
+
+    private Player lock(Player authPlayer) {
+        return playerRepository.lockById(authPlayer.getId()).filter(Player::participates)
                 .orElseThrow(() -> new BadRequestException("Player not found"));
     }
 
