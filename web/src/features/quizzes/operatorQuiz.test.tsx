@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { QuizConfig, QuizDefinition } from '@pointfinder/api'
 import { server } from '@/test/msw/server'
+import i18n from '@/i18n'
 import { createMockChallenge } from '@/test/factories/challenge'
 import { useAuthStore } from '@/lib/auth/store'
 import { useDraftStore } from '../build/drafts/draftStore'
@@ -71,16 +72,27 @@ describe('organizer authoring', () => {
     expect(requests[1].config.questions[0].weight).toBe(3); expect(requests[1].config).not.toHaveProperty('points')
     expect(Object.values(useDraftStore.getState().records).filter(Boolean)).toHaveLength(0)
   })
+  it('preserves the local draft for inspection and explicit discard after a retained-run lock', async () => {
+    server.use(http.get(`*${base}`, () => HttpResponse.json(definition())), http.put(`*${base}`, () => HttpResponse.json({ code: 'QUIZ_CLOSED' }, { status: 409 })))
+    show(<QuizSetup gameId="game" baseId="base" host={host} status="setup" compatible onEditPoints={vi.fn()} />)
+    fireEvent.click(await screen.findByText('View quiz')); fireEvent.change(await screen.findByLabelText('Minimum marks to pass'), { target: { value: '1' } })
+    fireEvent.click(screen.getByText('Save quiz')); await screen.findByText(/read-only because the base has progress/)
+    expect(screen.queryByRole('button', { name: 'Detach quiz' })).toBeNull(); expect(screen.queryByRole('button', { name: 'Save quiz' })).toBeNull()
+    fireEvent.click(screen.getByText('View unsaved local quiz')); expect(screen.getByText('Minimum marks to pass: 1')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' })); expect(screen.queryByText('View unsaved local quiz')).toBeNull()
+  })
 })
 
 describe('operator receipts', () => {
-  function fixture(mismatch = false) {
+  function fixture(mismatch = false, laterSlot?: number) {
     const quiz = definition()
     const action = vi.fn()
     const attempt = { attemptId: 'first', counted: true, passed: false, effectivePass: false, receivedAsDuplicate: false, receivedAt: '2026-01-01T12:00:00Z', actorName: 'Phone A', earnedMarks: 0, maxMarks: 2, revisionId: mismatch ? 'older' : quiz.revisionId,
       questions: quiz.questions.map(question => ({ questionId: question.id, selectedOptionIds: ['elm'], earnedMarks: 0 })) }
     server.use(http.get(`*${base}/teams`, () => HttpResponse.json({ items: [{ teamId: 'team', runId: 'run', slotVersion: 3, state: 'failed', duplicateCount: 1, completionSubmissionId: null }], nextCursor: null })),
-      http.get(`*${team}/quiz/attempts`, () => HttpResponse.json({ definition: quiz, items: [attempt, { ...attempt, attemptId: 'duplicate', actorName: 'Phone B', counted: false, effectivePass: true, receivedAsDuplicate: true }], nextCursor: null,
+      http.get(`*${team}/quiz/attempts`, ({ request }) => new URL(request.url).searchParams.has('cursor')
+        ? HttpResponse.json({ runId: 'run', slotVersion: laterSlot, definition: quiz, items: [{ ...attempt, attemptId: 'late-page' }], nextCursor: null, actions: [] })
+        : HttpResponse.json({ runId: 'run', slotVersion: 3, definition: quiz, items: [attempt, { ...attempt, attemptId: 'duplicate', actorName: 'Phone B', counted: false, effectivePass: true, receivedAsDuplicate: true }], nextCursor: laterSlot ? 'next' : null,
         actions: [{ actionId: 'audit', kind: 'retry', reason: 'Reader failed', actorName: 'Previous operator', createdAt: attempt.receivedAt }] })),
       http.post(/\/api\/games\/game\/teams\/team\/bases\/base\/.+/, async ({ request }) => { action(new URL(request.url).pathname, await request.json()); return HttpResponse.json({}) }))
     show(<QuizReceipts gameId="game" baseId="base" teamId="team" disconnected />)
@@ -104,5 +116,18 @@ describe('operator receipts', () => {
     expect(attempt.queryAllByTestId('choice-review')).toHaveLength(mismatch ? 0 : 2)
     expect(screen.getByText(/Live updates interrupted/)).toBeInTheDocument()
     if (mismatch) expect(attempt.getByRole('button', { name: 'Override to pass' })).toBeDisabled()
+  })
+  it('requires a fresh review if any page belongs to a different slot', async () => {
+    fixture(false, 4)
+    const swap = await screen.findByRole('button', { name: 'Use this attempt instead' }); expect(swap).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('monitor.quiz.more') }))
+    await waitFor(() => expect(swap).toBeDisabled()); expect(screen.getByRole('button', { name: 'Grant one more attempt' })).toBeDisabled()
+  })
+  it.each(['en', 'pt', 'de'])('formats the audit timestamp for the selected %s language', async language => {
+    try {
+      await i18n.changeLanguage(language); fixture()
+      const audit = (await screen.findByText('Reader failed')).closest('li')!
+      expect(audit.querySelector('time')?.textContent).toBe(new Date('2026-01-01T12:00:00Z').toLocaleString(language))
+    } finally { await i18n.changeLanguage('en') }
   })
 })

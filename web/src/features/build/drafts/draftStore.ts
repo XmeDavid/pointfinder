@@ -56,6 +56,21 @@ interface DraftStoreActions {
 }
 
 const STORAGE_PREFIX = 'pf.'
+export function dirtyQuizKeys(state: DraftStoreState, account: string | undefined, gameId: string) {
+  const prefix = draftKey(account, gameId, 'quiz', '')
+  return Object.keys(state.records).filter(key => state.records[key] && key.startsWith(prefix)).sort().join('|')
+}
+
+export function quizDraftIndex(account: string | undefined, gameId: string, dirty: string) {
+  const prefix = STORAGE_PREFIX + draftKey(account, gameId, 'quiz', '')
+  return {
+    queryKey: ['quiz-draft-index', account ?? null, gameId, dirty],
+    queryFn: async () => {
+      await flushDraftWrites()
+      return (await kv.keys(prefix)).map(key => key.slice(prefix.length).split(':')[0])
+    },
+  }
+}
 const pendingWrites = new Map<string, Promise<void>>()
 const hydrations = new Map<string, Promise<DraftRecord | null>>()
 let generation = 0

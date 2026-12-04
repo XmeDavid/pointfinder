@@ -12,7 +12,8 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { useGameResources } from '@/hooks/queries/useResources'
-import { getApiErrorMessage } from '@/lib/api/errors'
+import { getApiErrorCode, getApiErrorMessage } from '@/lib/api/errors'
+import { setupWriteOptions } from '@/lib/api/readiness'
 import { quizzesApi } from '@/lib/api/quizzes'
 import { useAuthStore } from '@/lib/auth/store'
 import { choiceOptionsForType } from '@/lib/choiceOptions'
@@ -43,8 +44,8 @@ export function QuizSetup(props: SetupProps) {
   </section>
 }
 
-function QuizDefinitionEditor({ gameId, baseId, host, editable, canDetach, onEditPoints, onDetached }: SetupProps & { editable: boolean; canDetach: boolean; onDetached: () => void }) {
-  const { t } = useTranslation()
+function QuizDefinitionEditor({ gameId, baseId, host, editable: mayEdit, canDetach, status, onEditPoints, onDetached }: SetupProps & { editable: boolean; canDetach: boolean; onDetached: () => void }) {
+  const { t, i18n } = useTranslation()
   const cache = useQueryClient()
   const account = useAuthStore(state => state.user?.id)
   const key = ['quizzes', gameId, baseId, 'definition']
@@ -58,22 +59,26 @@ function QuizDefinitionEditor({ gameId, baseId, host, editable, canDetach, onEdi
   const [seed] = useState(() => [newQuestion(), newQuestion()])
   const [detachRevision, setDetachRevision] = useState<string | null>(null)
   const [focusId, setFocusId] = useState<string | null>(null)
+  const [closed, setClosed] = useState(false)
+  const locked = closed || query.data?.editsLocked === true
+  const editable = mayEdit && !locked
+  const writes = setupWriteOptions(cache, gameId)
+  const onWriteError = (error: unknown) => { if (getApiErrorCode(error) === 'QUIZ_CLOSED') setClosed(true) }
+  const save = useMutation({ ...writes, mutationFn: ({ revisionId, ...config }: Fields) => quizzesApi.save(gameId, baseId, config, revisionId),
+    onSuccess: async saved => { cache.setQueryData(key, saved); await cache.invalidateQueries({ queryKey: ['challenges', gameId] }) }, onError: onWriteError })
   const draft = useEntityDraft<Fields>({ key: account ? draftKey(account, gameId, 'quiz', `${baseId}:${host.id}`) : null, server: baseline, autosave: false,
     validate: fields => editable && validFields(fields),
-    save: async ({ revisionId, ...config }) => {
+    save: async fields => {
       try {
-        const saved = await quizzesApi.save(gameId, baseId, config, revisionId)
-        cache.setQueryData(key, saved)
-        void cache.invalidateQueries({ queryKey: ['challenges', gameId] })
-        return fieldsOf(saved)
+        return fieldsOf(await save.mutateAsync(fields))
       } catch (error) {
         if (isAxiosError(error) && error.response?.status === 412) { await query.refetch(); throw new Error(t('build.quiz.conflict')) }
         throw error
       }
     }, describeError: error => isAxiosError(error) ? getApiErrorMessage(error) : error instanceof Error ? error.message : t('common.unknownError') })
-  const detach = useMutation({ mutationFn: (revision: string) => quizzesApi.detach(gameId, baseId, revision),
+  const detach = useMutation({ ...writes, mutationFn: (revision: string) => quizzesApi.detach(gameId, baseId, revision),
     onSuccess: async () => { draft.discard(); cache.setQueryData(key, null); await cache.invalidateQueries({ queryKey: ['challenges', gameId] }); onDetached() },
-    onError: () => { void query.refetch() }, onSettled: () => setDetachRevision(null) })
+    onError: async error => { onWriteError(error); await query.refetch() }, onSettled: async () => { setDetachRevision(null); await writes.onSettled() } })
   if (query.isError && !baseline) return <ErrorState title={t('common.serverError')} retryLabel={t('common.retry')} onRetry={() => void query.refetch()} />
   if (!baseline || !draft.fields) return <LoadingState label={t('common.loading')} />
   const fields = editable ? draft.fields : baseline
@@ -88,6 +93,8 @@ function QuizDefinitionEditor({ gameId, baseId, host, editable, canDetach, onEdi
   }
   const canSave = editable && !busy && valid && !draft.conflict && !query.isError && draft.isDirty
   return <div className="space-y-3 text-sm">
+    {locked && status === 'setup' && <p role="status">{t('build.quiz.retainedProgress')}</p>}
+    {!editable && draft.isDirty && <details><summary>{t('build.quiz.localDraft')}</summary><DefinitionSummary fields={draft.fields} /><Button variant="outline" onClick={draft.discard}>{t('common.discard')}</Button></details>}
     <div className="flex flex-wrap items-center gap-2"><strong>{t('build.quiz.gamePoints')}: {host.points}</strong>{editable && <Button variant="link" size="sm" onClick={onEditPoints}>{t('common.edit')}</Button>}</div>
     {baseline.revisionId && <p className="break-all text-xs text-muted-foreground">{t('build.quiz.revision', { revision: baseline.revisionId })}</p>}
     {editable && resources.isError && <ErrorState title={t('build.quiz.imageError')} retryLabel={t('common.retry')} onRetry={() => void resources.refetch()} />}
@@ -100,7 +107,7 @@ function QuizDefinitionEditor({ gameId, baseId, host, editable, canDetach, onEdi
         <label className="block">{t('build.editor.answerType')} <select value={question.kind} onChange={event => { const kind = event.target.value as QuizQuestion['kind']; changeQuestion(question.id, { kind, options: choiceOptionsForType(kind, question.options)! }) }}>
           {(['single_choice', 'multiple_choice'] as const).map(kind => <option key={kind} value={kind}>{t(`build.editor.${kind}`)}</option>)}
         </select></label>
-        <ChoiceOptionsEditor answerType={question.kind} options={question.options} onChange={options => changeQuestion(question.id, { options })} />
+        <ChoiceOptionsEditor showGradingNote={false} answerType={question.kind} options={question.options} onChange={options => changeQuestion(question.id, { options })} />
         <label className="block">{t('build.quiz.questionWeight')}<Input type="number" min={1} max={100} step={1} value={question.weight || ''} onChange={event => changeQuestion(question.id, { weight: Number(event.target.value) })} /></label>
         <label className="block">{t('build.quiz.image')} <select className="max-w-full" value={question.image?.resourceId ?? ''} onChange={event => changeQuestion(question.id, { image: event.target.value ? { resourceId: event.target.value, alt: '' } : null })}>
           <option value="">{t('build.quiz.noImage')}</option>
@@ -121,12 +128,12 @@ function QuizDefinitionEditor({ gameId, baseId, host, editable, canDetach, onEdi
     {editable && <>
       {draft.conflict && <details><summary>{t('build.quiz.compare')}</summary><DefinitionSummary fields={baseline} /></details>}
       <SaveStatusIndicator state={draft.conflict ? 'conflict' : draft.status.state} error={draft.status.error} onDiscard={draft.discard} onUseLatest={draft.discard} onKeepMine={() => { draft.keepMine(); update({ revisionId: baseline.revisionId }) }} onRetry={canSave ? () => void draft.saveNow() : undefined} />
-      {draft.status.savedAt && <time>{new Date(draft.status.savedAt).toLocaleTimeString()}</time>}
+      {draft.status.savedAt && <time>{new Date(draft.status.savedAt).toLocaleTimeString(i18n.resolvedLanguage)}</time>}
       <Button disabled={!canSave} onClick={() => void draft.saveNow()}>{t('build.quiz.save')}</Button>
     </>}
-    {canDetach && baseline.revisionId && <Button variant="outline" disabled={busy || draft.conflict || query.isError} onClick={() => setDetachRevision(baseline.revisionId)}>{t('build.quiz.detach')}</Button>}
+    {canDetach && !locked && baseline.revisionId && <Button variant="outline" disabled={busy || draft.conflict || query.isError} onClick={() => setDetachRevision(baseline.revisionId)}>{t('build.quiz.detach')}</Button>}
     {detach.isError && <p role="alert">{getApiErrorMessage(detach.error, t('build.quiz.conflict'))}</p>}
-    <ConfirmDeleteDialog open={!!detachRevision} title={t('build.quiz.detach')} description={t('build.quiz.detachWarning')} confirmLabel={t('build.quiz.detach')} onCancel={() => setDetachRevision(null)} onConfirm={() => { if (canDetach && detachRevision && !busy) detach.mutate(detachRevision) }} />
+    <ConfirmDeleteDialog open={!!detachRevision && !locked} title={t('build.quiz.detach')} description={t('build.quiz.detachWarning')} confirmLabel={t('build.quiz.detach')} onCancel={() => setDetachRevision(null)} onConfirm={() => { if (canDetach && !locked && detachRevision && !busy) detach.mutate(detachRevision) }} />
   </div>
 }
 
@@ -137,7 +144,7 @@ function QuestionError({ question, images, imagesLoaded }: { question: QuizQuest
   return problem && <p className="text-xs text-destructive" role="status">{t(`build.quiz.${problem}`)}</p>
 }
 
-function DefinitionSummary({ fields }: { fields: Fields }) {
+export function DefinitionSummary({ fields }: { fields: Fields }) {
   const { t } = useTranslation()
   return <div className="space-y-2"><p>{t('build.quiz.minPassMarks')}: {fields.minPassMarks}</p><ol className="list-decimal pl-5">{fields.questions.map(question => <li key={question.id}>
     {new DOMParser().parseFromString(question.promptHtml, 'text/html').body.textContent} · {t(`build.editor.${question.kind}`)} · {t('build.quiz.questionWeight')}: {question.weight}

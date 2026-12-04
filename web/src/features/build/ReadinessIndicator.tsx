@@ -36,7 +36,13 @@ export default function ReadinessIndicator({
   const deleteAssignment = useDeleteAssignment(gameId)
   const [invalidLink, setInvalidLink] = useState<string | null>(null)
 
-  function openCheck({ issue }: ReadinessCheck) {
+  function openCheck({ issue, quizBaseId }: ReadinessCheck) {
+    if (quizBaseId) {
+      setMode('build')
+      useWorkspaceStore.getState().selectBase(quizBaseId)
+      useWorkspaceStore.getState().openDrawer('bases')
+      return
+    }
     if (!issue) return
     const workspace = useWorkspaceStore.getState()
     const { entityId, params } = issue

@@ -34,7 +34,7 @@ export interface QuizAttempt {
 }
 export interface QuizAudit { actionId: EntityId; kind: 'retry' | 'rescue' | 'pass' | 'fail' | 'swap'; attemptId: EntityId | null; actorName: string; reason: string; createdAt: string }
 export interface QuizPage<T> { items: T[]; nextCursor: EntityId | null }
-export interface QuizDetail extends QuizPage<QuizAttempt> { definition: QuizDefinition; actions: QuizAudit[] }
+export interface QuizDetail extends QuizPage<QuizAttempt> { definition: QuizDefinition; actions: QuizAudit[]; runId: EntityId; slotVersion: number }
 
 export function quizEndpoints(http: Pick<HttpClient, 'get' | 'put' | 'post' | 'delete'>) {
   const segment = encodeURIComponent
@@ -43,7 +43,7 @@ export function quizEndpoints(http: Pick<HttpClient, 'get' | 'put' | 'post' | 'd
   const player = (game: string, id: string) => `/api/player/games/${segment(game)}/bases/${segment(id)}/quiz`
   return {
     capabilities: (game: string) => http.get<{ authoringEnabled: boolean }>(`/api/games/${segment(game)}/quizzes/capabilities`),
-    definition: (game: string, id: string) => http.get<QuizDefinition>(base(game, id)),
+    definition: (game: string, id: string) => http.get<QuizDefinition & { editsLocked?: boolean }>(base(game, id)),
     save: (game: string, id: string, body: QuizConfig, revision: EntityId | null) => http.put<QuizDefinition>(base(game, id), body,
       { headers: revision === null ? { 'If-None-Match': '*' } : { 'If-Match': `"${revision}"` } }),
     detach: (game: string, id: string, revision: EntityId) => http.delete(base(game, id), { headers: { 'If-Match': `"${revision}"` } }),

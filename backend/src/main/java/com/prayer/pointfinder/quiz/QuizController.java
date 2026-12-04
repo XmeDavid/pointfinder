@@ -23,9 +23,9 @@ public class QuizController {
     public record Capabilities(boolean authoringEnabled) {}
 
     @GetMapping(BASE)
-    public ResponseEntity<Definition> definition(@PathVariable UUID gameId,@PathVariable UUID baseId) {
+    public ResponseEntity<OperatorDefinition> definition(@PathVariable UUID gameId,@PathVariable UUID baseId) {
         var quiz = catalog.operatorRead(gameId,baseId);
-        return ResponseEntity.ok().eTag(QuizCatalog.etag(quiz)).body(quiz);
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).eTag(QuizCatalog.etag(quiz.definition())).body(quiz);
     }
     @PutMapping(BASE)
     public ResponseEntity<Definition> save(@PathVariable UUID gameId,@PathVariable UUID baseId,@RequestBody @Valid Config body,

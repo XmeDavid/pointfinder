@@ -17,6 +17,7 @@ export interface ChoiceOptionsEditorProps {
   options: ChoiceOption[]
   onChange: (options: ChoiceOption[]) => void
   disabled?: boolean
+  showGradingNote?: boolean
 }
 
 /**
@@ -25,7 +26,7 @@ export interface ChoiceOptionsEditorProps {
  * correct one. Options that already exist keep their id so earlier answers
  * still resolve; new options get theirs from the server.
  */
-export function ChoiceOptionsEditor({ answerType, options, onChange, disabled }: ChoiceOptionsEditorProps) {
+export function ChoiceOptionsEditor({ answerType, options, onChange, disabled, showGradingNote = true }: ChoiceOptionsEditorProps) {
   const { t } = useTranslation()
   const groupName = useId()
   const headingId = `${groupName}-heading`
@@ -138,7 +139,7 @@ export function ChoiceOptionsEditor({ answerType, options, onChange, disabled }:
           {t(`build.choice.problems.${shownProblem}`, { min: MIN_CHOICE_OPTIONS, max: shownProblem === 'textTooLong' ? MAX_CHOICE_OPTION_TEXT : MAX_CHOICE_OPTIONS })}
         </p>
       )}
-      <p className="text-xs text-muted-foreground">{t('build.choice.gradedNote')}</p>
+      {showGradingNote && <p className="text-xs text-muted-foreground">{t('build.choice.gradedNote')}</p>}
     </div>
   )
 }

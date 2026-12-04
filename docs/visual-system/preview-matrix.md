@@ -39,6 +39,7 @@ Canonical scenarios come from `design-system/scenarios.json`: default, selected,
 | Dynamic type / font scale | responsive long copy | scenario matrix | scenario matrix |
 | Player live loop | pending | partial | partial |
 | Operator command/review/rescue | partial | partial | partial |
+| Scored quiz: setup marks vs game points, detach confirmation, counted and duplicate receipts, long German team name, stale/empty/error, reasoned override and swap confirmations | yes (`QuizOperatorFixtures`, no network writes) | n/a | n/a |
 | Operator map-centered setup builder | partial | partial | partial |
 | Operator game library | partial | partial | partial |
 | Operator teams, bases, challenges, and stages | partial | partial | partial |

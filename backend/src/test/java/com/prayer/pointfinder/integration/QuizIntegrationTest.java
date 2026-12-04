@@ -50,6 +50,7 @@ class QuizIntegrationTest extends IntegrationTestBase {
         var create = new HttpHeaders(); create.putAll(operator); create.setIfNoneMatch("*");
         var saved = expect(201,call(PUT,operatorQuiz,create,Map.of("challengeId",challenge.getId(),"minPassMarks",2,"questions",List.of(question(first),question(second)))));
         revision = saved.path("revisionId").asText();
+        assertFalse(expect(200,call(GET,operatorQuiz,operator,null)).required("editsLocked").asBoolean());
         expect(200,call(PATCH,gamePath+"/status",operator,Map.of("status","live")));
         stage = stages.save(Stage.builder().game(game).name("Next").orderIndex(1).transitionType(TransitionType.trigger).triggerBaseId(base.getId()).isActive(false).build());
         var check = expect(200,call(POST,playerQuiz.replace("/quiz","/check-in"),phone,checkInRequestFor(base)));
@@ -144,6 +145,7 @@ class QuizIntegrationTest extends IntegrationTestBase {
         expect(200,call(PATCH,gamePath+"/status",operator,Map.of("status","setup","resetProgress",false)));
 
         if (retryGranted) assertEquals("QUIZ_CLOSED",expect(409,call(POST,playerQuiz+"/attempts",phone,finalizeBody(true,latest))).get("code").asText());
+        assertTrue(expect(200,call(GET,operatorQuiz,operator,null)).required("editsLocked").asBoolean());
         assertEquals(receipt,expect(200,call(POST,playerQuiz+"/attempts",phone,counted)));
         var late = expect(201,call(POST,playerQuiz+"/attempts",secondPhone,offline));
         assertTrue(late.get("duplicate").asBoolean());
@@ -328,8 +330,14 @@ class QuizIntegrationTest extends IntegrationTestBase {
         assertEquals(1,sql("select used from base_quiz_runs where team_id=?")); rewards(firstPassed);
         var detail = expect(200,call(GET,teamQuiz+"/attempts",operator,null));
         assertEquals(2,detail.path("items").size()); assertTrue(detail.path("definition").toString().contains("correct"));
-        var swap = action(2); String route = teamQuiz+"/attempts/"+duplicate.get("attemptId").asText()+"/swap";
+        assertEquals(game.getQuizRunId().toString(),detail.path("runId").asText());
+        long reviewedSlot = detail.path("slotVersion").asLong();
+        assertEquals(2,reviewedSlot);
+        var swap = action(reviewedSlot); String route = teamQuiz+"/attempts/"+duplicate.get("attemptId").asText()+"/swap";
         assertEquals(expect(201,call(POST,route,operator,swap)),expect(200,call(POST,route,operator,swap)));
+        var staleOverride = expect(409,call(POST,teamQuiz+"/attempts/"+duplicate.get("attemptId").asText()+(firstPassed?"/pass":"/fail"),operator,action(reviewedSlot)));
+        assertEquals("QUIZ_SLOT_STALE",staleOverride.path("code").asText());
+        assertEquals(3,expect(200,call(GET,teamQuiz+"/attempts?limit=1",operator,null)).path("slotVersion").asLong());
         rewards(!firstPassed);
         assertEquals(original,expect(200,call(POST,playerQuiz+"/attempts",phone,firstBody)));
         assertEquals(duplicate,expect(200,call(POST,playerQuiz+"/attempts",secondPhone,duplicateBody)));

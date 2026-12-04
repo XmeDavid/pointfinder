@@ -43,7 +43,7 @@ async function fixture(page: Page) {
     }
     if (path.endsWith('/bases/b/quiz')) return state.definition ? json(state.definition) : route.fulfill({ status: 404, json: {} })
     if (path.endsWith('/quiz/teams')) return json({ items: [state.row], nextCursor: null })
-    if (path.endsWith('/quiz/attempts')) return json({ definition: state.definition, items: state.attempts, actions: state.actions, nextCursor: null })
+    if (path.endsWith('/quiz/attempts')) return json({ runId: state.row.runId, slotVersion: state.row.slotVersion, definition: state.definition, items: state.attempts, actions: state.actions, nextCursor: null })
     if (path.includes('/teams/t/bases/b/') && method === 'POST') {
       const body: QuizAction & { expectedQuizSlotVersion?: number; quizRunId?: string } = route.request().postDataJSON()
       const action = path.split('/').pop()!
@@ -80,7 +80,6 @@ async function openBaseEditor(page: Page) {
 }
 
 test('authors a quiz, launches and reviews two server receipts with audited decisions', async ({ page }, info) => {
-  test.skip(info.project.name !== 'browser')
   const state = await fixture(page)
   await openBaseEditor(page)
   await page.getByRole('button', { name: 'Add scored quiz' }).click()
@@ -121,7 +120,6 @@ test('authors a quiz, launches and reviews two server receipts with audited deci
 })
 
 test('keeps German quiz authoring readable at phone width in both themes', async ({ page }, info) => {
-  test.skip(info.project.name !== 'browser')
   const state = await fixture(page)
   state.definition = { quizId: 'quiz', revisionId: 'r1', baseId: 'b', challengeId: 'c', minPassMarks: 3,
     questions: ['Welche Baumart wächst an der Wegkreuzung?', 'Welche Vogelart nistet in den Baumkronen?'].map((promptHtml, index) => ({ id: `q${index}`, kind: 'single_choice', promptHtml, weight: 2,
