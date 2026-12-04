@@ -1,5 +1,7 @@
+import 'fake-indexeddb/auto'
 import { QueryClient } from '@tanstack/react-query'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import { kv } from '@/platform'
 import { draftKey, flushDraftWrites, quizDraftIndex, useDraftStore } from '@/features/build/drafts/draftStore'
 import { useAuthStore } from '@/lib/auth/store'
 import { canLaunch, readinessKey } from './readiness'
@@ -48,4 +50,17 @@ it('restores only this account and game’s persisted quiz blockers before launc
     for (const key of [current, ...unrelated]) store.clear(key)
     await flushDraftWrites(); client.clear()
   }
+})
+
+it('does not treat an unreadable draft index as permission to launch', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const game = 'unreadable-setup'
+  const index = quizDraftIndex(useAuthStore.getState().user?.id, game, '')
+  client.setQueryData(readinessKey(game), { issues: [], totalRules: 21 })
+  await client.fetchQuery(index)
+  const read = vi.spyOn(kv, 'keys').mockRejectedValueOnce(new Error('Storage unavailable'))
+  try {
+    await expect(client.fetchQuery(index)).rejects.toThrow('Storage unavailable')
+    expect(canLaunch(client, game)).toBe(false)
+  } finally { read.mockRestore(); client.clear() }
 })

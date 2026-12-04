@@ -20,7 +20,7 @@ interface ReceiptProps { gameId: string; baseId: string; teamId?: string; discon
 const statusKeys = { not_received: 'notReceived', passed: 'passed', failed: 'failed', retry_granted: 'retryGranted', rescued: 'rescued' } as const
 const actionKeys = { retry: 'grantRetry', pass: 'overridePass', fail: 'overrideFail', swap: 'swap', rescue: 'markComplete' } as const
 type ActionKind = QuizAudit['kind']
-interface Decision { kind: ActionKind; attempt?: string; requestKey: string; run: string; slot: number; reason: string }
+interface Decision { kind: ActionKind; attempt?: string; requestKey: string; run: string; slot: number; challengeId: string; reason: string }
 
 export function QuizReceipts({ gameId, baseId, teamId, disconnected }: ReceiptProps) {
   const { data: teams } = useTeams(gameId)
@@ -78,7 +78,7 @@ function TeamAttempts({ gameId, baseId, row, teamName, writable, disconnected }:
   const [sent, setSent] = useState(false)
   const mutation = useMutation({ mutationFn: async (action: Decision) => {
     const body = { requestKey: action.requestKey, reason: action.reason.trim(), runId: action.run, expectedSlotVersion: action.slot }
-    if (action.kind === 'rescue') return teamsApi.markCompleted(gameId, row.teamId, baseId, { challengeId: first!.definition.challengeId, quizRunId: action.run, expectedQuizSlotVersion: action.slot, reason: body.reason })
+    if (action.kind === 'rescue') return teamsApi.markCompleted(gameId, row.teamId, baseId, { challengeId: action.challengeId, quizRunId: action.run, expectedQuizSlotVersion: action.slot, reason: body.reason })
     if (action.kind === 'retry') return quizzesApi.grant(gameId, row.teamId, baseId, body)
     return quizzesApi.decide(gameId, row.teamId, baseId, action.attempt!, action.kind, body)
   }, onSuccess: () => setDecision(null), onSettled: async () => {
@@ -86,7 +86,7 @@ function TeamAttempts({ gameId, baseId, row, teamName, writable, disconnected }:
   } })
   const open = (kind: ActionKind, attempt?: string) => {
     if (!consistent) return
-    mutation.reset(); setSent(false); setDecision({ kind, attempt, reason: '', requestKey: crypto.randomUUID(), slot: first.slotVersion, run: first.runId })
+    mutation.reset(); setSent(false); setDecision({ kind, attempt, reason: '', requestKey: crypto.randomUUID(), slot: first.slotVersion, run: first.runId, challengeId: first.definition.challengeId })
   }
   const close = () => { if (!mutation.isPending) setDecision(null) }
   const stale = decision && (decision.slot !== row.slotVersion || decision.run !== row.runId || (first && !consistent))
