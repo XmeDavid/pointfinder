@@ -11,6 +11,7 @@
     "copy": "Copiar",
     "back": "Voltar",
     "loading": "A carregar...",
+    "languageUnavailable": "Não foi possível carregar o idioma selecionado. Podes continuar a usar a aplicação ou recarregar a página quando tiveres ligação para tentar novamente.",
     "sending": "A enviar...",
     "all": "Todos",
     "active": "Ativo",

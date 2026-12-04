@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => {
     } }] : []), react(), tailwindcss(), ...(!native ? [offlineShell()] : [])],
     resolve: { alias: { '@': path.resolve(__dirname, './src') }, dedupe: ['react', 'react-dom'] },
     define: { 'import.meta.env.VITE_LOCAL_DESIGN': JSON.stringify(localDesign), global: 'globalThis', 'import.meta.env.VITE_NATIVE_BUILD': JSON.stringify(native) },
-    build: { outDir: native ? 'dist-native' : 'dist' },
+    build: { outDir: native ? 'dist-native' : 'dist', minify: 'terser', terserOptions: { maxWorkers: 2 } },
     clearScreen: !native,
     optimizeDeps: { entries: ['index.html'] },
     server: {
