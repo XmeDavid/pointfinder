@@ -1,9 +1,10 @@
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
 import type { QuizConfig, QuizDefinition, QuizQuestion } from '@pointfinder/api'
 import { LoadingState } from '@/components/feedback/LoadingState'
+import { LazyRichTextEditor } from '@/components/editor/LazyRichTextEditor'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import { ChoiceOptionsEditor } from '@/components/inputs/ChoiceOptionsEditor'
 import { SaveStatusIndicator } from '@/components/status'
@@ -20,8 +21,6 @@ import type { Resource } from '@/types/resource'
 import { draftKey } from '../build/drafts/draftStore'
 import { useEntityDraft } from '../build/drafts/useEntityDraft'
 import { integer, maxMarks, newQuestion, questionProblem, quizValid, sharedImages } from './quizForm'
-
-const RichTextEditor = lazy(() => import('@/components/editor/RichTextEditor').then(module => ({ default: module.RichTextEditor })))
 
 interface SetupProps { gameId: string; baseId: string; host: Challenge; status?: GameStatus; compatible: boolean; onEditPoints: () => void }
 type Fields = QuizConfig & { revisionId: string | null }
@@ -97,7 +96,7 @@ function QuizDefinitionEditor({ gameId, baseId, host, editable, canDetach, onEdi
     {editable ? <fieldset disabled={busy} inert={busy} className="min-w-0 space-y-3">
       {questions.map((question, index) => <fieldset key={question.id} data-testid="quiz-question" tabIndex={-1} ref={node => { if (node && focusId === question.id) { node.focus(); setFocusId(null) } }} className="min-w-0 space-y-2 rounded-md border border-border p-3">
         <legend className="px-1 font-semibold">{t('build.quiz.question', { number: index + 1 })}</legend>
-        <Suspense fallback={<LoadingState label={t('common.loading')} />}><RichTextEditor key={draft.generation} restricted content={question.promptHtml} placeholder={t('build.quiz.prompt')} onChange={promptHtml => changeQuestion(question.id, { promptHtml })} /></Suspense>
+        <LazyRichTextEditor key={draft.generation} restricted content={question.promptHtml} placeholder={t('build.quiz.prompt')} onChange={promptHtml => changeQuestion(question.id, { promptHtml })} />
         <label className="block">{t('build.editor.answerType')} <select value={question.kind} onChange={event => { const kind = event.target.value as QuizQuestion['kind']; changeQuestion(question.id, { kind, options: choiceOptionsForType(kind, question.options)! }) }}>
           {(['single_choice', 'multiple_choice'] as const).map(kind => <option key={kind} value={kind}>{t(`build.editor.${kind}`)}</option>)}
         </select></label>

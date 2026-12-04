@@ -221,14 +221,11 @@ export function RichTextEditor({
   }, []);
 
   const editor = useEditor({
-    ...(restricted ? { immediatelyRender: false } : {}),
-    extensions: restricted ? [StarterKit.configure({ heading: false, blockquote: false, code: false, codeBlock: false, horizontalRule: false, strike: false, link: false }), Placeholder.configure({ placeholder: placeholder ?? '' })] : [
-      StarterKit,
-      TiptapImage.configure({ inline: false, allowBase64: true }),
+    immediatelyRender: false,
+    extensions: [
+      restricted ? StarterKit.configure({ heading: false, blockquote: false, code: false, codeBlock: false, horizontalRule: false, strike: false, link: false }) : StarterKit,
       Placeholder.configure({ placeholder: placeholder ?? "" }),
-      AudioExtension,
-      FileEmbedExtension,
-      ...variableExtensions,
+      ...(restricted ? [] : [TiptapImage.configure({ inline: false, allowBase64: true }), AudioExtension, FileEmbedExtension, ...variableExtensions]),
     ],
     content,
     onUpdate: ({ editor: e }) => {
@@ -251,7 +248,7 @@ export function RichTextEditor({
   // Reconfigure the pill node when availableKeys change, so newly-created
   // variables stop rendering with the undefined-warning style.
   useEffect(() => {
-    if (restricted || !editor || editor.isDestroyed) return;
+    if (!editor || editor.isDestroyed) return;
     editor.extensionManager.extensions.forEach((ext) => {
       if (ext.name === "variableMention") {
         ext.options.availableKeys = variableKeys ?? [];
@@ -259,7 +256,7 @@ export function RichTextEditor({
     });
     // Re-render the doc so pills repaint with the new class.
     editor.view.dispatch(editor.state.tr);
-  }, [editor, restricted, variableKeys]);
+  }, [editor, variableKeys]);
 
   const insertVariableTrigger = useCallback(() => {
     if (!editor) return;
