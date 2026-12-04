@@ -45,6 +45,21 @@ afterEach(() => {
 })
 
 describe('BillingTab personal plan', () => {
+  it.each([['pt', 'Anual', 'Em utilização: 3 de 2', 'Limite ultrapassado'], ['de', 'Jährlich', '3 von 2 genutzt', 'Limit überschritten']])(
+    'localizes the billing period and usage in %s', async (language, period, used, warning) => {
+      await i18n.changeLanguage(language)
+      const quota = createQuota()
+      workspacesStore.seedPersonalQuota({ ...quota, limits: { ...quota.limits, maxActiveGames: 2 }, usage: { ...quota.usage, currentActiveGames: 3 } })
+      billingStore.seedStatus({ id: 'sub', tier: 'pro', status: 'active', billingCycle: 'annual', currentPeriodEnd: '2027-07-31T12:00:00Z', gracePeriodEnd: null, quotaOverrides: null })
+      renderTab()
+      const panel = screen.getByRole('region', { name: i18n.t('billingProgress.usageTitle') })
+      expect(await within(panel).findByText(used)).toBeVisible()
+      expect(within(panel).getByText(warning)).toBeVisible()
+      await waitFor(() => expect(panel).toHaveTextContent(period))
+      expect(panel).toHaveTextContent(new Date('2027-07-31T12:00:00Z').toLocaleDateString(language))
+    },
+  )
+
   it('offers the monthly price and checks out with the monthly cycle', async () => {
     const user = userEvent.setup()
     renderTab()

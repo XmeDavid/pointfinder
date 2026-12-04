@@ -26,6 +26,27 @@ class RealtimeAccessTest {
     private final Recipients everyone = new Recipients(game, Group.EVERYONE, null);
 
     @Test
+    void fourReadyNativeWritersShareOneCheckButTheNextEventChecksAgain() throws Exception {
+        var grant = new RealtimeGrant.Operator(account, 0, Instant.now().plusSeconds(60));
+        var hub = new MobileRealtimeHub(new com.fasterxml.jackson.databind.ObjectMapper(), mock(), access);
+        var sockets = java.util.stream.IntStream.range(0, 4).mapToObj(index -> socket(grant)).toList();
+        for (var socket : sockets) {
+            when(socket.isOpen()).thenReturn(true);
+            hub.register(game, socket);
+        }
+        when(games.hasRealtimeOperator(game, account, 0)).thenReturn(true);
+        var delivery = new com.prayer.pointfinder.realtime.RealtimeDelivery(everyone, Map.of("type", "game_status"));
+        hub.deliver(delivery);
+        verify(games).hasRealtimeOperator(game, account, 0);
+        when(games.hasRealtimeOperator(game, account, 0)).thenReturn(false);
+        hub.deliver(delivery);
+        for (var socket : sockets) {
+            verify(socket).sendMessage(any());
+            verify(socket).close(CloseStatus.POLICY_VIOLATION);
+        }
+    }
+
+    @Test
     void expiredCredentialsCloseForReconnectBeforeDelivery() throws Exception {
         for (RealtimeGrant grant : List.of(new RealtimeGrant.Operator(account, 0, Instant.EPOCH),
                 new RealtimeGrant.Player(account, game, team, Instant.EPOCH))) {

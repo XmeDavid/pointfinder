@@ -45,6 +45,7 @@ services:
       JWT_ENFORCE_PROD_SECRET: ${JWT_ENFORCE_PROD_SECRET:-true}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,https://pointfinder.pt,https://pointfinder.ch}
       FRONTEND_URL: ${FRONTEND_URL:-https://pointfinder.pt}
+      FRONTEND_ALLOWED_ORIGINS: ${FRONTEND_ALLOWED_ORIGINS:-https://pointfinder.pt,https://pointfinder.ch}
       MAIL_HOST: ${MAIL_HOST:-smtp.resend.com}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USERNAME: ${MAIL_USERNAME:-resend}

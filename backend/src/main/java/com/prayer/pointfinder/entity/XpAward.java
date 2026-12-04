@@ -43,6 +43,9 @@ public class XpAward {
     @Column(name = "reference_id", nullable = false)
     private UUID referenceId;
 
+    @Column(name = "adjusts_award_id")
+    private UUID adjustsAwardId;
+
     @Column(name = "base_amount", nullable = false)
     private int baseAmount;
 

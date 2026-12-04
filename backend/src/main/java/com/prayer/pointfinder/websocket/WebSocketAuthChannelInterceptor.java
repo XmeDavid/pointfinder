@@ -36,8 +36,8 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
 
     private static final String UUID_SEGMENT = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
     private static final Pattern GAME_TOPIC = Pattern.compile("/topic/games/(?<game>" + UUID_SEGMENT + ")"
-            + "(?:/operator/(?<operator>submission_status|leaderboard)"
-            + "|/team/(?<team>" + UUID_SEGMENT + ")/submission_status)?");
+            + "(?:/operator/(?<operator>submission_status|leaderboard|quiz_state_changed)"
+            + "|/team/(?<team>" + UUID_SEGMENT + ")/(?:submission_status|quiz_state_changed))?");
 
     private final BroadcastCodeThrottle broadcastCodeThrottle;
     private final JwtTokenProvider tokenProvider;
@@ -225,6 +225,9 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         }
 
         UUID userId = principal.userId();
+        if (gameRepository.isDepartedImplicitCreator(gameId, userId)) {
+            throw new AccessDeniedException("User cannot subscribe to this game topic");
+        }
 
         // Use a COUNT query to avoid lazy-loading the operators collection
         // (loading it outside a transaction causes LazyInitializationException

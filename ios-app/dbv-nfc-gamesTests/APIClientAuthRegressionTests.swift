@@ -91,6 +91,21 @@ final class APIClientAuthRegressionTests: XCTestCase {
         XCTAssertFalse(didTriggerAfterSuccess)
     }
 
+    func testIdleRealtimeOperatorRefreshesWithoutAnAPIRequest() async throws {
+        let client = APIClient(baseURL: "https://example.test", session: makeSession())
+        let user = UUID()
+        await client.configureOperatorAuth(refreshToken: "refresh-old", onTokensRefreshed: { _, _, _ in })
+        MockURLProtocol.requestHandler = { request in
+            XCTAssertEqual(request.url?.path, "/api/auth/refresh")
+            return Self.httpResponse(request: request, statusCode: 200, jsonBody: """
+            {"accessToken":"renewed","refreshToken":"rotated","user":{"id":"\(user)","name":"Operator","email":"staff@example.test","role":"operator"}}
+            """)
+        }
+        let payload = Data(#"{"exp":1}"#.utf8).base64EncodedString()
+        let token = try await client.realtimeAccessToken("header.\(payload).signature")
+        XCTAssertEqual(token, "renewed")
+    }
+
     func testRefreshFailureTriggersAuthFailureHandler() async {
         let authFailureStore = AuthFailureStore()
         let session = makeSession()

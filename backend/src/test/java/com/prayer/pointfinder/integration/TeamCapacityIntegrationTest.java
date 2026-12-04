@@ -46,7 +46,12 @@ class TeamCapacityIntegrationTest extends IntegrationTestBase {
     }
 
     private ResponseEntity<Map> join(String deviceId) {
+        return join(deviceId, null);
+    }
+
+    private ResponseEntity<Map> join(String deviceId, String secret) {
         PlayerJoinRequest join = new PlayerJoinRequest();
+        join.setResumeSecret(secret);
         join.setJoinCode(team.getJoinCode());
         join.setDisplayName("Scout " + deviceId);
         join.setDeviceId(deviceId);
@@ -62,13 +67,14 @@ class TeamCapacityIntegrationTest extends IntegrationTestBase {
         assertEquals(HttpStatus.OK, updated.getStatusCode());
         assertEquals(2, updated.getBody().get("maxPlayers"));
 
-        assertEquals(HttpStatus.OK, join("cap-dev-1").getStatusCode());
+        ResponseEntity<Map> first = join("cap-dev-1");
+        assertEquals(HttpStatus.OK, first.getStatusCode());
         assertEquals(HttpStatus.OK, join("cap-dev-2").getStatusCode());
         ResponseEntity<Map> refused = join("cap-dev-3");
         assertEquals(HttpStatus.BAD_REQUEST, refused.getStatusCode());
         assertEquals("TEAM_FULL", refused.getBody().get("code"));
         // A member coming back on the same phone is not a new player.
-        assertEquals(HttpStatus.OK, join("cap-dev-1").getStatusCode());
+        assertEquals(HttpStatus.OK, join("cap-dev-1", (String)((Map) first.getBody().get("guestResume")).get("secret")).getStatusCode());
     }
 
     @Test

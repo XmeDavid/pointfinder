@@ -87,6 +87,15 @@ public interface GameRepository extends JpaRepository<Game, UUID> {
     @Query("SELECT COUNT(o) > 0 FROM Game g JOIN g.operators o WHERE g.id = :gameId AND o.id = :userId")
     boolean isUserOperator(@Param("gameId") UUID gameId, @Param("userId") UUID userId);
 
+    @Query("""
+        SELECT COUNT(g) > 0 FROM Game g WHERE g.id = :gameId AND g.createdBy.id = :userId
+          AND g.organization IS NOT NULL AND g.creatorExplicitlyInvited = false
+          AND NOT EXISTS (SELECT m.id FROM OrgMembership m WHERE m.organization = g.organization AND m.user.id = :userId)
+        """)
+    boolean isDepartedImplicitCreator(UUID gameId, UUID userId);
+
+    boolean existsByIdAndCreatedByIdAndOrganizationIsNotNull(UUID gameId, UUID userId);
+
     boolean existsByCreatedByIdAndStatusNot(@Param("createdById") UUID createdById, @Param("status") GameStatus status);
 
     /**

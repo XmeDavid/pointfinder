@@ -38,7 +38,7 @@ export async function memoryPlatform(auth: StoredAuth | null = playerAuth, pendi
   const tokens = new MemoryTokenStore()
   if (auth) await tokens.save(auth)
   const queue = new MemoryQueueStore()
-  for (const action of pending) await queue.upsert({ ...action, playerId: auth?.kind === 'player' ? auth.playerId : undefined } as unknown as PendingAction)
+  for (const action of pending) await queue.insert({ ...action, playerId: auth?.kind === 'player' ? auth.playerId : undefined } as unknown as PendingAction)
   const cache = new Map<string, { stateVersion: number; fetchedAt: string; snapshot: unknown }>()
   const settings = new Map<string, string>()
   const secretStore = new Map<string, string>()
@@ -50,7 +50,12 @@ export async function memoryPlatform(auth: StoredAuth | null = playerAuth, pendi
     queue,
     cache: {
       load: async <T,>(key: string) => (cache.get(key) as { stateVersion: number; fetchedAt: string; snapshot: T } | undefined) ?? null,
-      save: async (key, version, snapshot) => { cache.set(key, { stateVersion: version, fetchedAt: new Date().toISOString(), snapshot }) },
+      save: async <T,>(key: string, version: number, snapshot: T) => {
+        const current = cache.get(key)
+        if (current && current.stateVersion > version) return current.snapshot as T
+        cache.set(key, { stateVersion: version, fetchedAt: new Date().toISOString(), snapshot })
+        return snapshot
+      },
       clear: async (key) => { if (key) cache.delete(key); else cache.clear() },
     },
     secrets: {
@@ -73,6 +78,7 @@ export async function memoryPlatform(auth: StoredAuth | null = playerAuth, pendi
 }
 
 export interface RenderPlayerOptions {
+  platform?: PlatformServices
   auth?: StoredAuth | null
   pending?: PendingAction[]
   route?: string
@@ -83,7 +89,7 @@ export interface RenderPlayerOptions {
 }
 
 export async function renderPlayer(ui: ReactNode, options: RenderPlayerOptions = {}): Promise<{ services: AppServices; queryClient: QueryClient }> {
-  const services = await createServices(await memoryPlatform(options.auth === undefined ? playerAuth : options.auth, options.pending, options.account ?? null))
+  const services = await createServices(options.platform ?? await memoryPlatform(options.auth === undefined ? playerAuth : options.auth, options.pending, options.account ?? null))
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   render(
     <QueryClientProvider client={queryClient}>

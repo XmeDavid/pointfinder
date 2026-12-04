@@ -123,7 +123,7 @@ class GameServiceTest {
                 gameTagRepository,
                 stageRepository,
                 quotaService,
-                organizationService
+                organizationService, org.mockito.Mockito.mock(com.prayer.pointfinder.quiz.QuizCatalog.class)
         );
 
         gameService = new GameService(
@@ -131,7 +131,7 @@ class GameServiceTest {
                 gameAccessService, fileStorageService,
                 eventBroadcaster, challengeAssignmentService,
                 new GameProgressResetService(submissionRepository, checkInRepository,
-                        activityEventRepository, uploadSessionRepository, teamLocationRepository),
+                        activityEventRepository, uploadSessionRepository, teamLocationRepository, stageRepository),
                 new GameReadinessValidator(baseRepository, challengeRepository,
                         teamRepository, assignmentRepository, teamVariableService, stageRepository,
                         quotaService),
@@ -148,6 +148,18 @@ class GameServiceTest {
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void personalDashboardForAdminListsOnlyTheirGames() {
+        authenticatedUser.setRole(UserRole.admin);
+        when(userRepository.findById(authenticatedUser.getId())).thenReturn(Optional.of(authenticatedUser));
+        Game own = Game.builder().id(UUID.randomUUID()).name("My game")
+                .createdBy(authenticatedUser).status(GameStatus.setup).build();
+        when(gameRepository.findPersonalByOperatorOrCreator(authenticatedUser.getId())).thenReturn(List.of(own));
+
+        assertEquals(List.of("My game"), gameService.getAllGames(null).stream().map(GameResponse::name).toList());
+        verify(gameRepository, never()).findAll();
     }
 
     @Test

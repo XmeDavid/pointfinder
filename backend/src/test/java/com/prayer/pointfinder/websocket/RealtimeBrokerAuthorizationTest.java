@@ -75,6 +75,59 @@ class RealtimeBrokerAuthorizationTest {
     @Autowired RealtimeAccess access;
     @Autowired MobileWebSocketAuthHandshakeInterceptor handshake;
 
+    @Autowired @Qualifier("subProtocolWebSocketHandler") WebSocketHandler protocol;
+
+    @Test
+    void bufferedFrameUsesCurrentGrantWhenTheWriterBecomesReady() throws Exception {
+        var game = UUID.randomUUID();
+        var user = UUID.randomUUID();
+        var recipients = new com.prayer.pointfinder.realtime.RealtimeDelivery.Recipients(game,
+                com.prayer.pointfinder.realtime.RealtimeDelivery.Group.OPERATORS, null);
+        var socket = mock(WebSocketSession.class);
+        when(socket.getId()).thenReturn("buffered");
+        when(socket.getAcceptedProtocol()).thenReturn("v12.stomp");
+        when(socket.isOpen()).thenReturn(true);
+        when(socket.getAttributes()).thenReturn(new HashMap<>(Map.of(RealtimeGrant.ATTRIBUTE,
+                new RealtimeGrant.Operator(user, 0, Instant.now().plusSeconds(60)))));
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var writes = new java.util.concurrent.atomic.AtomicInteger();
+        doAnswer(call -> {
+            if (writes.incrementAndGet() == 1) {
+                entered.countDown();
+                assertThat(release.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            }
+            return null;
+        }).when(socket).sendMessage(any());
+        class Transport extends WebSocketTransportRegistration {
+            WebSocketHandler handler() { return getDecoratorFactories().getFirst().decorate(protocol); }
+        }
+        var transport = new Transport();
+        config.configureWebSocketTransport(transport);
+        var handler = transport.handler();
+        handler.afterConnectionEstablished(socket);
+        var allowed = new java.util.concurrent.atomic.AtomicBoolean(true);
+        when(games.hasRealtimeOperator(game, user, 0)).thenAnswer(call -> allowed.get());
+        Runnable send = () -> {
+            var headers = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
+            headers.setSessionId("buffered");
+            headers.setSubscriptionId("events");
+            headers.setDestination("/topic/games/" + game);
+            headers.setHeader(com.prayer.pointfinder.realtime.RealtimeDelivery.Recipients.HEADER, recipients);
+            outbound.send(MessageBuilder.createMessage(new byte[]{42}, headers.getMessageHeaders()));
+        };
+        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = executor.submit(send);
+            try {
+                assertThat(entered.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+                executor.submit(send).get(5, java.util.concurrent.TimeUnit.SECONDS);
+                allowed.set(false);
+            } finally { release.countDown(); }
+            first.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(writes.get()).isEqualTo(1);
+        } finally { handler.afterConnectionClosed(socket, org.springframework.web.socket.CloseStatus.NORMAL); }
+    }
+
     @Test
     void brokerDeliversOnlyToTheAuthorizedSessionForEachGame() {
         Viewer first = connectViewer("FIRST");

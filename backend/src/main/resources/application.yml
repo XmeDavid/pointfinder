@@ -56,6 +56,8 @@ server:
   shutdown: graceful
 
 app:
+  quizzes:
+    authoring-enabled: ${QUIZ_AUTHORING_ENABLED:false}
   jwt:
     secret: ${JWT_SECRET:scout-mission-dev-secret-key-that-is-at-least-256-bits-long-for-hs256}
     # Hard-fail on startup if the insecure default secret is in use, on ANY
@@ -69,6 +71,7 @@ app:
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  frontend-allowed-origins: ${FRONTEND_ALLOWED_ORIGINS:https://pointfinder.pt,https://pointfinder.ch}
   mail:
     from: ${MAIL_FROM:info@pointfinder.pt}
     enabled: ${MAIL_ENABLED:false}

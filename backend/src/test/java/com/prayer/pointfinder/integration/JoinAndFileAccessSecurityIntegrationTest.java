@@ -171,6 +171,7 @@ class WaveBSecurityIntegrationTest extends IntegrationTestBase {
                 "/api/auth/player/join", join, PlayerAuthResponse.class);
         assertEquals(HttpStatus.OK, first.getStatusCode());
         UUID firstPlayerId = first.getBody().player().id();
+        join.setResumeSecret(first.getBody().guestResume().secret());
 
         // Rejoin on same team must succeed and return the same player row.
         ResponseEntity<PlayerAuthResponse> second = restTemplate.postForEntity(

@@ -31,6 +31,25 @@ class PlayerLocationFieldsTest extends IntegrationTestBase {
     @Autowired
     private PlayerLocationRepository playerLocationRepository;
 
+    @Autowired private com.prayer.pointfinder.service.GameProgressResetService reset;
+    @Autowired private com.prayer.pointfinder.service.BroadcastService broadcast;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Test
+    void eraseThenRelaunchShowsOnlyNewPositions() {
+        var player = livePlayer("erase");
+        var game = player.getTeam().getGame().getId();
+        jdbc.update("UPDATE games SET broadcast_enabled = true, broadcast_code = 'ERASE1' WHERE id = ?", game);
+        playerLocationService.updateLocation(game, player, 1., 2.);
+        jdbc.update("UPDATE games SET status = 'ended' WHERE id = ?", game);
+        assertEquals(1, playerLocationRepository.findByGameId(game).size());
+        reset.resetProgress(game);
+        jdbc.update("UPDATE games SET status = 'live' WHERE id = ?", game);
+        assertEquals(0, broadcast.getLocations("ERASE1").size());
+        playerLocationService.updateLocation(game, player, 3., 4.);
+        assertEquals(3., broadcast.getLocations("ERASE1").getFirst().lat());
+    }
+
     private Player livePlayer(String key) {
         User operator = createOperator("locfield-" + key + "@test.com", "password");
         Game game = createGame(operator, "Loc Field " + key, GameStatus.live);

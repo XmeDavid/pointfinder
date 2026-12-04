@@ -132,7 +132,7 @@ export function AdminUserDetail({ userId, onBack }: Props) {
           {user.billingCycle && (
             <div>
               <p className="text-muted-foreground">{t('admin.billingCycle')}</p>
-              <p className="text-foreground capitalize">{user.billingCycle}</p>
+              <p className="text-foreground">{t(`billingProgress.cycle.${user.billingCycle}`, { defaultValue: user.billingCycle })}</p>
             </div>
           )}
           {user.currentPeriodEnd && (

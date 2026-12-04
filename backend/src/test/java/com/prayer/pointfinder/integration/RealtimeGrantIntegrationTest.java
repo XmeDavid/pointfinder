@@ -47,6 +47,39 @@ class RealtimeGrantIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void departedCreatorNeedsBothInvitationProvenanceAndRoster() {
+        var creator = createOperator("creator-" + UUID.randomUUID() + "@test.local", "password123");
+        var game = createGame(creator, "Grant", GameStatus.live);
+        var org = organizations.save(Organization.builder().name("Grant").slug("org-" + UUID.randomUUID()).createdBy(creator).build());
+        jdbc.update("UPDATE games SET org_id = ? WHERE id = ?", org.getId(), game.getId());
+        var grant = new RealtimeGrant.Operator(creator.getId(), 0, Instant.now().plusSeconds(300));
+        assertThat(access.current(grant, game.getId())).isFalse();
+        jdbc.update("UPDATE games SET creator_explicitly_invited = true WHERE id = ?", game.getId());
+        assertThat(access.current(grant, game.getId())).isTrue();
+        jdbc.update("DELETE FROM game_operators WHERE game_id = ?", game.getId());
+        assertThat(access.current(grant, game.getId())).isFalse();
+    }
+
+    @Test
+    void operatePermissionAndRosterIndependentlyGrantAccess() {
+        var owner = createOperator("owner-" + UUID.randomUUID() + "@test.local", "password123");
+        var staff = createOperator("staff-" + UUID.randomUUID() + "@test.local", "password123");
+        var game = createGame(owner, "Grant", GameStatus.live);
+        var org = organizations.save(Organization.builder().name("Grant").slug("org-" + UUID.randomUUID()).createdBy(owner).build());
+        jdbc.update("UPDATE games SET org_id = ? WHERE id = ?", org.getId(), game.getId());
+        var member = memberships.save(OrgMembership.builder().organization(org).user(staff).permissions(3).build());
+        var grant = new RealtimeGrant.Operator(staff.getId(), 0, Instant.now().plusSeconds(300));
+        assertThat(access.current(grant, game.getId())).isTrue();
+        member.setPermissions(2);
+        memberships.save(member);
+        assertThat(access.current(grant, game.getId())).isFalse();
+        jdbc.update("INSERT INTO game_operators(game_id,user_id) VALUES (?,?)", game.getId(), staff.getId());
+        assertThat(access.current(grant, game.getId())).isTrue();
+        jdbc.update("UPDATE games SET created_by = NULL WHERE id = ?", game.getId());
+        assertThat(access.current(grant, game.getId())).isTrue();
+    }
+
+    @Test
     void currentOperatorGrantTracksMembershipInvitationVersionAndBlock() {
         var creator = createOperator("realtime-owner-" + UUID.randomUUID() + "@test.local", "password123");
         var staff = createOperator("realtime-staff-" + UUID.randomUUID() + "@test.local", "password123");

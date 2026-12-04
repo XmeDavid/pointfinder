@@ -54,6 +54,9 @@ public class Stage {
     @Builder.Default
     private Boolean enforceBaseOrder = false;
 
+    @Column(name="quiz_opened_run")
+    private UUID quizOpenedRun;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

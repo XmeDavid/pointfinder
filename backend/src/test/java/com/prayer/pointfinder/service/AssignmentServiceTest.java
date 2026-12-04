@@ -49,7 +49,7 @@ class AssignmentServiceTest {
     void setUp() {
         assignmentService = new AssignmentService(
                 assignmentRepository, baseRepository, challengeRepository,
-                teamRepository, gameAccessService, eventBroadcaster
+                teamRepository, gameAccessService, eventBroadcaster, org.mockito.Mockito.mock(com.prayer.pointfinder.quiz.QuizCatalog.class)
         );
 
         gameId = UUID.randomUUID();

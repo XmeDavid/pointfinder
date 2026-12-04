@@ -489,6 +489,15 @@ describe('BaseScreen choice questions', () => {
     expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument()
   })
 
+  it('shows the chronologically latest verdict even within the same millisecond', async () => {
+    choiceOverride('single_choice', [{ ...CHECKED_IN, status: 'completed' }], [
+      { id: 'older', baseId: 'b1', status: 'rejected', submittedAt: '2026-09-05T10:40:00.100Z' },
+      { id: 'newer', baseId: 'b1', status: 'correct', submittedAt: '2026-09-05T10:40:00.100001Z' },
+    ])
+    await renderPlayer(<BaseScreen />, { route: '/base/b1', path: '/base/:baseId' })
+    expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Correct!')
+  })
+
   it('explains in the player’s language that a teammate already answered', async () => {
     choiceOverride('single_choice', [CHECKED_IN])
     server.use(http.post('/api/player/games/:gameId/submissions', () => HttpResponse.json(

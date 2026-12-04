@@ -232,6 +232,8 @@ public enum ErrorCode {
     // ── Team capacity (OW-05) ────────────────────────────────────────────
     /** The team has as many players as its limit allows; existing members are unaffected. */
     TEAM_FULL,
+    GUEST_RESUME_INVALID,
+    REJOIN_CODE_INVALID_OR_EXPIRED,
 
     // ── Resumable uploads ────────────────────────────────────────────────
     // Raised by ChunkedUploadService through UploadSessionException; the
@@ -262,4 +264,10 @@ public enum ErrorCode {
     UPLOAD_COMPLETED_CANNOT_CANCEL,
     /** Another session already owns this media item key. */
     UPLOAD_MEDIA_ITEM_KEY_CONFLICT,
+    QUIZ_ATTEMPT_REQUIRED,
+    QUIZ_SLOT_STALE,
+    QUIZ_REVISION_STALE,
+    QUIZ_RUN_STALE,
+    QUIZ_CLOSED,
+    QUIZ_KEY_REUSED,
 }

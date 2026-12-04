@@ -1,4 +1,5 @@
 import type { HttpClient } from './http'
+import { quizEndpoints } from './quizzes'
 import type {
   ActivityEvent,
   Assignment,
@@ -124,7 +125,7 @@ export function createApi(http: HttpClient) {
     /** Link this participation to an account in place; the player token stays valid. */
     linkAccount: (body: PlayerAccountLinkRequest) => http.post<PlayerAccountResponse>('/api/player/account/link', body),
     /** The row becomes a guest again; the phone keeps playing. */
-    unlinkAccount: () => http.delete<PlayerAccountResponse>('/api/player/account/link'),
+    unlinkAccount: (accountAccessToken: string) => http.delete<PlayerAccountResponse>('/api/player/account/link', { body: { accountAccessToken } }),
     /** GDPR self-service: removes the player record. Team data stays. */
     deleteMe: () => http.delete('/api/player/me'),
     uploads: {
@@ -198,7 +199,7 @@ export function createApi(http: HttpClient) {
     me: () => http.get<AccountMeResponse>('/api/account/me'),
     /** Recovers the account's participation in that game, or joins as a guest would and links the new row. */
     join: (body: AccountJoinRequest) => http.post<PlayerAuthResponse>('/api/account/join', body),
-    recover: (gameId: EntityId, deviceId: string) => http.post<PlayerAuthResponse>(`/api/account/participations/${encodeURIComponent(gameId)}/recover`, { deviceId }),
+    recover: (gameId: EntityId, deviceId: string, guestToken?: string) => http.post<PlayerAuthResponse>(`/api/account/participations/${encodeURIComponent(gameId)}/recover`, { deviceId, guestToken }),
     resendVerification: () => http.post<{ message: string }>('/api/account/resend-verification'),
     /** Participants only; participations stay behind as guests. */
     delete: () => http.delete('/api/account'),
@@ -327,7 +328,7 @@ export function createApi(http: HttpClient) {
     revoke: (inviteId: EntityId) => http.delete(`/api/invites/${encodeURIComponent(inviteId)}`),
   }
 
-  return { auth, player, games, bases, challenges, assignments, teams, tags, monitoring, submissions, rescue, notifications, invites, account, publication, explore }
+  return { auth, player, games, bases, challenges, assignments, teams, tags, monitoring, submissions, rescue, notifications, invites, account, publication, explore, quizzes: quizEndpoints(http) }
 }
 
 export type PointFinderApi = ReturnType<typeof createApi>

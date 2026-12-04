@@ -25,12 +25,14 @@ export type CheckInVerification = 'VERIFIED' | 'CLAIMED' | 'OPERATOR'
 // ---------------------------------------------------------------- auth
 
 export interface PlayerJoinRequest {
+  resumeSecret?: string
   joinCode: string
   displayName: string
   deviceId: string
 }
 
 export interface PlayerAuthResponse {
+  guestResume?: { joinCode: string; secret: string }
   token: string
   player: { id: EntityId; displayName: string; deviceId: string }
   team: { id: EntityId; name: string; color: string }
@@ -73,6 +75,7 @@ export interface ParticipantRegisterRequest {
 }
 
 export interface AccountJoinRequest {
+  resumeSecret?: string
   joinCode: string
   displayName: string
   deviceId: string
@@ -251,6 +254,7 @@ export interface Base {
 }
 
 export interface Challenge {
+  quizRef?: import('./quizzes').QuizRef
   id: EntityId
   gameId?: EntityId | null
   title: string
@@ -352,6 +356,7 @@ export type CheckInRequest =
   | { method: 'geo'; lat: number; lng: number; accuracy: number; capturedAt: IsoDateTime; claimed: boolean; dwell?: CheckInFix[] }
 
 export interface CheckInChallengeInfo {
+  quizRef?: import('./quizzes').QuizRef
   id: EntityId
   title: string
   description: string
@@ -723,6 +728,8 @@ export interface UpdateTagRequest {
 // ---------------------------------------------------------------- rescue actions
 
 export interface MarkCompletedRequest {
+  quizRunId?: EntityId
+  expectedQuizSlotVersion?: number
   challengeId: EntityId
   reason?: string | null
   pointsOverride?: number | null
@@ -830,7 +837,7 @@ export interface GamePublicationRequest {
   title: string
   summary: string
   place: string
-  /** Approximate public location, entered on purpose. Both or neither. */
+  /** Send both coordinates to set the public location; omit both or send two nulls to keep it. */
   lat?: number | null
   lng?: number | null
   category: PublicationCategory
