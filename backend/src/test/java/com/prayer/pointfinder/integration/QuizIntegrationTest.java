@@ -372,6 +372,25 @@ class QuizIntegrationTest extends IntegrationTestBase {
         expect(409,call(PATCH,gamePath+"/submissions/"+receipt.get("completionSubmissionId").asText()+"/review",operator,Map.of("status","rejected")));
         rewards(true);
     }
+    @Test void quizHostCountsOnceAndStaysAtItsBaseWhenLaunchingAgain() {
+        expect(200,call(PATCH,gamePath+"/status",operator,Map.of("status","ended")));
+        expect(200,call(PATCH,gamePath+"/status",operator,Map.of("status","setup","resetProgress",false)));
+        var extraBase = createBase(game,"Second stop");
+        var readiness = expect(200,call(GET,gamePath+"/readiness",operator,null));
+        assertEquals("challengeCount", readiness.at("/issues/0/code").asText());
+        assertEquals("challengeCount", expect(400,call(PATCH,gamePath+"/status",operator,Map.of("status","live")))
+                .at("/errors/readinessCode").asText());
+        var other = createChallenge(game,"Another clue",AnswerType.text,1);
+        assertTrue(expect(200,call(GET,gamePath+"/readiness",operator,null)).required("issues").isEmpty());
+        expect(200,call(PATCH,gamePath+"/status",operator,Map.of("status","live")));
+        var rows = assignmentRepository.findByGameIdWithRelations(game.getId());
+        assertEquals(4, rows.size());
+        for (var row : rows) {
+            UUID expected = row.getBase().getId().equals(extraBase.getId()) ? other.getId() : challenge.getId();
+            assertEquals(expected, row.getChallenge().getId());
+        }
+    }
+
     @Test void roundTripCopiesOnlyDefinition() {
         expect(201,call(POST,playerQuiz+"/attempts",phone,finalizeBody(true,1)));
         var exported = expect(200,call(GET,gamePath+"/export",operator,null));

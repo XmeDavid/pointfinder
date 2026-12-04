@@ -3,6 +3,7 @@ package com.prayer.pointfinder.service;
 import com.prayer.pointfinder.dto.request.CreateGameRequest;
 import com.prayer.pointfinder.dto.request.UpdateGameRequest;
 import com.prayer.pointfinder.dto.response.GameResponse;
+import com.prayer.pointfinder.dto.response.GameReadinessResponse;
 import com.prayer.pointfinder.dto.response.UserResponse;
 import com.prayer.pointfinder.entity.*;
 import com.prayer.pointfinder.entity.UnlockTrigger;
@@ -94,6 +95,11 @@ public class GameService {
     public GameResponse getGame(UUID id) {
         Game game = gameAccessService.getAccessibleGame(id);
         return toResponse(game);
+    }
+
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public GameReadinessResponse readiness(UUID id) {
+        return gameReadinessValidator.evaluate(gameAccessService.getAccessibleGame(id));
     }
 
     @Transactional(readOnly = true)
@@ -288,7 +294,7 @@ public class GameService {
         validateStatusTransition(fromStatus, target);
         // Bringing an ended personal game back counts against the active-game
         // quota like a creation would; practice games live outside it.
-        if (fromStatus == GameStatus.ended && target != GameStatus.ended
+        if (fromStatus == GameStatus.ended && target == GameStatus.setup
                 && game.getOrganization() == null && !game.isPracticeGame()) {
             quotaService.enforceActiveGameLimit(game.getCreatedBy());
         }
@@ -309,17 +315,12 @@ public class GameService {
         }
 
         if (target == GameStatus.live) {
-            // An org game is bounded by the org plan's live-game limit rather
-            // than the creator's personal active-game quota.
-            if (game.getOrganization() != null) {
-                quotaService.enforceOrgLiveGameLimit(game.getOrganization());
-            }
-            gameReadinessValidator.validateGoLivePrerequisites(game);
+            var assignments = gameReadinessValidator.validateGoLivePrerequisites(game);
 
             if (game.getStartDate() == null) {
                 game.setStartDate(Instant.now());
             }
-            challengeAssignmentService.autoAssignChallenges(game);
+            challengeAssignmentService.savePlan(assignments);
             xpService.openCycle(game);
         }
 

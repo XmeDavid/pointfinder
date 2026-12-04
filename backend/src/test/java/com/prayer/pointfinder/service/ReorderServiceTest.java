@@ -22,7 +22,6 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class ReorderServiceTest {
 
-    @Mock com.prayer.pointfinder.repository.GameRepository gameRepository;
     @Mock BaseOrderService baseOrderService;
     @Mock BaseRepository baseRepository;
     @Mock ChallengeRepository challengeRepository;
@@ -51,11 +50,10 @@ class ReorderServiceTest {
         void init() {
             game.setStatus(com.prayer.pointfinder.entity.GameStatus.setup);
             game.setEnforceBaseOrder(true);
-            when(gameRepository.findByIdForUpdate(gameId)).thenReturn(java.util.Optional.of(game));
+            when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
             org.mockito.Mockito.lenient().when(baseOrderService.anyRouteEnforced(game)).thenReturn(true);
             baseService = new BaseService(
                     baseRepository,
-                    gameRepository,
                     baseOrderService,
                     challengeRepository,
                     submissionRepository,
@@ -127,9 +125,11 @@ class ReorderServiceTest {
 
             challengeService.reorderChallenges(gameId, req);
 
-            verify(challengeRepository).updateOrderIndex(id0, gameId, 0);
-            verify(challengeRepository).updateOrderIndex(id1, gameId, 1);
-            verify(eventBroadcaster).broadcastGameConfig(gameId, "challenges", "reordered");
+            var ordered = inOrder(gameAccessService, challengeRepository, eventBroadcaster);
+            ordered.verify(gameAccessService).getAccessibleGameForEdit(gameId);
+            ordered.verify(challengeRepository).updateOrderIndex(id0, gameId, 0);
+            ordered.verify(challengeRepository).updateOrderIndex(id1, gameId, 1);
+            ordered.verify(eventBroadcaster).broadcastGameConfig(gameId, "challenges", "reordered");
         }
 
         @Test

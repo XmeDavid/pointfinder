@@ -95,12 +95,12 @@ describe('useUpdateGameStatus', () => {
     })
 
     await act(async () => {
-      result.current.mutate({ status: 'live' })
+      result.current.mutate({ status: 'ended' })
     })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
 
-    expect(result.current.data!.status).toBe('live')
+    expect(result.current.data!.status).toBe('ended')
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['game', 'game-1'] })
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['games'] })
   })

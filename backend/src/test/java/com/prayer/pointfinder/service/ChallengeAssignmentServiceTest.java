@@ -19,7 +19,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
 
 /**
- * Unit tests for ChallengeAssignmentService.autoAssignChallenges().
+ * Unit tests for the go-live assignment planner.
  *
  * Covers:
  * - Early-exit when no teams or no challenges exist
@@ -30,8 +30,8 @@ import static org.mockito.Mockito.*;
  * - Uniform-assignment mode: all teams get the same challenge per base
  * - Per-team mode: each team gets a unique challenge per base
  * - Bases that already have assignments are skipped
- * - Pool exhaustion in uniform mode logs a warning and skips the base
- * - Pool exhaustion in per-team mode logs a warning and skips the team
+ * - Pool exhaustion in uniform mode reports the uncovered base and skips the base
+ * - Pool exhaustion in per-team mode reports the uncovered base and skips the team
  * - saveAll is called once (batch) when assignments are produced
  * - saveAll is never called when nothing needs to be created
  */
@@ -55,8 +55,7 @@ class ChallengeAssignmentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ChallengeAssignmentService(
-                baseRepository, challengeRepository, teamRepository, assignmentRepository);
+        service = new ChallengeAssignmentService(assignmentRepository);
 
         gameId = UUID.randomUUID();
         game = Game.builder()
@@ -69,6 +68,12 @@ class ChallengeAssignmentServiceTest {
     }
 
     // ── Helper builders ──────────────────────────────────────────────
+
+    private void savePlannedRows() {
+        var plan = ChallengeAssignmentService.plan(game, baseRepository.findByGameId(gameId),
+                teamRepository.findByGameId(gameId), challengeRepository.findByGameId(gameId), assignmentRepository.findByGameId(gameId));
+        service.savePlan(plan.rows());
+    }
 
     private Base base(String name) {
         return Base.builder()
@@ -146,7 +151,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         verify(assignmentRepository, never()).saveAll(anyList());
     }
@@ -161,7 +166,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of());
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         verify(assignmentRepository, never()).saveAll(anyList());
     }
@@ -180,7 +185,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(fixed));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -203,7 +208,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(fixed));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -227,7 +232,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(fixed));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of(existing));
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         verify(assignmentRepository, never()).saveAll(anyList());
     }
@@ -247,7 +252,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(locationBound, regularC));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -274,7 +279,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(fixed, poolC));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -306,7 +311,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c1, c2));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -344,7 +349,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c1, c2));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -379,7 +384,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c1, c2));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -404,7 +409,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c1));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        assertDoesNotThrow(() -> service.autoAssignChallenges(game));
+        assertDoesNotThrow(() -> savePlannedRows());
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -430,7 +435,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -459,7 +464,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c1, c2));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -493,7 +498,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        assertDoesNotThrow(() -> service.autoAssignChallenges(game));
+        assertDoesNotThrow(() -> savePlannedRows());
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -518,7 +523,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(fixed, poolC));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -551,7 +556,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c1, c2));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of(existing));
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -581,7 +586,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c1, c2));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of(existing));
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -618,7 +623,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c1, c2));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of(existing));
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -643,7 +648,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         verify(assignmentRepository, times(1)).saveAll(anyList());
     }
@@ -660,7 +665,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of(existing));
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         verify(assignmentRepository, never()).saveAll(anyList());
     }
@@ -685,7 +690,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c1, c2, c3));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(existing);
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -713,7 +718,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(placed, other));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of(existingAssignment(b, placed, old)));
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -737,7 +742,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of(allTeams));
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         verify(assignmentRepository, never()).saveAll(anyList());
     }
@@ -762,7 +767,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(fixed, c1, c2));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
@@ -802,7 +807,7 @@ class ChallengeAssignmentServiceTest {
         when(challengeRepository.findByGameId(gameId)).thenReturn(List.of(c));
         when(assignmentRepository.findByGameId(gameId)).thenReturn(List.of());
 
-        service.autoAssignChallenges(game);
+        savePlannedRows();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<Assignment>> captor = ArgumentCaptor.forClass(List.class);
