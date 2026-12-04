@@ -1210,6 +1210,12 @@
     "UPLOAD_MEDIA_ITEM_KEY_CONFLICT": "A different upload already uses this item key.",
     "CHOICE_OPTIONS_INVALID": "Check the options: at least two, each with text, and the right number of correct ones for the challenge type.",
     "CHOICE_SELECTION_INVALID": "Choose a valid option for this challenge.",
+    "QUIZ_ATTEMPT_REQUIRED": "Submit this base through its quiz.",
+    "QUIZ_SLOT_STALE": "The team’s attempt changed. Refresh the quiz.",
+    "QUIZ_REVISION_STALE": "The quiz changed. Refresh before answering.",
+    "QUIZ_RUN_STALE": "This attempt belongs to a previous game run.",
+    "QUIZ_CLOSED": "The quiz is closed for this action.",
+    "QUIZ_KEY_REUSED": "This request was already used for a different action.",
     "CHOICE_ALREADY_ANSWERED": "Your team already answered this one.",
     "TEAM_FULL": "This team is full. Ask the organizer for another team's code.",
     "ACCOUNT_BLOCKED": "This account has been blocked by an administrator. Contact support if you think this is a mistake.",
@@ -1980,6 +1986,12 @@
       "CHECK_IN_CLAIM_NOT_DWELLED": "Stay near the base a little longer, then try again.",
       "CHOICE_ALREADY_ANSWERED": "Your team already answered this one.",
       "CHOICE_SELECTION_INVALID": "Choose a valid option for this question.",
+      "QUIZ_ATTEMPT_REQUIRED": "Submit this base through its quiz.",
+      "QUIZ_SLOT_STALE": "The team’s attempt changed. Refresh the quiz.",
+      "QUIZ_REVISION_STALE": "The quiz changed. Refresh before answering.",
+      "QUIZ_RUN_STALE": "This attempt belongs to a previous game run.",
+      "QUIZ_CLOSED": "The quiz is closed for this action.",
+      "QUIZ_KEY_REUSED": "This request was already used for a different action.",
       "ACCOUNT_BLOCKED": "This account has been blocked by an administrator. Contact support if you think this is a mistake."
     },
     "sync": {
@@ -1997,6 +2009,8 @@
       "uploads": "Uploads",
       "uploadProgress": "{{name}}: {{percent}}% sent",
       "uploadWaiting": "Waiting to send",
+      "retryNow": "Retry now",
+      "upgradeBlocked": "Close other PointFinder tabs, then retry to finish updating offline storage.",
       "uploadDone": "Sent"
     },
     "status": {

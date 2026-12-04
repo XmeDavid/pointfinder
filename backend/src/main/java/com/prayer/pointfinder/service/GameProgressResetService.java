@@ -25,6 +25,7 @@ public class GameProgressResetService {
     private final ActivityEventRepository activityEventRepository;
     private final UploadSessionRepository uploadSessionRepository;
     private final TeamLocationRepository teamLocationRepository;
+    private final com.prayer.pointfinder.repository.StageRepository stageRepository;
 
     /**
      * Archive or delete all progress-related data for the given game.
@@ -44,6 +45,7 @@ public class GameProgressResetService {
         submissionRepository.markArchivedByGameId(gameId);
         checkInRepository.markArchivedByGameId(gameId);
         activityEventRepository.markArchivedByGameId(gameId);
+        stageRepository.resetQuizOpenedStages(gameId);
         // upload_sessions are media artifacts, not audit. Hard delete is OK
         // because completed uploads are tracked separately via the FK on
         // submissions (which is now archived, not deleted, so the linkage

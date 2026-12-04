@@ -52,11 +52,15 @@ public record CheckInResponse(
             String answerType,
             Boolean requirePresenceToSubmit,
             /** OW-34: the options to choose from, id and text only; null unless the challenge is a choice challenge. */
-            java.util.List<PlayerChoiceOptionResponse> options
+            java.util.List<PlayerChoiceOptionResponse> options,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) com.prayer.pointfinder.quiz.QuizTypes.Ref quizRef
     ) {
+        public ChallengeInfo(UUID id, String title, String description, String content, String completionContent, String answerType, Boolean requirePresenceToSubmit, java.util.List<PlayerChoiceOptionResponse> options) {
+            this(id,title,description,content,completionContent,answerType,requirePresenceToSubmit,options,null);
+        }
         public ChallengeInfo(UUID id, String title, String description, String content, String completionContent,
                 String answerType, Boolean requirePresenceToSubmit) {
-            this(id, title, description, content, completionContent, answerType, requirePresenceToSubmit, null);
+            this(id, title, description, content, completionContent, answerType, requirePresenceToSubmit, null, null);
         }
     }
 }

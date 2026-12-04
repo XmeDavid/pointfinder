@@ -22,12 +22,14 @@ export const gameCache = {
     }
   },
 
-  async save<T>(gameId: string, stateVersion: number, snapshot: T): Promise<void> {
-    await (await db()).execute(
+  async save<T>(gameId: string, stateVersion: number, snapshot: T): Promise<T> {
+    const result = await (await db()).execute(
       `INSERT INTO game_cache (game_id, state_version, fetched_at, snapshot) VALUES ($1, $2, $3, $4)
-       ON CONFLICT(game_id) DO UPDATE SET state_version = excluded.state_version, fetched_at = excluded.fetched_at, snapshot = excluded.snapshot`,
+       ON CONFLICT(game_id) DO UPDATE SET state_version = excluded.state_version, fetched_at = excluded.fetched_at, snapshot = excluded.snapshot
+       WHERE excluded.state_version >= game_cache.state_version`,
       [gameId, stateVersion, new Date().toISOString(), JSON.stringify(snapshot)],
     )
+    return result.rowsAffected ? snapshot : (await gameCache.load<T>(gameId))?.snapshot ?? snapshot
   },
 
   async clear(gameId?: string): Promise<void> {

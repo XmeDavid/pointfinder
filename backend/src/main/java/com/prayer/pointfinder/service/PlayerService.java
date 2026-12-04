@@ -48,6 +48,7 @@ public class PlayerService {
     private final CheckInVerificationService checkInVerificationService;
     private final PlayerNotificationQueryService playerNotificationQueryService;
     private final QuotaService quotaService;
+    private final com.prayer.pointfinder.quiz.QuizCatalog quizCatalog;
 
     public PlayerAuthResponse joinTeam(PlayerJoinRequest request) {
         return playerJoinService.joinTeam(request);
@@ -491,6 +492,7 @@ public class PlayerService {
         // invariant is enforced by PlayerControllerTest via JSON path
         // assertions on the response body.
         UUID teamId = team.getId();
+        var quizRefs = quizCatalog.refs(gameId);
         List<PlayerChallengeResponse> challenges = allChallenges.stream()
                 .filter(c -> challengeIds.contains(c.getId()))
                 .map(c -> {
@@ -511,7 +513,8 @@ public class PlayerService {
                                 c.getUnlocksBases().isEmpty() ? null :
                                         c.getUnlocksBases().stream().map(Base::getId).toList(),
                                 fixedBaseByChallenge.get(c.getId()),
-                                playerOptions(c, gameId, teamId)
+                                playerOptions(c, gameId, teamId),
+                                visibleBaseIds.contains(fixedBaseByChallenge.get(c.getId())) ? quizRefs.get(c.getId()) : null
                         );
                 })
                 .toList();
@@ -536,6 +539,7 @@ public class PlayerService {
 
     @Transactional(timeout = 60)
     public PlayerSubmissionResponse submitAnswer(UUID gameId, PlayerSubmissionRequest request, Player authPlayer, MultipartFile upload) {
+        quizCatalog.lock(gameId);
         Player player = loadPlayer(authPlayer);
 
         Team team = player.getTeam();
@@ -548,6 +552,7 @@ public class PlayerService {
             quotaService.enforceFileSizeLimit(gameId, upload.getSize());
         }
 
+        quizCatalog.guardPair(gameId,request.getBaseId(),request.getChallengeId(),false);
         Base base = baseRepository.findById(request.getBaseId())
                 .orElseThrow(() -> new ResourceNotFoundException("Base", request.getBaseId()));
         if (!base.getGame().getId().equals(gameId)) {
@@ -653,7 +658,7 @@ public class PlayerService {
                             challenge.getCompletionContent(), gameId, challenge.getId(), team.getId()),
                     challenge.getAnswerType().name(),
                     challenge.getRequirePresenceToSubmit(),
-                    playerOptions(challenge, gameId, team.getId()));
+                    playerOptions(challenge, gameId, team.getId()),quizCatalog.ref(challenge.getId()));
         }
 
         // P1 Phase 4 W4: player-facing naming contract — CheckInResponse

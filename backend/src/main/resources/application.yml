@@ -56,6 +56,8 @@ server:
   shutdown: graceful
 
 app:
+  quizzes:
+    authoring-enabled: ${QUIZ_AUTHORING_ENABLED:false}
   jwt:
     secret: ${JWT_SECRET:scout-mission-dev-secret-key-that-is-at-least-256-bits-long-for-hs256}
     # Hard-fail on startup if the insecure default secret is in use, on ANY

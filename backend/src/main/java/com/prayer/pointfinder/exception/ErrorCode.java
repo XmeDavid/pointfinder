@@ -262,4 +262,10 @@ public enum ErrorCode {
     UPLOAD_COMPLETED_CANNOT_CANCEL,
     /** Another session already owns this media item key. */
     UPLOAD_MEDIA_ITEM_KEY_CONFLICT,
+    QUIZ_ATTEMPT_REQUIRED,
+    QUIZ_SLOT_STALE,
+    QUIZ_REVISION_STALE,
+    QUIZ_RUN_STALE,
+    QUIZ_CLOSED,
+    QUIZ_KEY_REUSED,
 }

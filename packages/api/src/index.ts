@@ -1,4 +1,5 @@
 export * from './types'
+export * from './quizzes'
 export { ApiError, ERROR_CODES, isApiError } from './errors'
 export type { ErrorCode, ClientErrorCode } from './errors'
 export { HttpClient } from './http'

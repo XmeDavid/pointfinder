@@ -10,6 +10,38 @@ function jsonResponse(status: number, body: unknown, headers: Record<string, str
 }
 
 describe('HttpClient', () => {
+  it.each([201, 400, 401])('keeps the deadline through a stalled %d body', async (status) => {
+    let signal: AbortSignal | null | undefined
+    let release!: () => void
+    const stalled = () => new Promise<string>((resolve) => { release = () => resolve('{}') })
+    const http = new HttpClient({ baseUrl: 'https://api.test', defaultTimeoutMs: 100, fetch: async (_url, init) => {
+      signal = init?.signal
+      return { status, ok: status === 201, headers: new Headers({ 'Content-Type': 'application/json' }), json: stalled, text: stalled } as Response
+    } })
+    vi.useFakeTimers()
+    try {
+      const result = http.post('/submission', {}).catch(error => error)
+      await vi.advanceTimersByTimeAsync(200)
+      expect(signal?.aborted).toBe(true)
+      expect(await result).toMatchObject({ code: 'TIMEOUT', retryable: true })
+    } finally { release?.(); vi.useRealTimers() }
+  })
+
+  it('classifies a truncated successful JSON body as retryable', async () => {
+    const http = new HttpClient({ baseUrl: 'https://api.test', fetch: async () => new Response('{', { headers: { 'content-type': 'application/json' } }) })
+    await expect(http.post('/submission', {})).rejects.toMatchObject({ retryable: true })
+  })
+
+  it('honors external cancellation while reading a successful text body', async () => {
+    const controller = new AbortController()
+    let started!: () => void
+    const reading = new Promise<void>(resolve => { started = resolve })
+    const http = new HttpClient({ baseUrl: 'https://api.test', fetch: async () => ({ ok: true, status: 200, headers: new Headers(), text: () => { started(); return new Promise(() => {}) } }) as Response })
+    const request = http.get('/plain', { signal: controller.signal })
+    await reading
+    controller.abort()
+    await expect(request).rejects.toMatchObject({ code: 'ABORTED', retryable: true })
+  })
   it('sends JSON with a bearer token and parses JSON back', async () => {
     const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
       expect(url).toBe('https://api.test/api/games?limit=5')

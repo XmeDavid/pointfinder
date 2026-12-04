@@ -6,6 +6,7 @@ import i18n, { languageReady } from './i18n'
 import { restoreNativeOperator } from './lib/auth/store'
 import { getServices } from './app/player/client'
 import { isNative, kv } from './platform'
+import { OfflineUpgradeBlocked } from './platform/contracts'
 import { configureNativeViewport } from './platform/runtime'
 import { resolveLanguage } from '@pointfinder/i18n'
 import { ErrorBoundary, AppErrorFallback } from './components/feedback/ErrorBoundary'
@@ -30,8 +31,12 @@ const safeAreaReady = initializeSafeArea().catch((error) => {
   console.warn('Native safe areas unavailable; using CSS safe areas', error)
 })
 if (import.meta.hot) import.meta.hot.dispose(() => { void safeAreaReady.then((stop) => stop?.()) })
-async function start() {
-  root.render(<LoadingState label={i18n.t('common.loading')} />)
+function renderStartError(error: unknown, retrying = false) {
+  root.render(<ErrorState title={i18n.t('common.error')} description={error instanceof OfflineUpgradeBlocked ? i18n.t('playerApp.sync.upgradeBlocked') : undefined} retryLabel={i18n.t('common.retry')} retrying={retrying} onRetry={() => void start(error)} />)
+}
+async function start(previousError?: unknown) {
+  if (previousError instanceof OfflineUpgradeBlocked) renderStartError(previousError, true)
+  else root.render(<LoadingState label={i18n.t('common.loading')} />)
   try {
     if (isNative()) {
       document.documentElement.classList.add('native-app')
@@ -60,8 +65,8 @@ async function start() {
     const services = await getServices()
     const { default: App } = await import('./App')
     root.render(<StrictMode><ErrorBoundary fallback={<AppErrorFallback />}><App services={services} /></ErrorBoundary></StrictMode>)
-  } catch {
-    root.render(<ErrorState title={i18n.t('common.error')} retryLabel={i18n.t('common.retry')} onRetry={() => void start()} />)
+  } catch (error) {
+    renderStartError(error)
   }
 }
 void languageReady.then(() => start())
