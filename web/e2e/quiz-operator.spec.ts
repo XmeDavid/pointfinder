@@ -93,6 +93,7 @@ test('authors a quiz, launches and reviews two server receipts with audited deci
   await page.getByLabel('Question marks').first().fill('2'); await page.getByLabel('Minimum marks to pass').fill('3')
   await expect(page.getByText('Game points on pass: 40')).toBeVisible(); await save.click(); await expect(page.getByText('Server revision: r1')).toBeVisible()
   await page.getByText('Server revision: r1').scrollIntoViewIfNeeded(); await page.screenshot({ path: info.outputPath('quiz-setup.png'), animations: 'disabled' })
+  await page.getByTestId('drawer-close').click()
   await page.getByTestId('go-live-btn').click(); await expect(page.getByTestId('stat-pending')).toHaveText('0')
   const openReview = async (language = 'en') => {
     await page.locator('[data-testid="mode-review"]:visible').first().click()
