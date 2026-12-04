@@ -18,7 +18,7 @@ export function ChoiceRows({ options, multiple, busy, selected, onChange }: Pick
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
   const name = useId()
   return (
-    <fieldset className="flex flex-col gap-2" disabled={busy}>
+    <fieldset className="flex min-w-0 flex-col gap-2" disabled={busy}>
       <legend className="mb-2 text-sm text-muted-foreground">
         {t(multiple ? 'choice.instructionsMultiple' : 'choice.instructionsSingle')}
       </legend>
@@ -44,7 +44,7 @@ export function ChoiceRows({ options, multiple, busy, selected, onChange }: Pick
                 : [option.id])}
               className="h-5 w-5 shrink-0 accent-primary"
             />
-            <span className="min-w-0 flex-1 break-words">{option.text}</span>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{option.text}</span>
           </label>
         )
       })}

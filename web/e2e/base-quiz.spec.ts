@@ -85,3 +85,44 @@ test('two phones retain an offline finalization and converge on the counted team
     teamState = 'rescued'; await second.reload(); await expect(second.getByText(/organizer marked this base complete/)).toBeVisible(); await photos(second, 'rescued')
   } finally { await Promise.all([alice.close(), bob.close()]) }
 })
+
+test('German question and a rejected frozen review both wrap on a 320px phone', async ({ page, context }, info) => {
+  test.skip(info.project.name !== 'browser', 'Browser layout check')
+  const progress = [{ baseId: 'b', status: 'checked_in', checkedInAt: '2026-12-04T10:00:00Z', challengeId: 'host', challengeTitle: 'Waldquiz', lat: 42, lng: 8, nfcLinked: true }]
+  const quizRef = { quizId: 'quiz', revisionId: 'rev' }
+  const prompt = 'Orientierungspunktkennzeichnungsvereinbarung?'
+  const option = 'Waldwegkennzeichnungsvereinbarung'
+  await context.addInitScript(() => {
+    localStorage.setItem('pointfinder-lang', 'de')
+    localStorage.setItem('pf.auth', JSON.stringify({ kind: 'player', displayName: 'Alice', playerId: 'a', teamId: 't', gameId: 'g', gameName: 'Wald', gameStatus: 'live', teamName: 'Team', token: `h.${btoa('{"teamId":"t"}')}.fixture` }))
+  })
+  await context.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/data')) return route.fulfill({ json: { gameStatus: 'live', bases: [{ id: 'b', fixedChallengeId: 'host', hidden: false }], challenges: [{ id: 'host', title: 'Waldquiz', quizRef }], assignments: [], progress } })
+    if (path.endsWith('/snapshot')) return route.fulfill({ json: { game: { id: 'g', status: 'live' }, team: { id: 't' }, stateVersion: 1, serverTime: progress[0].checkedInAt, progress, submissions: [], uploadSessions: [] } })
+    if (path.endsWith('/bases/b/quiz')) return route.fulfill({ json: { ...quizRef, runId: 'run', baseId: 'b', challengeId: 'host', team: { state: 'available', attemptsRemaining: 1, slotVersion: 1 }, questions: [{ id: 'q', kind: 'single_choice', promptHtml: `<p>${prompt}</p>`, options: [{ id: 'x', text: option }, { id: 'y', text: 'Nein' }] }] } })
+    if (path.endsWith('/quiz/attempts')) return route.fulfill({ status: 409, json: { code: 'QUIZ_REVISION_STALE', message: 'Stale' } })
+    return route.fulfill({ json: [] })
+  })
+  await page.setViewportSize({ width: 320, height: 660 })
+  async function checkWidths(page: Page, state: string) {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+      await expect.poll(() => page.locator('html').evaluate(root => root.classList.contains('dark'))).toBe(colorScheme === 'dark')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+      await page.screenshot({ path: info.outputPath(`${state}-${colorScheme}-de-320.png`), fullPage: true })
+    }
+  }
+  await page.goto('/base/b')
+  await expect(page.getByRole('heading', { name: 'Frage 1 von 1' })).toBeVisible()
+  await checkWidths(page, 'question')
+  await page.getByRole('radio', { name: option }).check()
+  await page.getByRole('button', { name: 'Antworten prüfen' }).click()
+  await checkWidths(page, 'review')
+  await page.getByRole('button', { name: 'Für das Team abgeben' }).click()
+  await page.locator('summary').filter({ hasText: 'Antworten prüfen' }).click()
+  await expect(page.getByText(option, { exact: true })).toBeVisible()
+  await expect(page.getByRole('radio')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Für das Team abgeben' })).toHaveCount(0)
+  await checkWidths(page, 'refused-review')
+})
