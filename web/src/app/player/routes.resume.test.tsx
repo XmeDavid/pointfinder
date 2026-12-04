@@ -21,12 +21,14 @@ import { useAuthStore } from '@/lib/auth/store'
 import { __setPreloadedForTests, __setResumeEnabledForTests, resumeTarget } from '@/app/resume'
 import { ResumeRecorder } from '@/app/ResumeRecorder'
 import { TagIntake } from '@/app/player/TagIntake'
+import { kv } from '@/platform'
 import { Home } from './routes'
 
 const OPERATOR = { id: 'u-op', email: 'op@example.com', name: 'Op', role: 'operator' as const, createdAt: '2026-01-01T00:00:00.000Z' }
 
 function Location() {
-  return <span data-testid="location">{useLocation().pathname}</span>
+  const { pathname, search } = useLocation()
+  return <span data-testid="location">{pathname}{search}</span>
 }
 
 /** Cold start: the router opens at `/`, like the phone does after the process was killed. */
@@ -75,6 +77,29 @@ describe('Home resume after a native restart (OW-38 regression reproduction)', (
     __setPreloadedForTests({ path: '/base/b1', userId: null, playerId: playerAuth.playerId, at: Date.now() })
     await coldStart({ player: true })
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/base/b1'))
+  })
+
+  it('reaches the saved tag before acknowledging it, even when storage cleanup is slow', async () => {
+    const destination = '/base/b1?token=tag-proof'
+    const get = vi.spyOn(kv, 'get').mockImplementation(async key => key === 'pending-tag' ? JSON.stringify({ baseId: 'b1', token: 'tag-proof', format: 'url' }) : null)
+    let finish!: () => void
+    const cleanup = new Promise<void>(resolve => { finish = resolve })
+    const removedAt: string[] = []
+    const remove = vi.spyOn(kv, 'remove').mockImplementation(async key => {
+      if (key !== 'pending-tag') return
+      removedAt.push(screen.getByTestId('location').textContent ?? '')
+      await cleanup
+    })
+    try {
+      __setPreloadedForTests({ path: '/map', userId: null, playerId: playerAuth.playerId, at: Date.now() })
+      await coldStart({ player: true })
+      await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(destination))
+      expect(removedAt).toEqual([destination])
+    } finally {
+      finish()
+      get.mockRestore()
+      remove.mockRestore()
+    }
   })
 
   it('goes to the account home when the record belongs to another operator', async () => {

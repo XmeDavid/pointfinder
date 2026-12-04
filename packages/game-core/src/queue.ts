@@ -99,6 +99,7 @@ export interface SyncReport {
 export interface OfflineQueueOptions {
   store: QueueStore
   executor: QueueExecutor
+  isOnline?: () => boolean
   now?: () => number
   /** Backoff cap for retryable failures. */
   maxBackoffMs?: number
@@ -323,6 +324,7 @@ export class OfflineQueue {
       const now = this.now()
       if (action.state === 'failed' || liveLease(action, now)) continue
       if (!this.retryDue(action, now)) continue
+      if (this.options.isOnline?.() === false) break
       const token = crypto.randomUUID()
       const claimed = { ...action, state: 'in_flight' as const, lease: { token, until: now + LEASE_MS } }
       const teamId = this.options.teamId?.()
