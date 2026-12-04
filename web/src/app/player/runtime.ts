@@ -21,7 +21,7 @@ export function startPlayerRuntime(services: AppServices, queries: QueryClient):
     syncing = true
     try {
       const report = await services.queue.sync()
-      if (alive && report.outcomes.some((outcome) => outcome.result === 'synced')) await queries.invalidateQueries({ refetchType: 'active' })
+      if (alive && report.outcomes.some((outcome) => outcome.result === 'synced' || (outcome.result === 'failed' && outcome.code?.startsWith('QUIZ_')))) await queries.invalidateQueries({ refetchType: 'active' })
     } catch { /* Storage/network failures remain in the durable queue for the next attempt. */ }
     finally { syncing = false }
   }

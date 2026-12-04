@@ -1890,6 +1890,33 @@
     "declined": "Einladung abgelehnt."
   },
   "playerApp": {
+    "quiz": {
+      "title": "Teamquiz",
+      "questionOf": "Frage {{number}} von {{total}}",
+      "next": "Weiter",
+      "review": "Antworten prüfen",
+      "answered": "{{answered}} von {{total}} Fragen beantwortet",
+      "submitTeam": "Für das Team abgeben",
+      "savedHere": "Entwurf auf diesem Gerät gespeichert",
+      "queued": "Deine Antworten warten auf diesem Gerät auf den Versand.",
+      "slotStale": "Dein Team hat bereits abgegeben.",
+      "staleRevision": "Das Quiz hat sich geändert. Antworten aus der früheren Version können nicht abgegeben werden.",
+      "staleRun": "Diese Antworten gehören zu einem früheren Spiel und gelten nicht für diesen Durchlauf.",
+      "duplicateKept": "Dein Team hat bereits abgegeben. Deine Antworten wurden für die Spielleitung gespeichert.",
+      "localConflict": "Auf diesem Gerät wurden bereits andere Antworten abgegeben. Deine Änderungen wurden nicht gesendet.",
+      "cacheFailed": "Das Quiz konnte nicht für die Offline-Nutzung gespeichert werden. Bleib online, um es anzusehen.",
+      "oldContentUnavailable": "Die Fragen dieser Version sind auf diesem Gerät nicht mehr verfügbar. Deine abgegebenen Antworten wurden nicht geändert.",
+      "passed": "Dein Team hat bestanden.",
+      "failed": "Dein Team hat nicht bestanden.",
+      "exhausted": "Keine Versuche mehr. Frag die Spielleitung nach einem weiteren Versuch.",
+      "rescued": "Die Spielleitung hat diese Station für dein Team abgeschlossen.",
+      "closed": "Dieses Quiz ist geschlossen.",
+      "visitFailed": "Dein Check-in wurde nicht synchronisiert. Scanne die Station erneut oder bitte die Spielleitung um Hilfe.",
+      "downloadNeeded": "Stelle eine Verbindung her, um das Quiz herunterzuladen.",
+      "unavailable": "Dieses Quiz ist nicht verfügbar.",
+      "authorization": "Mit dieser Sitzung kannst du das Quiz nicht öffnen. Tritt dem Spiel erneut bei.",
+      "storage": "Speichern auf diesem Gerät nicht möglich. Es wurde nichts gesendet. Versuche es erneut."
+    },
     "app": {
       "name": "PointFinder"
     },

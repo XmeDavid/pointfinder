@@ -6,7 +6,7 @@ import { MemoryTokenStore, type StoredAuth } from '@pointfinder/api'
 import { MemoryQueueStore, type PendingAction } from '@pointfinder/game-core'
 import { ServicesProvider } from '@/app/player/services'
 import { createServices, type AppServices } from '@/app/player/client'
-import type { PlatformServices } from '@/platform/contracts'
+import type { CacheWriteMode, PlatformServices } from '@/platform/contracts'
 
 /** A signed-in account for the player app; its access token matches the msw fixtures. */
 export const accountAuth: Extract<StoredAuth, { kind: 'operator' }> = {
@@ -50,13 +50,17 @@ export async function memoryPlatform(auth: StoredAuth | null = playerAuth, pendi
     queue,
     cache: {
       load: async <T,>(key: string) => (cache.get(key) as { stateVersion: number; fetchedAt: string; snapshot: T } | undefined) ?? null,
-      save: async <T,>(key: string, version: number, snapshot: T) => {
+      save: async <T,>(key: string, version: number, snapshot: T, mode?: CacheWriteMode) => {
         const current = cache.get(key)
-        if (current && current.stateVersion > version) return current.snapshot as T
+        if (current && (mode === 'create' || current.stateVersion > version)) return current.snapshot as T
+        if (!current && mode === 'update') throw new Error('Draft no longer editable')
         cache.set(key, { stateVersion: version, fetchedAt: new Date().toISOString(), snapshot })
         return snapshot
       },
-      clear: async (key) => { if (key) cache.delete(key); else cache.clear() },
+      clear: async (key, expectedId) => {
+        if (!key) cache.clear()
+        else if (!expectedId || (cache.get(key)?.snapshot as { id?: string } | undefined)?.id === expectedId) cache.delete(key)
+      },
     },
     secrets: {
       get: async (key) => secretStore.get(key) ?? null,
