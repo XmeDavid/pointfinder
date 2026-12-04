@@ -15,6 +15,23 @@ function setup() {
 }
 
 describe('durable quiz finalization', () => {
+  it('waits for route validation and never stages a quiz as media', async () => {
+    const { open, executor } = setup(), queue = open()
+    const proof = { type: 'nfc' as const, token: 'tag' }
+    const visit = await queue.enqueueCheckIn({ id: 'visit', gameId: input.gameId, baseId: input.baseId, proof }, true)
+    await queue.enqueueQuiz(input)
+    await expect(queue.enqueueSubmission({ id: input.id, gameId: input.gameId, baseId: input.baseId, challengeId: input.challengeId, answer: 'note' }, true)).rejects.toThrow('quiz final')
+    await queue.sync()
+    expect(executor.checkIn).not.toHaveBeenCalled()
+    expect(executor.finalizeQuiz).not.toHaveBeenCalled()
+    executor.checkIn.mockResolvedValue({ baseId: input.baseId, checkInId: visit.id, checkedInAt: '2026-12-04T12:00:00Z' })
+    expect(await queue.releaseRouteIntake(visit.id, [], proof)).toBe(true)
+    await queue.sync()
+    expect(executor.checkIn).toHaveBeenCalledTimes(1)
+    expect(executor.finalizeQuiz).toHaveBeenCalledTimes(1)
+    expect(executor.submit).not.toHaveBeenCalled()
+  })
+
   it('compares the frozen payload both before and after acknowledgement without retaining acknowledged picks', async () => {
     const { open, executor } = setup()
     const changed = { ...input, quizAttempt: { ...attempt, answers: [{ questionId: 'q', selectedOptionIds: ['b'] }] } }

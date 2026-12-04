@@ -43,6 +43,20 @@ describe('browser offline storage', () => {
       await vi.waitFor(() => expect(observation.getSnapshot()?.pending).toEqual([]))
     } finally { off() }
   })
+  it('does not replay a late scan when another tab discarded its captured prerequisite', async () => {
+    const owner = () => 'cross-tab-visit'
+    const executor = { submit: vi.fn(), checkIn: vi.fn() }
+    const open = () => new OfflineQueue({ store: playerQueueStore(new BrowserQueueStore(), owner), owner, executor })
+    const first = open(), second = open()
+    const proof = { type: 'nfc' as const, token: 'tag' }
+    await first.enqueueCheckIn({ id: 'discard-me', gameId: 'walk', baseId: 'start', proof })
+    const captured = (await second.list()).map(row => row.id)
+    await first.discard('discard-me')
+    await second.enqueueCheckIn({ id: 'late-visit', gameId: 'walk', baseId: 'finish', proof, prerequisiteCheckInIds: captured })
+    await open().sync()
+    expect(await second.list()).toMatchObject([{ id: 'late-visit', lastErrorCode: 'PREVIOUS_CHECK_IN_FAILED' }])
+    expect(executor.checkIn).not.toHaveBeenCalled()
+  })
   it('does not replay a live claim or resurrect a finalized row after lease expiry', async () => {
     let now = 1, release!: () => void, started!: () => void
     const gate = new Promise<void>(resolve => { release = resolve })

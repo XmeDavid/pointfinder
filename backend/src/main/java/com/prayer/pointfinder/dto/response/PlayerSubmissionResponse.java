@@ -9,9 +9,9 @@ public record PlayerSubmissionResponse(
         String answer, String fileUrl, List<String> fileUrls, String status,
         Instant submittedAt, String feedback, String completionContent, List<String> selectedOptionIds
 ) {
-    public static PlayerSubmissionResponse from(SubmissionResponse submission, String completionContent) {
+    public static PlayerSubmissionResponse from(SubmissionResponse submission, String completionContent, String acknowledgedAnswer) {
         return new PlayerSubmissionResponse(submission.id(), submission.teamId(), submission.challengeId(),
-                submission.baseId(), submission.answer(), submission.fileUrl(), submission.fileUrls(),
+                submission.baseId(), acknowledgedAnswer, submission.fileUrl(), submission.fileUrls(),
                 submission.status(), submission.submittedAt(), submission.feedback(), completionContent,
                 submission.selectedOptionIds());
     }

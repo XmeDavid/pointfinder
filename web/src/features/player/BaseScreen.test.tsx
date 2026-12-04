@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/msw/server'
-import { renderPlayer } from '@/features/player/test/renderPlayer'
+import { memoryPlatform, renderPlayer } from '@/features/player/test/renderPlayer'
 import BaseScreen from './BaseScreen'
 import * as platform from '@/platform'
 import * as nfc from '@/platform/nfc'
@@ -126,6 +126,17 @@ describe('BaseScreen', () => {
     expect(submitted).not.toHaveBeenCalled()
   })
 
+  it('offers recovery for an already checked-in live legacy base without submitting on mount', async () => {
+    progressOverride([{ ...NOT_VISITED, status: 'checked_in', checkedInAt: '2026-09-05T10:00:00Z' }], 'live', 'none')
+    const submitted = vi.fn()
+    server.use(http.post('/api/player/games/:gameId/submissions', () => { submitted(); return HttpResponse.json({ id: 's', baseId: 'b1', challengeId: 'c1', teamId: 'team1', status: 'approved', submittedAt: '2026-09-05T10:01:00Z' }) }))
+    await renderPlayer(<BaseScreen />, { route: '/base/b1', path: '/base/:baseId' })
+    const recovery = await screen.findByRole('button', { name: 'Mark as done' })
+    expect(submitted).not.toHaveBeenCalled()
+    await userEvent.click(recovery)
+    await waitFor(() => expect(submitted).toHaveBeenCalledOnce())
+  })
+
   it('updates a queued result when the server snapshot confirms completion', async () => {
     progressOverride([{ ...NOT_VISITED, status: 'checked_in' }])
     const { services, queryClient } = await renderPlayer(<BaseScreen />, {
@@ -135,7 +146,7 @@ describe('BaseScreen', () => {
     expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Saved offline')
     await act(async () => {
       await services.queue.discard('q')
-      queryClient.setQueryData(['snapshot', 'g1'], {
+      queryClient.setQueryData(['snapshot', 'g1', 'p1'], {
         game: { id: 'g1', status: 'live' }, progress: [{ ...NOT_VISITED, status: 'completed' }],
         submissions: [{ id: 's', baseId: 'b1', status: 'approved' }], uploadSessions: [],
       })
@@ -166,7 +177,7 @@ describe('BaseScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send answer' }))
     await waitFor(() => expect(screen.getByTestId('player-submission-status')).toHaveTextContent('Rejected'))
     await act(async () => {
-      queryClient.setQueryData(['snapshot', 'g1'], {
+      queryClient.setQueryData(['snapshot', 'g1', 'p1'], {
         game: { id: 'g1', status: 'live' }, progress: [{ ...NOT_VISITED, status: 'completed' }],
         submissions: [{ id: 'teammate', baseId: 'b1', status: 'approved', submittedAt: '2099-01-01T00:00:00Z' }], uploadSessions: [],
       })
@@ -195,6 +206,62 @@ describe('BaseScreen', () => {
 
 
 describe('BaseScreen ordered route', () => {
+  it('keeps a physical scan while completed disk progress is replaced after a reset', async () => {
+    const key = 'snapshot:p1:g1'
+    const { cache } = await memoryPlatform()
+    const load = vi.spyOn(platform.gameCache, 'load').mockImplementation(cache.load)
+    const save = vi.spyOn(platform.gameCache, 'save').mockImplementation(cache.save)
+    const snapshot = { stateVersion: 1, game: { id: 'g1', status: 'live' }, team: { id: 'team1' }, progress: [{ ...NOT_VISITED, status: 'completed', checkedInAt: '2026-09-05T10:00:00Z' }], submissions: [], uploadSessions: [] }
+    await platform.gameCache.save(key, 1, snapshot)
+    let refresh!: () => void
+    const hold = new Promise<void>(resolve => { refresh = resolve })
+    const posted = vi.fn()
+    server.use(http.get('/api/games/g1/snapshot', async () => { await hold; return HttpResponse.json({ ...snapshot, stateVersion: 2, progress: [NOT_VISITED] }) }),
+      http.post('/api/player/games/g1/bases/b1/check-in', () => { posted(); return HttpResponse.json({ checkInId: 'ci', baseId: 'b1', checkedInAt: '2026-12-04T12:00:00Z' }) }))
+    try {
+      const { services } = await renderPlayer(<BaseScreen />, { route: '/base/b1?token=fresh', path: '/base/:baseId' })
+      await screen.findByText('Checking the route for your scan…')
+      expect(await services.queue.list()).toMatchObject([{ proof: { token: 'fresh' } }])
+      await act(async () => refresh())
+      await waitFor(() => expect(posted).toHaveBeenCalledTimes(1))
+    } finally { refresh(); load.mockRestore(); save.mockRestore() }
+  })
+  it('captures a direct tag while the initial game snapshot is still loading', async () => {
+    let release!: () => void
+    const hold = new Promise<void>(resolve => { release = resolve })
+    server.use(http.get('/api/games/g1/snapshot', async () => { await hold; return HttpResponse.error() }))
+    const { services } = await renderPlayer(<BaseScreen />, { route: '/base/b1?token=early', path: '/base/:baseId' })
+    try {
+      await waitFor(async () => expect(await services.queue.list()).toMatchObject([{ playerId: 'p1', lastErrorCode: 'ROUTE_VALIDATING', proof: { token: 'early' } }]))
+      expect(screen.queryByRole('button', { name: 'Discard' })).not.toBeInTheDocument()
+      expect((await services.queue.sync()).outcomes).toEqual([])
+    } finally { release() }
+  })
+  it('preserves a blue scan when red has an independent provisional visit', async () => {
+    const routes = ['red', 'blue'].map(stageId => ({ stageId, enforceBaseOrder: true, nextRequiredBaseNumber: stageId === 'red' ? 1 : 2 }))
+    const progress = [ { ...NOT_VISITED, stageId: 'red', sequenceNumber: 1 }, { ...NOT_VISITED, baseId: 'blue1', stageId: 'blue', sequenceNumber: 1, checkedInAt: '2026-09-05T10:00:00Z' }, { ...NOT_VISITED, baseId: 'b2', stageId: 'blue', sequenceNumber: 2 } ]
+    progressOverride(progress)
+    server.use(http.get('/api/games/g1/snapshot', () => HttpResponse.json({ stateVersion: 1, game: { id: 'g1', status: 'live', routes }, progress, submissions: [], uploadSessions: [] })),
+      http.post('/api/player/games/g1/bases/b2/check-in', () => HttpResponse.error()))
+    const { services } = await renderPlayer(<BaseScreen />, { route: '/base/b2?token=blue', path: '/base/:baseId', pending: [{ type: 'check_in', id: 'red-proof', gameId: 'g1', baseId: 'b1', proof: { type: 'nfc', token: 'red' }, state: 'pending', nextAttemptAt: Date.now() + 59_000, attempts: 1, createdAt: '' }] })
+    await waitFor(async () => expect(await services.queue.list()).toContainEqual(expect.objectContaining({ baseId: 'b2', prerequisiteCheckInIds: [], state: 'pending' })))
+    await act(async () => services.queue.discard('red-proof'))
+    expect(await services.queue.list()).toMatchObject([{ baseId: 'b2', state: 'pending' }])
+  })
+  it('owns the proof before waiting on a route refresh or a slow check-in', async () => {
+    const progress = [{ ...NOT_VISITED, sequenceNumber: 1 }]
+    progressOverride(progress)
+    let finish!: () => void, reads = 0
+    const hold = new Promise<void>(resolve => { finish = resolve })
+    server.use(http.get('/api/games/g1/snapshot', async () => {
+      if (++reads > 1) await hold
+      return HttpResponse.json({ stateVersion: 1, game: { id: 'g1', status: 'live', enforceBaseOrder: true, nextRequiredBaseNumber: 1 }, progress, submissions: [], uploadSessions: [] })
+    }), http.post('/api/player/games/g1/bases/b1/check-in', async () => { await hold; return HttpResponse.error() }))
+    const { services } = await renderPlayer(<BaseScreen />, { route: '/base/b1?token=visit', path: '/base/:baseId' })
+    try {
+      await waitFor(async () => expect(await services.queue.list()).toMatchObject([{ playerId: 'p1', proof: { token: 'visit' } }]))
+    } finally { finish() }
+  })
   function orderedProgress(progress: Array<Record<string, unknown>>, nextRequiredBaseNumber: number | null) {
     progressOverride(progress)
     server.use(http.get('/api/games/:gameId/snapshot', () => HttpResponse.json({
@@ -213,12 +280,22 @@ describe('BaseScreen ordered route', () => {
     expect(screen.getByRole('link', { name: 'Show Base 1' })).toHaveAttribute('href', '/base/b1')
     await screen.findByText('Visit the required base, then return and scan this tag again.')
     expect(sent).not.toHaveBeenCalled()
-    expect(await services.queue.list()).toEqual([])
+    await waitFor(async () => expect(await services.queue.list()).toEqual([]))
   })
 
   it('never links or discloses a hidden missing base', async () => {
     orderedProgress([{ ...NOT_VISITED, baseId: 'b2', sequenceNumber: 2 }], 1)
     await renderPlayer(<BaseScreen />, { route: '/base/b2?token=proof', path: '/base/:baseId' })
+    expect(await screen.findByTestId('player-base-route')).toHaveTextContent('Visit Base 1 first')
+    expect(screen.queryByRole('link', { name: 'Show Base 1' })).not.toBeInTheDocument()
+  })
+
+  it('does not link to a different stage when the required base is hidden', async () => {
+    const progress = [{ ...NOT_VISITED, stageId: 'red', sequenceNumber: 1 }, { ...NOT_VISITED, baseId: 'b2', stageId: 'blue', sequenceNumber: 2 }]
+    progressOverride(progress)
+    const routes = ['red', 'blue'].map(stageId => ({ stageId, enforceBaseOrder: true, nextRequiredBaseNumber: 1 }))
+    server.use(http.get('/api/games/g1/snapshot', () => HttpResponse.json({ stateVersion: 1, game: { id: 'g1', status: 'live', routes }, progress, submissions: [], uploadSessions: [] })))
+    await renderPlayer(<BaseScreen />, { route: '/base/b2', path: '/base/:baseId' })
     expect(await screen.findByTestId('player-base-route')).toHaveTextContent('Visit Base 1 first')
     expect(screen.queryByRole('link', { name: 'Show Base 1' })).not.toBeInTheDocument()
   })

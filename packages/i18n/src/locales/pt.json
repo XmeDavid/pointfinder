@@ -11,6 +11,7 @@
     "copy": "Copiar",
     "back": "Voltar",
     "loading": "A carregar...",
+    "languageUnavailable": "Não foi possível carregar o idioma selecionado. Podes continuar a usar a aplicação ou recarregar a página quando tiveres ligação para tentar novamente.",
     "sending": "A enviar...",
     "all": "Todos",
     "active": "Ativo",
@@ -2056,6 +2057,8 @@
       "uploadWaiting": "À espera de envio",
       "retryNow": "Tentar de novo agora",
       "upgradeBlocked": "Feche os outros separadores do PointFinder e tente novamente para concluir a atualização do armazenamento offline.",
+      "validatingVisit": "A verificar o percurso desta leitura…",
+      "savingMedia": "A guardar os ficheiros neste dispositivo…",
       "uploadDone": "Enviado"
     },
     "status": {
@@ -2305,6 +2308,7 @@
       "addNote": "Adiciona uma nota sobre a submissão...",
       "mediaSelected": "{{count}} de {{max}} selecionados",
       "processingMedia": "A processar média…",
+      "reselectMedia": "A tua nota foi guardada. Abre esta base e seleciona novamente os ficheiros para terminar de guardar a resposta.",
       "mediaUnavailable": "As respostas com foto ainda não estão disponíveis nesta versão.",
       "gameNotLive": "Este jogo não está ativo no momento",
       "gameNotLiveExplanation": "Os envios estão desativados porque o jogo terminou ou ainda não está ativo. Fala com o teu operador para mais informações.",

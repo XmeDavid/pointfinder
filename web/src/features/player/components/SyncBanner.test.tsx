@@ -6,6 +6,12 @@ import { SyncBanner } from './SyncBanner'
 const base = { gameId: 'g1', baseId: 'b1', createdAt: '2026-09-05T10:00:00Z', attempts: 0, nextAttemptAt: 0 }
 
 describe('SyncBanner', () => {
+  it('shows active media staging without retry or destructive recovery controls', () => {
+    const row: PendingAction = { ...base, id: 'draft', type: 'submission', state: 'failed', lastErrorCode: 'MEDIA_STAGING', challengeId: 'c', answer: '' }
+    render(<SyncBanner fromCache={false} pending={[row]} needsAuth={false} onRetry={vi.fn()} onDiscard={vi.fn()} />)
+    expect(screen.getByText('Saving your files on this device…')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
   it('lets the player retry pending work immediately', () => {
     const onRetry = vi.fn()
     render(<SyncBanner fromCache={false} pending={[{ ...base, id: 'retry-me', type: 'submission', state: 'pending', challengeId: 'c', answer: '' }]} needsAuth={false} onRetry={onRetry} onDiscard={vi.fn()} />)

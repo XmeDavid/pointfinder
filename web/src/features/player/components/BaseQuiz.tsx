@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ApiError, type QuizImage, type QuizPlayerView, type QuizRef } from '@pointfinder/api'
-import { QuizFinalConflict, type PendingQuiz } from '@pointfinder/game-core'
+import { isPreparing, QuizFinalConflict, type PendingQuiz } from '@pointfinder/game-core'
 import { useServices } from '@/app/player/services'
 import { describeFailedAction } from '@/app/player/errors'
 import { openQuizDraft, quizDraftKey, quizProjectionKey, readPlayerQuiz, type QuizScope, type QuizDraft } from '@/app/player/quizStorage'
@@ -65,7 +65,7 @@ export function BaseQuiz(props: QuizProps) {
   const duplicate = receipts.some(row => row.duplicate)
   const latest = receipts.sort((left, right) => right.slotVersionUsed - left.slotVersionUsed)[0]
   const receipt = latest && (team.state !== 'available' || latest.slotVersionUsed === team.slotVersion) ? latest : null
-  const blockedVisit = pending && game.pending.some(row => row.type === 'check_in' && row.baseId === scope.baseId && row.state === 'failed')
+  const blockedVisit = pending && game.pending.some(row => row.type === 'check_in' && row.baseId === scope.baseId && row.state === 'failed' && !isPreparing(row))
   const terminal = team.state !== 'available' || team.attemptsRemaining === 0
   const editable = !terminal && live && !pending && !receipt
   const draftKey = quizDraftKey(scope, { ...view, expectedSlotVersion: team.slotVersion })

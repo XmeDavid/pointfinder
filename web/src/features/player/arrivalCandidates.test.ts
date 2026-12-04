@@ -14,6 +14,13 @@ function progress(baseId: string, overrides: Partial<BaseProgress> = {}): BasePr
 }
 
 describe('buildCandidates', () => {
+  it('carries only the provisional visits in the destination route', () => {
+    const pending: PendingAction[] = ['red', 'blue'].map(stageId => ({ type: 'check_in', id: stageId, gameId: 'g', baseId: `${stageId}1`, proof: { type: 'nfc', token: '' }, state: 'pending', createdAt: '', nextAttemptAt: 0, attempts: 0 }))
+    const routes = ['red', 'blue'].map(stageId => ({ stageId, enforceBaseOrder: true, nextRequiredBaseNumber: 1 }))
+    const rows = routes.flatMap(({ stageId }) => [1, 2].map(sequenceNumber => progress(`${stageId}${sequenceNumber}`, { stageId, sequenceNumber })))
+    const game = { enforceBaseOrder: false, routes }
+    expect(buildCandidates({ bases: [base('blue2')], progress: rows, pending, game })).toMatchObject([{ baseId: 'blue2', prerequisiteCheckInIds: ['blue'] }])
+  })
   it('keeps unvisited location bases, including hidden geofence rows', () => {
     const result = buildCandidates({
       bases: [base('b1'), base('hidden1', { hidden: true, checkInRadiusM: 30 })],

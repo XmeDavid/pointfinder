@@ -15,8 +15,7 @@ vi.mock('./db', () => ({ db: handle }))
 function openDatabase() {
   const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite')
   const sqlite = new DatabaseSync(':memory:')
-  const migration = readFileSync(resolve('../mobile/src-tauri/src/db.rs'), 'utf8').match(/sql: "([\s\S]*?)",/)
-  sqlite.exec(migration![1])
+  for (const migration of readFileSync(resolve('../mobile/src-tauri/src/db.rs'), 'utf8').matchAll(/sql: "([\s\S]*?)",/g)) sqlite.exec(migration[1])
   const bindings = (params: SQLInputValue[]) => Object.fromEntries(params.map((param, index) => [`$${index + 1}`, param]))
   handle.mockResolvedValue({
     select: async (sql: string, params: SQLInputValue[] = []) => sqlite.prepare(sql).all(bindings(params)),
@@ -40,6 +39,21 @@ it('keeps one draft identity in SQLite, clears only its picks and refuses late w
     await gameCache.clear(key, first.id)
     await expect(gameCache.save(key, 0, edited, 'update')).rejects.toThrow()
     expect(await openQuizDraft(gameCache, key)).toEqual(first)
+  } finally { sqlite.close() }
+})
+
+it('keeps discarded dependencies out of the queue enumerated by an installed client', async () => {
+  const sqlite = openDatabase()
+  try {
+    const store = new SqliteQueueStore()
+    const queue = new OfflineQueue({ store, executor: { checkIn: vi.fn(), submit: vi.fn() } })
+    await queue.enqueueSubmission({ id: 'answer', gameId: 'walk', baseId: 'first', challengeId: 'c', answer: 'saved' })
+    for (const id of ['first', 'second']) {
+      await queue.enqueueCheckIn({ id, gameId: 'walk', baseId: id, proof: { type: 'nfc', token: 'tag' } })
+      await queue.discard(id)
+    }
+    expect(sqlite.prepare('SELECT id FROM queue ORDER BY rowid').all()).toEqual([{ id: 'answer' }])
+    expect((await store.records('walk')).filter(row => row.state === 'discarded')).toHaveLength(2)
   } finally { sqlite.close() }
 })
 

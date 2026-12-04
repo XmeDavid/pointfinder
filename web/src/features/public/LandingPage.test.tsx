@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import i18n from '@/i18n'
 import { LandingPage } from './LandingPage'
@@ -82,10 +82,10 @@ describe('LandingPage', () => {
     mount()
     const [select] = screen.getAllByTestId('landing-language')
     fireEvent.change(select, { target: { value: 'pt' } })
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Transforma qualquer lugar numa aventura.')
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Transforma qualquer lugar numa aventura.'))
     expect(screen.getAllByRole('link', { name: 'Começar' }).length).toBeGreaterThan(0)
     fireEvent.change(select, { target: { value: 'de' } })
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Mach jeden Ort zum Abenteuer.')
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Mach jeden Ort zum Abenteuer.'))
   })
 
   it('switches the theme with the same preference the app uses', () => {

@@ -8,15 +8,15 @@ type Store = 'queue' | 'snapshots' | 'settings' | 'media'
 let connection: Promise<IDBDatabase> | undefined
 function database(): Promise<IDBDatabase> {
   connection ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 3)
+    const request = indexedDB.open(DB_NAME, 4)
     let blocked = false
     request.onupgradeneeded = () => {
       for (const name of ['queue', 'snapshots', 'settings', 'media']) {
         if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name)
       }
       const queue = request.transaction!.objectStore('queue')
-      queue.createIndex('gameId', 'gameId')
-      queue.createIndex('state', 'state')
+      if (!queue.indexNames.contains('gameId')) queue.createIndex('gameId', 'gameId')
+      if (!queue.indexNames.contains('state')) queue.createIndex('state', 'state')
     }
     request.onsuccess = () => {
       if (blocked) { request.result.close(); return }
@@ -119,11 +119,22 @@ export const browserGameCache: GameCache = {
     })
   },
 }
-export const browserSettings: KeyValueStore = {
+export const browserSettings = {
   async get(key) { return (await transaction<string | undefined>('settings', 'readonly', (s) => s.get(key))) ?? null },
   async set(key, value) { await transaction('settings', 'readwrite', (s) => s.put(value, key)) },
   async remove(key) { await transaction('settings', 'readwrite', (s) => s.delete(key)) },
-}
+  async removeIfValue(key: string, expected: string) {
+    const db = await database()
+    return new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('settings', 'readwrite')
+      const store = tx.objectStore('settings')
+      const read = store.get(key)
+      read.onsuccess = () => { if (read.result === expected) store.delete(key) }
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error)
+    })
+  },
+} satisfies KeyValueStore & { removeIfValue(key: string, expected: string): Promise<void> }
 
 export const browserMediaStore: MediaStore = {
   async put(id, file) { await transaction('media', 'readwrite', (s) => s.put({ file, createdAt: Date.now(), id }, id)) },

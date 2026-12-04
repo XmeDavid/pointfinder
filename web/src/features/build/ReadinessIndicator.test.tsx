@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { http, HttpResponse } from 'msw'
-import i18n from '@/i18n'
+import en from '@pointfinder/i18n/locales/en.json'
+import pt from '@pointfinder/i18n/locales/pt.json'
+import de from '@pointfinder/i18n/locales/de.json'
 import { server } from '@/test/msw/server'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useWorkspaceContext } from '@/stores/workspaceContext'
@@ -57,7 +59,8 @@ it.each(Object.keys(cases) as ReadinessCode[])('renders the %s server issue and 
   useWorkspaceStore.getState().setReadinessExpanded(true)
   renderIndicator()
   const button = await screen.findByRole('button', { name: new RegExp(cases[code][0], 'i') })
-  for (const lang of ['en', 'pt', 'de']) expect(i18n.getResource(lang, 'translation', `readiness.issues.${code}`)).toBeTruthy()
+  // Portuguese and German load on demand at runtime, so check every shipped catalog directly.
+  for (const [lang, catalog] of Object.entries({ en, pt, de })) expect((catalog as { readiness: { issues: Record<string, string> } }).readiness.issues[code], lang).toBeTruthy()
   expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
   await userEvent.click(button)
   const state = useWorkspaceStore.getState()
