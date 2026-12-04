@@ -56,6 +56,12 @@ class QuizIntegrationTest extends IntegrationTestBase {
         assertEquals(revision,check.at("/challenge/quizRef/revisionId").asText());
     }
     private String shortId() { return UUID.randomUUID().toString().substring(0,5); }
+    @Test void onlyGameOperatorsCanReadTheAuthoringCapability() {
+        var path = gamePath + "/quizzes/capabilities";
+        assertTrue(expect(200,call(GET,path,operator,null)).path("authoringEnabled").asBoolean());
+        var outsider = createOperator("other-"+UUID.randomUUID()+"@test.com","Password1");
+        expect(403,call(GET,path,headersWithAuth(operatorAuthHeader(outsider)),null));
+    }
     private Map<String,Object> question(UUID id) {
         return Map.of("id",id,"promptHtml","<p>Choose</p>","kind","single_choice","weight",1,"options",List.of(
                 Map.of("id","a","text","A","correct",true),Map.of("id","b","text","B","correct",false)));

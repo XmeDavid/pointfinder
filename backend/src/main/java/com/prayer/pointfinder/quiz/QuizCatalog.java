@@ -29,6 +29,11 @@ public class QuizCatalog {
     private final GameEventBroadcaster events;
     @Value("${app.quizzes.authoring-enabled:false}") private boolean enabled;
 
+    public boolean authoringEnabled(UUID gameId) {
+        access.ensureCurrentUserCanAccessGame(gameId);
+        return enabled;
+    }
+
     public static class Precondition extends RuntimeException {}
     public Game lock(UUID gameId) {
         return games.findByIdForUpdate(gameId).orElseThrow(QuizCatalog::missing);

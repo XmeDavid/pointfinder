@@ -16,6 +16,12 @@ public class QuizController {
     private final QuizPlay play;
     private final QuizResults results;
 
+    @GetMapping("/api/games/{gameId}/quizzes/capabilities")
+    public Capabilities capabilities(@PathVariable UUID gameId) {
+        return new Capabilities(catalog.authoringEnabled(gameId));
+    }
+    public record Capabilities(boolean authoringEnabled) {}
+
     @GetMapping(BASE)
     public ResponseEntity<Definition> definition(@PathVariable UUID gameId,@PathVariable UUID baseId) {
         var quiz = catalog.operatorRead(gameId,baseId);

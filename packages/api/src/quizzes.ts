@@ -36,12 +36,13 @@ export interface QuizAudit { actionId: EntityId; kind: 'retry' | 'rescue' | 'pas
 export interface QuizPage<T> { items: T[]; nextCursor: EntityId | null }
 export interface QuizDetail extends QuizPage<QuizAttempt> { definition: QuizDefinition; actions: QuizAudit[] }
 
-export function quizEndpoints(http: HttpClient) {
+export function quizEndpoints(http: Pick<HttpClient, 'get' | 'put' | 'post' | 'delete'>) {
   const segment = encodeURIComponent
   const base = (game: string, id: string) => `/api/games/${segment(game)}/bases/${segment(id)}/quiz`
   const team = (game: string, id: string, host: string) => `/api/games/${segment(game)}/teams/${segment(id)}/bases/${segment(host)}/quiz`
   const player = (game: string, id: string) => `/api/player/games/${segment(game)}/bases/${segment(id)}/quiz`
   return {
+    capabilities: (game: string) => http.get<{ authoringEnabled: boolean }>(`/api/games/${segment(game)}/quizzes/capabilities`),
     definition: (game: string, id: string) => http.get<QuizDefinition>(base(game, id)),
     save: (game: string, id: string, body: QuizConfig, revision: EntityId | null) => http.put<QuizDefinition>(base(game, id), body,
       { headers: revision === null ? { 'If-None-Match': '*' } : { 'If-Match': `"${revision}"` } }),
