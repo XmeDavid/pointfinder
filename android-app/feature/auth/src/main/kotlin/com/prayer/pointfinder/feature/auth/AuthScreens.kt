@@ -426,6 +426,8 @@ fun WelcomeScreen(
     onJoinGame: () -> Unit,
     onOperatorLogin: () -> Unit,
     modifier: Modifier = Modifier,
+    playerRecovery: Boolean = false,
+    hasQuarantine: Boolean = false,
 ) {
     Surface(
         color = WelcomeDarkBg,
@@ -447,11 +449,17 @@ fun WelcomeScreen(
 
             Spacer(Modifier.weight(1f))
 
-            CompassRose(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-            )
+            if (playerRecovery || hasQuarantine) {
+                Column(modifier = Modifier.weight(3f).verticalScroll(rememberScrollState())) {
+                    if (playerRecovery) Text(stringResource(R.string.player_expiry_recovery), color = Color.White)
+                    if (hasQuarantine) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(stringResource(R.string.player_legacy_queue), color = Color.White)
+                    }
+                }
+            } else {
+                CompassRose(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+            }
 
             Spacer(Modifier.weight(1f))
 

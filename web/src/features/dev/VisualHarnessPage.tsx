@@ -7,6 +7,7 @@ import {
   Radio,
 } from 'lucide-react'
 import { lazy, Suspense, useState, type CSSProperties, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { BrandLockup, BrandMark, BrandTile } from '@/components/brand'
 import { EmptyState } from '@/components/feedback/EmptyState'
@@ -60,6 +61,7 @@ import { TourPill } from '@/components/tour/TourPill'
 import { VariableAwareChipInput } from '@/components/inputs/VariableAwareChipInput'
 import { ReadinessPanel } from '@/features/build/ReadinessPanel'
 import { ChoiceFixtures, ContentLanguageFixtures, ContentSectionFixtures, DocumentViewerFixtures, ModerationFixtures, StageRouteFixtures } from './HarnessFeatureFixtures'
+import { QuizOperatorFixtures } from './QuizOperatorFixtures'
 
 const DashboardPreview = lazy(() => import("@/features/dashboard/DashboardPage").then(m => ({ default: m.DashboardPage })))
 
@@ -209,6 +211,7 @@ function HarnessSection({
 }
 
 export function VisualHarnessPage() {
+  const { t } = useTranslation()
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
   const params = new URLSearchParams(window.location.search)
   if (params.has('userHome')) {
@@ -431,6 +434,10 @@ export function VisualHarnessPage() {
 
           <HarnessSection title="Choice questions (options, player picker, closed result, review)">
             <ChoiceFixtures />
+          </HarnessSection>
+
+          <HarnessSection title={t('monitor.quiz.title')}>
+            <QuizOperatorFixtures />
           </HarnessSection>
 
           <HarnessSection title="Game content language (known, uncommon, not specified, discovery)">

@@ -3,6 +3,8 @@ import { gamesApi } from '@/lib/api/games'
 import type { CreateGameDto, GameImportData } from '@/lib/api/games'
 import type { Game, GameStatus } from '@/types'
 import { canLaunch, readinessKey, setupWriteOptions } from '@/lib/api/readiness'
+import { dirtyQuizKeys, quizDraftIndex, useDraftStore } from '@/features/build/drafts/draftStore'
+import { useAuthStore } from '@/lib/auth/store'
 
 export function useCreateGame() {
   const qc = useQueryClient()
@@ -94,7 +96,10 @@ export function useLaunchGame(gameId: string) {
     ...useStatusOptions(gameId),
     networkMode: 'always',
     retry: false,
-    mutationFn: () => {
+    mutationFn: async () => {
+      const account = useAuthStore.getState().user?.id
+      const dirty = dirtyQuizKeys(useDraftStore.getState(), account, gameId)
+      await client.fetchQuery({ ...quizDraftIndex(account, gameId, dirty), staleTime: 0 })
       if (!canLaunch(client, gameId)) throw new Error('Fresh online readiness required')
       return gamesApi.updateStatus(gameId, 'live')
     },

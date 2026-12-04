@@ -41,6 +41,7 @@ export function connectWebSocket(
   // Only a *re*-connect should trigger snapshot refresh — the first connect
   // happens at mount time, when React Query has already fetched fresh data.
   let hasConnectedOnce = false;
+  let interrupted = false;
 
   const client = new Client({
     brokerURL: brokerUrl(),
@@ -104,20 +105,21 @@ export function connectWebSocket(
         `/topic/games/${gameId}/operator/leaderboard`,
         handle
       );
+      client.subscribe(`/topic/games/${gameId}/operator/quiz_state_changed`, handle);
 
       // Fire the reconnect hook on every connect *after* the first. This is
       // the web equivalent of iOS `MobileRealtimeClient.onReconnect`
       // and Android's `ON_RESUME` wiring — the canonical recovery pattern
       // from docs/product/contracts.md section "Realtime, audit and operations".
-      if (hasConnectedOnce) {
+      if (hasConnectedOnce || interrupted) {
         try {
           onReconnect?.();
         } catch (e) {
           console.error("onReconnect callback failed:", e);
         }
-      } else {
-        hasConnectedOnce = true;
       }
+      hasConnectedOnce = true;
+      interrupted = false;
     },
     onStompError: (frame) => {
       const raw = frame.headers["message"] || "WebSocket connection error";
@@ -134,8 +136,15 @@ export function connectWebSocket(
       onError?.(i18n.t("errors.liveUpdatesRetrying"));
     },
     onWebSocketError: () => {
+      interrupted = true;
       console.error("WebSocket transport error");
       onError?.(i18n.t("errors.liveUpdatesRetrying"));
+    },
+    onWebSocketClose: () => {
+      if (client.active && stompClient === client) {
+        interrupted = true;
+        onError?.(i18n.t('errors.liveUpdatesRetrying'));
+      }
     },
   });
 
@@ -144,8 +153,8 @@ export function connectWebSocket(
   return client;
 }
 
-export function disconnectWebSocket(): void {
-  if (stompClient) {
+export function disconnectWebSocket(owner?: Client): void {
+  if (stompClient && (!owner || owner === stompClient)) {
     stompClient.deactivate();
     stompClient = null;
   }

@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@pointfinder/api'
 import { BrowserQueueStore, browserGameCache } from './storage'
+import { openQuizDraft } from '@/app/player/quizStorage'
 import { BrowserTokenStore } from './tokenStore'
 import { OfflineQueue, type PendingAction } from '@pointfinder/game-core'
 import { playerQueueStore } from '@/app/player/client'
@@ -41,6 +42,20 @@ describe('browser offline storage', () => {
       expect(await writer.replace(current, null)).toBe(true)
       await vi.waitFor(() => expect(observation.getSnapshot()?.pending).toEqual([]))
     } finally { off() }
+  })
+  it('does not replay a late scan when another tab discarded its captured prerequisite', async () => {
+    const owner = () => 'cross-tab-visit'
+    const executor = { submit: vi.fn(), checkIn: vi.fn() }
+    const open = () => new OfflineQueue({ store: playerQueueStore(new BrowserQueueStore(), owner), owner, executor })
+    const first = open(), second = open()
+    const proof = { type: 'nfc' as const, token: 'tag' }
+    await first.enqueueCheckIn({ id: 'discard-me', gameId: 'walk', baseId: 'start', proof })
+    const captured = (await second.list()).map(row => row.id)
+    await first.discard('discard-me')
+    await second.enqueueCheckIn({ id: 'late-visit', gameId: 'walk', baseId: 'finish', proof, prerequisiteCheckInIds: captured })
+    await open().sync()
+    expect(await second.list()).toMatchObject([{ id: 'late-visit', lastErrorCode: 'PREVIOUS_CHECK_IN_FAILED' }])
+    expect(executor.checkIn).not.toHaveBeenCalled()
   })
   it('does not replay a live claim or resurrect a finalized row after lease expiry', async () => {
     let now = 1, release!: () => void, started!: () => void
@@ -83,6 +98,18 @@ describe('browser offline storage', () => {
     expect((await queue.sync()).outcomes).toEqual([])
     expect(await playerQueueStore(store, () => 'alice').list()).toHaveLength(1)
     await store.replace((await store.list())[0], null)
+  })
+  it('shares one draft identity across editors without clearing another final or resurrecting acknowledged picks', async () => {
+    const key = 'quiz:slot'
+    const [first, twin] = await Promise.all([openQuizDraft(browserGameCache, key), openQuizDraft(browserGameCache, key)])
+    expect(twin.id).toBe(first.id)
+    const edited = { ...first, picks: { tree: ['oak'] } }
+    await browserGameCache.save(key, 0, edited, 'update')
+    await browserGameCache.clear(key, 'different-id')
+    expect((await browserGameCache.load(key))?.snapshot).toEqual(edited)
+    await browserGameCache.clear(key, first.id)
+    await expect(browserGameCache.save(key, 0, edited, 'update')).rejects.toThrow()
+    expect(await openQuizDraft(browserGameCache, key)).toEqual(first)
   })
   it('persists snapshots separately by player and game', async () => {
     await browserGameCache.save('snapshot:alice:g', 7, { secret: 'own-team' })

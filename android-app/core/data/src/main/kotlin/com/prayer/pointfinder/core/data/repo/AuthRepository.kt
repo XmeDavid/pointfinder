@@ -4,6 +4,7 @@ import com.prayer.pointfinder.core.model.AuthType
 import com.prayer.pointfinder.core.model.OperatorLoginRequest
 import com.prayer.pointfinder.core.model.PlayerJoinRequest
 import com.prayer.pointfinder.core.network.CompanionApi
+import com.prayer.pointfinder.core.network.PlayerSessionGuard
 import com.prayer.pointfinder.core.network.TokenRefresher
 import java.util.Locale
 import java.util.UUID
@@ -53,19 +54,7 @@ class AuthRepository @Inject constructor(
                 deviceId = deviceId,
             ),
         )
-        sessionStore.savePlayerSession(response)
-        return AuthType.Player(
-            token = response.token,
-            playerId = response.player.id,
-            teamId = response.team.id,
-            gameId = response.game.id,
-            displayName = response.player.displayName,
-            gameName = response.game.name,
-            teamName = response.team.name,
-            teamColor = response.team.color,
-            gameStatus = response.game.status,
-            tileSource = response.game.tileSource,
-        )
+        return sessionStore.savePlayerSession(response)
     }
 
     suspend fun operatorLogin(email: String, password: String): AuthType.Operator {
@@ -102,9 +91,8 @@ class AuthRepository @Inject constructor(
         }
     }
 
-    suspend fun deletePlayerAccount() {
-        api.deleteMyPlayerData()
-        sessionStore.clearSession()
+    suspend fun deletePlayerAccount(player: AuthType.Player) {
+        api.deleteMyPlayerData(PlayerSessionGuard(player))
     }
 
     suspend fun deleteOperatorAccount() {

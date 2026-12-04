@@ -1,9 +1,23 @@
 // Initialise the app's i18n instance explicitly. Screens used to get it by accident through '@/lib/utils'.
 import '@/i18n'
 import '@testing-library/jest-dom/vitest'
+import { webcrypto } from 'node:crypto'
 import { cleanup } from '@testing-library/react'
-import { afterAll, afterEach, beforeAll } from 'vitest'
+import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import { server } from './msw/server'
+
+vi.mock('@/platform/browser/storage', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/platform/browser/storage')>()
+  const settings: typeof actual.browserSettings = {
+    async get(key) { return sessionStorage.getItem(key) },
+    async set(key, value) { sessionStorage.setItem(key, value) },
+    async remove(key) { sessionStorage.removeItem(key) },
+    async removeIfValue(key, expected) { if (sessionStorage.getItem(key) === expected) sessionStorage.removeItem(key) },
+    async keys(prefix) { return Array.from({ length: sessionStorage.length }, (_, index) => sessionStorage.key(index)!).filter(key => key.startsWith(prefix)) },
+  }
+  return { ...actual, get browserSettings() { return typeof indexedDB === 'undefined' ? settings : actual.browserSettings } }
+})
+if (!crypto.subtle) Object.defineProperty(crypto, 'subtle', { configurable: true, value: webcrypto.subtle })
 
 // jsdom (and some newer Node versions) do not provide a working Storage
 // implementation, so window.localStorage / window.sessionStorage can be

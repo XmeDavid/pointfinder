@@ -34,20 +34,21 @@ export interface QuizAttempt {
 }
 export interface QuizAudit { actionId: EntityId; kind: 'retry' | 'rescue' | 'pass' | 'fail' | 'swap'; attemptId: EntityId | null; actorName: string; reason: string; createdAt: string }
 export interface QuizPage<T> { items: T[]; nextCursor: EntityId | null }
-export interface QuizDetail extends QuizPage<QuizAttempt> { definition: QuizDefinition; actions: QuizAudit[] }
+export interface QuizDetail extends QuizPage<QuizAttempt> { definition: QuizDefinition; actions: QuizAudit[]; runId: EntityId; slotVersion: number }
 
-export function quizEndpoints(http: HttpClient) {
+export function quizEndpoints(http: Pick<HttpClient, 'get' | 'put' | 'post' | 'delete'>) {
   const segment = encodeURIComponent
   const base = (game: string, id: string) => `/api/games/${segment(game)}/bases/${segment(id)}/quiz`
   const team = (game: string, id: string, host: string) => `/api/games/${segment(game)}/teams/${segment(id)}/bases/${segment(host)}/quiz`
   const player = (game: string, id: string) => `/api/player/games/${segment(game)}/bases/${segment(id)}/quiz`
   return {
-    definition: (game: string, id: string) => http.get<QuizDefinition>(base(game, id)),
+    capabilities: (game: string) => http.get<{ authoringEnabled: boolean }>(`/api/games/${segment(game)}/quizzes/capabilities`),
+    definition: (game: string, id: string) => http.get<QuizDefinition & { editsLocked?: boolean }>(base(game, id)),
     save: (game: string, id: string, body: QuizConfig, revision: EntityId | null) => http.put<QuizDefinition>(base(game, id), body,
       { headers: revision === null ? { 'If-None-Match': '*' } : { 'If-Match': `"${revision}"` } }),
     detach: (game: string, id: string, revision: EntityId) => http.delete(base(game, id), { headers: { 'If-Match': `"${revision}"` } }),
     player: (game: string, id: string) => http.get<QuizPlayerView>(player(game, id)),
-    finalize: (game: string, id: string, body: QuizFinalize) => http.post<QuizReceipt>(`${player(game, id)}/attempts`, body),
+    finalize: (game: string, id: string, body: QuizFinalize, signal?: AbortSignal) => http.post<QuizReceipt>(`${player(game, id)}/attempts`, body, { signal }),
     teams: (game: string, id: string, cursor?: string, limit?: number) => http.get<QuizPage<QuizStatus>>(`${base(game, id)}/teams`, { query: { cursor, limit } }),
     attempts: (game: string, teamId: string, host: string, cursor?: string, limit?: number) => http.get<QuizDetail>(`${team(game, teamId, host)}/attempts`, { query: { cursor, limit } }),
     grant: (game: string, teamId: string, host: string, body: QuizAction) => http.post<QuizActionReceipt>(`${team(game, teamId, host)}/retry-grants`, body),

@@ -6,10 +6,14 @@ import type { PlatformServices, GameCache, KeyValueStore } from './contracts'
 
 export { isNative } from './runtime'
 export type { PlatformServices } from './contracts'
-export const kv: KeyValueStore = {
+export const kv: KeyValueStore & { keys(prefix: string): Promise<string[]>; remove(key: string, expected?: string): Promise<void> } = {
+  keys: async prefix => isNative() ? (await import('./tauri/kv')).kv.keys(prefix) : browserSettings.keys(prefix),
   get: async (key) => isNative() ? (await import('./tauri/kv')).kv.get(key) : browserSettings.get(key),
   set: async (key, value) => isNative() ? (await import('./tauri/kv')).kv.set(key, value) : browserSettings.set(key, value),
-  remove: async (key) => isNative() ? (await import('./tauri/kv')).kv.remove(key) : browserSettings.remove(key),
+  remove: async (key: string, expected?: string) => {
+    const store = isNative() ? (await import('./tauri/kv')).kv : browserSettings
+    return expected === undefined ? store.remove(key) : store.removeIfValue(key, expected)
+  },
 }
 /** Secrets that must survive reinstalls of the web bundle: Keychain / Keystore on phones, localStorage in the browser. */
 export const secrets: KeyValueStore = {
@@ -19,8 +23,8 @@ export const secrets: KeyValueStore = {
 }
 export const gameCache: GameCache = {
   load: async (key) => isNative() ? (await import('./tauri/gameCache')).gameCache.load(key) : browserGameCache.load(key),
-  save: async (key, version, snapshot) => isNative() ? (await import('./tauri/gameCache')).gameCache.save(key, version, snapshot) : browserGameCache.save(key, version, snapshot),
-  clear: async (key) => isNative() ? (await import('./tauri/gameCache')).gameCache.clear(key) : browserGameCache.clear(key),
+  save: async (key, version, snapshot, mode) => isNative() ? (await import('./tauri/gameCache')).gameCache.save(key, version, snapshot, mode) : browserGameCache.save(key, version, snapshot, mode),
+  clear: async (key, expectedId) => isNative() ? (await import('./tauri/gameCache')).gameCache.clear(key, expectedId) : browserGameCache.clear(key, expectedId),
 }
 export async function createPlatformServices(): Promise<PlatformServices> {
   if (isNative()) {

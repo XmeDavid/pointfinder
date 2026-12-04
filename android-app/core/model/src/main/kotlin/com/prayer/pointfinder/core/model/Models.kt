@@ -567,7 +567,11 @@ sealed class AuthType {
         val teamColor: String? = null,
         val gameStatus: GameStatus? = null,
         val tileSource: String? = null,
-    ) : AuthType()
+        val sessionId: String? = null,
+    ) : AuthType() {
+        fun sameSession(other: AuthType?): Boolean = other is Player && sessionId == other.sessionId && token == other.token &&
+            playerId == other.playerId && teamId == other.teamId && gameId == other.gameId
+    }
 
     data class Operator(
         val accessToken: String,

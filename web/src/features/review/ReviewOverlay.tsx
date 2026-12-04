@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useMemo, useRef } from 'react'
+import { useEffect, useCallback, useMemo, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSubmissions } from '@/hooks/queries/useSubmissions'
@@ -9,15 +9,26 @@ import { useIsMobile } from '@/hooks/ui/useMediaQuery'
 import SubmissionList from './SubmissionList'
 import SubmissionDetail from './SubmissionDetail'
 import { OverlayPanel } from '@/components/layout/OverlayPanel'
+import { useBases } from '@/hooks/queries/useBases'
+import { useGameStream } from '@/hooks/subscriptions/useGameStream'
+import { QuizReceipts } from '../quizzes/QuizReceipts'
 
 interface ReviewOverlayProps {
   gameId: string
+}
+
+function QuizDetail({ gameId, baseId, teamId }: { gameId: string; baseId: string; teamId?: string }) {
+  const connectionError = useGameStream(gameId)
+  return <div className="overflow-y-auto p-4"><QuizReceipts gameId={gameId} baseId={baseId} teamId={teamId} disconnected={!!connectionError} /></div>
 }
 
 export default function ReviewOverlay({ gameId }: ReviewOverlayProps) {
   const { t } = useTranslation()
   const { data: submissions = [] } = useSubmissions(gameId)
   const { data: challenges = [] } = useChallenges(gameId)
+  const { data: bases = [] } = useBases(gameId)
+  const [quizBase, setQuizBase] = useState('')
+  const hosts = bases.filter(base => challenges.some(challenge => challenge.id === base.fixedChallengeId && challenge.quizRef))
   const reviewMutation = useReviewSubmission(gameId)
   const selectedSubmissionId = useWorkspaceStore((s) => s.selectedSubmissionId)
   const selectSubmission = useWorkspaceStore((s) => s.selectSubmission)
@@ -50,6 +61,7 @@ export default function ReviewOverlay({ gameId }: ReviewOverlayProps) {
   const currentSubmission = selectedSubmissionId
     ? submissions.find((s) => s.id === selectedSubmissionId)
     : undefined
+  const selectedQuiz = hosts.find(base => base.id === (quizBase || currentSubmission?.baseId) && (quizBase || currentSubmission?.challengeId === base.fixedChallengeId))
 
   const handleApprove = useCallback(() => {
     if (!currentSubmission || currentSubmission.status !== 'pending') return
@@ -130,6 +142,7 @@ export default function ReviewOverlay({ gameId }: ReviewOverlayProps) {
   // Keyboard shortcuts
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
+      if (selectedQuiz || e.target instanceof HTMLSelectElement) return
       // Don't fire when user is typing in an input or textarea
       if (
         e.target instanceof HTMLInputElement ||
@@ -166,12 +179,13 @@ export default function ReviewOverlay({ gameId }: ReviewOverlayProps) {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [handleApprove, handleReject, handleNavigate, handleSkip])
+  }, [handleApprove, handleReject, handleNavigate, handleSkip, selectedQuiz])
 
   // On mobile: show list or detail (not both). Back button returns to list.
-  const mobileShowDetail = isMobile && !!selectedSubmissionId
+  const mobileShowDetail = isMobile && (!!selectedSubmissionId || !!selectedQuiz)
 
   const handleMobileBack = useCallback(() => {
+    setQuizBase('')
     selectSubmission(null)
   }, [selectSubmission])
 
@@ -196,12 +210,15 @@ export default function ReviewOverlay({ gameId }: ReviewOverlayProps) {
       <div className="flex-1 flex flex-col md:flex-row min-h-0">
         {/* Left: submission list — hidden on mobile when detail is shown */}
         <div className={mobileShowDetail ? 'hidden' : 'flex flex-col flex-1 md:flex-none min-h-0'}>
-          <SubmissionList gameId={gameId} />
+          {hosts.length > 0 && <label className="border-b border-border p-2 text-sm">{t('monitor.quiz.title')}<select className="block w-full" value={quizBase} onChange={event => { setQuizBase(event.target.value); selectSubmission(null) }}>
+            <option value="">{t('command.rescue.selectBase')}</option>{hosts.map(base => <option key={base.id} value={base.id}>{base.name}</option>)}
+          </select></label>}
+          <SubmissionList gameId={gameId} onSelect={() => setQuizBase('')} />
         </div>
 
         {/* Right: detail or empty state — hidden on mobile when list is shown */}
         <div className={!mobileShowDetail && isMobile ? 'hidden' : 'flex-1 flex flex-col min-w-0 min-h-0'}>
-          {selectedSubmissionId ? (
+          {selectedQuiz ? <QuizDetail key={selectedQuiz.id} gameId={gameId} baseId={selectedQuiz.id} teamId={quizBase ? undefined : currentSubmission?.teamId} /> : selectedSubmissionId ? (
             <SubmissionDetail submissionId={selectedSubmissionId} gameId={gameId} />
           ) : (
             <div className="flex-1 flex items-center justify-center text-muted-foreground text-sm text-center px-6">
@@ -213,7 +230,7 @@ export default function ReviewOverlay({ gameId }: ReviewOverlayProps) {
       </div>
 
       {/* Footer -- keyboard shortcut hints (hidden on mobile) */}
-      <div className="hidden md:flex shrink-0 px-4 py-2 border-t border-border bg-card/80 text-muted-foreground text-xs gap-6 justify-center">
+      {!selectedQuiz && <div className="hidden md:flex shrink-0 px-4 py-2 border-t border-border bg-card/80 text-muted-foreground text-xs gap-6 justify-center">
         <span>
           <kbd className="px-1.5 py-0.5 bg-muted rounded text-muted-foreground text-[10px] font-mono">
             A
@@ -238,7 +255,7 @@ export default function ReviewOverlay({ gameId }: ReviewOverlayProps) {
           </kbd>{' '}
           {t('review.kbd.skip')}
         </span>
-      </div>
+      </div>}
     </OverlayPanel>
   )
 }
