@@ -1,5 +1,5 @@
 import { ApiError, type AuthState } from '@pointfinder/api'
-import type { MediaStore, OfflineQueue, PendingMedia, PendingSubmission } from '@pointfinder/game-core'
+import type { MediaStore, OfflineQueue, PendingMedia, LegacySubmission } from '@pointfinder/game-core'
 
 export interface MediaSubmissionInput {
   id: string
@@ -12,16 +12,16 @@ export interface MediaSubmissionInput {
 }
 
 export function createMediaService(store: MediaStore, queue: OfflineQueue, auth: () => AuthState) {
-  const staging = new Map<string, Promise<PendingSubmission>>()
+  const staging = new Map<string, Promise<LegacySubmission>>()
   return {
-    enqueueSubmission(input: MediaSubmissionInput): Promise<PendingSubmission> {
+    enqueueSubmission(input: MediaSubmissionInput): Promise<LegacySubmission> {
       const existing = staging.get(input.id)
       if (existing) return existing
       const run = (async () => {
         const owner = auth()
         if (owner.kind !== 'player' || owner.gameId !== input.gameId) throw new ApiError({ status: 401, code: 'UNAUTHENTICATED', message: 'A player session for this game is required' })
         const queued = (await queue.list()).find((a) => a.id === input.id)
-        if (queued?.type === 'submission') return queued
+        if (queued?.type === 'submission' && !queued.submissionKind) return queued
         const media: PendingMedia[] = []
         try {
           for (const file of input.files) {

@@ -5,6 +5,7 @@ import { ChoiceOptionsEditor } from '@/components/inputs/ChoiceOptionsEditor'
 import { AnswerTypeBadge } from '@/components/status'
 import { ContentLanguageTag } from '@/components/data/ContentLanguageTag'
 import { ChoiceAnswer } from '@/features/player/components/ChoiceAnswer'
+import { QuizResult } from '@/features/player/components/QuizResult'
 import { SubmissionResult } from '@/features/player/components/SubmissionResult'
 import { ChoiceReview } from '@/features/review/ChoiceReview'
 import { DiscoveryCard } from '@/features/user-home/DiscoveryCard'
@@ -69,6 +70,10 @@ export function ChoiceFixtures() {
           {answerTypes.map((type) => <AnswerTypeBadge key={type} answerType={type} />)}
         </div>
       </div>
+      {(['passed', 'exhausted', 'rescued'] as const).map(state => <div key={state} className="space-y-2 rounded-md border border-border bg-card p-3">
+        <Label>Player: team quiz result</Label>
+        <QuizResult state={state} outcome={state === 'passed' ? 'duplicate' : undefined} />
+      </div>)}
     </div>
   )
 }

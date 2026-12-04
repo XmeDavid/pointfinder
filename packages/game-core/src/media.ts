@@ -1,5 +1,5 @@
 import { ApiError, type PointFinderApi, type UploadSessionResponse } from '@pointfinder/api'
-import type { PendingMedia, PendingSubmission } from './queue'
+import type { PendingMedia, LegacySubmission } from './queue'
 
 /** Implementations commit the full local copy before put resolves. */
 export interface MediaStore {
@@ -22,7 +22,7 @@ export interface MediaUploaderOptions {
  * Resume using server chunk indexes, including when the previous response was
  * lost. Completion URLs are durable before submission; no fallback drops media.
  */
-export async function uploadSubmissionMedia(action: PendingSubmission, options: MediaUploaderOptions): Promise<string[]> {
+export async function uploadSubmissionMedia(action: LegacySubmission, options: MediaUploaderOptions): Promise<string[]> {
   const media = (action.media ?? []).map((item) => ({ ...item }))
   const request = async <T>(operation: () => Promise<T>): Promise<T> => {
     options.requireSession()

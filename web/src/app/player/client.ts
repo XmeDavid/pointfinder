@@ -1,32 +1,35 @@
 import { createClient, type PointFinderClient } from '@pointfinder/api'
-import { OfflineQueue, toCheckInRequest, uploadSubmissionMedia, type QueueStore, type PendingAction } from '@pointfinder/game-core'
+import { OfflineQueue, toCheckInRequest, uploadSubmissionMedia, type QueueRecord, type QueueStore, type PendingAction } from '@pointfinder/game-core'
 import { createPlatformServices } from '@/platform'
 import { apiOrigin } from '@/platform/config'
 import type { PlatformServices } from '@/platform/contracts'
 import { createMediaService, type PlayerMediaService } from './media'
 import { createAccountServices, type AccountServices } from './account'
 import { secrets } from '@/platform'
+import { quizDraftKey } from './quizStorage'
 
-export interface AppServices { client: PointFinderClient; queue: OfflineQueue; media: PlayerMediaService; account: AccountServices }
+export interface AppServices { client: PointFinderClient; queue: OfflineQueue; media: PlayerMediaService; account: AccountServices; cache: PlatformServices['cache'] }
 type OwnedAction = PendingAction & { playerId?: string }
 
 /** Each session sees and replays only its own durable actions. */
-export function playerQueueStore(store: QueueStore, playerId: () => string | null): QueueStore {
+export function playerQueueStore(store: QueueStore, playerId: () => string | null, teamId?: () => string | null): QueueStore {
+  const visible = (row: QueueRecord) => !!row.playerId && row.playerId === playerId() &&
+    (!teamId || !('teamId' in row) || row.teamId === teamId())
+  const readOwned = async <Row extends QueueRecord>(read: () => Promise<Row[]>): Promise<Row[]> => {
+    const owner = playerId(), team = teamId?.()
+    if (!owner) return []
+    const rows = await read()
+    return owner === playerId() && team === teamId?.() ? rows.filter(visible) : []
+  }
   return {
-    async list() {
-      const owner = playerId()
-      return owner ? (await store.list() as OwnedAction[]).filter((a) => a.playerId === owner) : []
-    },
-    async records(gameId) {
-      const owner = playerId()
-      return owner ? (await store.records(gameId)).filter(row => row.playerId === owner) : []
-    },
+    list: () => readOwned(() => store.list()),
+    records: gameId => readOwned(() => store.records(gameId)),
     async insert(action) {
       const owner = playerId()
       if (!owner || (action.playerId && action.playerId !== owner)) throw new Error('A matching player session is required to queue actions')
       await store.insert({ ...action, playerId: owner })
     },
-    replace: async (expected, next) => !!expected.playerId && expected.playerId === playerId() && (!next || next.playerId === expected.playerId) && store.replace(expected, next),
+    replace: async (expected, next) => visible(expected) && (!next || next.playerId === expected.playerId) && store.replace(expected, next),
     onExternalChange: store.onExternalChange?.bind(store),
   }
 }
@@ -39,10 +42,11 @@ export async function createServices(platform?: PlatformServices): Promise<AppSe
   await account.session.restore()
   if (p.media.prune) {
     const allActions = await p.queue.list()
-    const retained = allActions.flatMap((action) => action.type === 'submission' ? (action.media ?? []).map((item) => item.id) : [])
+    const retained = allActions.flatMap((action) => action.type === 'submission' && !action.submissionKind ? (action.media ?? []).map((item) => item.id) : [])
     await p.media.prune(retained).catch(() => {})
   }
   const playerId = () => client.session.current.kind === 'player' ? client.session.current.playerId : null
+  const teamId = () => client.session.current.kind === 'player' ? client.session.current.teamId : null
   // Legacy queues had no owner. Attribute them only during restoration of the
   // existing player, before any new account can join on this installation.
   if (playerId()) {
@@ -69,10 +73,19 @@ export async function createServices(platform?: PlatformServices): Promise<AppSe
   }
   const queue = new OfflineQueue({
     owner: playerId,
-    teamId: () => client.session.current.kind === 'player' ? client.session.current.teamId : null,
-    store: playerQueueStore(p.queue, playerId),
+    teamId,
+    store: playerQueueStore(p.queue, playerId, teamId),
     executor: {
       checkIn: (a) => { requireOwner(a); return client.api.player.checkIn(a.gameId, a.baseId, toCheckInRequest(a.proof)) },
+      finalizeQuiz: async (action) => {
+        requireOwner(action)
+        const controller = new AbortController()
+        const off = client.session.subscribe(auth => {
+          if (auth.kind !== 'player' || auth.playerId !== action.playerId || auth.gameId !== action.gameId || auth.teamId !== action.teamId) controller.abort()
+        })
+        try { return await client.api.quizzes.finalize(action.gameId, action.baseId, { ...action.quizAttempt, idempotencyKey: action.id, challengeId: action.challengeId }, controller.signal) }
+        finally { off() }
+      },
       submit: async (a) => {
         requireOwner(a)
         const original = client.session.current
@@ -86,10 +99,12 @@ export async function createServices(platform?: PlatformServices): Promise<AppSe
       },
     },
     onRemoved: async (action) => {
-      if (action.type === 'submission') await Promise.allSettled((action.media ?? []).map((item) => p.media.remove(item.id)))
+      if (action.type !== 'submission') return
+      if (action.submissionKind === 'base_quiz') await p.cache.clear(quizDraftKey(action, action.quizAttempt))
+      else await Promise.allSettled((action.media ?? []).map((item) => p.media.remove(item.id)))
     },
   })
-  return { client, queue, media: createMediaService(p.media, queue, () => client.session.current), account }
+  return { client, queue, media: createMediaService(p.media, queue, () => client.session.current), account, cache: p.cache }
 }
 let services: Promise<AppServices> | undefined
 export function getServices(): Promise<AppServices> {

@@ -8,7 +8,7 @@ import { buildLogbook, newlyUnlocked, type Logbook } from '@/features/player/log
 import { isDocumentsChange } from '@/features/player/usePlayerDocuments'
 
 /** Realtime events that change what the player sees. Everything else is operator-only. */
-const SNAPSHOT_EVENTS = new Set(['activity', 'game_status', 'stage_unlock', 'submission_status'])
+const SNAPSHOT_EVENTS = new Set(['activity', 'game_status', 'stage_unlock', 'submission_status', 'quiz_state_changed'])
 const DATA_EVENTS = new Set(['game_config', 'stage_unlock', 'game_status'])
 const NO_PENDING: PendingAction[] = []
 
@@ -79,6 +79,7 @@ export function usePlayerGame() {
     queryFn: () => cached(`data:${auth.kind === 'player' ? auth.playerId : ''}:${gameId}`, () => client.api.player.gameData(gameId!), () => 0),
     enabled: gameId !== null,
     staleTime: 60_000,
+    networkMode: 'always',
   })
   const snapshot = useQuery({
     queryKey: ['snapshot', gameId],
@@ -86,19 +87,22 @@ export function usePlayerGame() {
     select: useCallback((value: PlayerSnapshotResponse) => queueView && !queueView.error ? overlayReceipts(value, queueView.receipts) : undefined, [queueView]),
     enabled: gameId !== null,
     staleTime: 15_000,
+    networkMode: 'always',
     retry: false,
   })
 
   const invalidate = useCallback(() => {
     void qc.invalidateQueries({ queryKey: ['snapshot', gameId] })
     void qc.invalidateQueries({ queryKey: ['gameData', gameId] })
+    void qc.invalidateQueries({ queryKey: ['playerQuiz', gameId] })
   }, [qc, gameId])
 
   // Sync: on mount, when the network returns, and every half minute while something is pending.
   const sync = useCallback(async () => {
+    if (navigator.onLine === false) return { ran: false, outcomes: [], authRequired: false }
     const report = await queue.sync()
     if (report.authRequired) setNeedsAuth(true)
-    if (report.outcomes.some((o) => o.result === 'synced')) invalidate()
+    if (report.outcomes.some((o) => o.result === 'synced' || (o.result === 'failed' && o.code?.startsWith('QUIZ_')))) invalidate()
     return report
   }, [queue, invalidate])
 
@@ -117,6 +121,7 @@ export function usePlayerGame() {
     const offEvent = client.realtime.onEvent((e) => {
       if (SNAPSHOT_EVENTS.has(e.type)) void qc.invalidateQueries({ queryKey: ['snapshot', gameId] })
       if (DATA_EVENTS.has(e.type)) void qc.invalidateQueries({ queryKey: ['gameData', gameId] })
+      if (e.type === 'quiz_state_changed') void qc.invalidateQueries({ queryKey: ['playerQuiz', gameId] })
       if (e.type === 'notification') void qc.invalidateQueries({ queryKey: ['notifications'] })
       if (isDocumentsChange(e)) void qc.invalidateQueries({ queryKey: ['documents', gameId] })
     })
@@ -184,12 +189,14 @@ export function usePlayerGame() {
 
   return {
     gameId,
+    playerId,
     teamId,
     data: data.data as GameDataResponse | undefined,
     snapshot: snapshot.data,
     logbook,
     route,
     pending,
+    receipts: queueView?.receipts ?? [],
     isLoading: data.isLoading || snapshot.isLoading || (!!gameId && !queueView),
     error: (data.error ?? snapshot.error ?? queueView?.error ?? null) as Error | null,
     fromCache,

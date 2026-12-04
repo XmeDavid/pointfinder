@@ -14,6 +14,6 @@ it('authenticates in STOMP CONNECT and only subscribes to player-safe topics', a
   const socket = await browserSocketFactory('https://example.test/ws/mobile?gameId=game', { Authorization: `Bearer ${token}` })
   expect(state.config.connectHeaders).toEqual({ Authorization: `Bearer ${token}` })
   expect(String(state.config.brokerURL)).not.toContain(token)
-  expect(state.subscriptions).toEqual(['/topic/games/game', '/topic/games/game/team/own-team/submission_status'])
+  expect(state.subscriptions).toEqual(['/topic/games/game', '/topic/games/game/team/own-team/submission_status', '/topic/games/game/team/own-team/quiz_state_changed'])
   await socket.close()
 })

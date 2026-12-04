@@ -18,6 +18,7 @@ import { RichContent } from '@/features/player/components/RichContent'
 import { SubmissionResult, type SubmissionOutcome } from '@/features/player/components/SubmissionResult'
 import { MediaAnswer } from '@/features/player/components/MediaAnswer'
 import { ChoiceAnswer } from '@/features/player/components/ChoiceAnswer'
+import { BaseQuiz } from './components/BaseQuiz'
 import { SyncBanner } from '@/features/player/components/SyncBanner'
 import { LocationCheckInPanel } from '@/features/player/components/LocationCheckInPanel'
 import { QrScannerOverlay } from '@/features/player/components/QrScannerOverlay'
@@ -141,7 +142,7 @@ function BaseContent() {
   // Check-in-only challenges complete themselves once the team is checked in (old app behaviour).
   const autoSubmitted = useRef(false)
   useEffect(() => {
-    if (!gameLive || !challenge || challenge.answerType !== 'none' || status !== 'checked_in' || autoSubmitted.current || busy) return
+    if (!gameLive || !challenge || challenge.quizRef || challenge.answerType !== 'none' || status !== 'checked_in' || autoSubmitted.current || busy) return
     autoSubmitted.current = true
     setBusy(true)
     game.submit(baseId, challenge.id, '').then((r) => report(r, 'submit')).catch((err) => setNotice({ tone: 'destructive', text: describeError(err, t) })).finally(() => setBusy(false))
@@ -351,11 +352,15 @@ function BaseContent() {
             </Card>
           )}
 
-          {displayedOutcome && (
+          {!needsCheckIn && challenge?.quizRef && game.gameId && game.teamId && game.playerId && !game.error && <BaseQuiz
+            scope={{ playerId: game.playerId, teamId: game.teamId, gameId: game.gameId, baseId }} quiz={challenge.quizRef} challengeId={challenge.id}
+            title={entry?.kind === 'open' && entry.title === challenge.title ? t('quiz.title') : challenge.title} live={gameLive} needsPresence={needsPresence} confirmPresence={confirmPresence} game={game} />}
+
+          {displayedOutcome && !challenge?.quizRef && (
             <SubmissionResult outcome={displayedOutcome} feedback={!serverSubmission || serverSubmission.status === lastSubmission?.status ? lastSubmission?.feedback : undefined} completionContent={lastSubmission?.completionContent ?? challenge?.completionContent} unlockedCount={unlockedCount} finalAttempt={isChoice} />
           )}
 
-          {!needsCheckIn && challenge && (!displayedOutcome || (displayedOutcome === 'rejected' && !isChoice)) && (
+          {!needsCheckIn && challenge && !challenge.quizRef && (!displayedOutcome || (displayedOutcome === 'rejected' && !isChoice)) && (
             <Card>
               <CardHeader>
                 <CardTitle>{challenge.title}</CardTitle>

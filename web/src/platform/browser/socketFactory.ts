@@ -16,7 +16,9 @@ export const browserSocketFactory: SocketFactory = async (url, headers) => {
   await new Promise<void>((resolve, reject) => {
     client.onConnect = () => {
       client.subscribe(`/topic/games/${gameId}`, (message) => onMessage(message.body))
-      if (claims.teamId) client.subscribe(`/topic/games/${gameId}/team/${claims.teamId}/submission_status`, (message) => onMessage(message.body))
+      if (claims.teamId) for (const type of ['submission_status', 'quiz_state_changed']) {
+        client.subscribe(`/topic/games/${gameId}/team/${claims.teamId}/${type}`, (message) => onMessage(message.body))
+      }
       resolve()
     }
     client.onWebSocketClose = () => { reject(new Error('Realtime connection closed')); onClose() }

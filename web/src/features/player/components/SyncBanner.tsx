@@ -43,7 +43,7 @@ export function SyncBanner({ fromCache, pending, needsAuth, onRetry, onDiscard }
   const failed = pending.filter((a) => a.state === 'failed')
   const queued = pending.length - failed.length
   const retryable = pending.some(action => action.state === 'pending' && !queueDependencies(action, pending).length)
-  const uploads = pending.flatMap((a) => (a.type === 'submission' && a.state !== 'failed' ? a.media ?? [] : []))
+  const uploads = pending.flatMap((a) => (a.type === 'submission' && !a.submissionKind && a.state !== 'failed' ? a.media ?? [] : []))
   if (!fromCache && !pending.length && !needsAuth) return null
   return (
     <div className="flex flex-col gap-2">
@@ -67,7 +67,7 @@ export function SyncBanner({ fromCache, pending, needsAuth, onRetry, onDiscard }
           <div className="flex flex-col gap-2">
             <span>{a.lastErrorCode === 'PREVIOUS_BASE_REQUIRED' ? `${t('baseOrder.visitFirst', { number: a.lastErrorDetails?.nextRequiredBaseNumber ?? '?' })}. ${t('baseOrder.rescan')}` : a.lastErrorCode === 'PREVIOUS_CHECK_IN_FAILED' ? t('baseOrder.dependencyFailed') : describeFailedAction(a.lastErrorCode, a.lastErrorDetails, a.lastError, t)}</span>
             <div className="flex gap-2">
-              {!requiresRescan(a) && <Button size="sm" variant="outline" onClick={() => onRetry(a.id)}>{t('sync.retry')}</Button>}
+              {!requiresRescan(a) && !(a.type === 'submission' && a.submissionKind === 'base_quiz') && <Button size="sm" variant="outline" onClick={() => onRetry(a.id)}>{t('sync.retry')}</Button>}
               <Button size="sm" variant="ghost" onClick={() => onDiscard(a.id)}>{t('sync.discard')}</Button>
             </div>
           </div>
