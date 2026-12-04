@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { accountAuth, memoryPlatform, renderPlayer } from '@/features/player/test/renderPlayer'
 import { useToastStore } from '@/hooks/useToast'
@@ -69,6 +69,8 @@ describe('Join', () => {
     await waitFor(() => expect(services.client.session.current.kind).toBe('player'))
     const next = code === 'FOREST' ? services : await createServices(platform)
     await next.client.api.player.account()
+    await waitFor(async () => expect(await platform.secrets!.get('guest-resume.team.FOREST')).toBe('issued-proof'))
+    expect(enroll).toHaveBeenCalledTimes(1)
     await waitFor(async () => expect(await services.guestResume.read('FOREST')).toBe('issued-proof'))
     expect(useToastStore.getState().toasts.some(toast => toast.message.includes('joined'))).toBe(true)
     expect(writes.mock.calls.every(([, value]) => value === 'issued-proof')).toBe(true)
@@ -90,6 +92,45 @@ describe('Join', () => {
     await waitFor(() => expect(services.client.session.current.kind).toBe('player'))
     expect(await services.guestResume.read('FOREST')).toBe('issued-proof')
     expect(join).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['interrupted session save', 'FOREST'],
+    ['sign-out before enrollment', 'RJ1234567890ABCDEF'],
+  ])('uses the journaled proof on an explicit team join after %s', async (interruption, firstCode) => {
+    const platform = await memoryPlatform(null)
+    vi.spyOn(platform.secrets!, 'set').mockRejectedValueOnce(new Error('team storage busy'))
+    if (interruption === 'interrupted session save') vi.spyOn(platform.tokens, 'save').mockRejectedValueOnce(new Error('interrupted'))
+    const requests: { joinCode: string; resumeSecret?: string }[] = []
+    server.use(http.post('/api/auth/player/join', async ({ request }) => {
+      const body = await request.json() as typeof requests[number]
+      requests.push(body)
+      const id = requests.length === 1 || body.resumeSecret === 'issued-proof' ? 'original' : 'new-seat'
+      return HttpResponse.json({ token: 'session', player: { id, displayName: 'Scout' }, team: { id: 'team', name: 'Falcons' }, game: { id: 'g', status: 'live' }, guestResume: { joinCode: 'FOREST', secret: 'issued-proof' } })
+    }))
+    async function submit(code: string) {
+      await userEvent.type(await screen.findByTestId('player-join-code-input'), code)
+      await userEvent.type(screen.getByTestId('player-join-name-input'), 'Scout')
+      await userEvent.click(screen.getByTestId('player-join-submit-btn'))
+    }
+    const options = { platform, route: '/join', path: '/join' }
+    const first = await renderPlayer(<Join />, options)
+    await submit(firstCode)
+    if (interruption === 'interrupted session save') await screen.findByRole('alert')
+    else {
+      await waitFor(() => expect(first.services.client.session.current.kind).toBe('player'))
+      await first.services.client.session.logout()
+    }
+    cleanup()
+    const restart = await renderPlayer(<Join />, options)
+    expect(restart.services.client.session.current.kind).toBe('none')
+    expect(requests).toHaveLength(1)
+    await submit('forest')
+    await waitFor(() => expect(restart.services.client.session.current.kind).toBe('player'))
+    expect(requests.map(({ joinCode, resumeSecret }) => [joinCode, resumeSecret])).toEqual([
+      [firstCode, undefined], ['FOREST', 'issued-proof'],
+    ])
+    expect(restart.services.client.session.current).toMatchObject({ playerId: 'original' })
   })
 
   it('joins with a typed code and name, then holds a player session', async () => {

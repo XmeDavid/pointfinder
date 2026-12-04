@@ -72,7 +72,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             JOIN g.operators u
             WHERE g.id = :gameId
               AND u.pushToken IS NOT NULL
-              AND (u.role = com.prayer.pointfinder.entity.UserRole.admin OR u.id <> g.createdBy.id
+              AND (u.role = com.prayer.pointfinder.entity.UserRole.admin OR g.createdBy IS NULL OR u.id <> g.createdBy.id
                    OR g.organization IS NULL OR g.creatorExplicitlyInvited = true
                    OR EXISTS (SELECT m.id FROM OrgMembership m WHERE m.organization = g.organization AND m.user = u))
             """)

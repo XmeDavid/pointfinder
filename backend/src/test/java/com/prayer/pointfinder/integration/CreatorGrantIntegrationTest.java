@@ -5,6 +5,8 @@ import com.prayer.pointfinder.entity.*;
 import com.prayer.pointfinder.repository.*;
 import com.prayer.pointfinder.service.GameService;
 import com.prayer.pointfinder.service.InviteService;
+import com.prayer.pointfinder.service.UserService;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +15,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,6 +30,26 @@ class CreatorGrantIntegrationTest extends IntegrationTestBase {
     @Autowired OperatorInviteRepository inviteRepository;
     @Autowired OrganizationRepository organizations;
     @Autowired GameLifecycleEventRepository lifecycle;
+    @Autowired UserService users;
+
+    @Test
+    void rosteredOperatorStillReceivesPushAfterCreatorDeletion() {
+        var owner = createOperator("owner-" + UUID.randomUUID() + "@example.test", "password");
+        var creator = createOperator("creator-" + UUID.randomUUID() + "@example.test", "password");
+        var invited = createOperator("invited-" + UUID.randomUUID() + "@example.test", "password");
+        invited.setPushToken("invited-device");
+        userRepository.save(invited);
+        var game = createGame(creator, "Archived camp", GameStatus.ended);
+        game.setOrganization(organizations.save(Organization.builder().name("Club").slug(UUID.randomUUID().toString()).createdBy(owner).build()));
+        game.getOperators().clear();
+        game.grantOperator(invited);
+        gameRepository.save(game);
+
+        users.deleteAccount(creator.getId());
+
+        assertNull(gameRepository.findById(game.getId()).orElseThrow().getCreatedBy());
+        assertEquals(List.of(invited.getId()), userRepository.findGameOperatorsWithPushToken(game.getId()).stream().map(User::getId).toList());
+    }
 
     @ParameterizedTest @EnumSource(Change.class)
     void creatorGrantAndOverlappingLifecycleChangeBothCommit(Change change) {

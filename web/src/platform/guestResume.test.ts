@@ -2,6 +2,22 @@ import { expect, it, vi } from 'vitest'
 import { createServices } from '@/app/player/client'
 import { memoryPlatform, playerAuth } from '@/features/player/test/renderPlayer'
 
+it('prefers a newly journaled team proof to a superseded one until explicitly forgotten', async () => {
+  const platform = await memoryPlatform(null)
+  const { guestResume } = await createServices(platform)
+  const session = { token: 'session', player: { id: 'guest', displayName: 'Scout', deviceId: 'device' },
+    team: { id: 't', name: 'Falcons', color: '#fff' }, game: { id: 'g', name: 'Camp', description: '', status: 'live' as const } }
+  await guestResume.remember({ ...session, guestResume: { joinCode: 'FOREST', secret: 'previous-proof' } })
+  vi.spyOn(platform.secrets!, 'set').mockRejectedValueOnce(new Error('team storage busy'))
+  await guestResume.remember({ ...session, guestResume: { joinCode: 'FOREST', secret: 'replacement-proof' } })
+
+  const restarted = (await createServices(platform)).guestResume
+  expect(await restarted.read('FOREST')).toBe('replacement-proof')
+  expect(await restarted.read('MEADOW')).toBeNull()
+  await restarted.forget('FOREST')
+  expect(await restarted.read('FOREST')).toBeNull()
+})
+
 it('silently enrolls the restored player after a successful request and retries the same proof after interruption', async () => {
   const platform = await memoryPlatform()
   const proposals: string[] = []
