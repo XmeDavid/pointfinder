@@ -280,6 +280,13 @@ describe('useGameStream', () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['game-resources', 'game-1'] })
   })
 
+  it('refreshes server receipts only for the affected base, not the pending submission count', () => {
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    renderHook(() => useGameStream('game-1'), { wrapper })
+    act(() => getConnectArgs().onMessage({ type: 'quiz_state_changed', data: { baseId: 'base-1' } }))
+    expect(invalidate.mock.calls).toEqual([[{ queryKey: ['quizzes', 'game-1', 'base-1'] }]])
+  })
+
   it('refreshes bases and the game when another operator changes a stage route (OW-40)', () => {
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
     renderHook(() => useGameStream('game-1'), { wrapper })

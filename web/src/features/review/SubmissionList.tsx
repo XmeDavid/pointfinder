@@ -58,9 +58,10 @@ function SubmissionTypeIcon({ submission }: { submission: Submission }) {
 
 interface SubmissionListProps {
   gameId: string
+  onSelect?: () => void
 }
 
-export default function SubmissionList({ gameId }: SubmissionListProps) {
+export default function SubmissionList({ gameId, onSelect }: SubmissionListProps) {
   const { t } = useTranslation()
   const {
     data: submissions = [],
@@ -180,7 +181,7 @@ export default function SubmissionList({ gameId }: SubmissionListProps) {
           return (
             <button
               key={sub.id}
-              onClick={() => selectSubmission(sub.id)}
+              onClick={() => { selectSubmission(sub.id); onSelect?.() }}
               data-testid={`submission-card-${sub.id}`}
               className={`w-full text-left px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${statusBorderClass(sub.status)} ${
                 isSelected

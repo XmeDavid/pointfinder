@@ -16,10 +16,11 @@ import {
   useUnlockOverride,
 } from '@/hooks/mutations/useRescueMutations'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { QuizReceipts } from '../quizzes/QuizReceipts'
 
 type RescueAction = 'checkin' | 'unlock' | 'completed'
 
-export function TeamInspector({ gameId }: { gameId: string }) {
+export function TeamInspector({ gameId, disconnected }: { gameId: string; disconnected?: boolean }) {
   const inspectedTeamId = useWorkspaceStore((s) => s.inspectedTeamId)
   const inspectTeam = useWorkspaceStore((s) => s.inspectTeam)
   const toggleNotificationSender = useWorkspaceStore(
@@ -51,8 +52,10 @@ export function TeamInspector({ gameId }: { gameId: string }) {
   const [selectedBaseId, setSelectedBaseId] = useState('')
   const [selectedChallengeId, setSelectedChallengeId] = useState('')
   const [feedback, setFeedback] = useState<string | null>(null)
+  const [openQuiz, setOpenQuiz] = useState('')
 
   const team = teams.find((t) => t.id === inspectedTeamId)
+  const quizBases = bases.filter(base => challenges.some(host => host.id === base.fixedChallengeId && host.quizRef))
   const teamScore =
     leaderboard.find((e) => e.teamId === inspectedTeamId)?.points ?? 0
   const teamCompleted =
@@ -107,7 +110,7 @@ export function TeamInspector({ gameId }: { gameId: string }) {
         className={
           isMobile
             ? 'absolute bottom-16 left-0 right-0 z-30 max-h-[70vh]'
-            : 'absolute left-1/2 top-1/3 z-30 w-[320px] -translate-x-1/2'
+            : quizBases.length ? 'absolute left-1/2 top-14 z-30 max-h-[80vh] w-[320px] -translate-x-1/2' : 'absolute left-1/2 top-1/3 z-30 w-[320px] -translate-x-1/2'
         }
         footer={
           <Button
@@ -123,6 +126,8 @@ export function TeamInspector({ gameId }: { gameId: string }) {
         }
       >
         <div className="space-y-3">
+          {quizBases.map(base => <section key={`${team.id}:${base.id}`}><Button variant="outline" aria-expanded={openQuiz === base.id} onClick={() => setOpenQuiz(openQuiz === base.id ? '' : base.id)}>{t('build.quiz.title')} · {base.name}</Button>
+            {openQuiz === base.id && <QuizReceipts gameId={gameId} baseId={base.id} teamId={team.id} disconnected={disconnected} />}</section>)}
           <div className="flex items-center gap-2">
             <OverrideBadge label="Rescue actions" />
             {feedback && (
@@ -302,7 +307,7 @@ export function TeamInspector({ gameId }: { gameId: string }) {
               className="w-full rounded border border-border/50 bg-muted px-2 py-1 text-xs"
             >
               <option value="">{t('command.rescue.selectBase')}</option>
-              {bases.map((base) => (
+              {bases.filter(base => !quizBases.includes(base)).map((base) => (
                 <option key={base.id} value={base.id}>
                   {base.name}
                 </option>
@@ -316,7 +321,7 @@ export function TeamInspector({ gameId }: { gameId: string }) {
                 className="w-full rounded border border-border/50 bg-muted px-2 py-1 text-xs"
               >
                 <option value="">{t('command.rescue.selectChallenge')}</option>
-                {challenges.map((challenge) => (
+                {challenges.filter(challenge => !challenge.quizRef).map((challenge) => (
                   <option key={challenge.id} value={challenge.id}>
                     {challenge.title}
                   </option>
