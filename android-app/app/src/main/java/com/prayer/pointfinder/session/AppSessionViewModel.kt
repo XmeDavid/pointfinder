@@ -15,6 +15,7 @@ import com.prayer.pointfinder.core.model.ThemeMode
 import com.prayer.pointfinder.core.platform.DeviceIdProvider
 import com.prayer.pointfinder.core.platform.NetworkMonitor
 import com.prayer.pointfinder.core.platform.PlayerLocationService
+import com.prayer.pointfinder.core.network.ParticipationChangedException
 import com.prayer.pointfinder.core.network.ApiErrorParser
 import com.prayer.pointfinder.core.network.MobileRealtimeClient
 import com.prayer.pointfinder.core.platform.PushTokenProvider
@@ -32,7 +33,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import com.prayer.pointfinder.core.network.ParticipationChangedException
 
 data class AppSessionState(
     val authType: AuthType = AuthType.None,
@@ -100,7 +100,7 @@ class AppSessionViewModel @Inject constructor(
         configureRealtimeTokenProvider()
         restoreSession()
         viewModelScope.launch {
-            combine(activePlayer, sessionStore.rejectedPlayerToken) { player, token -> player?.takeIf { it.token == token } }
+            combine(activePlayer, sessionStore.rejectedSessionId) { player, rejected -> player?.takeIf { rejected != null && it.sessionId == rejected } }
                 .collect { player -> if (player != null) onPlayerSessionExpired(player) }
         }
         observeNetwork()
@@ -199,7 +199,7 @@ class AppSessionViewModel @Inject constructor(
     }
 
     private fun isDisplayed(expected: AuthType): Boolean = when (expected) {
-        is AuthType.Player -> (_state.value.authType as? AuthType.Player)?.token == expected.token
+        is AuthType.Player -> expected.sameSession(_state.value.authType)
         else -> _state.value.authType == expected
     }
 

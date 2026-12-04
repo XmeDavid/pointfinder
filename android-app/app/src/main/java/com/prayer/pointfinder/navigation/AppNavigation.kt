@@ -184,7 +184,7 @@ fun AppNavigation(
         composable(Routes.PLAYER_HOME) {
             val auth = sessionState.authType as? AuthType.Player
             if (auth == null) return@composable
-            androidx.compose.runtime.key(auth.playerId, auth.teamId, auth.gameId, auth.token) {
+            androidx.compose.runtime.key(auth.playerId, auth.teamId, auth.gameId, auth.sessionId) {
                 PlayerRootScreen(
                     auth = auth,
                     sessionViewModel = sessionViewModel,

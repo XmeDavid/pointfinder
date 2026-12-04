@@ -134,11 +134,11 @@ class ParticipationQueueTest {
     @Test
     fun `interrupted acknowledged erase finishes before restoring a player or replaying work`() = runTest {
         val store = store()
-        store.savePlayerSession(join)
+        val original = store.savePlayerSession(join)
         repo.submitText(owner, "b", "c", "answer", false)
         var acknowledged = false
         val interruption = runCatching {
-            store.departPlayer(owner, remote = { acknowledged = true }, discard = { error("interrupted local cleanup") })
+            store.departPlayer(original, remote = { acknowledged = true }, discard = { error("interrupted local cleanup") })
         }
         assertTrue(acknowledged && interruption.isFailure)
         val restored = store()
@@ -148,27 +148,62 @@ class ParticipationQueueTest {
     }
 
     @Test
+    fun `delayed erase completion cannot clear a successor even with the same bearer`() = runTest {
+        val store = store()
+        val original = store.savePlayerSession(join)
+        val entered = CompletableDeferred<Unit>()
+        val acknowledge = CompletableDeferred<Unit>()
+        val erase = async { store.departPlayer(original, discard = {}, remote = { entered.complete(Unit); acknowledge.await() }) }
+        entered.await()
+        val replacement = async { store.savePlayerSession(join) }
+        acknowledge.complete(Unit)
+        erase.await()
+        val current = replacement.await()
+        assertFalse(current.sameSession(original))
+        assertTrue(runCatching { store.expirePlayer(original) }.isFailure)
+        assertEquals(current, store.currentAuthType())
+    }
+
+    @Test
     fun `rejected erase preserves work and late media cannot enter a replacement session`() = runTest {
         val store = store()
-        store.savePlayerSession(join)
+        val original = store.savePlayerSession(join)
         val fenced = PlayerRepository(api, db, context, store)
-        val saved = fenced.submitText(owner, "b", "c", "answer", false)
-        runCatching { store.departPlayer(owner, discard = { repo.clearAll(owner) }, remote = { throw IOException("unavailable") }) }
+        val saved = fenced.submitText(original, "b", "c", "answer", false)
+        runCatching { store.departPlayer(original, discard = { repo.clearAll(owner) }, remote = { throw IOException("unavailable") }) }
         store.resumeDeparture { error("failed remote request did not authorize a later discard") }
         assertEquals(saved.response.id, fenced.pendingActions(owner).single().id)
-        store.markRejected(owner)
-        assertEquals(owner.token, store().rejectedPlayerToken.first())
-        store.expirePlayer(owner)
+        store.markRejected(original)
+        assertEquals(original.sessionId, store().rejectedSessionId.first())
+        store.expirePlayer(original)
         assertTrue(store().needsPlayerRecovery())
-        store.savePlayerSession(join.copy(token = "renewed"))
-        store.markRejected(owner)
-        assertNull(store.rejectedPlayerToken.first())
+        val renewed = store.savePlayerSession(join)
+        assertFalse(original.sameSession(renewed))
+        store.markRejected(original)
+        assertNull(store.rejectedSessionId.first())
         val staged = context.filesDir.resolve("pending-media").apply { mkdirs() }.resolve("late").apply { writeText("media") }
         val item = PendingMediaItem(staged.path, null, "image/jpeg", staged.length())
-        assertTrue(runCatching { fenced.submitMultiMedia(owner, "b", "c", "late", listOf(item)) }.isFailure)
+        assertTrue(runCatching { fenced.submitMultiMedia(original, "b", "c", "late", listOf(item)) }.isFailure)
         assertFalse(staged.exists())
         assertEquals(listOf(saved.response.id), fenced.pendingActions(owner).map { it.id })
-        assertTrue(fenced.submitText(owner.copy(token = "renewed"), "b", "c", "fresh", false).queued)
+        assertTrue(fenced.submitText(renewed, "b", "c", "fresh", false).queued)
+    }
+
+    @Test
+    fun `partial staging is journaled before writing and never becomes replayable`() = runTest {
+        val stage = context.filesDir.resolve("pending-media").apply { mkdirs() }.resolve("partial")
+        val item = PendingMediaItem(stage.path, null, "image/jpeg", 8)
+        val failure = runCatching {
+            repo.submitMultiMedia(owner, "b", "c", "draft", listOf(item)) {
+                assertEquals(item.localPath, db.pendingActionDao().cleanupJournal().single().mediaLocalPath)
+                assertTrue(repo.pendingActions(owner).isEmpty())
+                stage.writeText("partial")
+                throw IOException("interrupted")
+            }
+        }
+        assertTrue(failure.exceptionOrNull() is IOException)
+        assertFalse(stage.exists())
+        assertTrue(db.pendingActionDao().cleanupJournal().isEmpty())
     }
 
     @Test
@@ -194,13 +229,15 @@ class ParticipationQueueTest {
     fun `replay reports the credential actually rejected on the wire`() = runTest {
         val store = mockk<SessionStore>(relaxed = true)
         repo.submitText(owner, "b", "c", "answer", false)
+        val sent = owner.copy(token = "renewed-token", sessionId = "next-session")
         val raw = okhttp3.Response.Builder().request(okhttp3.Request.Builder().url("https://example.test/")
+            .tag(com.prayer.pointfinder.core.network.PlayerSessionGuard::class.java, com.prayer.pointfinder.core.network.PlayerSessionGuard(sent))
             .header("Authorization", "Bearer renewed-token").build()).protocol(okhttp3.Protocol.HTTP_1_1)
             .code(401).message("expired").build()
         coEvery { api.submitAnswer(any(), any(), any()) } throws HttpException(Response.error<Unit>("".toResponseBody(), raw))
         val result = PlayerRepository(api, db, context, store).trySyncPendingActions(owner)
         assertEquals(QueueSyncResult.CredentialsRejected, result)
-        coVerify { store.markRejected(owner.copy(token = "renewed-token")) }
+        coVerify { store.markRejected(sent) }
         assertEquals(0, repo.pendingActions(owner).single().retryCount)
     }
 

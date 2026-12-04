@@ -25,6 +25,7 @@ import com.prayer.pointfinder.core.model.SubmissionStatus
 import com.prayer.pointfinder.core.model.UploadSessionInitRequest
 import com.prayer.pointfinder.core.model.UploadSessionResponse
 import com.prayer.pointfinder.core.network.CompanionApi
+import com.prayer.pointfinder.core.network.PlayerSessionGuard
 import com.prayer.pointfinder.core.network.ParticipationChangedException
 import com.prayer.pointfinder.core.network.participation
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -410,6 +411,7 @@ class PlayerRepository @Inject constructor(
         challengeId: String,
         answer: String,
         mediaItems: List<PendingMediaItem>,
+        stage: (suspend () -> Unit)? = null,
     ): SubmitResult {
         val epoch = discardEpoch.get()
         return admitMedia(auth, epoch, mediaItems) {
@@ -419,31 +421,35 @@ class PlayerRepository @Inject constructor(
                 kotlinx.serialization.builtins.ListSerializer(PendingMediaItem.serializer()),
                 mediaItems,
             )
-            db.pendingActionDao().upsert(
-                PendingActionEntity(
-                    id = idempotencyKey,
-                    type = ACTION_TYPE_MEDIA_SUBMISSION,
-                    gameId = auth.gameId,
-                    playerId = auth.playerId,
-                    teamId = auth.teamId,
-                    baseId = baseId,
-                    challengeId = challengeId,
-                    answer = answer,
-                    createdAtEpochMs = System.currentTimeMillis(),
-                    retryCount = 0,
-                    mediaContentType = mediaItems.firstOrNull()?.contentType,
-                    mediaLocalPath = mediaItems.firstOrNull()?.localPath,
-                    mediaSourceUri = mediaItems.firstOrNull()?.sourceUri,
-                    mediaSizeBytes = mediaItems.firstOrNull()?.sizeBytes,
-                    mediaFileName = mediaItems.firstOrNull()?.fileName,
-                    uploadSessionId = null,
-                    uploadChunkIndex = 0,
-                    uploadTotalChunks = null,
-                    requiresReselect = false,
-                    lastError = null,
-                    mediaItemsJson = mediaItemsJson,
-                ),
+            val action = PendingActionEntity(
+                id = idempotencyKey,
+                type = ACTION_TYPE_MEDIA_SUBMISSION,
+                gameId = auth.gameId,
+                playerId = auth.playerId,
+                teamId = auth.teamId,
+                baseId = baseId,
+                challengeId = challengeId,
+                answer = answer,
+                createdAtEpochMs = System.currentTimeMillis(),
+                retryCount = 0,
+                mediaContentType = mediaItems.firstOrNull()?.contentType,
+                mediaLocalPath = mediaItems.firstOrNull()?.localPath,
+                mediaSourceUri = mediaItems.firstOrNull()?.sourceUri,
+                mediaSizeBytes = mediaItems.firstOrNull()?.sizeBytes,
+                mediaFileName = mediaItems.firstOrNull()?.fileName,
+                uploadSessionId = null,
+                uploadChunkIndex = 0,
+                uploadTotalChunks = null,
+                requiresReselect = false,
+                lastError = null,
+                mediaItemsJson = mediaItemsJson,
             )
+            val dao = db.pendingActionDao()
+            if (stage != null) {
+                dao.upsert(action.copy(type = "cleanup", answer = null))
+                stage()
+            }
+            dao.upsert(action)
             db.progressDao().updateStatus(auth.gameId, baseId, "submitted")
             db.progressDao().updateSubmissionStatus(auth.gameId, baseId, "pending")
             SubmitResult(
@@ -482,8 +488,11 @@ class PlayerRepository @Inject constructor(
         }
     }
 
-    suspend fun releaseUnqueued(items: List<PendingMediaItem>) = withContext(NonCancellable) {
-        queueMutex.withLock { cleanup.releaseUnqueued(items) }
+    private suspend fun releaseUnqueued(items: List<PendingMediaItem>) = withContext(NonCancellable) {
+        queueMutex.withLock {
+            cleanup.releaseUnqueued(items)
+            cleanup.finishJournal()
+        }
     }
 
     private suspend fun syncMediaSubmission(auth: AuthType.Player, action: PendingActionEntity): ActionSyncOutcome {
@@ -811,9 +820,8 @@ class PlayerRepository @Inject constructor(
         syncMutex.withLock { drain(auth, discardEpoch.get()) }
     } catch (rejected: HttpException) {
         if (rejected.code() != 401) throw rejected
-        val bearer = rejected.response()?.raw()?.request?.header("Authorization")
-        val sentToken = bearer?.removePrefix("Bearer ") ?: auth.token
-        sessions?.markRejected(auth.copy(token = sentToken))
+        val sent = rejected.response()?.raw()?.request?.tag(PlayerSessionGuard::class.java)?.player ?: auth
+        sessions?.markRejected(sent)
         QueueSyncResult.CredentialsRejected
     }
 

@@ -26,7 +26,6 @@ import com.prayer.pointfinder.core.platform.PlayerLocationService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 import com.prayer.pointfinder.core.model.PendingMediaItem
@@ -522,13 +521,20 @@ class PlayerViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(isSubmitting = true, solveError = null)
             runCatching {
-                val pendingItems = stageMedia(mediaItemDataList)
+                val pendingItems = mediaItemDataList.map(::planMedia)
                 playerRepository.submitMultiMedia(
                     auth = auth,
                     baseId = baseId,
                     challengeId = challengeId,
                     answer = notes,
                     mediaItems = pendingItems,
+                    stage = {
+                        withContext(Dispatchers.IO) {
+                            pendingItems.zip(mediaItemDataList).forEach { (item, source) ->
+                                item.localPath?.let { copyMedia(source, File(it)) }
+                            }
+                        }
+                    },
                 )
             }.onSuccess { result ->
                 _state.value = _state.value.copy(
@@ -555,73 +561,26 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    private suspend fun stageMedia(mediaItemDataList: List<MediaItemData>): List<PendingMediaItem> {
-        val pendingItems = mutableListOf<PendingMediaItem>()
-        try {
-            withContext(Dispatchers.IO) {
-                for (item in mediaItemDataList) {
-                    val resolvedContentType = item.contentType.ifBlank { "image/jpeg" }
-                    val resolvedSizeBytes = item.sizeBytes.takeIf { it > 0 }
-                        ?: item.bytes?.size?.toLong()
-                        ?: 0L
-                    if (resolvedSizeBytes <= 0L) throw IllegalArgumentException(context.getString(StringR.string.error_photo_required))
-
-                    val guaranteedCopyPath: String?
-                    val queuedSourceUri: String?
-                    if (resolvedSizeBytes <= MEDIA_COPY_THRESHOLD_BYTES) {
-                        guaranteedCopyPath = createGuaranteedMediaCopy(item.bytes, item.sourceUri, resolvedContentType, item.fileName)
-                            ?: throw IllegalArgumentException(context.getString(StringR.string.error_photo_required))
-                        queuedSourceUri = null
-                    } else {
-                        if (item.sourceUri.isNullOrBlank()) throw IllegalArgumentException(context.getString(StringR.string.hint_media_reselect_required))
-                        guaranteedCopyPath = null
-                        queuedSourceUri = item.sourceUri
-                    }
-
-                    pendingItems.add(
-                        PendingMediaItem(
-                            localPath = guaranteedCopyPath,
-                            sourceUri = queuedSourceUri,
-                            contentType = resolvedContentType,
-                            sizeBytes = resolvedSizeBytes,
-                            fileName = item.fileName,
-                        ),
-                    )
-                }
-            }
-            return pendingItems
-        } catch (err: Exception) {
-            playerRepository.releaseUnqueued(pendingItems)
-            throw err
-        }
+    private fun planMedia(item: MediaItemData): PendingMediaItem {
+        val type = item.contentType.ifBlank { "image/jpeg" }
+        val size = item.sizeBytes.takeIf { it > 0 } ?: item.bytes?.size?.toLong() ?: 0L
+        require(size > 0) { context.getString(StringR.string.error_photo_required) }
+        val localPath = if (size <= MEDIA_COPY_THRESHOLD_BYTES) {
+            val extension = extensionForContentType(type, item.fileName)
+            File(context.filesDir, "pending-media/${UUID.randomUUID()}.$extension").absolutePath
+        } else null
+        require(localPath != null || !item.sourceUri.isNullOrBlank()) { context.getString(StringR.string.hint_media_reselect_required) }
+        return PendingMediaItem(localPath, item.sourceUri.takeIf { localPath == null }, type, size, item.fileName)
     }
 
-    private fun createGuaranteedMediaCopy(
-        mediaBytes: ByteArray?,
-        mediaSourceUri: String?,
-        contentType: String,
-        originalFileName: String?,
-    ): String? {
-        val pendingDir = File(context.filesDir, "pending-media")
-        if (!pendingDir.exists()) {
-            pendingDir.mkdirs()
-        }
-        val extension = extensionForContentType(contentType, originalFileName)
-        val target = File(pendingDir, "${UUID.randomUUID()}.$extension")
-        try {
-            if (mediaBytes != null) {
-                target.writeBytes(mediaBytes)
-                return target.absolutePath
-            }
-            val uri = mediaSourceUri?.let(Uri::parse) ?: return null
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                target.outputStream().use { output -> input.copyTo(output) }
-                return target.absolutePath
-            }
-            return null
-        } catch (err: Exception) {
-            target.delete()
-            throw err
+    private fun copyMedia(source: MediaItemData, target: File) {
+        target.parentFile?.mkdirs()
+        if (source.bytes != null) {
+            target.writeBytes(source.bytes)
+        } else {
+            val input = source.sourceUri?.let { context.contentResolver.openInputStream(Uri.parse(it)) }
+                ?: throw IllegalArgumentException(context.getString(StringR.string.error_photo_required))
+            input.use { stream -> target.outputStream().use { stream.copyTo(it) } }
         }
     }
 

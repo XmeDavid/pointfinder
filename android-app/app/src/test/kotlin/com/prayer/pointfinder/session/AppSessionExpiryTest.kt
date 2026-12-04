@@ -36,7 +36,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppSessionExpiryTest {
-    private val player = AuthType.Player("token", "player", "team", "game", "Player")
+    private val player = AuthType.Player("token", "player", "team", "game", "Player", sessionId = "first")
     private val store = mockk<SessionStore>(relaxed = true)
     private val rejected = MutableStateFlow<String?>(null)
     private val repo = mockk<PlayerRepository>(relaxed = true)
@@ -58,7 +58,7 @@ class AppSessionExpiryTest {
         coEvery { auth.restoreAuth() } returns player
         every { repo.pendingCountFlow(player) } returns flowOf(1)
         every { repo.failedCountFlow(player) } returns flowOf(0)
-        every { store.rejectedPlayerToken } returns rejected
+        every { store.rejectedSessionId } returns rejected
         every { repo.hasQuarantine() } returns flowOf(false)
         session = AppSessionViewModel(auth, repo, mockk(relaxed = true), store, network,
             mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), realtime, context)
@@ -88,7 +88,7 @@ class AppSessionExpiryTest {
     fun `a replay rejection only expires the matching foreground session`() {
         rejected.value = "retired-token"
         assertEquals(player, session.state.value.authType)
-        rejected.value = player.token
+        rejected.value = player.sessionId
         assertExpiredWithoutDiscard()
     }
 

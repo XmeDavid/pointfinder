@@ -25,6 +25,7 @@ class ParticipationAuthTest {
         }
         val sent = mutableListOf<String?>()
         val client = OkHttpClient.Builder().addInterceptor(AuthInterceptor(provider)).addInterceptor { chain ->
+            assertEquals(current, chain.request().tag(PlayerSessionGuard::class.java)?.player)
             sent += chain.request().header("Authorization")
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
                 .code(200).message("OK").body("".toResponseBody()).build()
@@ -35,6 +36,8 @@ class ParticipationAuthTest {
         client.newCall(request).execute().close()
         val erase = Request.Builder().url("https://example.test/").delete()
             .tag(PlayerSessionGuard::class.java, PlayerSessionGuard(owner)).build()
+        assertThrows(ParticipationChangedException::class.java) { client.newCall(erase).execute().close() }
+        current = owner.copy(sessionId = "other-generation")
         assertThrows(ParticipationChangedException::class.java) { client.newCall(erase).execute().close() }
         current = owner
         client.newCall(erase).execute().close()

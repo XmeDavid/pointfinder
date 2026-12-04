@@ -14,7 +14,6 @@ import com.prayer.pointfinder.core.model.OperatorAuthResponse
 import com.prayer.pointfinder.core.model.PlayerAuthResponse
 import com.prayer.pointfinder.core.network.AuthTokenProvider
 import com.prayer.pointfinder.core.network.ParticipationChangedException
-import com.prayer.pointfinder.core.network.participation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
 import javax.inject.Inject
@@ -50,7 +49,7 @@ class SessionStore internal constructor(
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
     ))
 
-    suspend fun savePlayerSession(response: PlayerAuthResponse) = sessionLock.withLock {
+    suspend fun savePlayerSession(response: PlayerAuthResponse): AuthType.Player = sessionLock.withLock {
         val previousKey = context.sessionDataStore.data.first()[PLAYER_TOKEN_KEY] ?: KEY_PLAYER_TOKEN
         val tokenKey = "${KEY_PLAYER_TOKEN}_${UUID.randomUUID()}"
         securePrefs.edit().remove(previousKey).putString(tokenKey, response.token).apply()
@@ -69,7 +68,7 @@ class SessionStore internal constructor(
             prefs[GAME_STATUS] = response.game.status.name.lowercase()
             response.game.tileSource?.let { prefs[TILE_SOURCE] = it }
         }
-        cachedAuthType = readAuthType()
+        (readAuthType() as AuthType.Player).also { cachedAuthType = it }
     }
 
     suspend fun saveOperatorSession(response: OperatorAuthResponse) = sessionLock.withLock {
@@ -101,23 +100,16 @@ class SessionStore internal constructor(
         cachedAuthType = readAuthType()
     }
 
-    private fun matches(expected: AuthType.Player): Boolean {
-        val current = authType() as? AuthType.Player ?: return false
-        return current.token == expected.token && current.participation == expected.participation
-    }
-
     suspend fun <T> withPlayer(expected: AuthType.Player, block: suspend () -> T): T = sessionLock.withLock {
-        if (!matches(expected)) throw ParticipationChangedException()
+        if (!expected.sameSession(authType())) throw ParticipationChangedException()
         block()
     }
 
     suspend fun markRejected(player: AuthType.Player) = sessionLock.withLock {
-        if (matches(player)) context.sessionDataStore.edit { it[REJECTED_KEY] = it[PLAYER_TOKEN_KEY] ?: KEY_PLAYER_TOKEN }
+        if (player.sameSession(authType())) context.sessionDataStore.edit { it[REJECTED_KEY] = it[PLAYER_TOKEN_KEY] ?: KEY_PLAYER_TOKEN }
     }
 
-    val rejectedPlayerToken = context.sessionDataStore.data.map { prefs ->
-        prefs[REJECTED_KEY]?.let { securePrefs.getString(it, null) }
-    }.distinctUntilChanged()
+    val rejectedSessionId = context.sessionDataStore.data.map { it[REJECTED_KEY] }.distinctUntilChanged()
 
     suspend fun needsPlayerRecovery() = context.sessionDataStore.data.first()[PLAYER_RECOVERY] != null
 
@@ -176,6 +168,7 @@ class SessionStore internal constructor(
                     AuthType.None
                 } else {
                     AuthType.Player(
+                        sessionId = prefs[PLAYER_TOKEN_KEY] ?: KEY_PLAYER_TOKEN,
                         token = token,
                         playerId = playerId,
                         teamId = teamId,

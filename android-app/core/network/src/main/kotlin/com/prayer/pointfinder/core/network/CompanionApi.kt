@@ -571,9 +571,7 @@ data class PlayerParticipation(val playerId: String, val teamId: String, val gam
 val AuthType.Player.participation: PlayerParticipation
     get() = PlayerParticipation(playerId, teamId, gameId)
 
-class PlayerSessionGuard(private val expected: AuthType.Player) {
-    fun matches(player: AuthType.Player): Boolean = expected.token == player.token && expected.participation == player.participation
-}
+class PlayerSessionGuard(val player: AuthType.Player)
 
 class ParticipationChangedException : java.io.IOException("Player participation changed")
 
@@ -584,18 +582,18 @@ class AuthInterceptor(
         val request = chain.request()
         val expected = request.tag(PlayerParticipation::class.java)
         val session = request.tag(PlayerSessionGuard::class.java)
-        val token = if (session != null) {
+        val selected = if (expected != null || session != null) {
             val player = tokenProvider.authType() as? AuthType.Player ?: throw ParticipationChangedException()
-            if (!session.matches(player)) throw ParticipationChangedException()
-            player.token
-        } else if (expected == null) tokenProvider.currentToken() else {
-            val player = tokenProvider.authType() as? AuthType.Player
-            player?.takeIf { it.participation == expected }?.token ?: throw ParticipationChangedException()
-        }
+            if (session != null && !session.player.sameSession(player)) throw ParticipationChangedException()
+            if (expected != null && player.participation != expected) throw ParticipationChangedException()
+            player
+        } else null
+        val token = selected?.token ?: tokenProvider.currentToken()
         if (token.isNullOrBlank()) {
             return chain.proceed(request)
         }
         val newRequest = request.newBuilder()
+            .apply { selected?.let { tag(PlayerSessionGuard::class.java, PlayerSessionGuard(it)) } }
             .header("Authorization", "Bearer $token")
             .build()
         return chain.proceed(newRequest)
