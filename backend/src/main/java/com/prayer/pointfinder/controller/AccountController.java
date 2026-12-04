@@ -64,13 +64,13 @@ public class AccountController {
     public ResponseEntity<PlayerAuthResponse> join(@Valid @RequestBody AccountJoinRequest request, HttpServletRequest httpRequest) {
         limit(httpRequest, request.getDeviceId(), "accountJoin");
         return ResponseEntity.ok(playerAccountService.joinForAccount(
-                SecurityUtils.getCurrentUser(), request.getJoinCode(), request.getDisplayName(), request.getDeviceId()));
+                SecurityUtils.getCurrentUser(), request.getJoinCode(), request.getDisplayName(), request.getDeviceId(), request.getResumeSecret()));
     }
 
     @PostMapping("/participations/{gameId}/recover")
     public ResponseEntity<PlayerAuthResponse> recover(@PathVariable UUID gameId, @Valid @RequestBody AccountRecoverRequest request, HttpServletRequest httpRequest) {
         limit(httpRequest, request.getDeviceId(), "accountRecover");
-        return ResponseEntity.ok(playerAccountService.recoverForAccount(SecurityUtils.getCurrentUser(), gameId, request.getDeviceId()));
+        return ResponseEntity.ok(playerAccountService.recoverForAccount(SecurityUtils.getCurrentUser(), gameId, request.getDeviceId(), request.getGuestToken()));
     }
 
     /**

@@ -65,7 +65,7 @@ export function useTourState(): TourState {
   const { data: challenges } = useChallenges(queryGameId)
   const { data: teams } = useTeams(queryGameId)
   const { data: assignments } = useAssignments(queryGameId)
-  const readiness = useReadinessChecks(gameId ?? '')
+  const readiness = useReadinessChecks(game?.status === 'setup' && gameId ? gameId : '')
 
   const mode = useWorkspaceStore((s) => s.mode)
   const drawerOpen = useWorkspaceStore((s) => s.drawerOpen)

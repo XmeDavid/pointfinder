@@ -122,9 +122,9 @@ describe('BasesTab', () => {
     )
     renderBasesTab()
     await screen.findByText('Tagless')
-    expect(screen.getAllByTitle('Missing NFC')).toHaveLength(1)
-    expect(screen.getByTitle('Ready')).toBeInTheDocument()
-    expect(screen.getByTitle('Hidden (ready)')).toBeInTheDocument()
+    expect(screen.getAllByTitle('NFC missing')).toHaveLength(1)
+    expect(screen.getByTitle('QR code')).toBeInTheDocument()
+    expect(screen.getByTitle('Hidden · Location')).toBeInTheDocument()
   })
 
   it('shows challenge count subtitle', async () => {

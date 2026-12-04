@@ -224,8 +224,7 @@ class PracticeGameEndpointTest extends IntegrationTestBase {
         ResponseEntity<String> second = join(joinCode, "Bruno", "device-b");
         assertEquals(HttpStatus.BAD_REQUEST, second.getStatusCode());
         assertTrue(second.getBody().contains("TUTORIAL_PRACTICE_GAME_PLAYER_LIMIT"));
-        // The same device rejoining is idempotent, not a second player.
-        assertEquals(HttpStatus.OK, join(joinCode, "Ana", "device-a").getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, join(joinCode, "Ana", "device-a").getStatusCode());
     }
 
     private ResponseEntity<String> join(String joinCode, String displayName, String deviceId) {

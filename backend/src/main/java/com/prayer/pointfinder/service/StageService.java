@@ -48,7 +48,7 @@ public class StageService {
 
     @Transactional(timeout = 10)
     public StageResponse createStage(UUID gameId, CreateStageRequest request) {
-        Game game = gameAccessService.getAccessibleGame(gameId);
+        Game game = gameAccessService.getAccessibleGameForEdit(gameId);
 
         TransitionType transitionType = parseTransitionType(request.getTransitionType());
 
@@ -107,8 +107,7 @@ public class StageService {
 
     @Transactional(timeout = 10)
     public StageResponse updateStage(UUID gameId, UUID stageId, UpdateStageRequest request) {
-        entityManager.find(Game.class,gameId,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-        gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        gameAccessService.getAccessibleGameForEdit(gameId);
 
         Stage stage = findStageOrThrow(stageId);
         ensureStageBelongsToGame(stage, gameId);
@@ -154,7 +153,7 @@ public class StageService {
 
     @Transactional(timeout = 10)
     public void deleteStage(UUID gameId, UUID stageId) {
-        gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        gameAccessService.getAccessibleGameForEdit(gameId);
 
         Stage stage = findStageOrThrow(stageId);
         ensureStageBelongsToGame(stage, gameId);
@@ -175,7 +174,7 @@ public class StageService {
 
     @Transactional(timeout = 10)
     public void reorderStages(UUID gameId, ReorderRequest request) {
-        gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        gameAccessService.getAccessibleGameForEdit(gameId);
         List<UUID> ids = request.getIds();
         for (int i = 0; i < ids.size(); i++) {
             stageRepository.updateOrderIndex(ids.get(i), gameId, i);

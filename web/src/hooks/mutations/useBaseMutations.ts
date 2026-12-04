@@ -1,3 +1,4 @@
+import { setupWriteOptions } from '@/lib/api/readiness'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { basesApi } from '@/lib/api/bases'
 import type { CreateBaseDto } from '@/lib/api/bases'
@@ -19,6 +20,7 @@ function writeBase(qc: ReturnType<typeof useQueryClient>, gameId: string, saved:
 export function useCreateBase(gameId: string) {
   const qc = useQueryClient()
   return useMutation({
+    ...setupWriteOptions(qc, gameId),
     mutationKey: ['base', 'create'],
     mutationFn: (dto: Omit<CreateBaseDto, 'gameId'>) =>
       basesApi.create({ ...dto, gameId }),
@@ -32,6 +34,7 @@ export function useCreateBase(gameId: string) {
 export function useUpdateBase(gameId: string) {
   const qc = useQueryClient()
   return useMutation({
+    ...setupWriteOptions(qc, gameId),
     mutationKey: ['base', 'update'],
     mutationFn: ({ baseId, dto }: { baseId: string; dto: Partial<CreateBaseDto> }) =>
       basesApi.update(baseId, { ...dto, gameId }),
@@ -46,6 +49,7 @@ export function useUpdateBase(gameId: string) {
 export function useDeleteBase(gameId: string) {
   const qc = useQueryClient()
   return useMutation({
+    ...setupWriteOptions(qc, gameId),
     mutationFn: (baseId: string) => basesApi.delete(baseId, gameId),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['bases', gameId] }),
   })
@@ -54,6 +58,7 @@ export function useDeleteBase(gameId: string) {
 export function useReorderBases(gameId: string) {
   const qc = useQueryClient()
   return useMutation({
+    ...setupWriteOptions(qc, gameId),
     mutationFn: (ids: string[]) => basesApi.reorder(gameId, ids),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['bases', gameId] }),
   })

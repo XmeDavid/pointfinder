@@ -47,7 +47,7 @@ export default function AccountScreen() {
       const linked = await client.api.player.linkAccount({ accountAccessToken: token, createAccount: false })
       if (accountServices.session.current.kind !== 'operator') {
         // Signed out while the link was in flight: do not leave the game attached to an account this phone no longer holds.
-        await client.api.player.unlinkAccount().catch(() => {})
+        await client.api.player.unlinkAccount(token).catch(() => {})
         return
       }
       queries.setQueryData(['account', 'link'], linked)
@@ -74,7 +74,7 @@ export default function AccountScreen() {
     setBusy(true)
     setError(null)
     try {
-      const recovered = await accountServices.api.account.recover(auth.gameId, await getDeviceId())
+      const recovered = await accountServices.api.account.recover(auth.gameId, await getDeviceId(), auth.token)
       await client.session.setPlayer(recovered)
       navigate('/map', { replace: true })
     } catch (err) {

@@ -32,7 +32,7 @@ describe('mutation keys feed the tutorial log', () => {
     await waitFor(() => expect(seen).toContain('base:update'))
 
     const status = renderHook(() => useUpdateGameStatus('game-1'), { wrapper: wrapper(queryClient) })
-    status.result.current.mutate({ status: 'live' })
+    status.result.current.mutate({ status: 'ended' })
     await waitFor(() => expect(seen).toContain('game:status'))
 
     unsubscribe()

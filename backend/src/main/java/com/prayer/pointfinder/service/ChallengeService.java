@@ -60,7 +60,7 @@ public class ChallengeService {
 
     @Transactional(timeout = 10)
     public void reorderChallenges(UUID gameId, ReorderRequest request) {
-        gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        gameAccessService.getAccessibleGameForEdit(gameId);
         List<UUID> ids = request.getIds();
         for (int i = 0; i < ids.size(); i++) {
             challengeRepository.updateOrderIndex(ids.get(i), gameId, i);
@@ -119,8 +119,7 @@ public class ChallengeService {
 
     @Transactional(timeout = 10)
     public ChallengeResponse createChallenge(UUID gameId, CreateChallengeRequest request) {
-        Game game = gameAccessService.getAccessibleGame(gameId);
-        quizCatalog.lock(gameId);
+        Game game = gameAccessService.getAccessibleGameForEdit(gameId);
 
         // A retried create with the same key answers with the row it already made.
         if (request.getIdempotencyKey() != null) {
@@ -188,8 +187,7 @@ public class ChallengeService {
 
     @Transactional(timeout = 10)
     public ChallengeResponse updateChallenge(UUID gameId, UUID challengeId, UpdateChallengeRequest request) {
-        quizCatalog.lock(gameId);
-        gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        gameAccessService.getAccessibleGameForEdit(gameId);
         Challenge challenge = challengeRepository.findById(challengeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Challenge", challengeId));
         ensureChallengeBelongsToGame(challenge, gameId);
@@ -250,8 +248,7 @@ public class ChallengeService {
 
     @Transactional(timeout = 10)
     public void deleteChallenge(UUID gameId, UUID challengeId) {
-        quizCatalog.lock(gameId);
-        gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        gameAccessService.getAccessibleGameForEdit(gameId);
         quizCatalog.guardDeletion(gameId,null,challengeId);
         Challenge challenge = challengeRepository.findById(challengeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Challenge", challengeId));
