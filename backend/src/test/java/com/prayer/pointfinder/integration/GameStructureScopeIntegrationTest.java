@@ -173,8 +173,14 @@ class GameStructureScopeIntegrationTest extends IntegrationTestBase {
         challengeRepository.save(otherChallenge);
         assertThrows(BadRequestException.class, () -> bases.deleteBase(game.getId(), base.getId()));
         assertThrows(BadRequestException.class, () -> games.deleteGame(game.getId()));
-        otherChallenge.getUnlocksBases().clear();
-        challengeRepository.save(otherChallenge);
+        var repair = new UpdateChallengeRequest();
+        repair.setTitle(otherChallenge.getTitle());
+        repair.setAnswerType("text");
+        repair.setPoints(1);
+        repair.setUnlocksBaseIds(List.of());
+        challenges.updateChallenge(other.getId(), otherChallenge.getId(), repair);
+        assertThat(challengeRepository.findByGameIdAndUnlocksBasesNotEmpty(other.getId())).isEmpty();
+        assertThat(gameRepository.hasIncomingForeignReferences(game.getId())).isFalse();
 
         base.setFixedChallenge(challenge);
         baseRepository.save(base);
