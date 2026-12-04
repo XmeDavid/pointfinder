@@ -23,22 +23,22 @@ export function BaseQuiz(props: QuizProps) {
   const { scope, quiz, challengeId, title, live, game } = props
   const { client, cache } = useServices()
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
-  const [conflictKey, setConflictKey] = useState<string>()
+  const [conflict, setConflict] = useState<{ projection: string; draft: string }>()
   const checkedInAt = game.snapshot?.progress.find(row => row.baseId === scope.baseId)?.checkedInAt
   const proof = game.pending.find(row => row.type === 'check_in' && row.baseId === scope.baseId && row.state !== 'failed')
   const visit = proof ? `proof:${proof.id}` : checkedInAt
   const query = useQuery({
     queryKey: ['playerQuiz', scope.gameId, scope.playerId, scope.teamId, scope.baseId, quiz.quizId, quiz.revisionId, visit],
     queryFn: async () => {
-      let cacheFailed = false
+      let cacheState: 'offline' | 'write_failed' | undefined
       const view = await readPlayerQuiz(cache, scope, quiz, async () => {
         const current = client.session.current
         const response = await client.api.quizzes.player(scope.gameId, scope.baseId)
         const active = client.session.current
         if (active.kind !== 'player' || current.kind !== 'player' || active.token !== current.token || active.playerId !== scope.playerId || active.teamId !== scope.teamId) throw new ApiError({ status: 403, message: 'Session changed' })
         return response
-      }, visit, () => { cacheFailed = true })
-      return { view, cacheFailed }
+      }, visit, state => { cacheState = state })
+      return { view, cacheState }
     },
     staleTime: 0, retry: false, networkMode: 'always', refetchOnReconnect: 'always',
   })
@@ -56,7 +56,9 @@ export function BaseQuiz(props: QuizProps) {
   const finals = game.pending.filter((row): row is PendingQuiz => row.type === 'submission' && row.submissionKind === 'base_quiz' && row.baseId === scope.baseId &&
     row.gameId === scope.gameId && row.playerId === scope.playerId && row.teamId === scope.teamId)
   const pending = finals.find(row => row.quizAttempt.runId === view.runId && row.quizAttempt.revisionId === view.revisionId && row.quizAttempt.expectedSlotVersion === team.slotVersion)
-  if (pending?.state === 'failed' && (pending.lastErrorStatus === 403 || pending.lastErrorStatus === 404)) return <Alert>{t(pending.lastErrorStatus === 403 ? 'quiz.authorization' : 'quiz.unavailable')}</Alert>
+  const refusal = pending?.state === 'failed' && (pending.lastErrorStatus === 403 || pending.lastErrorStatus === 404) ?
+    t(pending.lastErrorStatus === 403 ? 'quiz.authorization' : 'quiz.unavailable') : null
+  if (refusal && query.data?.cacheState === 'offline') return <Alert>{refusal}</Alert>
   const stale = finals.filter(row => row !== pending && row.state === 'failed' && row.lastErrorStatus !== 403 && row.lastErrorStatus !== 404)
   const receipts = game.receipts.flatMap(row => row.type === 'base_quiz' && row.playerId === scope.playerId && row.teamId === scope.teamId && row.gameId === scope.gameId && row.baseId === scope.baseId &&
     row.quizReceipt.runId === view.runId && row.quizReceipt.revisionId === view.revisionId ? [row.quizReceipt] : [])
@@ -72,15 +74,15 @@ export function BaseQuiz(props: QuizProps) {
   return <Card data-testid="player-base-quiz">
     <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
     <CardContent className="flex min-w-0 flex-col gap-4">
-      {query.data?.cacheFailed && <Alert variant="warning">{t('quiz.cacheFailed')}</Alert>}
-      {conflictKey === projectionKey && <Alert>{t('quiz.localConflict')}</Alert>}
+      {query.data?.cacheState === 'write_failed' && <Alert variant="warning">{t('quiz.cacheFailed')}</Alert>}
+      {conflict?.projection === projectionKey && <Alert>{t('quiz.localConflict')}</Alert>}
       {!editable && <div role="status" aria-live="polite" tabIndex={-1} ref={focusHeading} className="flex flex-col gap-2 rounded-md focus-visible:outline-ring focus-visible:outline-offset-4">
-        {pending && conflictKey !== projectionKey && <Alert role="presentation" variant="warning">{blockedVisit ? t('quiz.visitFailed') : pending.state === 'failed' ? describeFailedAction(pending.lastErrorCode, pending.lastErrorDetails, pending.lastError, t) : t('quiz.queued')}</Alert>}
-        {pending?.state === 'failed' && <details><summary className="min-h-11 cursor-pointer">{t('quiz.review')}</summary><AnswerReview view={view} answers={pending.quizAttempt.answers} /></details>}
+        {pending && conflict?.draft !== draftKey && <Alert role="presentation" variant="warning">{refusal ?? (blockedVisit ? t('quiz.visitFailed') : pending.state === 'failed' ? describeFailedAction(pending.lastErrorCode, pending.lastErrorDetails, pending.lastError, t) : t('quiz.queued'))}</Alert>}
+        {pending?.state === 'failed' && !refusal && <details><summary className="min-h-11 cursor-pointer">{t('quiz.review')}</summary><AnswerReview view={view} answers={pending.quizAttempt.answers} /></details>}
         <QuizResult state={team.state} outcome={receipt?.outcome} duplicate={duplicate} pending={!!pending} closed={!live} />
       </div>}
       {editable && duplicate && <Alert variant="info" role="status">{t('quiz.duplicateKept')}</Alert>}
-      {editable && <LoadDraft key={draftKey} {...props} view={view} draftKey={draftKey} onConflict={() => setConflictKey(projectionKey)} />}
+      {editable && conflict?.draft !== draftKey && <LoadDraft key={draftKey} {...props} view={view} draftKey={draftKey} onConflict={() => setConflict({ projection: projectionKey, draft: draftKey })} />}
       {stale.map(action => <HistoricalReview key={action.id} action={action} />)}
     </CardContent>
   </Card>

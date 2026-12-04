@@ -385,8 +385,11 @@ export class OfflineQueue {
       const current = (await this.stored()).find(row => row.id === action.id && row.lease?.token === token)
       if (!current) continue
       if (!cls) {
-        try { receipt = await receiptFor(current, response, teamId) }
-        catch (error) { cls = classify(error, []) }
+        try {
+          const verified = receiptFor(current, response, teamId)
+          if (verified.type === 'base_quiz' && current.type === 'submission' && current.submissionKind === 'base_quiz') verified.payloadHash = await quizPayloadHash(current)
+          receipt = verified
+        } catch (error) { cls = classify(error, []) }
       }
       if (cls?.kind === 'already_done') {
         const { id, gameId, baseId, playerId, createdAt, sequence } = action

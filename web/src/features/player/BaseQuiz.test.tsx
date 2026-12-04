@@ -57,6 +57,21 @@ it('restores question, picks and review, then durably enqueues just one final an
   expect(screen.queryByRole('button', { name: 'Submit for team' })).toBeNull()
 })
 
+it('tells a stale editor when its changed final differs from the one already frozen on this device', async () => {
+  fixture()
+  const platform = await memoryPlatform(), user = userEvent.setup()
+  const slot = { runId: playerView.runId, revisionId: playerView.revisionId, expectedSlotVersion: 1 }
+  await platform.cache.save(quizDraftKey(scope, slot), 0, { id: 'shared', position: 2, picks: { first: ['oak'], second: ['elm'] } })
+  await renderPlayer(<BaseScreen />, { ...options, platform })
+  const submit = await screen.findByRole('button', { name: 'Submit for team' })
+  await platform.queue.insert({ type: 'submission', submissionKind: 'base_quiz', ...scope, challengeId: 'host', id: 'shared', state: 'pending', attempts: 0, nextAttemptAt: 0, createdAt: '',
+    quizAttempt: { ...slot, answers: [{ questionId: 'first', selectedOptionIds: ['elm'] }, { questionId: 'second', selectedOptionIds: ['elm'] }] } })
+  await user.click(submit)
+  expect(await screen.findByText(/Your changes were not sent/)).toBeVisible()
+  expect(screen.queryByText('Your answers are queued on this device.')).toBeNull()
+  expect(await platform.queue.list()).toHaveLength(1)
+})
+
 it.each([['exhausted', 'Your team did not pass.'], ['passed', 'Your team passed.'], ['rescued', 'The organizer marked this base complete for your team.']] as const)('shows %s from the team projection without editable options', async (state, message) => {
   fixture({ ...playerView, team: { state, attemptsRemaining: 0, slotVersion: 2 } })
   await renderPlayer(<BaseScreen />, options)

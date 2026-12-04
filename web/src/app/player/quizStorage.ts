@@ -23,7 +23,7 @@ export function quizProjectionKey(scope: QuizScope, revisionId: string, runId: s
   return `${prefix(scope, revisionId)}:${encodeURIComponent(runId)}`
 }
 
-export async function readPlayerQuiz(cache: GameCache, scope: QuizScope, ref: QuizRef, fetchView: () => Promise<QuizPlayerView>, visit?: string | null, onCacheFailure?: () => void) {
+export async function readPlayerQuiz(cache: GameCache, scope: QuizScope, ref: QuizRef, fetchView: () => Promise<QuizPlayerView>, visit?: string | null, reportCache?: (state: 'offline' | 'write_failed') => void) {
   const key = prefix(scope, ref.revisionId)
   const index = visit ? `${key}:visit:${encodeURIComponent(visit)}` : null
   let view: QuizPlayerView
@@ -36,7 +36,7 @@ export async function readPlayerQuiz(cache: GameCache, scope: QuizScope, ref: Qu
     if (index && error instanceof ApiError && error.status === 0) {
       const run = await cache.load<string>(index)
       const hit = run && await cache.load<QuizPlayerView>(quizProjectionKey(scope, ref.revisionId, run.snapshot))
-      if (hit && hit.snapshot.quizId === ref.quizId) return hit.snapshot
+      if (hit && hit.snapshot.quizId === ref.quizId) { reportCache?.('offline'); return hit.snapshot }
     } else if (index && error instanceof ApiError && [401, 403, 404, 409].includes(error.status)) {
       await cache.clear(index).catch(() => {})
     }
@@ -47,7 +47,7 @@ export async function readPlayerQuiz(cache: GameCache, scope: QuizScope, ref: Qu
     if (index) await cache.save(index, 0, view.runId)
     return saved
   } catch {
-    onCacheFailure?.()
+    reportCache?.('write_failed')
     return view
   }
 }
