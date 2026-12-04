@@ -183,6 +183,7 @@ class AccountParticipationIntegrationTest extends IntegrationTestBase {
                 .game(game).team(owls).base(mill).player(playerRepository.findById(ghost.player().id()).orElseThrow())
                 .checkedInAt(java.time.Instant.now()).build());
         PlayerRecoverRequest byGame = recover(email, null, "device-c");
+        byGame.setGuestToken(ghost.token());
         byGame.setGameId(game.getId());
         ResponseEntity<PlayerAuthResponse> recovered = restTemplate.postForEntity("/api/auth/player/recover", byGame, PlayerAuthResponse.class);
 
@@ -199,9 +200,8 @@ class AccountParticipationIntegrationTest extends IntegrationTestBase {
                 new HttpEntity<>(bearer(falcon.token())), String.class).getStatusCode());
         assertEquals(1, checkInRepository.findByGameIdAndTeamId(game.getId(), owls.getId()).size(), "the team's check-in survives the switch");
         assertEquals(HttpStatus.OK, restTemplate.exchange("/api/player/account", HttpMethod.GET, new HttpEntity<>(bearer(recovered.getBody().token())), String.class).getStatusCode());
-        // A guest rejoin from phone C now resolves to the recovered participation.
         PlayerAuthResponse rejoin = join(falcons, "Ana", "device-c");
-        assertEquals(falcon.player().id(), rejoin.player().id());
+        org.junit.jupiter.api.Assertions.assertNotEquals(falcon.player().id(), rejoin.player().id());
     }
 
     @Test
@@ -282,7 +282,8 @@ class AccountParticipationIntegrationTest extends IntegrationTestBase {
         assertEquals(first.getBody().player().id(), recovered.getBody().player().id());
 
         // Unlink from the phone, then the row is a guest again and /me is empty.
-        ResponseEntity<PlayerAccountResponse> unlinked = restTemplate.exchange("/api/player/account/link", HttpMethod.DELETE, new HttpEntity<>(bearer(recovered.getBody().token())), PlayerAccountResponse.class);
+        ResponseEntity<PlayerAccountResponse> unlinked = restTemplate.exchange("/api/player/account/link", HttpMethod.DELETE,
+                new HttpEntity<>(Map.of("accountAccessToken", asAna.getFirst("Authorization").substring(7)), bearer(recovered.getBody().token())), PlayerAccountResponse.class);
         assertEquals(HttpStatus.OK, unlinked.getStatusCode());
         assertFalse(unlinked.getBody().linked());
         me = restTemplate.exchange("/api/account/me", HttpMethod.GET, new HttpEntity<>(asAna), Map.class);

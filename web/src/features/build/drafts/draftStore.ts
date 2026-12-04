@@ -39,6 +39,12 @@ interface DraftStoreState {
   status: Record<string, SaveStatus>
 }
 
+export function hasSetupDraft(state: DraftStoreState, accountId: string | undefined, gameId: string): boolean {
+  const base = draftKey(accountId, gameId, 'base', '')
+  const challenge = draftKey(accountId, gameId, 'challenge', '')
+  return Object.entries(state.records).some(([key, record]) => record != null && (key.startsWith(base) || key.startsWith(challenge)))
+}
+
 interface DraftStoreActions {
   hydrate: (key: string) => Promise<DraftRecord | null>
   write: <T>(key: string, fields: T, baseline: T) => void

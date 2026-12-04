@@ -19,6 +19,7 @@ import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
 import type { Assignment } from '@/types/v2'
 import type { Base } from '@/types/base'
 import { dataColors } from '@/generated/colorValues'
+import { GuestRejoinButton } from './GuestRejoinButton'
 
 interface TeamDetailProps {
   teamId: string
@@ -393,6 +394,7 @@ export function TeamDetail({ teamId, gameId }: TeamDetailProps) {
                     {player.deviceId}
                   </p>
                 </div>
+                {!player.hasAccount && !player.deviceId.startsWith('retired:') && <GuestRejoinButton gameId={gameId} playerId={player.id} name={player.displayName} />}
                 <Button
                   variant="ghost"
                   size="sm"

@@ -34,6 +34,7 @@ public class MobileRealtimeHub {
 
     private final ObjectMapper objectMapper;
     private final RealtimeMetricsService realtimeMetricsService;
+    private final com.prayer.pointfinder.repository.GameRepository games;
 
     private static final int MAX_SESSIONS_PER_GAME = 200;
 
@@ -129,6 +130,7 @@ public class MobileRealtimeHub {
         TextMessage message = new TextMessage(json);
         sessions.forEach(session -> {
             if (!filter.test(session)) return;
+            if (session.getAttributes().get("orgCreator") instanceof UUID creator && games.isDepartedImplicitCreator(gameId, creator)) return;
             sendSafely(gameId, session, message);
         });
     }

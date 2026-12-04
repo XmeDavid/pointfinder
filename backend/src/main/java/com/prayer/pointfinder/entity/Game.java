@@ -3,11 +3,13 @@ package com.prayer.pointfinder.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 import java.util.*;
 
 @Entity
+@DynamicUpdate
 @Table(name = "games")
 @Getter @Setter
 @NoArgsConstructor @AllArgsConstructor
@@ -37,6 +39,19 @@ public class Game {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by", nullable = false)
     private User createdBy;
+
+    @Column(name = "creator_explicitly_invited", nullable = false)
+    private boolean creatorExplicitlyInvited;
+
+    public void grantOperator(User operator) {
+        operators.add(operator);
+        if (createdBy != null && createdBy.getId().equals(operator.getId())) creatorExplicitlyInvited = true;
+    }
+
+    public boolean hasImplicitCreatorSlot(UUID userId) {
+        return organization != null && createdBy != null && createdBy.getId().equals(userId) && !creatorExplicitlyInvited
+                && operators.stream().anyMatch(operator -> operator.getId().equals(userId));
+    }
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "org_id")

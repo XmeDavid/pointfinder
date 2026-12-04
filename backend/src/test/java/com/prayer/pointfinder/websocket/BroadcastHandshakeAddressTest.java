@@ -31,7 +31,7 @@ class BroadcastHandshakeAddressTest {
         var throttle = mock(BroadcastCodeThrottle.class);
         var games = mock(GameRepository.class);
         var inbound = new WebSocketAuthChannelInterceptor(throttle, mock(), mock(), mock(), games);
-        var config = new WebSocketConfig(inbound, mock());
+        var config = new WebSocketConfig(inbound, mock(), mock());
         ReflectionTestUtils.setField(config, "allowedOrigins", "https://example.org");
         var registry = mock(StompEndpointRegistry.class);
         var endpoint = mock(StompWebSocketEndpointRegistration.class, RETURNS_SELF);
