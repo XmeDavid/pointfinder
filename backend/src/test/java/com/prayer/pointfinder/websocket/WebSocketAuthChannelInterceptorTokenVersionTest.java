@@ -62,7 +62,7 @@ class WebSocketAuthChannelInterceptorTokenVersionTest {
         playerRepository = mock(PlayerRepository.class, CALLS_REAL_METHODS);
         interceptor = new WebSocketAuthChannelInterceptor(
                 mock(BroadcastCodeThrottle.class), tokenProvider, userRepository,
-                playerRepository, mock(GameRepository.class));
+                new RealtimeAccess(mock(), playerRepository), mock(GameRepository.class));
 
         operator = User.builder().id(UUID.randomUUID()).email("op@test.com").name("Op")
                 .role(UserRole.operator).tokenVersion(0).build();

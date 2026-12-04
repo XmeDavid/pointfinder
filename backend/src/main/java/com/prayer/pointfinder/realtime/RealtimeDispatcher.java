@@ -1,11 +1,13 @@
 package com.prayer.pointfinder.realtime;
 
 import com.prayer.pointfinder.websocket.MobileRealtimeHub;
+import com.prayer.pointfinder.websocket.ReadyGrantChecks;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageType;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 
 /**
@@ -29,6 +31,7 @@ public class RealtimeDispatcher {
         for (var delivery : RealtimeDelivery.project(event)) {
             var headers = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
             headers.setHeader(RealtimeDelivery.Recipients.HEADER, delivery.recipients());
+            headers.setHeader(ReadyGrantChecks.HEADER, new ReadyGrantChecks());
             headers.setLeaveMutable(true);
             messagingTemplate.convertAndSend(destination, delivery.envelope(), headers.getMessageHeaders());
             mobileRealtimeHub.deliver(delivery);

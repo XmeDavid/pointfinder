@@ -31,12 +31,14 @@ class BroadcastHandshakeAddressTest {
         var throttle = mock(BroadcastCodeThrottle.class);
         var games = mock(GameRepository.class);
         var inbound = new WebSocketAuthChannelInterceptor(throttle, mock(), mock(), mock(), games);
-        var config = new WebSocketConfig(inbound, mock(), mock());
+        var config = new WebSocketConfig(inbound, mock());
         ReflectionTestUtils.setField(config, "allowedOrigins", "https://example.org");
         var registry = mock(StompEndpointRegistry.class);
         var endpoint = mock(StompWebSocketEndpointRegistration.class, RETURNS_SELF);
+        var other = mock(StompWebSocketEndpointRegistration.class, RETURNS_SELF);
+        when((path.equals("/ws") ? endpoint : other).withSockJS()).thenReturn(mock());
         when(registry.addEndpoint(anyString())).thenAnswer(invocation ->
-                path.equals(invocation.getArgument(0)) ? endpoint : mock(StompWebSocketEndpointRegistration.class, RETURNS_SELF));
+                path.equals(invocation.getArgument(0)) ? endpoint : other);
         config.registerStompEndpoints(registry);
 
         var handshake = ArgumentCaptor.forClass(HandshakeInterceptor.class);

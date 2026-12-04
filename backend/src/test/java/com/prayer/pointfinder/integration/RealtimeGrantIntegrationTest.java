@@ -9,6 +9,7 @@ import com.prayer.pointfinder.repository.OrgMembershipRepository;
 import com.prayer.pointfinder.repository.OrganizationRepository;
 import com.prayer.pointfinder.websocket.RealtimeAccess;
 import com.prayer.pointfinder.websocket.RealtimeGrant;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -77,6 +78,16 @@ class RealtimeGrantIntegrationTest extends IntegrationTestBase {
         assertThat(access.current(grant, game.getId())).isTrue();
         jdbc.update("UPDATE games SET created_by = NULL WHERE id = ?", game.getId());
         assertThat(access.current(grant, game.getId())).isTrue();
+    }
+
+    @Test
+    void adminCanOperateAnExistingGameWithoutMembership() {
+        var owner = createOperator("owner-" + UUID.randomUUID() + "@test.local", "password123");
+        var admin = createAdmin("admin-" + UUID.randomUUID() + "@test.local", "password123");
+        var game = createGame(owner, "Grant", GameStatus.live);
+        var grant = new RealtimeGrant.Operator(admin.getId(), 0, Instant.now().plusSeconds(300));
+        assertThat(access.current(grant, game.getId())).isTrue();
+        assertThat(access.current(grant, UUID.randomUUID())).isFalse();
     }
 
     @Test

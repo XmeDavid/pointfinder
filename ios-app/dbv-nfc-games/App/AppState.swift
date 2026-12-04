@@ -166,7 +166,7 @@ final class AppState {
             case .player(let token, _, _, _):
                 return token
             case .userOperator(let accessToken, _, _):
-                return accessToken
+                return try await self.apiClient.realtimeAccessToken(accessToken)
             case .none:
                 return nil
             }

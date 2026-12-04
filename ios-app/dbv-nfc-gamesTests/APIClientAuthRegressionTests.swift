@@ -91,7 +91,7 @@ final class APIClientAuthRegressionTests: XCTestCase {
         XCTAssertFalse(didTriggerAfterSuccess)
     }
 
-    func testIdleRealtimeOperatorRefreshesWithoutAnAPIRequest() async throws {
+    @MainActor func testIdleRealtimeOperatorRefreshesWithoutAnAPIRequest() async throws {
         let client = APIClient(baseURL: "https://example.test", session: makeSession())
         let user = UUID()
         await client.configureOperatorAuth(refreshToken: "refresh-old", onTokensRefreshed: { _, _, _ in })
@@ -102,8 +102,14 @@ final class APIClientAuthRegressionTests: XCTestCase {
             """)
         }
         let payload = Data(#"{"exp":1}"#.utf8).base64EncodedString()
-        let token = try await client.realtimeAccessToken("header.\(payload).signature")
-        XCTAssertEqual(token, "renewed")
+        let expired = "header.\(payload).signature"
+        let socket = MobileRealtimeClient()
+        socket.tokenProvider = { try await client.realtimeAccessToken(expired) }
+        let request = try await socket.connectionRequest(gameId: UUID(), originalToken: expired)
+        XCTAssertEqual(request?.value(forHTTPHeaderField: "Authorization"), "Bearer renewed")
+        socket.tokenProvider = { nil }
+        let signedOut = try await socket.connectionRequest(gameId: UUID(), originalToken: expired)
+        XCTAssertNil(signedOut)
     }
 
     func testRefreshFailureTriggersAuthFailureHandler() async {

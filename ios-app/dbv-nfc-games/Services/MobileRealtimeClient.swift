@@ -15,7 +15,7 @@ final class MobileRealtimeClient {
     /// Called when connection is re-established after a disconnection
     var onReconnect: (() async -> Void)?
     /// Returns a fresh token on reconnect. If nil, falls back to the token passed to connect().
-    var tokenProvider: (() -> String?)?
+    var tokenProvider: (() async throws -> String?)?
     /// Called when the server sends a STOMP ERROR frame with error-code: WS_ACCESS_DENIED.
     /// The caller should prompt the user to re-login instead of retrying silently.
     var onAuthDenied: (() -> Void)?
@@ -25,6 +25,7 @@ final class MobileRealtimeClient {
     private var receiveTask: Task<Void, Never>?
     private var reconnectTask: Task<Void, Never>?
     private var pingTask: Task<Void, Never>?
+    private var openingTask: Task<Void, Never>?
     private var desiredSession: DesiredSession?
     private var reconnectAttempt = 0
     private let logger = Logger(
@@ -57,6 +58,8 @@ final class MobileRealtimeClient {
 
     func disconnect() {
         desiredSession = nil
+        openingTask?.cancel()
+        openingTask = nil
         reconnectAttempt = 0
         reconnectTask?.cancel()
         reconnectTask = nil
@@ -100,20 +103,27 @@ final class MobileRealtimeClient {
         receiveTask?.cancel()
         socketTask?.cancel(with: .goingAway, reason: nil)
 
-        // On reconnection, fetch a fresh token so expired operator tokens don't
-        // silently prevent reconnection. Falls back to the stored token if no
-        // tokenProvider is configured (e.g. players with long-lived tokens).
-        let effectiveToken = tokenProvider?() ?? desiredSession.token
-        guard let request = buildRequest(session: desiredSession, token: effectiveToken) else {
-            connectionState = .disconnected
-            return
+        socketTask = nil
+        openingTask?.cancel()
+        openingTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let request = try await connectionRequest(gameId: desiredSession.gameId, originalToken: desiredSession.token)
+                guard !Task.isCancelled, self.desiredSession == desiredSession else { return }
+                guard let request else {
+                    connectionState = .disconnected
+                    return
+                }
+                let task = urlSession.webSocketTask(with: request)
+                socketTask = task
+                task.resume()
+                startReceiveLoop(task: task)
+                startPingLoop(task: task)
+            } catch {
+                guard !Task.isCancelled, self.desiredSession == desiredSession else { return }
+                scheduleReconnectIfNeeded()
+            }
         }
-
-        let task = urlSession.webSocketTask(with: request)
-        socketTask = task
-        task.resume()
-        startReceiveLoop(task: task)
-        startPingLoop(task: task)
     }
 
     private func startReceiveLoop(task: URLSessionWebSocketTask) {
@@ -144,6 +154,7 @@ final class MobileRealtimeClient {
                     }
                     self?.handleMessage(message)
                 } catch {
+                    guard !Task.isCancelled, self?.socketTask === task else { return }
                     self?.handleDisconnect()
                     break
                 }
@@ -229,18 +240,25 @@ final class MobileRealtimeClient {
 
         reconnectTask = Task { [weak self] in
             guard let self else { return }
-            defer { self.reconnectTask = nil }
             self.reconnectAttempt += 1
             self.connectionState = .reconnecting(attempt: self.reconnectAttempt)
             let cappedExponent = min(self.reconnectAttempt, 5)
             let backoffSeconds = min(30, 1 << cappedExponent)
             try? await Task.sleep(nanoseconds: UInt64(backoffSeconds) * 1_000_000_000)
             guard !Task.isCancelled else { return }
+            self.reconnectTask = nil
             self.openConnection()
         }
     }
 
-    private func buildRequest(session: DesiredSession, token: String) -> URLRequest? {
+    func connectionRequest(gameId: UUID, originalToken: String) async throws -> URLRequest? {
+        let token: String
+        if let tokenProvider {
+            guard let current = try await tokenProvider() else { return nil }
+            token = current
+        } else {
+            token = originalToken
+        }
         guard let base = URL(string: AppConfiguration.apiBaseURL),
               var components = URLComponents(url: base, resolvingAgainstBaseURL: false) else {
             return nil
@@ -249,7 +267,7 @@ final class MobileRealtimeClient {
         components.scheme = base.scheme == "https" ? "wss" : "ws"
         components.path = "/ws/mobile"
         components.queryItems = [
-            URLQueryItem(name: "gameId", value: session.gameId.uuidString.lowercased()),
+            URLQueryItem(name: "gameId", value: gameId.uuidString.lowercased()),
         ]
 
         guard let url = components.url else { return nil }
