@@ -89,6 +89,7 @@ export class HttpClient {
     })
     if (o.signal?.aborted) onOuterAbort()
     try {
+      if (controller.signal.aborted) return await interrupted
       return await Promise.race([
         interrupted,
         this.fetchImpl(url, { method, headers, body, signal: controller.signal }).then(readResponse<T>),

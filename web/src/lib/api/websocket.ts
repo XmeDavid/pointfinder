@@ -104,6 +104,7 @@ export function connectWebSocket(
         `/topic/games/${gameId}/operator/leaderboard`,
         handle
       );
+      client.subscribe(`/topic/games/${gameId}/operator/quiz_state_changed`, handle);
 
       // Fire the reconnect hook on every connect *after* the first. This is
       // the web equivalent of iOS `MobileRealtimeClient.onReconnect`

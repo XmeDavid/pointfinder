@@ -59,6 +59,11 @@ export function useGameStream(gameId: string | undefined): string | null {
           )
           break
 
+        case 'quiz_state_changed':
+          queryClient.invalidateQueries({ queryKey: ['quiz', gid] })
+          queryClient.invalidateQueries({ queryKey: ['monitoring', 'dashboard', gid] })
+          break
+
         case 'submission_status':
           // Submission review decision — invalidate submission list
           queryClient.invalidateQueries({ queryKey: ['submissions', gid] })
@@ -139,6 +144,7 @@ export function useGameStream(gameId: string | undefined): string | null {
       queryKey: ['monitoring', 'dashboard', gid],
     })
     queryClient.invalidateQueries({ queryKey: ['submissions', gid] })
+    queryClient.invalidateQueries({ queryKey: ['quiz', gid] })
     queryClient.invalidateQueries({ queryKey: ['game', gid] })
   }, [queryClient])
 
