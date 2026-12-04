@@ -1,6 +1,7 @@
 {
   "name": "pointfinder",
   "private": true,
+  "packageManager": "bun@1.4.5",
   "workspaces": [
     "web",
     "mobile",
@@ -16,6 +17,6 @@
   },
   "devDependencies": {
     "typescript": "~5.9",
-    "vitest": "^4"
+    "vitest": "^4.1.12"
   }
 }

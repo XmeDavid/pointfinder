@@ -7,6 +7,11 @@ plugins {
 group = "com.prayer"
 version = "0.0.1-SNAPSHOT"
 
+extra["jackson-bom.version"] = "2.18.11"
+extra["netty.version"] = "4.1.141.Final"
+extra["postgresql.version"] = "42.7.12"
+extra["tomcat.version"] = "10.1.62"
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
@@ -50,10 +55,10 @@ dependencies {
     runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.12.6")
 
     // Stripe payments
-    implementation("com.stripe:stripe-java:26.+")
+    implementation("com.stripe:stripe-java:26.13.0-beta.1")
 
     // AWS S3 SDK (S3-compatible object storage)
-    implementation("software.amazon.awssdk:s3:2.+")
+    implementation("software.amazon.awssdk:s3:2.59.16")
 
     // HTML sanitization
     implementation("com.googlecode.owasp-java-html-sanitizer:owasp-java-html-sanitizer:20240325.1")
