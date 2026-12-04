@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BaseProgress } from '@pointfinder/api'
-import { baseRoute, missingPreviousBase } from './baseOrder'
+import { baseRoute, capturedRouteVisit, missingPreviousBase, routeVisit } from './baseOrder'
 import type { PendingAction } from './queue'
 
 const bases = [1, 2, 3].map((n) => ({ baseId: `b${n}`, sequenceNumber: n, status: 'not_visited', checkedInAt: null })) as BaseProgress[]
@@ -8,6 +8,15 @@ const proof = (n: number, extra = {}): PendingAction => ({ id: `q${n}`, type: 'c
 const game = { enforceBaseOrder: true, nextRequiredBaseNumber: 1 }
 
 describe('ordered route progression', () => {
+  it('uses only local visits already captured and needed at the physical visit', () => {
+    const intake = { baseId: 'b2', createdAt: '2026-12-04T10:00:00Z', earlierVisits: [{ id: 'local-1', baseId: 'b1' }] }
+    expect(capturedRouteVisit(game, bases, intake)).toEqual({ missing: null, prerequisiteCheckInIds: ['local-1'] })
+    expect(capturedRouteVisit(game, bases, { ...intake, earlierVisits: [] }).missing).toBe(1)
+    const confirmed = (checkedInAt: string) => [{ ...bases[0]!, checkedInAt }, ...bases.slice(1)]
+    const updated = { ...game, nextRequiredBaseNumber: 2 }
+    expect(capturedRouteVisit(updated, confirmed('2026-12-04T09:59:59Z'), intake)).toEqual({ missing: null, prerequisiteCheckInIds: [] })
+    expect(capturedRouteVisit(updated, confirmed('2026-12-04T10:00:01Z'), { ...intake, earlierVisits: [] }).missing).toBe(1)
+  })
   it('uses check-ins, never completed challenges, to advance', () => {
     const completed = bases.map((p) => ({ ...p, status: 'completed' as const }))
     const route = baseRoute(game, completed, [])
@@ -84,6 +93,10 @@ describe('routes per stage', () => {
   it('treats a base of an unknown route as needing fresh authority', () => {
     const route = baseRoute(staged, rows, [])
     expect(missingPreviousBase(route, { baseId: 'x', stageId: 'stage-new', sequenceNumber: 2 } as BaseProgress)).toBeUndefined()
+  })
+  it('leaves a known base in an unreported stage to the server, not another route’s frontier', () => {
+    const base = { ...rows[3]!, stageId: 'stage-new' }
+    expect(routeVisit(staged, [...rows.slice(0, 3), base], [{ ...proof(1), baseId: 'r1' }], base.baseId)).toEqual({ missing: null, prerequisiteCheckInIds: [] })
   })
   it('reads an older server without routes as one default route', () => {
     const route = baseRoute(game, bases, [])

@@ -66,6 +66,8 @@ export function describeFailedAction(
   fallback: string | null | undefined,
   t: TFunction,
 ): string {
+  if (code === 'MEDIA_RESELECT_REQUIRED') return t('solve.reselectMedia')
+  if (code === 'ROUTE_INTAKE_INTERRUPTED') return t('baseOrder.rescan')
   if (code && CHECK_IN_CODES.has(code)) {
     return t(`errors.${code}`, { distance: rounded(details?.distanceM), allowed: rounded(details?.allowedM) })
   }

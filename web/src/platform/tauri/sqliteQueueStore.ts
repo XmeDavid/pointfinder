@@ -21,12 +21,13 @@ export class SqliteQueueStore extends QueueStore {
   onExternalChange = this.changes.subscribe
 
   async records(gameId?: string): Promise<QueueRecord[]> {
-    const rows = await (await db()).select<Row[]>(`SELECT payload FROM queue ${gameId ? 'WHERE game_id = $1' : ''} ORDER BY rowid`, gameId ? [gameId] : [])
+    const filter = gameId ? 'WHERE game_id = $1' : ''
+    const rows = await (await db()).select<Row[]>(`SELECT payload FROM queue ${filter} UNION ALL SELECT payload FROM discarded_visits ${filter}`, gameId ? [gameId] : [])
     return rows.map((row) => JSON.parse(row.payload) as QueueRecord)
   }
 
   override async list(): Promise<PendingAction[]> {
-    const rows = await (await db()).select<Row[]>("SELECT payload FROM queue WHERE state != 'acknowledged' ORDER BY rowid")
+    const rows = await (await db()).select<Row[]>("SELECT payload FROM queue WHERE state IN ('pending','failed','in_flight') ORDER BY rowid")
     return rows.map(row => JSON.parse(row.payload) as PendingAction)
   }
 
@@ -46,7 +47,7 @@ export class SqliteQueueStore extends QueueStore {
     const database = await db()
     const { rowsAffected } = next ? await database.execute(
       `UPDATE queue SET state = $1, next_attempt_at = $2, payload = $3 WHERE ${guard}`,
-      [next.state, next.state === 'acknowledged' ? 0 : next.nextAttemptAt, JSON.stringify({ ...next, revision: crypto.randomUUID() }), ...params],
+      [next.state, 'nextAttemptAt' in next ? next.nextAttemptAt : 0, JSON.stringify({ ...next, revision: crypto.randomUUID() }), ...params],
     ) : await database.execute(`DELETE FROM queue WHERE ${guard}`, params)
     if (rowsAffected) this.changes.notify()
     return rowsAffected === 1

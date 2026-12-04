@@ -103,13 +103,21 @@ public class SubmissionService {
             throw new BadRequestException("Submissions can only be created when the game is live. Current status: " + game.getStatus());
         }
 
+        Challenge challenge = challengeRepository.findById(request.getChallengeId())
+                .orElseThrow(() -> new ResourceNotFoundException("Challenge", request.getChallengeId()));
+        UUID replayKey = request.getIdempotencyKey();
+        if (challenge.getAnswerType() == AnswerType.none) {
+            String identity = "auto:" + request.getTeamId() + ":" + game.getQuizRunId() + ":" + request.getBaseId() + ":" + challenge.getId();
+            replayKey = UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8));
+        }
+
         // Check for idempotency - if submission with this key exists for
         // THIS team, return it. The lookup is team-scoped (V54 composite
         // unique index) so a client cannot replay another team's
         // submission by reusing the same idempotency key.
-        if (request.getIdempotencyKey() != null) {
+        if (replayKey != null) {
             var existing = submissionRepository.findByTeamIdAndIdempotencyKeyWithAssociations(
-                    request.getTeamId(), request.getIdempotencyKey());
+                    request.getTeamId(), replayKey);
             if (existing.isPresent()) {
                 Submission sub = existing.get();
                 ensureBelongsToGame(sub.getTeam().getGame().getId(), gameId, "Submission");
@@ -129,8 +137,6 @@ public class SubmissionService {
 
         Team team = teamRepository.findById(request.getTeamId())
                 .orElseThrow(() -> new ResourceNotFoundException("Team", request.getTeamId()));
-        Challenge challenge = challengeRepository.findById(request.getChallengeId())
-                .orElseThrow(() -> new ResourceNotFoundException("Challenge", request.getChallengeId()));
         Base base = baseRepository.findById(request.getBaseId())
                 .orElseThrow(() -> new ResourceNotFoundException("Base", request.getBaseId()));
         ensureBelongsToGame(team.getGame().getId(), gameId, "Team");
@@ -159,7 +165,8 @@ public class SubmissionService {
                     text -> templateVariableService.resolveTemplate(text, gameId, challenge.getId(), team.getId())));
             status = ChoiceGrading.isCorrect(challenge, selectedOptionIds) ? SubmissionStatus.correct : SubmissionStatus.rejected;
         } else if (challenge.getAnswerType() == AnswerType.none) {
-            // "None" challenges auto-approve immediately (check-in only)
+            var active = submissionRepository.findByTeamIdAndChallengeIdAndBaseId(team.getId(), challenge.getId(), base.getId());
+            if (!active.isEmpty()) return toResponse(active.getFirst());
             status = SubmissionStatus.approved;
         } else if (challenge.getAutoValidate() && challenge.getAnswerType() == AnswerType.text
                 && challenge.getCorrectAnswer() != null && !challenge.getCorrectAnswer().isEmpty()) {
@@ -179,7 +186,7 @@ public class SubmissionService {
         // Guard against duplicate auto-approved submissions when no idempotency key is provided.
         // Without this check, a client retry without an idempotency key would create duplicate
         // submissions and award points multiple times (finding 7.2).
-        UUID idempotencyKey = request.getIdempotencyKey();
+        UUID idempotencyKey = replayKey;
         if (idempotencyKey == null) {
             if (status == SubmissionStatus.approved || status == SubmissionStatus.correct) {
                 List<Submission> existing = submissionRepository.findByTeamIdAndChallengeIdAndBaseId(
@@ -227,9 +234,9 @@ public class SubmissionService {
             // request for the same team+key beat us to the insert. The
             // lookup is team-scoped so we cannot accidentally return
             // another team's row here either.
-            if (request.getIdempotencyKey() != null) {
+            if (replayKey != null) {
                 var existing = submissionRepository.findByTeamIdAndIdempotencyKeyWithAssociations(
-                        request.getTeamId(), request.getIdempotencyKey());
+                        request.getTeamId(), replayKey);
                 if (existing.isPresent()) {
                     Submission sub = existing.get();
                     ensureBelongsToGame(sub.getTeam().getGame().getId(), gameId, "Submission");

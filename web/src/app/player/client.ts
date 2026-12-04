@@ -71,6 +71,7 @@ export async function createServices(platform?: PlatformServices): Promise<AppSe
   }
   const queue = new OfflineQueue({
     owner: playerId,
+    isOnline: () => navigator.onLine !== false,
     teamId: () => client.session.current.kind === 'player' ? client.session.current.teamId : null,
     store: playerQueueStore(p.queue, playerId),
     executor: {

@@ -13,6 +13,7 @@ import type { Fix } from './location'
  */
 
 export interface ArrivalCandidate {
+  prerequisiteCheckInIds?: string[]
   baseId: string
   lat: number
   lng: number
