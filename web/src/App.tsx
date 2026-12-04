@@ -19,6 +19,7 @@ import { AuthGuard } from "@/lib/auth/AuthGuard";
 import { GuestGuard } from "@/lib/auth/GuestGuard";
 import { IconRail } from "@/components/layout/IconRail";
 import { FrozenBlocker } from "@/components/feedback/FrozenBlocker";
+import { LanguageRecoveryNotice } from "@/components/feedback/LanguageRecoveryNotice";
 import { BillingWarningBanner } from "@/components/feedback/BillingWarningBanner";
 import { TourHost } from "@/features/tutorials/TourHost";
 import { subscribeMutationLog } from "@/features/tutorials/mutationLog";
@@ -443,6 +444,7 @@ export default function App({ services }: { services: AppServices }) {
     <ErrorBoundary fallback={<AppErrorFallback />}>
       <QueryClientProvider client={queryClient}>
         <ServicesProvider services={services}>
+          <LanguageRecoveryNotice />
           <RouterProvider router={router} />
         </ServicesProvider>
         <Toaster />

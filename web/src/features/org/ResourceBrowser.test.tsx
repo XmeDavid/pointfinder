@@ -62,10 +62,17 @@ function setup(resources: Resource[] = [guide]) {
   return { list, view }
 }
 
+async function openGuide(user: ReturnType<typeof userEvent.setup>) {
+  const open = await screen.findByTestId('resource-open-doc-1')
+  expect(open).toHaveRole('button')
+  expect(open).toHaveAccessibleName('Guide')
+  await user.click(open)
+}
+
 it('opens a document to read first, with an explicit Edit action', async () => {
   setup()
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: 'Guide' }))
+  await openGuide(user)
   const viewer = screen.getByRole('dialog', { name: 'Guide' })
   expect(within(viewer).getByText('Meet at the gate')).toBeInTheDocument()
   expect(within(viewer).queryByRole('textbox')).not.toBeInTheDocument()
@@ -76,9 +83,9 @@ it('returns to reading after a successful save', async () => {
   const update = vi.spyOn(resourcesApi, 'update').mockImplementation(async (_id, data) => ({ ...guide, ...data }) as Resource)
   setup()
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: 'Guide' }))
+  await openGuide(user)
   await user.click(screen.getByRole('button', { name: 'Edit' }))
-  await user.type(screen.getByRole('textbox', { name: 'Content' }), ' at noon')
+  await user.type(await screen.findByRole('textbox', { name: 'Content' }), ' at noon')
   await user.click(screen.getByRole('button', { name: 'Save', exact: true }))
   await waitFor(() => expect(screen.getByTestId('resource-viewer-edit')).toBeInTheDocument())
   expect(update).toHaveBeenCalledWith('doc-1', { name: 'Guide', content: '<p>Meet at the gate</p> at noon' })
@@ -90,7 +97,7 @@ it('keeps the document editor and changes after a failed save', async () => {
     .mockRejectedValue(new Error('Unavailable'))
   setup([{ ...guide, content: '' }])
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: 'Guide' }))
+  await openGuide(user)
   await user.click(screen.getByRole('button', { name: 'Edit' }))
   await user.clear(screen.getByRole('textbox', { name: 'Document title' }))
   await user.type(
@@ -98,7 +105,7 @@ it('keeps the document editor and changes after a failed save', async () => {
     'Field guide',
   )
   await user.type(
-    screen.getByRole('textbox', { name: 'Content' }),
+    await screen.findByRole('textbox', { name: 'Content' }),
     'Meet at the harbour',
   )
   await user.click(screen.getByRole('button', { name: 'Save', exact: true }))
@@ -116,12 +123,12 @@ it('keeps the document editor and changes after a failed save', async () => {
 it('keeps unsaved edits when the viewer closes and reopens straight into them', async () => {
   setup()
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: 'Guide' }))
+  await openGuide(user)
   await user.click(screen.getByRole('button', { name: 'Edit' }))
-  await user.type(screen.getByRole('textbox', { name: 'Content' }), ' by the bridge')
+  await user.type(await screen.findByRole('textbox', { name: 'Content' }), ' by the bridge')
   await user.click(screen.getByRole('button', { name: 'Close', exact: true }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Guide' }))
+  await openGuide(user)
   expect(await screen.findByRole('textbox', { name: 'Content' })).toHaveValue('<p>Meet at the gate</p> by the bridge')
 })
 
@@ -129,9 +136,9 @@ it('asks before discarding unsaved edits, then shows the saved document', async 
   const update = vi.spyOn(resourcesApi, 'update')
   setup()
   const user = userEvent.setup()
-  await user.click(await screen.findByRole('button', { name: 'Guide' }))
+  await openGuide(user)
   await user.click(screen.getByRole('button', { name: 'Edit' }))
-  await user.type(screen.getByRole('textbox', { name: 'Content' }), ' changed')
+  await user.type(await screen.findByRole('textbox', { name: 'Content' }), ' changed')
   await user.click(screen.getByTestId('resource-viewer-cancel'))
   expect(screen.getByTestId('resource-viewer-discard')).toHaveTextContent('Discard your unsaved changes')
   await user.click(screen.getByRole('button', { name: 'Keep editing' }))

@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { readinessKey } from '@/lib/api/readiness'
+import { getApiErrorMessage } from '@/lib/api/errors'
+import { useReadinessChecks } from './useReadinessChecks'
 import { PublicationSection } from './PublicationSection'
 import { useTranslation } from 'react-i18next'
 import { Switch } from '@/components/ui/switch'
@@ -9,7 +12,7 @@ import { exportFile } from '@/lib/exportFile'
 import { useNavigate } from 'react-router-dom'
 import { SlideDrawer } from '@/components/layout/SlideDrawer'
 import { useGame } from '@/hooks/queries/useGames'
-import { useUpdateGame, useUpdateGameStatus, useDeleteGame } from '@/hooks/mutations/useGameMutations'
+import { useUpdateGame, useUpdateGameStatus, useDeleteGame, useLaunchGame } from '@/hooks/mutations/useGameMutations'
 import { isPracticeGame, practiceHoursLeft } from '@/features/tutorials/practiceGame'
 import { PracticeGameChoices } from '@/features/tutorials/PracticeGameChoices'
 import { useGameOperators, useGameInvites } from '@/hooks/queries/useOperators'
@@ -112,6 +115,9 @@ export default function GameSettingsPanel({
 
   // State change dialog
   const [stateTarget, setStateTarget] = useState<GameStatus | null>(null)
+  const queries = useQueryClient()
+  const launch = useLaunchGame(gameId)
+  const resume = useReadinessChecks(settingsPanelOpen && stateTarget === 'live' ? gameId : '')
   // Ending freezes results, so the operator sees what is still unreviewed before confirming.
   const [ending, setEnding] = useState(false)
   const endSummary = useQuery({ queryKey: ['game', gameId, 'end-summary'], queryFn: () => gamesApi.getEndSummary(gameId), enabled: ending })
@@ -159,7 +165,7 @@ export default function GameSettingsPanel({
   return (
     <SlideDrawer
       open={settingsPanelOpen}
-      onClose={toggleSettingsPanel}
+      onClose={() => { setStateTarget(null); toggleSettingsPanel() }}
       width="md:w-[400px]"
       title={t('gameSettings.title')}
     >
@@ -815,6 +821,8 @@ export default function GameSettingsPanel({
                 <div>
                   <button
                     onClick={() => {
+                      void queries.invalidateQueries({ queryKey: readinessKey(gameId) })
+                      launch.reset()
                       setStateTarget('live')
                       setProgressChoice('keep')
                     }}
@@ -893,9 +901,13 @@ export default function GameSettingsPanel({
                       </div>
                     </>
                   ) : (
-                    <p className="text-xs text-muted-foreground">
-                      {t('lifecycle.revert.resumeHint')}
-                    </p>
+                    <div className="space-y-2 text-xs text-muted-foreground" role="status">
+                      <p>{t('lifecycle.revert.resumeHint')}</p>
+                      {resume.status === 'ready' ? resume.checks.map(check => <p key={`${check.issue?.code}:${check.issue?.entityId}:${check.label}`}>{check.label}</p>)
+                        : <p>{t(resume.status === 'loading' ? 'readiness.checking' : resume.status === 'error' ? 'readiness.unavailable' : 'readiness.stale')}</p>}
+                      {resume.status === 'error' && <button type="button" onClick={() => void resume.retry()}>{t('readiness.retry')}</button>}
+                      {launch.isError && <p role="alert">{getApiErrorMessage(launch.error, t('readiness.changed'))}</p>}
+                    </div>
                   )}
 
                   <div className="flex gap-2">
@@ -911,6 +923,10 @@ export default function GameSettingsPanel({
                     <button
                       onClick={() => {
                         if (!stateTarget) return
+                        if (stateTarget === 'live') {
+                          if (resume.allPassed) launch.mutate(undefined, { onSuccess: () => setStateTarget(null) })
+                          return
+                        }
                         const resetProgress =
                           stateTarget === 'setup' &&
                           progressChoice === 'erase'
@@ -930,7 +946,7 @@ export default function GameSettingsPanel({
                       disabled={
                         (stateTarget === 'setup' &&
                           progressChoice === null) ||
-                        updateStatus.isPending
+                        updateStatus.isPending || (stateTarget === 'live' && (!resume.allPassed || launch.isPending))
                       }
                       data-testid="confirm-state-change-btn"
                       className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
@@ -942,7 +958,7 @@ export default function GameSettingsPanel({
                             : 'bg-primary text-primary-foreground cursor-pointer hover:bg-primary/90'
                       }`}
                     >
-                      {updateStatus.isPending
+                      {updateStatus.isPending || launch.isPending
                         ? t('lifecycle.revert.reverting')
                         : t('lifecycle.revert.confirm')}
                     </button>

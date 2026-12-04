@@ -6,6 +6,7 @@ import com.prayer.pointfinder.dto.request.GameImportRequest;
 import com.prayer.pointfinder.dto.request.UpdateGameRequest;
 import com.prayer.pointfinder.dto.request.UpdateGameStatusRequest;
 import com.prayer.pointfinder.dto.response.GameResponse;
+import com.prayer.pointfinder.dto.response.GameReadinessResponse;
 import com.prayer.pointfinder.dto.response.UserResponse;
 import com.prayer.pointfinder.service.GameImportExportService;
 import com.prayer.pointfinder.service.GameService;
@@ -42,6 +43,11 @@ public class GameController {
     @GetMapping("/{id}")
     public ResponseEntity<GameResponse> getGame(@PathVariable UUID id) {
         return ResponseEntity.ok(gameService.getGame(id));
+    }
+
+    @GetMapping("/{id}/readiness")
+    public GameReadinessResponse readiness(@PathVariable UUID id) {
+        return gameService.readiness(id);
     }
 
     @PostMapping

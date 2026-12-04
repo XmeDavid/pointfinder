@@ -45,7 +45,6 @@ public class BaseService {
     }
 
     private final BaseRepository baseRepository;
-    private final com.prayer.pointfinder.repository.GameRepository gameRepository;
     private final BaseOrderService baseOrderService;
     private final ChallengeRepository challengeRepository;
     private final SubmissionRepository submissionRepository;
@@ -68,7 +67,7 @@ public class BaseService {
 
     @Transactional(timeout = 10)
     public void reorderBases(UUID gameId, ReorderRequest request) {
-        Game game = lockAccessibleGame(gameId);
+        Game game = gameAccessService.getAccessibleGameForEdit(gameId);
         requireSetup(game);
         if (!baseOrderService.anyRouteEnforced(game)) {
             throw new BadRequestException("Enable base order before arranging the route",
@@ -89,7 +88,7 @@ public class BaseService {
 
     @Transactional(timeout = 10)
     public BaseResponse createBase(UUID gameId, CreateBaseRequest request) {
-        Game game = lockAccessibleGame(gameId);
+        Game game = gameAccessService.getAccessibleGameForEdit(gameId);
         if (baseOrderService.anyRouteEnforced(game)) requireSetup(game);
         quotaService.enforceBasesPerGameLimit(game);
 
@@ -148,14 +147,13 @@ public class BaseService {
 
     @Transactional(timeout = 10)
     public BaseResponse updateBase(UUID gameId, UUID baseId, UpdateBaseRequest request) {
-        quizCatalog.lock(gameId);
-        gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        gameAccessService.getAccessibleGameForEdit(gameId);
         quizCatalog.guardPair(gameId,baseId,request.getFixedChallengeId(),true);
         Base base = baseRepository.findById(baseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Base", baseId));
         ensureBaseBelongsToGame(base, gameId);
         boolean wasHidden = Boolean.TRUE.equals(base.getHidden());
-        UUID previousFixedChallengeId = base.getFixedChallenge() != null ? base.getFixedChallenge().getId() : null;
+        UUID previousFixedChallengeId = localFixedChallengeId(base, gameId);
 
         base.setName(request.getName());
         base.setDescription(request.getDescription() != null ? request.getDescription() : "");
@@ -244,7 +242,7 @@ public class BaseService {
 
     @Transactional(timeout = 10)
     public BaseResponse setNfcLinked(UUID gameId, UUID baseId, boolean linked) {
-        gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        gameAccessService.getAccessibleGameForEdit(gameId);
         Base base = baseRepository.findById(baseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Base", baseId));
         ensureBaseBelongsToGame(base, gameId);
@@ -256,7 +254,7 @@ public class BaseService {
 
     @Transactional(timeout = 10)
     public void deleteBase(UUID gameId, UUID baseId) {
-        Game game = lockAccessibleGame(gameId);
+        Game game = gameAccessService.getAccessibleGameForEdit(gameId);
         quizCatalog.guardDeletion(gameId,baseId,null);
         if (baseOrderService.anyRouteEnforced(game)) requireSetup(game);
         Base base = baseRepository.findById(baseId)
@@ -265,7 +263,7 @@ public class BaseService {
         if (submissionRepository.countByBaseId(baseId) > 0) {
             throw new BadRequestException("Cannot delete base with existing submissions");
         }
-        UUID fixedChallengeId = base.getFixedChallenge() != null ? base.getFixedChallenge().getId() : null;
+        UUID fixedChallengeId = localFixedChallengeId(base, gameId);
         clearUnlockTarget(base.getId());
         baseRepository.delete(base);
         if (fixedChallengeId != null) {
@@ -281,11 +279,9 @@ public class BaseService {
         eventBroadcaster.broadcastGameConfig(gameId, "bases", "deleted");
     }
 
-    private Game lockAccessibleGame(UUID gameId) {
-        Game game = gameRepository.findByIdForUpdate(gameId)
-                .orElseThrow(() -> new ResourceNotFoundException("Game", gameId));
-        gameAccessService.ensureCurrentUserCanAccessGame(game);
-        return game;
+    private static UUID localFixedChallengeId(Base base, UUID gameId) {
+        Challenge fixed = base.getFixedChallenge();
+        return fixed != null && gameId.equals(fixed.getGame().getId()) ? fixed.getId() : null;
     }
 
     private void requireSetup(Game game) {

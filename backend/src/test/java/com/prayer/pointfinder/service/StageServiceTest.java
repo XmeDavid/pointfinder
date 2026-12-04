@@ -90,7 +90,7 @@ class StageServiceTest {
 
     @Test
     void createStage_firstStage_autoAssignsBases() {
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(stageRepository.countByGameId(gameId)).thenReturn(0);
         when(stageRepository.save(any(Stage.class))).thenAnswer(inv -> {
             Stage saved = inv.getArgument(0);
@@ -117,7 +117,7 @@ class StageServiceTest {
 
     @Test
     void createStage_firstStage_isActive() {
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(stageRepository.countByGameId(gameId)).thenReturn(0);
         when(stageRepository.save(any(Stage.class))).thenAnswer(inv -> {
             Stage saved = inv.getArgument(0);
@@ -143,7 +143,7 @@ class StageServiceTest {
 
     @Test
     void createStage_subsequentStage_isNotActive() {
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
         when(stageRepository.countByGameId(gameId)).thenReturn(2);
         when(stageRepository.save(any(Stage.class))).thenAnswer(inv -> {
             Stage saved = inv.getArgument(0);
@@ -265,7 +265,7 @@ class StageServiceTest {
     @Test
     void createStage_firstStageInheritsTheGameRouteRule() {
         Game ordered = Game.builder().id(gameId).name("Game").status(com.prayer.pointfinder.entity.GameStatus.setup).enforceBaseOrder(true).build();
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(ordered);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(ordered);
         when(stageRepository.countByGameId(gameId)).thenReturn(0);
         when(stageRepository.save(any(Stage.class))).thenAnswer(inv -> { Stage s = inv.getArgument(0); s.setId(UUID.randomUUID()); return s; });
         when(stageRepository.findById(any())).thenAnswer(inv -> Optional.of(Stage.builder().id(inv.getArgument(0)).game(ordered)
@@ -286,7 +286,7 @@ class StageServiceTest {
     @Test
     void createStage_isSetupOnlyOnceAnyRouteIsEnforced() {
         Game live = Game.builder().id(gameId).name("Game").status(com.prayer.pointfinder.entity.GameStatus.live).build();
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(live);
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(live);
         when(baseOrderService.anyRouteEnforced(live)).thenReturn(true);
         CreateStageRequest request = new CreateStageRequest();
         request.setName("Race");
@@ -379,7 +379,7 @@ class StageServiceTest {
 
         stageService.reorderStages(gameId, request);
 
-        verify(gameAccessService).ensureCurrentUserCanAccessGame(gameId);
+        verify(gameAccessService).getAccessibleGameForEdit(gameId);
         verify(stageRepository).updateOrderIndex(id3, gameId, 0);
         verify(stageRepository).updateOrderIndex(id1, gameId, 1);
         verify(stageRepository).updateOrderIndex(id2, gameId, 2);

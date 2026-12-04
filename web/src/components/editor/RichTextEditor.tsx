@@ -219,6 +219,7 @@ export function RichTextEditor({
   }, []);
 
   const editor = useEditor({
+    immediatelyRender: false,
     extensions: [
       StarterKit,
       TiptapImage.configure({ inline: false, allowBase64: true }),
@@ -229,7 +230,7 @@ export function RichTextEditor({
     ],
     content,
     onUpdate: ({ editor: e }) => {
-      if (!touched.current && !e.isFocused) return;
+      if (e.isDestroyed || (!touched.current && !e.isFocused)) return;
       touched.current = true;
       onChange(sanitize(e.getHTML()));
     },
@@ -247,7 +248,7 @@ export function RichTextEditor({
   // Reconfigure the pill node when availableKeys change, so newly-created
   // variables stop rendering with the undefined-warning style.
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     editor.extensionManager.extensions.forEach((ext) => {
       if (ext.name === "variableMention") {
         ext.options.availableKeys = variableKeys ?? [];
@@ -258,7 +259,7 @@ export function RichTextEditor({
   }, [editor, variableKeys]);
 
   const insertVariableTrigger = useCallback(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     editor.chain().focus().insertContent("{{").run();
   }, [editor]);
 
@@ -269,7 +270,7 @@ export function RichTextEditor({
   const handleFileChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
-      if (!file || !editor) return;
+      if (!file || !editor || editor.isDestroyed) return;
 
       if (file.size > MAX_IMAGE_BYTES) {
         toast.error(t("common.fileTooLarge", "File too large (max 5 MB)"));
@@ -278,6 +279,7 @@ export function RichTextEditor({
       }
 
       resizeImage(file).then((dataUrl) => {
+        if (editor.isDestroyed) return;
         editor.chain().focus().setImage({ src: dataUrl }).run();
       });
 
@@ -293,7 +295,7 @@ export function RichTextEditor({
   const handleAudioFileChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
-      if (!file || !editor) return;
+      if (!file || !editor || editor.isDestroyed) return;
 
       if (file.size > MAX_IMAGE_BYTES) {
         toast.error(t("common.fileTooLarge", "File too large (max 5 MB)"));
@@ -303,6 +305,7 @@ export function RichTextEditor({
 
       const reader = new FileReader();
       reader.onload = () => {
+        if (editor.isDestroyed) return;
         const dataUrl = reader.result as string;
         editor
           .chain()
@@ -317,7 +320,7 @@ export function RichTextEditor({
   );
 
   const addImageUrl = useCallback(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     const url = window.prompt(t("editor.imageUrlPrompt", "Image URL:"));
     if (url) {
       try {
@@ -335,7 +338,7 @@ export function RichTextEditor({
 
   const insertFileEmbed = useCallback(
     (resource: FileEmbedResource) => {
-      if (!editor) return;
+      if (!editor || editor.isDestroyed) return;
       // Called by the parent on a user's behalf, possibly before the editor was focused.
       touched.current = true;
       editor
@@ -361,7 +364,7 @@ export function RichTextEditor({
 
   const insertVariable = useCallback(
     (key: string) => {
-      if (!editor) return;
+      if (!editor || editor.isDestroyed) return;
       editor
         .chain()
         .focus()
@@ -378,7 +381,7 @@ export function RichTextEditor({
   // after their create-variable dialog resolves.
   useSyncRef(insertVariableRef, insertVariable);
 
-  if (!editor) return null;
+  if (!editor || editor.isDestroyed) return null;
 
   return (
     <div
