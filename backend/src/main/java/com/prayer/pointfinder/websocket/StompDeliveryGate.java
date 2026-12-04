@@ -18,10 +18,17 @@ import java.io.IOException;
 
 public final class StompDeliveryGate extends SubProtocolWebSocketHandler {
     private final RealtimeAccess access;
-    record Audience(Recipients recipients, ReadyGrantChecks checks) {
+    record Audience(Recipients recipients, ReadyGrantChecks checks, StompWriterBatch.Slot slot) {
+        Audience(Recipients recipients, ReadyGrantChecks checks) { this(recipients, checks, null); }
+
         boolean allowed(RealtimeAccess access, WebSocketSession session) {
             return session.isOpen() && access.maySend(session, recipients, grant -> checks == null
-                    ? access.current(grant, recipients.gameId()) : checks.atWriter(grant, access, recipients.gameId()));
+                    ? access.current(grant, recipients.gameId()) : checks.forReadyCohort(grant, access, recipients.gameId()));
+        }
+
+        boolean atFinalWriter(RealtimeAccess access, WebSocketSession session) {
+            if (slot != null && slot.atReadyWriter()) return allowed(access, session);
+            return session.isOpen() && access.maySend(session, recipients);
         }
     }
     private final ThreadLocal<Audience> encoding = new ThreadLocal<>();
@@ -38,7 +45,8 @@ public final class StompDeliveryGate extends SubProtocolWebSocketHandler {
             if (SimpMessageHeaderAccessor.getMessageType(headers) == SimpMessageType.MESSAGE) {
                 var recipients = headers.get(Recipients.HEADER, Recipients.class);
                 if (recipients == null) return;
-                encoding.set(new Audience(recipients, headers.get(ReadyGrantChecks.HEADER, ReadyGrantChecks.class)));
+                var slot = StompWriterBatch.current();
+                encoding.set(new Audience(recipients, slot == null ? null : slot.checks, slot));
             } else {
                 encoding.remove();
             }
@@ -63,7 +71,7 @@ public final class StompDeliveryGate extends SubProtocolWebSocketHandler {
                         if (pending.frame() instanceof TextMessage text && sockJs.getSockJsServiceConfig().getMessageCodec() instanceof SockJsDeliveryCodec codec) {
                             super.sendMessage(codec.defer(text, audience, access, session));
                         }
-                    } else if (audience.allowed(access, session)) {
+                    } else if (audience.atFinalWriter(access, session)) {
                         super.sendMessage(pending.frame());
                     }
                 } else {

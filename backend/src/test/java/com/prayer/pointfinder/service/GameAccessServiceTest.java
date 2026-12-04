@@ -57,6 +57,7 @@ class GameAccessServiceTest {
 
         when(gameRepository.findById(gameId)).thenReturn(Optional.of(game));
 
+        when(gameRepository.canOperateGame(gameId, admin.getId())).thenReturn(true);
         Game result = gameAccessService.getAccessibleGame(gameId);
         assertEquals(gameId, result.getId());
     }
@@ -66,7 +67,7 @@ class GameAccessServiceTest {
         authenticate(operator);
         Game game = Game.builder().id(UUID.randomUUID()).createdBy(operator).organization(Organization.builder().id(UUID.randomUUID()).build()).build();
         game.getOperators().add(operator);
-        when(gameRepository.isDepartedImplicitCreator(game.getId(), operator.getId())).thenReturn(true, false);
+        when(gameRepository.canOperateGame(game.getId(), operator.getId())).thenReturn(false, true);
         assertThrows(ForbiddenException.class, () -> gameAccessService.ensureCurrentUserCanAccessGame(game));
         game.grantOperator(operator);
         assertTrue(game.isCreatorExplicitlyInvited());
@@ -82,6 +83,7 @@ class GameAccessServiceTest {
 
         when(gameRepository.findById(gameId)).thenReturn(Optional.of(game));
 
+        when(gameRepository.canOperateGame(gameId, operator.getId())).thenReturn(true);
         Game result = gameAccessService.getAccessibleGame(gameId);
         assertEquals(gameId, result.getId());
     }
@@ -96,7 +98,7 @@ class GameAccessServiceTest {
                 .createdBy(operator).operators(operators).build();
 
         when(gameRepository.findById(gameId)).thenReturn(Optional.of(game));
-        when(gameRepository.isUserOperator(gameId, otherOperator.getId())).thenReturn(true);
+        when(gameRepository.canOperateGame(gameId, otherOperator.getId())).thenReturn(true);
 
         Game result = gameAccessService.getAccessibleGame(gameId);
         assertEquals(gameId, result.getId());
@@ -110,7 +112,7 @@ class GameAccessServiceTest {
                 .createdBy(operator).operators(new HashSet<>()).build();
 
         when(gameRepository.findById(gameId)).thenReturn(Optional.of(game));
-        when(gameRepository.isUserOperator(gameId, otherOperator.getId())).thenReturn(false);
+        when(gameRepository.canOperateGame(gameId, otherOperator.getId())).thenReturn(false);
 
         assertThrows(ForbiddenException.class, () -> gameAccessService.getAccessibleGame(gameId));
     }

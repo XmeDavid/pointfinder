@@ -36,8 +36,10 @@ class RealtimeAccessTest {
 
     @Test
     void aLaterWriterCannotReuseAnEarlierReadEvenWithinOneDispatch() throws Exception {
-        var checks = new ReadyGrantChecks();
+        var audience = new StompDeliveryGate.Audience(everyone, new ReadyGrantChecks());
         var grant = new RealtimeGrant.Operator(account, 0, Instant.now().plusSeconds(60));
+        var session = socket(grant);
+        when(session.isOpen()).thenReturn(true);
         var firstRead = new AtomicBoolean(true);
         var reading = new CountDownLatch(1);
         var release = new CountDownLatch(1);
@@ -48,10 +50,10 @@ class RealtimeAccessTest {
             return true;
         });
         try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
-            var first = workers.submit(() -> checks.atWriter(grant, access, game));
+            var first = workers.submit(() -> audience.atFinalWriter(access, session));
             try {
                 assertThat(reading.await(5, TimeUnit.SECONDS)).isTrue();
-                assertThat(workers.submit(() -> checks.atWriter(grant, access, game)).get(5, TimeUnit.SECONDS)).isFalse();
+                assertThat(workers.submit(() -> audience.atFinalWriter(access, session)).get(5, TimeUnit.SECONDS)).isFalse();
             } finally { release.countDown(); }
             assertThat(first.get(5, TimeUnit.SECONDS)).isTrue();
         }

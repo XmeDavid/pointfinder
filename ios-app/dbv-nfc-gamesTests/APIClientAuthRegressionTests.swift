@@ -112,6 +112,31 @@ final class APIClientAuthRegressionTests: XCTestCase {
         XCTAssertNil(signedOut)
     }
 
+    func testTemporaryRefreshDenialKeepsCredentialsForRetry() async throws {
+        let client = APIClient(baseURL: "https://example.test", session: makeSession())
+        let failures = AuthFailureStore()
+        await client.configureOperatorAuth(refreshToken: "refresh-old", onTokensRefreshed: { _, _, _ in })
+        await client.setAuthFailureHandler { await failures.markTriggered() }
+        for status in [429, 503] {
+            MockURLProtocol.requestHandler = { Self.httpResponse(request: $0, statusCode: status, jsonBody: "{}") }
+            do {
+                _ = try await client.realtimeAccessToken("expired")
+                XCTFail("Refresh should be retried on a later connection")
+            } catch APIError.httpError(let code, _) {
+                XCTAssertEqual(code, status)
+            }
+        }
+        MockURLProtocol.requestHandler = { request in
+            Self.httpResponse(request: request, statusCode: 200, jsonBody: """
+            {"accessToken":"renewed","refreshToken":"rotated","user":{"id":"\(UUID())","name":"Operator","email":"op@example.test","role":"operator"}}
+            """)
+        }
+        let token = try await client.realtimeAccessToken("expired")
+        let signedOut = await failures.triggered()
+        XCTAssertEqual(token, "renewed")
+        XCTAssertFalse(signedOut)
+    }
+
     func testRefreshFailureTriggersAuthFailureHandler() async {
         let authFailureStore = AuthFailureStore()
         let session = makeSession()

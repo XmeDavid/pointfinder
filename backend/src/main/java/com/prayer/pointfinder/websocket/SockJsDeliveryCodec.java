@@ -33,7 +33,7 @@ public final class SockJsDeliveryCodec extends Jackson2SockJsMessageCodec {
             var deferred = pending.remove(message);
             if (deferred == null) continue;
             var session = deferred.session().get();
-            if (session != null && deferred.audience().allowed(deferred.access(), session)) allowed.add(deferred.payload());
+            if (session != null && deferred.audience().atFinalWriter(deferred.access(), session)) allowed.add(deferred.payload());
         }
         return allowed.isEmpty() ? "h" : super.encode(allowed.toArray(String[]::new));
     }

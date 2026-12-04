@@ -392,7 +392,7 @@ public class GameService {
             throw new BadRequestException("Cannot remove the game creator as operator");
         }
         game.getOperators().removeIf(u -> u.getId().equals(userId));
-        if (game.getCreatedBy().getId().equals(userId)) game.setCreatorExplicitlyInvited(false);
+        if (game.getCreatedBy() != null && game.getCreatedBy().getId().equals(userId)) game.setCreatorExplicitlyInvited(false);
         gameRepository.save(game);
     }
 

@@ -4,11 +4,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.locks.LockSupport;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class ReadyGrantChecks {
-    public static final String HEADER = "pointfinderReadyChecks";
+    private final Map<RealtimeGrant.Scope, Boolean> readyDecisions = new ConcurrentHashMap<>();
     private Map<RealtimeGrant.Scope, CompletableFuture<Boolean>> pending = new HashMap<>();
 
     synchronized CompletableFuture<Boolean> register(RealtimeGrant grant) {
@@ -29,19 +28,7 @@ public final class ReadyGrantChecks {
         catch (RuntimeException ex) { decision.completeExceptionally(ex); }
     }
 
-    boolean atWriter(RealtimeGrant grant, RealtimeAccess access, UUID game) {
-        boolean leader;
-        CompletableFuture<Boolean> decision;
-        var identity = grant.scope();
-        synchronized (this) {
-            leader = !pending.containsKey(identity);
-            decision = pending.computeIfAbsent(identity, ignored -> new CompletableFuture<>());
-        }
-        if (leader) {
-            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1));
-            synchronized (this) { pending.remove(identity, decision); }
-            resolve(access, game, identity, decision);
-        }
-        return decision.join();
+    boolean forReadyCohort(RealtimeGrant grant, RealtimeAccess access, UUID game) {
+        return readyDecisions.computeIfAbsent(grant.scope(), scope -> access.currentScope(scope, game));
     }
 }

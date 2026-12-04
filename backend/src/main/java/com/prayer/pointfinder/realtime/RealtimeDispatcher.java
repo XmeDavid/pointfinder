@@ -1,7 +1,7 @@
 package com.prayer.pointfinder.realtime;
 
 import com.prayer.pointfinder.websocket.MobileRealtimeHub;
-import com.prayer.pointfinder.websocket.ReadyGrantChecks;
+import com.prayer.pointfinder.websocket.StompWriterBatch;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,9 +31,11 @@ public class RealtimeDispatcher {
         for (var delivery : RealtimeDelivery.project(event)) {
             var headers = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
             headers.setHeader(RealtimeDelivery.Recipients.HEADER, delivery.recipients());
-            headers.setHeader(ReadyGrantChecks.HEADER, new ReadyGrantChecks());
+            var batch = new StompWriterBatch();
+            headers.setHeader(StompWriterBatch.HEADER, batch);
             headers.setLeaveMutable(true);
-            messagingTemplate.convertAndSend(destination, delivery.envelope(), headers.getMessageHeaders());
+            try { messagingTemplate.convertAndSend(destination, delivery.envelope(), headers.getMessageHeaders()); }
+            finally { batch.finish(); }
             mobileRealtimeHub.deliver(delivery);
         }
     }

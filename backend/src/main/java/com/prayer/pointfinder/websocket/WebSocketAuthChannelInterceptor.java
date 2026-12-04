@@ -210,7 +210,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         throw new AccessDeniedException("Unknown WebSocket principal");
     }
 
-    private record GameTopic(UUID gameId, Audience audience, UUID teamId) {
+    record GameTopic(UUID gameId, Audience audience, UUID teamId) {
         static GameTopic parse(String destination) {
             var match = GAME_TOPIC.matcher(destination == null ? "" : destination);
             if (!match.matches()) throw new AccessDeniedException("Invalid game topic destination");

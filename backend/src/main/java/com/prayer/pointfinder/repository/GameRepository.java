@@ -82,27 +82,14 @@ public interface GameRepository extends JpaRepository<Game, UUID> {
             """, nativeQuery = true)
     boolean lockLiveRun(UUID game, UUID run);
 
-    @Query(value = """
-            SELECT EXISTS (SELECT 1 FROM users u JOIN games g ON g.id = :game
-              WHERE u.id = :account AND u.blocked_at IS NULL AND u.token_version <= :version
-                AND (u.role = 'admin' OR (u.role = 'operator' AND (
-                  ((g.created_by IS DISTINCT FROM u.id OR g.creator_explicitly_invited) AND EXISTS
-                    (SELECT 1 FROM game_operators o WHERE o.game_id = g.id AND o.user_id = u.id))
-                  OR (g.created_by = u.id AND g.org_id IS NULL)
-                  OR EXISTS (SELECT 1 FROM org_memberships m WHERE m.org_id = g.org_id AND m.user_id = u.id
-                    AND (g.created_by = u.id OR (m.permissions & 1) <> 0))))))
-            """, nativeQuery = true)
+    @Query(value = "SELECT EXISTS (SELECT 1 " + GameOperatorEligibility.ACCOUNT + ")", nativeQuery = true)
+    boolean canOperateGame(@Param("game") UUID game, @Param("account") UUID account);
+
+    @Query(value = "SELECT EXISTS (SELECT 1 " + GameOperatorEligibility.ACCOUNT + " AND u.token_version <= :version)", nativeQuery = true)
     boolean hasRealtimeOperator(@Param("game") UUID game, @Param("account") UUID account, @Param("version") int version);
 
     @Query("SELECT COUNT(o) > 0 FROM Game g JOIN g.operators o WHERE g.id = :gameId AND o.id = :userId")
     boolean isUserOperator(@Param("gameId") UUID gameId, @Param("userId") UUID userId);
-
-    @Query("""
-        SELECT COUNT(g) > 0 FROM Game g WHERE g.id = :gameId AND g.createdBy.id = :userId
-          AND g.organization IS NOT NULL AND g.creatorExplicitlyInvited = false
-          AND NOT EXISTS (SELECT m.id FROM OrgMembership m WHERE m.organization = g.organization AND m.user.id = :userId)
-        """)
-    boolean isDepartedImplicitCreator(UUID gameId, UUID userId);
 
     boolean existsByCreatedByIdAndStatusNot(@Param("createdById") UUID createdById, @Param("status") GameStatus status);
 

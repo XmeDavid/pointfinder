@@ -66,15 +66,21 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query("SELECT u FROM User u WHERE LOWER(u.name) LIKE LOWER(CONCAT('%', :search, '%')) OR LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%'))")
     Page<User> searchByNameOrEmail(@Param("search") String search, Pageable pageable);
 
-    @Query("""
-            SELECT DISTINCT u
-            FROM Game g
-            JOIN g.operators u
-            WHERE g.id = :gameId
-              AND u.pushToken IS NOT NULL
-              AND (u.role = com.prayer.pointfinder.entity.UserRole.admin OR g.createdBy IS NULL OR u.id <> g.createdBy.id
-                   OR g.organization IS NULL OR g.creatorExplicitlyInvited = true
-                   OR EXISTS (SELECT m.id FROM OrgMembership m WHERE m.organization = g.organization AND m.user = u))
-            """)
+    String PUSH_CANDIDATES = """
+            FROM users u JOIN games g ON g.id = :gameId
+            LEFT JOIN operator_notification_settings prefs ON prefs.user_id = u.id AND prefs.game_id = g.id
+            WHERE u.push_token IS NOT NULL AND (prefs.id IS NOT NULL OR
+            """ + GameOperatorEligibility.ROSTERED + ") AND " + GameOperatorEligibility.PREDICATE;
+
+    @Query(value = "SELECT u.* " + PUSH_CANDIDATES, nativeQuery = true)
     List<User> findGameOperatorsWithPushToken(@Param("gameId") UUID gameId);
+
+    @Query(value = "SELECT DISTINCT u.push_token " + PUSH_CANDIDATES + """
+             AND u.push_platform = :platform AND CASE :kind
+               WHEN 'CHECK_IN' THEN coalesce(prefs.notify_check_ins, false)
+               WHEN 'PENDING' THEN coalesce(prefs.notify_pending_submissions, true) OR coalesce(prefs.notify_all_submissions, false)
+               WHEN 'SUBMISSION' THEN coalesce(prefs.notify_all_submissions, false)
+               ELSE false END
+            """, nativeQuery = true)
+    List<String> operatorNoticeTokens(UUID gameId, String platform, String kind);
 }

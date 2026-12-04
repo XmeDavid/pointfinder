@@ -1,8 +1,8 @@
 package com.prayer.pointfinder.service;
 
 import com.prayer.pointfinder.entity.*;
-import com.prayer.pointfinder.repository.OperatorNotificationSettingsRepository;
-import com.prayer.pointfinder.repository.UserRepository;
+import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -13,109 +13,29 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class OperatorPushNotificationServiceTest {
 
-    @Mock
-    private UserRepository userRepository;
-    @Mock
-    private OperatorNotificationSettingsRepository settingsRepository;
-    @Mock
-    private ApnsPushService apnsPushService;
-    @Mock
-    private FcmPushService fcmPushService;
-
-    @InjectMocks
-    private OperatorPushNotificationService operatorPushNotificationService;
+    @Mock private ApplicationEventPublisher events;
+    @InjectMocks private OperatorPushNotificationService notifier;
 
     @Test
-    void pendingSubmissionUsesDefaultPreferenceAndNotifiesOperators() {
-        Submission submission = buildSubmission(SubmissionStatus.pending);
-        User operator = buildOperator(PushPlatform.ios, "ios-token");
-
-        when(userRepository.findGameOperatorsWithPushToken(submission.getTeam().getGame().getId()))
-                .thenReturn(List.of(operator));
-        when(settingsRepository.findByGameIdAndUserIdIn(
-                eq(submission.getTeam().getGame().getId()),
-                any(List.class)
-        )).thenReturn(List.of());
-
-        operatorPushNotificationService.notifyOperatorsForSubmission(submission);
-
-        verify(apnsPushService, times(1)).sendPush(any(List.class), any(String.class), any(String.class), anyMap());
-        verifyNoInteractions(fcmPushService);
-    }
-
-    @Test
-    void autoValidatedSubmissionDoesNotNotifyWithDefaultPreference() {
-        Submission submission = buildSubmission(SubmissionStatus.correct);
-        User operator = buildOperator(PushPlatform.ios, "ios-token");
-
-        when(userRepository.findGameOperatorsWithPushToken(submission.getTeam().getGame().getId()))
-                .thenReturn(List.of(operator));
-        when(settingsRepository.findByGameIdAndUserIdIn(
-                eq(submission.getTeam().getGame().getId()),
-                any(List.class)
-        )).thenReturn(List.of());
-
-        operatorPushNotificationService.notifyOperatorsForSubmission(submission);
-
-        verifyNoInteractions(apnsPushService, fcmPushService);
-    }
-
-    @Test
-    void allSubmissionsPreferenceNotifiesForNonPendingSubmission() {
-        Submission submission = buildSubmission(SubmissionStatus.correct);
-        User operator = buildOperator(PushPlatform.android, "android-token");
-        OperatorNotificationSettings settings = OperatorNotificationSettings.builder()
-                .id(UUID.randomUUID())
-                .game(submission.getTeam().getGame())
-                .user(operator)
-                .notifyPendingSubmissions(false)
-                .notifyAllSubmissions(true)
-                .notifyCheckIns(false)
-                .build();
-
-        when(userRepository.findGameOperatorsWithPushToken(submission.getTeam().getGame().getId()))
-                .thenReturn(List.of(operator));
-        when(settingsRepository.findByGameIdAndUserIdIn(
-                eq(submission.getTeam().getGame().getId()),
-                any(List.class)
-        )).thenReturn(List.of(settings));
-
-        operatorPushNotificationService.notifyOperatorsForSubmission(submission);
-
-        verify(fcmPushService, times(1)).sendPush(any(List.class), any(String.class), any(String.class), anyMap());
-        verifyNoInteractions(apnsPushService);
-    }
-
-    @Test
-    void checkInNotificationRespectsPreferenceToggle() {
-        Game game = buildGame();
-        Team team = buildTeam(game);
-        Base base = buildBase(game);
-        User operator = buildOperator(PushPlatform.ios, "ios-token");
-        OperatorNotificationSettings settings = OperatorNotificationSettings.builder()
-                .id(UUID.randomUUID())
-                .game(game)
-                .user(operator)
-                .notifyPendingSubmissions(true)
-                .notifyAllSubmissions(false)
-                .notifyCheckIns(true)
-                .build();
-
-        when(userRepository.findGameOperatorsWithPushToken(game.getId())).thenReturn(List.of(operator));
-        when(settingsRepository.findByGameIdAndUserIdIn(eq(game.getId()), any(List.class)))
-                .thenReturn(List.of(settings));
-
-        operatorPushNotificationService.notifyOperatorsForCheckIn(game, team, base);
-
-        verify(apnsPushService, times(1)).sendPush(any(List.class), any(String.class), any(String.class), anyMap());
-        verifyNoInteractions(fcmPushService);
+    void submissionRecordsPreferenceKindAndContentWithoutResolvingRecipients() {
+        for (var status : List.of(SubmissionStatus.pending, SubmissionStatus.correct)) {
+            var submission = buildSubmission(status);
+            notifier.notifyOperatorsForSubmission(submission);
+            var intent = ArgumentCaptor.forClass(PushNotice.Operator.class);
+            verify(events).publishEvent(intent.capture());
+            var notice = intent.getValue();
+            assertEquals(status == SubmissionStatus.pending ? PushNotice.Kind.PENDING : PushNotice.Kind.SUBMISSION, notice.kind());
+            assertEquals(submission.getTeam().getGame().getId(), notice.gameId());
+            assertEquals(submission.getId().toString(), notice.data().get("submissionId"));
+            assertEquals("Wolves submitted at Base A (Photo proof)", notice.body());
+            clearInvocations(events);
+        }
     }
 
     private Submission buildSubmission(SubmissionStatus status) {
@@ -176,17 +96,4 @@ class OperatorPushNotificationServiceTest {
                 .hidden(false)
                 .build();
     }
-
-    private User buildOperator(PushPlatform platform, String token) {
-        return User.builder()
-                .id(UUID.randomUUID())
-                .email("operator@example.com")
-                .name("Operator")
-                .passwordHash("hash")
-                .role(UserRole.operator)
-                .pushPlatform(platform)
-                .pushToken(token)
-                .build();
-    }
 }
-

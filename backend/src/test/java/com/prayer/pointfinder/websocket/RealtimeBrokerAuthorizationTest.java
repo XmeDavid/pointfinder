@@ -182,6 +182,24 @@ class RealtimeBrokerAuthorizationTest {
         return connect(game, session, "X-Broadcast-Code", session);
     }
 
+    @Test
+    void readyViewerCohortUsesOneReadOnTheActualSingleWorkerBroker() {
+        var original = connectViewer("COHORT");
+        var group = new ArrayList<Viewer>();
+        for (int index = 0; index < 16; index++) {
+            var viewer = connect(original.game(), "screen-" + index, "X-Broadcast-Code", "COHORT");
+            subscribe(viewer, viewer.topic(), "refresh");
+            group.add(viewer);
+        }
+        var reads = new AtomicInteger();
+        when(games.existsByIdAndBroadcastCodeAndBroadcastEnabledTrue(original.game(), "COHORT"))
+                .thenAnswer(call -> reads.incrementAndGet() == 1);
+        publish(original, "game_status", Map.of("status", "live"));
+        publish(original, "game_status", Map.of("status", "ended"));
+        assertThat(reads.get()).isEqualTo(2);
+        for (var viewer : group) assertThat(viewer.frames()).singleElement().asString().contains("live");
+    }
+
     private Viewer connect(UUID game, String session, String header, String value) {
         var socket = mock(WebSocketSession.class);
         when(socket.getId()).thenReturn(session);

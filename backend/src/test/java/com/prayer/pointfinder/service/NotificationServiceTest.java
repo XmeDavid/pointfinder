@@ -11,7 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -32,23 +32,15 @@ class NotificationServiceTest {
     @Mock
     private GameNotificationRepository notificationRepository;
     @Mock
-    private GameRepository gameRepository;
-    @Mock
     private TeamRepository teamRepository;
     @Mock
     private UserRepository userRepository;
     @Mock
-    private PlayerRepository playerRepository;
-    @Mock
-    private com.prayer.pointfinder.repository.PlayerPushTokenRepository playerPushTokenRepository;
-    @Mock
     private GameEventBroadcaster eventBroadcaster;
     @Mock
-    private ApnsPushService apnsPushService;
-    @Mock
-    private FcmPushService fcmPushService;
-    @Mock
     private GameAccessService gameAccessService;
+
+    @Mock private ApplicationEventPublisher events;
 
     @InjectMocks
     private NotificationService notificationService;
@@ -138,7 +130,6 @@ class NotificationServiceTest {
             saved.setId(UUID.randomUUID());
             return saved;
         });
-        when(playerPushTokenRepository.findByPlayerTeamId(teamId)).thenReturn(List.of());
 
         NotificationResponse response = notificationService.createNotification(gameId, request);
 
@@ -146,8 +137,7 @@ class NotificationServiceTest {
         assertEquals("Go to base 3!", response.message());
         assertEquals(teamId, response.targetTeamId());
         verify(eventBroadcaster).broadcastNotification(eq(gameId), any(NotificationResponse.class));
-        verify(playerPushTokenRepository).findByPlayerTeamId(teamId);
-        verify(playerPushTokenRepository, never()).findByGameId(any());
+        verify(events).publishEvent(new PushNotice.Player(response.id(), gameId, teamId, game.getName(), response.message()));
     }
 
     // --- createNotification: send to all teams (broadcast) ---
@@ -165,96 +155,13 @@ class NotificationServiceTest {
             saved.setId(UUID.randomUUID());
             return saved;
         });
-        when(playerPushTokenRepository.findByGameId(gameId)).thenReturn(List.of());
 
         NotificationResponse response = notificationService.createNotification(gameId, request);
 
         assertNotNull(response.id());
         assertNull(response.targetTeamId());
         verify(eventBroadcaster).broadcastNotification(eq(gameId), any(NotificationResponse.class));
-        verify(playerPushTokenRepository).findByGameId(gameId);
-        verify(playerPushTokenRepository, never()).findByPlayerTeamId(any());
-    }
-
-    // --- createNotification: push dispatch splits by platform ---
-
-    @Test
-    void createNotificationDispatchesPushByPlatform() {
-        com.prayer.pointfinder.entity.PlayerPushToken iosPlayer = com.prayer.pointfinder.entity.PlayerPushToken.builder().id(UUID.randomUUID()).player(Player.builder().id(UUID.randomUUID()).team(team).deviceId("ios-device").build()).deviceId("ios-device").token("apns-token-123").platform(PushPlatform.ios).build();
-
-        com.prayer.pointfinder.entity.PlayerPushToken androidPlayer = com.prayer.pointfinder.entity.PlayerPushToken.builder().id(UUID.randomUUID()).player(Player.builder().id(UUID.randomUUID()).team(team).deviceId("android-device").build()).deviceId("android-device").token("fcm-token-456").platform(PushPlatform.android).build();
-
-        CreateNotificationRequest request = new CreateNotificationRequest();
-        request.setMessage("Alert!");
-        request.setTargetTeamId(null);
-
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(operator));
-        when(notificationRepository.save(any(GameNotification.class))).thenAnswer(invocation -> {
-            GameNotification saved = invocation.getArgument(0);
-            saved.setId(UUID.randomUUID());
-            return saved;
-        });
-        when(playerPushTokenRepository.findByGameId(gameId))
-                .thenReturn(List.of(iosPlayer, androidPlayer));
-
-        notificationService.createNotification(gameId, request);
-
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<String>> apnsCaptor = ArgumentCaptor.forClass(List.class);
-        verify(apnsPushService).sendPush(apnsCaptor.capture(), eq("Test Game"), eq("Alert!"), any());
-        assertEquals(List.of("apns-token-123"), apnsCaptor.getValue());
-
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<String>> fcmCaptor = ArgumentCaptor.forClass(List.class);
-        verify(fcmPushService).sendPush(fcmCaptor.capture(), eq("Test Game"), eq("Alert!"), any());
-        assertEquals(List.of("fcm-token-456"), fcmCaptor.getValue());
-    }
-
-    @Test
-    void createNotificationSendsOnlyApnsWhenNoAndroidPlayers() {
-        com.prayer.pointfinder.entity.PlayerPushToken iosPlayer = com.prayer.pointfinder.entity.PlayerPushToken.builder().id(UUID.randomUUID()).player(Player.builder().id(UUID.randomUUID()).team(team).deviceId("ios-device").build()).deviceId("ios-device").token("apns-token-123").platform(PushPlatform.ios).build();
-
-        CreateNotificationRequest request = new CreateNotificationRequest();
-        request.setMessage("iOS only");
-        request.setTargetTeamId(null);
-
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(operator));
-        when(notificationRepository.save(any(GameNotification.class))).thenAnswer(invocation -> {
-            GameNotification saved = invocation.getArgument(0);
-            saved.setId(UUID.randomUUID());
-            return saved;
-        });
-        when(playerPushTokenRepository.findByGameId(gameId))
-                .thenReturn(List.of(iosPlayer));
-
-        notificationService.createNotification(gameId, request);
-
-        verify(apnsPushService).sendPush(any(), eq("Test Game"), eq("iOS only"), any());
-        verify(fcmPushService, never()).sendPush(any(), any(), any(), any());
-    }
-
-    @Test
-    void createNotificationSkipsPushWhenNoPlayersHaveTokens() {
-        CreateNotificationRequest request = new CreateNotificationRequest();
-        request.setMessage("No push");
-        request.setTargetTeamId(null);
-
-        when(gameAccessService.getAccessibleGame(gameId)).thenReturn(game);
-        when(userRepository.findById(userId)).thenReturn(Optional.of(operator));
-        when(notificationRepository.save(any(GameNotification.class))).thenAnswer(invocation -> {
-            GameNotification saved = invocation.getArgument(0);
-            saved.setId(UUID.randomUUID());
-            return saved;
-        });
-        when(playerPushTokenRepository.findByGameId(gameId))
-                .thenReturn(List.of());
-
-        notificationService.createNotification(gameId, request);
-
-        verify(apnsPushService, never()).sendPush(any(), any(), any(), any());
-        verify(fcmPushService, never()).sendPush(any(), any(), any(), any());
+        verify(events).publishEvent(new PushNotice.Player(response.id(), gameId, null, game.getName(), response.message()));
     }
 
     // --- createNotification: target team validation ---

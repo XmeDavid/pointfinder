@@ -14,7 +14,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -68,7 +67,6 @@ public class FcmPushService {
         }
     }
 
-    @Async("pushNotificationExecutor")
     public void sendPush(List<String> tokens, String title, String body, Map<String, String> customData) {
         if (!fcmConfig.isEnabled() || firebaseApp == null) {
             log.debug("FCM disabled or not initialized, skipping push to {} tokens", tokens.size());

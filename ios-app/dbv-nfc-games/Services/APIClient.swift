@@ -679,6 +679,16 @@ actor APIClient {
     }
 
     private struct AccessDeadline: Decodable { let exp: Double }
+    private struct RefreshDenial: Decodable {
+        let code: String?
+        let message: String?
+
+        var isTerminal: Bool {
+            if let code { return code == "ACCOUNT_BLOCKED" }
+            return ["Invalid refresh token", "Refresh token expired", "Session expired. Please log in again.",
+                    "This account has been blocked"].contains(message ?? "")
+        }
+    }
 
     /// Refreshes the access token, queuing concurrent callers so only one refresh happens at a time.
     private func getRefreshedAccessToken() async throws -> String {
@@ -702,9 +712,19 @@ actor APIClient {
 
             let (data, response) = try await session.data(for: request)
 
-            guard let httpResponse = response as? HTTPURLResponse,
-                  (200...299).contains(httpResponse.statusCode) else {
+            guard let httpResponse = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+            switch httpResponse.statusCode {
+            case 200...299:
+                break
+            case 401:
                 throw APIError.authExpired
+            default:
+                if [400, 403].contains(httpResponse.statusCode),
+                   let denial = try? decoder.decode(RefreshDenial.self, from: data), denial.isTerminal {
+                    throw APIError.authExpired
+                }
+                throw APIError.httpError(statusCode: httpResponse.statusCode,
+                                         message: HTTPURLResponse.localizedString(forStatusCode: httpResponse.statusCode))
             }
 
             let authResponse = try decoder.decode(OperatorAuthResponse.self, from: data)

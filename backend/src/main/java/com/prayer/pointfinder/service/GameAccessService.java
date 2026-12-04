@@ -1,7 +1,6 @@
 package com.prayer.pointfinder.service;
 
 import com.prayer.pointfinder.entity.Game;
-import com.prayer.pointfinder.entity.OrgPermission;
 import com.prayer.pointfinder.entity.Player;
 import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.entity.UserRole;
@@ -56,38 +55,9 @@ public class GameAccessService {
     }
 
     public void ensureCurrentUserCanAccessGame(Game game) {
-        User currentUser = SecurityUtils.getCurrentUser();
-        if (currentUser.getRole() == UserRole.admin) {
-            return;
+        if (!gameRepository.canOperateGame(game.getId(), SecurityUtils.getCurrentUser().getId())) {
+            throw new ForbiddenException("You do not have access to this game");
         }
-
-        UUID currentUserId = currentUser.getId();
-        if (game.getCreatedBy() != null && game.getCreatedBy().getId().equals(currentUserId)) {
-            if (game.getOrganization() != null && gameRepository.isDepartedImplicitCreator(game.getId(), currentUserId)) {
-                throw new ForbiddenException("You do not have access to this game");
-            }
-            return;
-        }
-
-        boolean isOperator = gameRepository.isUserOperator(game.getId(), currentUserId);
-        if (isOperator) {
-            return;
-        }
-
-        // Org games are visible to the org's members that may operate games.
-        // OPERATE_GAMES is granted to every member by default, so this keeps
-        // the previous "any member" behaviour while letting an owner revoke it.
-        if (game.getOrganization() != null) {
-            boolean canOperate = orgMembershipRepository
-                    .findByOrganizationIdAndUserId(game.getOrganization().getId(), currentUserId)
-                    .map(m -> m.hasPermission(OrgPermission.OPERATE_GAMES))
-                    .orElse(false);
-            if (canOperate) {
-                return;
-            }
-        }
-
-        throw new ForbiddenException("You do not have access to this game");
     }
 
     public void ensureCurrentUserIsAdmin() {
