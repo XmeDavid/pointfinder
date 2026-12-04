@@ -1,7 +1,7 @@
 # Build context is the REPOSITORY ROOT (web depends on workspace packages):
 #   docker build -f web/Dockerfile .
 # Stage 1: install the Bun workspace and build the Vite app
-FROM oven/bun:1-alpine AS build
+FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS build
 WORKDIR /repo
 
 # Workspace manifests first so dependency installs cache well

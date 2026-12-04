@@ -1,10 +1,11 @@
-import { ApiError, type CheckInResponse, type PlayerSnapshotResponse, type PlayerSnapshotSubmissionSummary, type SubmissionResponse } from '@pointfinder/api'
-import type { PendingAction, PendingActionBase } from './queue'
+import { ApiError, type CheckInResponse, type PlayerSnapshotResponse, type PlayerSnapshotSubmissionSummary, type QuizReceipt, type SubmissionResponse } from '@pointfinder/api'
+import type { PendingAction, PendingActionBase, QuizInput } from './queue'
 import { statusFromSubmission } from './progress'
 
 type ReceiptBase = Pick<PendingActionBase, 'id' | 'baseId' | 'gameId' | 'playerId' | 'createdAt' | 'sequence' | 'revision'> & { state: 'acknowledged'; coveredAtVersion?: number }
 export type QueueReceipt = ReceiptBase & (
   | { type: 'check_in'; checkInId?: string; checkedInAt: string }
+  | { type: 'base_quiz'; teamId: string; quizReceipt: QuizReceipt; payloadHash?: string }
   | { type: 'submission'; teamId: string; submission: PlayerSnapshotSubmissionSummary & Pick<SubmissionResponse, 'status' | 'submittedAt'> }
 )
 
@@ -44,7 +45,15 @@ export function compareInstants(left?: string | null, right?: string | null): nu
   return nanos(left).localeCompare(nanos(right))
 }
 
-export function receiptFor(action: PendingAction, response: CheckInResponse | SubmissionResponse | undefined, teamId?: string | null): QueueReceipt {
+export async function quizPayloadHash(input: QuizInput): Promise<string> {
+  const { runId, revisionId, expectedSlotVersion, answers } = input.quizAttempt
+  const data = [input.id, input.playerId, input.teamId, input.gameId, input.baseId, input.challengeId, runId, revisionId, expectedSlotVersion,
+    answers.map(answer => [answer.questionId, answer.selectedOptionIds])]
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(data)))
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export function receiptFor(action: PendingAction, response: CheckInResponse | SubmissionResponse | QuizReceipt | undefined, teamId?: string | null): QueueReceipt {
   const invalid = () => new ApiError({ status: 0, code: 'INVALID_RESPONSE', message: 'No matching acknowledgement received' })
   if (!response || typeof response !== 'object' || response.baseId !== action.baseId ||
       ('gameId' in response && response.gameId !== action.gameId) ||
@@ -55,6 +64,13 @@ export function receiptFor(action: PendingAction, response: CheckInResponse | Su
   if (action.type === 'check_in') {
     if (!('checkInId' in response) || !nonempty(response.checkInId) || !timestamp(response.checkedInAt)) throw invalid()
     return { ...base, type: 'check_in', checkInId: response.checkInId, checkedInAt: response.checkedInAt }
+  }
+  if (action.submissionKind === 'base_quiz') {
+    const { runId, revisionId, expectedSlotVersion } = action.quizAttempt
+    if (!('attemptId' in response) || !nonempty(response.attemptId) || response.runId !== runId || response.revisionId !== revisionId ||
+        response.slotVersionUsed !== expectedSlotVersion || !['passed', 'failed', 'duplicate'].includes(response.outcome) ||
+        response.duplicate !== (response.outcome === 'duplicate') || (response.outcome === 'passed' ? !nonempty(response.completionSubmissionId) : response.completionSubmissionId != null)) throw invalid()
+    return { ...base, type: 'base_quiz', teamId: action.teamId, quizReceipt: response }
   }
   if (!('id' in response) || !nonempty(response.id) || response.challengeId !== action.challengeId || !nonempty(response.teamId) ||
       !['pending', 'approved', 'correct', 'rejected'].includes(response.status) || !timestamp(response.submittedAt) ||
@@ -76,14 +92,14 @@ export function receiptFor(action: PendingAction, response: CheckInResponse | Su
 }
 
 export function receiptCovered(snapshot: PlayerSnapshotResponse, receipt: QueueReceipt): boolean {
-  if (snapshot.game.id !== receipt.gameId) return false
+  if (snapshot.game.id !== receipt.gameId || receipt.type === 'base_quiz') return false
   if (receipt.type === 'submission') return snapshot.team?.id === receipt.teamId && snapshot.submissions.some(submission => submission.id === receipt.submission.id)
   return snapshot.progress.some(base => base.baseId === receipt.baseId && !!base.checkedInAt)
 }
 
 export function applicableReceipts(snapshot: ObservedSnapshot, receipts: QueueReceipt[]): QueueReceipt[] {
   const captured = new Set(snapshot.coveredReceiptIds)
-  return receipts.filter(receipt => receipt.gameId === snapshot.game.id && !captured.has(receipt.id) &&
+  return receipts.filter(receipt => receipt.type !== 'base_quiz' && receipt.gameId === snapshot.game.id && !captured.has(receipt.id) &&
     (receipt.coveredAtVersion === undefined || snapshot.stateVersion < receipt.coveredAtVersion) && !receiptCovered(snapshot, receipt) &&
     (receipt.type === 'check_in' || receipt.teamId === snapshot.team?.id))
 }
@@ -95,7 +111,7 @@ export function overlayReceipts(snapshot: ObservedSnapshot, receipts: QueueRecei
       result = { ...result, progress: result.progress.map(base => base.baseId !== receipt.baseId ? base : {
         ...base, checkedInAt: base.checkedInAt ?? receipt.checkedInAt, status: base.status === 'not_visited' ? 'checked_in' : base.status,
       }) }
-    } else {
+    } else if (receipt.type === 'submission') {
       const submission = receipt.submission
       const newer = result.submissions.some(other => other.baseId === submission.baseId && compareInstants(other.submittedAt, submission.submittedAt) > 0)
       result = {

@@ -10,6 +10,12 @@ function jsonResponse(status: number, body: unknown, headers: Record<string, str
 }
 
 describe('HttpClient', () => {
+  it('does not dispatch when the owner cancels while the bearer is being resolved', async () => {
+    const controller = new AbortController(), fetch = vi.fn()
+    const http = new HttpClient({ baseUrl: 'https://api.test', fetch, getToken: async () => { controller.abort(); return 'other-session' } })
+    await expect(http.post('/finalize', {}, { signal: controller.signal })).rejects.toMatchObject({ code: 'ABORTED' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
   it.each([201, 400, 401])('keeps the deadline through a stalled %d body', async (status) => {
     let signal: AbortSignal | null | undefined
     let release!: () => void
