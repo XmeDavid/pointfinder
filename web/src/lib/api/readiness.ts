@@ -1,6 +1,6 @@
 import { onlineManager, type MutationFilters, type QueryClient } from '@tanstack/react-query'
 import apiClient from './client'
-import { hasSetupDraft, useDraftStore } from '@/features/build/drafts/draftStore'
+import { dirtyQuizKeys, hasSetupDraft, quizDraftIndex, useDraftStore } from '@/features/build/drafts/draftStore'
 import { useAuthStore } from '@/lib/auth/store'
 
 export const readinessTargets = {
@@ -34,7 +34,11 @@ export function setupWrites(gameId: string): MutationFilters {
 
 export function canLaunch(client: QueryClient, gameId: string) {
   const state = client.getQueryState<GameReadiness>(readinessKey(gameId))
-  return onlineManager.isOnline() && !hasSetupDraft(useDraftStore.getState(), useAuthStore.getState().user?.id, gameId) &&
+  const drafts = useDraftStore.getState()
+  const account = useAuthStore.getState().user?.id
+  const index = client.getQueryState<string[]>(quizDraftIndex(account, gameId, dirtyQuizKeys(drafts, account, gameId)).queryKey)
+  return index?.status === 'success' && index.fetchStatus === 'idle' && !index.isInvalidated && index.data?.length === 0 &&
+    onlineManager.isOnline() && !hasSetupDraft(drafts, account, gameId) &&
     client.isMutating(setupWrites(gameId)) === 0 &&
     state?.status === 'success' && state.fetchStatus === 'idle' && !state.isInvalidated &&
     Date.now() - state.dataUpdatedAt < readinessLifetime && state.data?.issues.length === 0

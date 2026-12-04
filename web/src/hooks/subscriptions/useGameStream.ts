@@ -43,6 +43,12 @@ export function useGameStream(gameId: string | undefined): string | null {
           })
           break
 
+        case 'quiz_state_changed': {
+          const base = (payload.data as { baseId?: unknown } | null)?.baseId
+          if (typeof base === 'string') void queryClient.invalidateQueries({ queryKey: ['quizzes', gid, base] })
+          break
+        }
+
         case 'location':
           // Replace locations cache wholesale
           queryClient.setQueryData(
@@ -57,11 +63,6 @@ export function useGameStream(gameId: string | undefined): string | null {
             ['monitoring', 'leaderboard', gid],
             payload.data
           )
-          break
-
-        case 'quiz_state_changed':
-          queryClient.invalidateQueries({ queryKey: ['quiz', gid] })
-          queryClient.invalidateQueries({ queryKey: ['monitoring', 'dashboard', gid] })
           break
 
         case 'submission_status':
@@ -87,6 +88,7 @@ export function useGameStream(gameId: string | undefined): string | null {
               queryClient.invalidateQueries({ queryKey: ['game-resources', gid] })
             } else if (entity && typeof entity === 'string') {
               queryClient.invalidateQueries({ queryKey: [entity, gid] })
+              if (entity === 'quizzes') void queryClient.invalidateQueries({ queryKey: ['challenges', gid] })
               if (entity === 'stages') {
                 // A stage is a route (OW-40): its changes renumber bases and move the route lock.
                 queryClient.invalidateQueries({ queryKey: ['bases', gid] })
@@ -132,6 +134,8 @@ export function useGameStream(gameId: string | undefined): string | null {
     if (!gid) return
     // Clear error state — we're back online
     setConnectionError(null)
+    void queryClient.invalidateQueries({ queryKey: ['quizzes', gid] })
+    void queryClient.invalidateQueries({ queryKey: ['challenges', gid] })
     // Invalidate all snapshot-superseded queries so React Query refetches
     queryClient.invalidateQueries({ queryKey: ['monitoring', 'activity', gid] })
     queryClient.invalidateQueries({
@@ -144,7 +148,6 @@ export function useGameStream(gameId: string | undefined): string | null {
       queryKey: ['monitoring', 'dashboard', gid],
     })
     queryClient.invalidateQueries({ queryKey: ['submissions', gid] })
-    queryClient.invalidateQueries({ queryKey: ['quiz', gid] })
     queryClient.invalidateQueries({ queryKey: ['game', gid] })
   }, [queryClient])
 
@@ -159,7 +162,7 @@ export function useGameStream(gameId: string | undefined): string | null {
   useEffect(() => {
     if (!gameId) return
 
-    connectWebSocket(
+    const connection = connectWebSocket(
       gameId,
       handleMessage,
       handleError,
@@ -168,9 +171,7 @@ export function useGameStream(gameId: string | undefined): string | null {
     )
 
     return () => {
-      // disconnectWebSocket deactivates the global singleton; but the client
-      // returned by connectWebSocket is the same reference, so this is safe.
-      disconnectWebSocket()
+      disconnectWebSocket(connection)
     }
   }, [gameId, handleMessage, handleError, handleReconnect, tokenProvider])
 

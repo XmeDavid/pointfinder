@@ -6,7 +6,8 @@ import type { PlatformServices, GameCache, KeyValueStore } from './contracts'
 
 export { isNative } from './runtime'
 export type { PlatformServices } from './contracts'
-export const kv: KeyValueStore & { remove(key: string, expected?: string): Promise<void> } = {
+export const kv: KeyValueStore & { keys(prefix: string): Promise<string[]>; remove(key: string, expected?: string): Promise<void> } = {
+  keys: async prefix => isNative() ? (await import('./tauri/kv')).kv.keys(prefix) : browserSettings.keys(prefix),
   get: async (key) => isNative() ? (await import('./tauri/kv')).kv.get(key) : browserSettings.get(key),
   set: async (key, value) => isNative() ? (await import('./tauri/kv')).kv.set(key, value) : browserSettings.set(key, value),
   remove: async (key: string, expected?: string) => {

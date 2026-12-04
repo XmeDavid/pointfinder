@@ -120,6 +120,10 @@ export const browserGameCache: GameCache = {
   },
 }
 export const browserSettings = {
+  async keys(prefix: string) {
+    const range = IDBKeyRange.bound(prefix, prefix + '\uffff')
+    return (await transaction('settings', 'readonly', store => store.getAllKeys(range))).map(String)
+  },
   async get(key) { return (await transaction<string | undefined>('settings', 'readonly', (s) => s.get(key))) ?? null },
   async set(key, value) { await transaction('settings', 'readwrite', (s) => s.put(value, key)) },
   async remove(key) { await transaction('settings', 'readwrite', (s) => s.delete(key)) },
@@ -134,7 +138,7 @@ export const browserSettings = {
       tx.onabort = () => reject(tx.error)
     })
   },
-} satisfies KeyValueStore & { removeIfValue(key: string, expected: string): Promise<void> }
+} satisfies KeyValueStore & { keys(prefix: string): Promise<string[]>; removeIfValue(key: string, expected: string): Promise<void> }
 
 export const browserMediaStore: MediaStore = {
   async put(id, file) { await transaction('media', 'readwrite', (s) => s.put({ file, createdAt: Date.now(), id }, id)) },

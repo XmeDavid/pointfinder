@@ -94,9 +94,11 @@ describe('useGameStream', () => {
 
   it('invalidates quiz reads for the event’s game without caching an attempt payload', () => {
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const write = vi.spyOn(queryClient, 'setQueryData')
     renderHook(() => useGameStream('game-1'), { wrapper })
     act(() => getConnectArgs().onMessage({ type: 'quiz_state_changed', data: { baseId: 'base' } }))
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['quiz', 'game-1'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['quizzes', 'game-1', 'base'] })
+    expect(write).not.toHaveBeenCalled()
   })
 
   // -- Error handling ------------------------------------------------------
@@ -285,6 +287,13 @@ describe('useGameStream', () => {
     })
 
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['game-resources', 'game-1'] })
+  })
+
+  it('refreshes server receipts only for the affected base, not the pending submission count', () => {
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    renderHook(() => useGameStream('game-1'), { wrapper })
+    act(() => getConnectArgs().onMessage({ type: 'quiz_state_changed', data: { baseId: 'base-1' } }))
+    expect(invalidate.mock.calls).toEqual([[{ queryKey: ['quizzes', 'game-1', 'base-1'] }]])
   })
 
   it('refreshes bases and the game when another operator changes a stage route (OW-40)', () => {

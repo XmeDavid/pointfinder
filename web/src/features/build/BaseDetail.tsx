@@ -17,6 +17,7 @@ import {
   useDeleteBase,
 } from '@/hooks/mutations/useBaseMutations'
 import { BaseAssignmentSection } from './assignments/BaseAssignmentSection'
+import { QuizSetup } from '../quizzes/QuizSetup'
 import { useTeams } from '@/hooks/queries/useTeams'
 import { LocationPicker } from '@/components/map/LocationPicker'
 import { useGame } from '@/hooks/queries/useGames'
@@ -54,7 +55,7 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
 
   const { data: game } = useGame(gameId)
   const { data: bases = [] } = useBases(gameId)
-  const { data: assignments = [] } = useAssignments(gameId)
+  const { data: assignments = [], isSuccess: assignmentsLoaded } = useAssignments(gameId)
   const challengeQuery = useChallenges(gameId)
   const challenges = challengeQuery.data
   const { data: teams = [] } = useTeams(gameId)
@@ -294,6 +295,12 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
           {openBlocked}
         </p>
       )}
+
+      {fixedChallenge && <QuizSetup key={`${baseId}:${fixedChallenge.id}`} gameId={gameId} baseId={baseId} host={fixedChallenge} status={game?.status}
+        compatible={assignmentsLoaded && fixedChallenge.answerType === 'text' && !fixedChallenge.autoValidate && !fixedChallenge.correctAnswer?.length &&
+          !bases.some(other => other.id !== baseId && other.fixedChallengeId === fixedChallenge.id) &&
+          !assignments.some(row => (row.baseId === baseId) !== (row.challengeId === fixedChallenge.id))}
+        onEditPoints={() => void openChallengeAfterSave(fixedChallenge.id)} />}
 
       <section
         className="border-t border-border pt-4 mt-4"
