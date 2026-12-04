@@ -21,13 +21,18 @@ public interface BaseRepository extends JpaRepository<Base, UUID> {
 
     long countByGameIdAndNfcLinkedTrue(UUID gameId);
 
-    List<Base> findByFixedChallengeId(UUID challengeId);
+    @Query("SELECT b FROM Base b WHERE b.fixedChallenge.id = :challengeId AND b.game.id = b.fixedChallenge.game.id")
+    List<Base> findByFixedChallengeId(@Param("challengeId") UUID challengeId);
 
-    List<Base> findByStageId(UUID stageId);
+    boolean existsByIdAndGameId(UUID id, UUID gameId);
+
+    List<Base> findByGameIdAndStageId(UUID gameId, UUID stageId);
+
+    boolean existsByStageIdAndGameIdNot(UUID stageId, UUID gameId);
 
     @Modifying
-    @Query("UPDATE Base b SET b.stageId = null WHERE b.stageId = :stageId")
-    void clearStageId(@Param("stageId") UUID stageId);
+    @Query("UPDATE Base b SET b.stageId = null WHERE b.game.id = :gameId AND b.stageId = :stageId")
+    void clearStageId(@Param("gameId") UUID gameId, @Param("stageId") UUID stageId);
 
     @Modifying
     @Query("UPDATE Base b SET b.stageId = :stageId WHERE b.game.id = :gameId")

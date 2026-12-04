@@ -12,7 +12,7 @@ import java.util.UUID;
  *
  * <p>The caller sends the full ordered list of entity IDs (bases or challenges)
  * for the game. The service sets {@code order_index = position} for each ID.
- * IDs that belong to a different game are silently ignored (idempotent).
+ * All IDs must belong to the game being reordered.
  */
 @Data
 public class ReorderRequest {

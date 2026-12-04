@@ -10,6 +10,7 @@ import com.prayer.pointfinder.entity.Stage;
 import com.prayer.pointfinder.entity.TransitionType;
 import com.prayer.pointfinder.exception.BadRequestException;
 import com.prayer.pointfinder.exception.ErrorCode;
+import com.prayer.pointfinder.exception.ResourceNotFoundException;
 import com.prayer.pointfinder.repository.BaseRepository;
 import com.prayer.pointfinder.repository.StageRepository;
 import com.prayer.pointfinder.websocket.GameEventBroadcaster;
@@ -70,13 +71,14 @@ class StageServiceTest {
 
         when(stageRepository.findByGameIdOrderByOrderIndexAsc(gameId))
                 .thenReturn(List.of(stage1, stage2));
-        when(baseRepository.findByStageId(stageId1)).thenReturn(List.of());
-        when(baseRepository.findByStageId(stageId2)).thenReturn(List.of());
+        Base localBase = Base.builder().id(UUID.randomUUID()).game(game).build();
+        when(baseRepository.findByGameIdAndStageId(gameId, stageId1)).thenReturn(List.of(localBase));
 
         List<StageResponse> result = stageService.getStages(gameId);
 
         assertEquals(2, result.size());
         assertEquals("Stage 1", result.get(0).name());
+        assertEquals(List.of(localBase.getId()), result.get(0).baseIds());
         assertEquals(0, result.get(0).orderIndex());
         assertTrue(result.get(0).isActive());
         assertEquals("Stage 2", result.get(1).name());
@@ -87,6 +89,34 @@ class StageServiceTest {
     }
 
     // ── createStage ──────────────────────────────────────────────────
+
+    @Test
+    void createStageChecksAnySuppliedTriggerBase() {
+        when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
+        var request = new CreateStageRequest();
+        request.setName("Explore");
+        request.setTriggerBaseId(UUID.randomUUID());
+        for (var type : TransitionType.values()) {
+            request.setTransitionType(type.name());
+            var error = assertThrows(BadRequestException.class, () -> stageService.createStage(gameId, request));
+            assertEquals(ErrorCode.STAGE_TRIGGER_BASE_NOT_FOUND, error.getErrorCode());
+        }
+        verify(stageRepository, never()).save(any());
+    }
+
+    @Test
+    void updateStageChecksAnySuppliedTriggerBase() {
+        var stage = Stage.builder().id(UUID.randomUUID()).game(game).transitionType(TransitionType.manual).build();
+        when(stageRepository.findById(stage.getId())).thenReturn(Optional.of(stage));
+        var request = new UpdateStageRequest();
+        request.setTriggerBaseId(UUID.randomUUID());
+        for (var type : TransitionType.values()) {
+            request.setTransitionType(type.name());
+            var error = assertThrows(BadRequestException.class, () -> stageService.updateStage(gameId, stage.getId(), request));
+            assertEquals(ErrorCode.STAGE_TRIGGER_BASE_NOT_FOUND, error.getErrorCode());
+        }
+        verify(stageRepository, never()).save(any());
+    }
 
     @Test
     void createStage_firstStage_autoAssignsBases() {
@@ -103,7 +133,6 @@ class StageServiceTest {
                     .orderIndex(0).transitionType(TransitionType.manual).isActive(true).build();
             return Optional.of(s);
         });
-        when(baseRepository.findByStageId(any())).thenReturn(List.of());
 
         CreateStageRequest request = new CreateStageRequest();
         request.setName("Stage 1");
@@ -130,7 +159,6 @@ class StageServiceTest {
                     .orderIndex(0).transitionType(TransitionType.manual).isActive(true).build();
             return Optional.of(s);
         });
-        when(baseRepository.findByStageId(any())).thenReturn(List.of());
 
         CreateStageRequest request = new CreateStageRequest();
         request.setName("Stage 1");
@@ -156,15 +184,18 @@ class StageServiceTest {
                     .orderIndex(2).transitionType(TransitionType.manual).isActive(false).build();
             return Optional.of(s);
         });
-        when(baseRepository.findByStageId(any())).thenReturn(List.of());
+        UUID triggerBaseId = UUID.randomUUID();
+        when(baseRepository.existsByIdAndGameId(triggerBaseId, gameId)).thenReturn(true);
 
         CreateStageRequest request = new CreateStageRequest();
         request.setName("Stage 3");
         request.setTransitionType("manual");
+        request.setTriggerBaseId(triggerBaseId);
 
         StageResponse response = stageService.createStage(gameId, request);
 
         assertFalse(response.isActive());
+        verify(stageRepository).save(argThat(saved -> triggerBaseId.equals(saved.getTriggerBaseId())));
         assertEquals(2, response.orderIndex());
         // Should NOT auto-assign bases for subsequent stages
         verify(baseRepository, never()).setStageIdForAllInGame(any(), any());
@@ -185,7 +216,7 @@ class StageServiceTest {
         stageService.deleteStage(gameId, stageId);
 
         // Verify bases are unlinked before deletion
-        verify(baseRepository).clearStageId(stageId);
+        verify(baseRepository).clearStageId(gameId, stageId);
         verify(stageRepository).delete(stage);
         verify(broadcaster).broadcastGameConfig(gameId, "stages", "deleted");
     }
@@ -204,7 +235,7 @@ class StageServiceTest {
 
         // clearStageId nullifies all bases that had this stage
         // After deleting the last stage, no bases have stageId set
-        verify(baseRepository).clearStageId(stageId);
+        verify(baseRepository).clearStageId(gameId, stageId);
         verify(stageRepository).delete(stage);
     }
 
@@ -220,7 +251,6 @@ class StageServiceTest {
                 .build();
 
         when(stageRepository.findById(stageId)).thenReturn(Optional.of(stage));
-        when(baseRepository.existsById(triggerBaseId)).thenReturn(false);
 
         UpdateStageRequest request = new UpdateStageRequest();
         request.setName("Stage 1 Updated");
@@ -244,9 +274,8 @@ class StageServiceTest {
                 .build();
 
         when(stageRepository.findById(stageId)).thenReturn(Optional.of(stage));
-        when(baseRepository.existsById(triggerBaseId)).thenReturn(true);
+        when(baseRepository.existsByIdAndGameId(triggerBaseId, gameId)).thenReturn(true);
         when(stageRepository.save(any(Stage.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(baseRepository.findByStageId(stageId)).thenReturn(List.of());
 
         UpdateStageRequest request = new UpdateStageRequest();
         request.setName("Stage 1 Updated");
@@ -270,7 +299,6 @@ class StageServiceTest {
         when(stageRepository.save(any(Stage.class))).thenAnswer(inv -> { Stage s = inv.getArgument(0); s.setId(UUID.randomUUID()); return s; });
         when(stageRepository.findById(any())).thenAnswer(inv -> Optional.of(Stage.builder().id(inv.getArgument(0)).game(ordered)
                 .name("Explore").description("").orderIndex(0).transitionType(TransitionType.manual).isActive(true).enforceBaseOrder(true).build()));
-        when(baseRepository.findByStageId(any())).thenReturn(List.of());
         CreateStageRequest request = new CreateStageRequest();
         request.setName("Explore");
         request.setTransitionType("manual");
@@ -323,7 +351,6 @@ class StageServiceTest {
                 .orderIndex(1).transitionType(TransitionType.manual).isActive(false).enforceBaseOrder(false).build();
         when(stageRepository.findById(stageId)).thenReturn(Optional.of(stage));
         when(stageRepository.save(any(Stage.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(baseRepository.findByStageId(stageId)).thenReturn(List.of());
         UpdateStageRequest request = new UpdateStageRequest();
         request.setName("Race");
         request.setTransitionType("manual");
@@ -369,6 +396,14 @@ class StageServiceTest {
     // ── reorderStages ────────────────────────────────────────────────
 
     @Test
+    void reorderStagesRejectsAnIdOutsideTheGame() {
+        ReorderRequest request = new ReorderRequest();
+        request.setIds(List.of(UUID.randomUUID()));
+        assertThrows(ResourceNotFoundException.class, () -> stageService.reorderStages(gameId, request));
+        verifyNoInteractions(broadcaster);
+    }
+
+    @Test
     void reorderStages_updatesOrderIndex() {
         UUID id1 = UUID.randomUUID();
         UUID id2 = UUID.randomUUID();
@@ -376,6 +411,7 @@ class StageServiceTest {
 
         ReorderRequest request = new ReorderRequest();
         request.setIds(List.of(id3, id1, id2));
+        when(stageRepository.updateOrderIndex(any(), eq(gameId), anyInt())).thenReturn(1);
 
         stageService.reorderStages(gameId, request);
 

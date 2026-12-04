@@ -2,9 +2,11 @@ package com.prayer.pointfinder.service;
 
 import com.prayer.pointfinder.dto.request.ReorderRequest;
 import com.prayer.pointfinder.entity.Game;
+import com.prayer.pointfinder.exception.ResourceNotFoundException;
 import com.prayer.pointfinder.repository.BaseRepository;
 import com.prayer.pointfinder.repository.ChallengeRepository;
 import com.prayer.pointfinder.repository.GameTagRepository;
+import com.prayer.pointfinder.repository.StageRepository;
 import com.prayer.pointfinder.repository.SubmissionRepository;
 import com.prayer.pointfinder.websocket.GameEventBroadcaster;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,12 +20,14 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @ExtendWith(MockitoExtension.class)
 class ReorderServiceTest {
 
     @Mock BaseOrderService baseOrderService;
     @Mock BaseRepository baseRepository;
+    @Mock StageRepository stageRepository;
     @Mock ChallengeRepository challengeRepository;
     @Mock SubmissionRepository submissionRepository;
     @Mock GameAccessService gameAccessService;
@@ -54,6 +58,7 @@ class ReorderServiceTest {
             org.mockito.Mockito.lenient().when(baseOrderService.anyRouteEnforced(game)).thenReturn(true);
             baseService = new BaseService(
                     baseRepository,
+                    stageRepository,
                     baseOrderService,
                     challengeRepository,
                     submissionRepository,
@@ -122,6 +127,7 @@ class ReorderServiceTest {
 
             ReorderRequest req = new ReorderRequest();
             req.setIds(List.of(id0, id1));
+            when(challengeRepository.updateOrderIndex(any(), eq(gameId), anyInt())).thenReturn(1);
 
             challengeService.reorderChallenges(gameId, req);
 
@@ -133,11 +139,20 @@ class ReorderServiceTest {
         }
 
         @Test
+        void rejectsAnIdOutsideTheGame() {
+            ReorderRequest request = new ReorderRequest();
+            request.setIds(List.of(UUID.randomUUID()));
+            assertThrows(ResourceNotFoundException.class, () -> challengeService.reorderChallenges(gameId, request));
+            verifyNoInteractions(eventBroadcaster);
+        }
+
+        @Test
         void singleItem_setsOrderIndexZero() {
             UUID id0 = UUID.randomUUID();
 
             ReorderRequest req = new ReorderRequest();
             req.setIds(List.of(id0));
+            when(challengeRepository.updateOrderIndex(id0, gameId, 0)).thenReturn(1);
 
             challengeService.reorderChallenges(gameId, req);
 

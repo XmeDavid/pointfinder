@@ -14,8 +14,12 @@ import com.prayer.pointfinder.security.JwtAuthenticationFilter;
 import com.prayer.pointfinder.service.AuthService;
 import com.prayer.pointfinder.service.InviteService;
 import com.prayer.pointfinder.service.PlayerService;
+import com.prayer.pointfinder.service.ratelimit.RateLimitStoreUnavailableException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -106,7 +110,8 @@ class AuthControllerTest {
     }
 
     @Test
-    void recoverIsRateLimitedLikeJoin() throws Exception {
+    @ExtendWith(OutputCaptureExtension.class)
+    void recoverIsRateLimitedLikeJoin(CapturedOutput output) throws Exception {
         when(playerJoinRateLimiter.tryAcquire(any(), any())).thenReturn(false);
         com.prayer.pointfinder.dto.request.PlayerRecoverRequest request = new com.prayer.pointfinder.dto.request.PlayerRecoverRequest();
         request.setEmail("ana@example.com");
@@ -119,6 +124,7 @@ class AuthControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isTooManyRequests());
         verify(playerAccountService, org.mockito.Mockito.never()).recover(any());
+        assertThat(output.getAll()).contains("operation=playerRecover", "deviceRef=").doesNotContain("device-b", "ana@example.com");
     }
 
     @Test
@@ -130,7 +136,39 @@ class AuthControllerTest {
     }
 
     @Test
-    void participantRegisterReturnsTheAuthPairAndIsRateLimitedLikeJoin() throws Exception {
+    @ExtendWith(OutputCaptureExtension.class)
+    void joinWarningsDoNotIncludeDeviceIds(CapturedOutput output) throws Exception {
+        when(playerJoinRateLimiter.tryAcquire(any(), any())).thenReturn(false);
+        var request = new PlayerJoinRequest();
+        request.setDeviceId("join-device-for-log-test");
+        request.setJoinCode("TEST01");
+        request.setDisplayName("Scout");
+        mockMvc.perform(post("/api/auth/player/join").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isTooManyRequests());
+        assertThat(output.getAll()).contains("operation=playerJoin", "deviceRef=").doesNotContain(request.getDeviceId());
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void rateLimitStoreDiagnosticsDoNotIncludeBucketKeys(CapturedOutput output) throws Exception {
+        String device = "private-bucket-key";
+        when(playerJoinRateLimiter.tryAcquire(any(), any())).thenThrow(
+                new RateLimitStoreUnavailableException("Join limiter unavailable",
+                        new IllegalStateException(device)));
+        var request = new PlayerJoinRequest();
+        request.setDeviceId(device);
+        request.setJoinCode("TEST01");
+        request.setDisplayName("Scout");
+        mockMvc.perform(post("/api/auth/player/join").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isServiceUnavailable());
+        assertThat(output.getAll()).contains("Join limiter unavailable", "IllegalStateException").doesNotContain(device);
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void participantRegisterReturnsTheAuthPairAndIsRateLimitedLikeJoin(CapturedOutput output) throws Exception {
         String body = "{\"email\":\"ana@example.com\",\"name\":\"Ana\",\"password\":\"Secret123\",\"deviceId\":\"device-a\"}";
         when(authService.registerParticipant(eq("ana@example.com"), eq("Ana"), eq("Secret123"), any())).thenReturn(
                 com.prayer.pointfinder.dto.response.AuthResponse.builder().accessToken("at").refreshToken("rt")
@@ -145,6 +183,7 @@ class AuthControllerTest {
         when(playerJoinRateLimiter.tryAcquire(any(), any())).thenReturn(false);
         mockMvc.perform(post("/api/auth/participant/register").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isTooManyRequests());
+        assertThat(output.getAll()).contains("operation=participantRegister", "deviceRef=").doesNotContain("device-a", "ana@example.com");
     }
 
     // ── Player Join tests ─────────────────────────────────────────────

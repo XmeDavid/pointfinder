@@ -20,8 +20,11 @@ import com.prayer.pointfinder.service.SubscriptionLifecycleService;
 import com.prayer.pointfinder.service.StripeWebhookService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentMatchers;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -40,6 +43,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 /**
@@ -166,12 +170,15 @@ class ClubDealsTest extends IntegrationTestBase {
     }
 
     @Test
-    void creatingAClubForAnUnknownAddressInvitesThemAndRegistrationHandsTheClubOver() {
+    @ExtendWith(OutputCaptureExtension.class)
+    void creatingAClubForAnUnknownAddressInvitesThemAndRegistrationHandsTheClubOver(CapturedOutput output) {
         String email = "newclub-" + UUID.randomUUID() + "@test.com";
         AdminCreateOrgResponse created = createClub("Unknown United", email);
 
         assertNull(created.adminUserId());
         assertNotNull(created.inviteId());
+        assertThat(output.getAll()).contains("operation=createClub", "operation=createOwnerInvite",
+                "inviteId=" + created.inviteId()).doesNotContain(email);
         assertEquals(admin.getId(), created.org().createdBy(),
                 "the creating admin holds the club until the invitee accepts");
 

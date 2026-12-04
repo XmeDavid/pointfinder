@@ -94,10 +94,8 @@ public class AdminOrgService {
             inviteId = orgInviteService.createOwnerInvite(org, email, admin, requestHost).getId();
         }
 
-        log.info("[ADMIN] operation=createClub actor={} orgId={} name={} adminEmail={} "
-                + "existingUser={} termEnd={} overrides={}",
-            admin.getId(), org.getId(), org.getName(), email,
-            existing.isPresent(), org.getTermEnd(), org.getQuotaOverrides());
+        log.info("[ADMIN] operation=createClub actor={} orgId={} adminUserId={} inviteId={} termEnd={} overrides={}",
+            admin.getId(), org.getId(), adminUserId, inviteId, org.getTermEnd(), org.getQuotaOverrides());
 
         return new AdminCreateOrgResponse(
             organizationService.toResponse(org), email, adminUserId, inviteId);

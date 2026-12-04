@@ -1,10 +1,13 @@
 package com.prayer.pointfinder.service;
 
+import com.prayer.pointfinder.util.LogReference;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailException;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
@@ -273,8 +276,9 @@ public class EmailService {
     }
 
     private void sendHtmlEmail(String to, String subject, String htmlBody) {
+        String recipientRef = LogReference.email(to);
         if (!mailEnabled) {
-            log.info("Mail disabled. Would send to={}, subject={}", to, subject);
+            log.info("Mail disabled recipientRef={}", recipientRef);
             return;
         }
 
@@ -286,9 +290,11 @@ public class EmailService {
             helper.setSubject(subject);
             helper.setText(htmlBody, true);
             mailSender.send(message);
-            log.info("Email sent to={}, subject={}", to, subject);
+            log.info("Email sent recipientRef={}", recipientRef);
         } catch (MessagingException e) {
-            log.error("Failed to send email to={}, subject={}", to, subject, e);
+            log.error("Failed to send email recipientRef={} category={}", recipientRef, e.getClass().getSimpleName());
+        } catch (MailException e) {
+            throw new MailSendException("Failed to send email recipientRef=" + recipientRef + " category=" + e.getClass().getSimpleName());
         }
     }
 }

@@ -63,7 +63,9 @@ public class ChallengeService {
         gameAccessService.getAccessibleGameForEdit(gameId);
         List<UUID> ids = request.getIds();
         for (int i = 0; i < ids.size(); i++) {
-            challengeRepository.updateOrderIndex(ids.get(i), gameId, i);
+            if (challengeRepository.updateOrderIndex(ids.get(i), gameId, i) != 1) {
+                throw new ResourceNotFoundException("Challenge", ids.get(i));
+            }
         }
         eventBroadcaster.broadcastGameConfig(gameId, "challenges", "reordered");
     }
@@ -356,11 +358,13 @@ public class ChallengeService {
 
     private ChallengeResponse toResponse(Challenge c, com.prayer.pointfinder.quiz.QuizTypes.Ref quizRef) {
         List<UUID> unlocksBaseIds = c.getUnlocksBases().stream()
+                .filter(base -> c.getGame().getId().equals(base.getGame().getId()))
                 .map(Base::getId)
                 .collect(Collectors.toList());
         List<Base> fixedBases = baseRepository.findByFixedChallengeId(c.getId());
         UUID fixedBaseId = fixedBases.isEmpty() ? null : fixedBases.get(0).getId();
         List<UUID> tagIds = c.getTags().stream()
+                .filter(tag -> c.getGame().getId().equals(tag.getGame().getId()))
                 .map(GameTag::getId)
                 .collect(Collectors.toList());
         return new ChallengeResponse(

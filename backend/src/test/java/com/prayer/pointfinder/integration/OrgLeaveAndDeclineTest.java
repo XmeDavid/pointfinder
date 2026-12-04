@@ -12,7 +12,10 @@ import com.prayer.pointfinder.service.FcmPushService;
 import com.prayer.pointfinder.entity.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -24,6 +27,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.*;
@@ -172,11 +176,14 @@ class OrgLeaveAndDeclineTest extends IntegrationTestBase {
     // ── declining ────────────────────────────────────────────────────
 
     @Test
-    void theInviteeDeclinesTheirOwnInvite() {
+    @ExtendWith(OutputCaptureExtension.class)
+    void theInviteeDeclinesTheirOwnInvite(CapturedOutput output) {
         User owner = operator("owner");
         User invitee = operator("invitee");
         UUID orgId = createOrg(owner, "Declining Club");
         UUID inviteId = invite(owner, orgId, invitee.getEmail());
+        assertThat(output.getAll()).contains("operation=createInvite", "inviteId=" + inviteId)
+                .doesNotContain(invitee.getEmail());
 
         ResponseEntity<Void> declined =
                 as(invitee, HttpMethod.POST, "/api/org-invites/" + inviteId + "/decline", null, Void.class);

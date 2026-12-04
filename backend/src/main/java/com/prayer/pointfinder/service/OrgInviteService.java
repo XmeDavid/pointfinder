@@ -89,7 +89,7 @@ public class OrgInviteService {
             emailService.sendOrgRegistrationInvite(email, invite.getToken(), org.getName(), inviter.getName(), requestHost);
         }
 
-        log.info("[ORG_INVITE] operation=createInvite orgId={} email={} inviter={}", orgId, email, inviterId);
+        log.info("[ORG_INVITE] operation=createInvite orgId={} inviteId={} inviter={}", orgId, invite.getId(), inviterId);
 
         return toResponse(invite);
     }
@@ -122,8 +122,8 @@ public class OrgInviteService {
         emailService.sendOrgRegistrationInvite(
                 email, invite.getToken(), org.getName(), admin.getName(), requestHost);
 
-        log.info("[ORG_INVITE] operation=createOwnerInvite orgId={} email={} admin={}",
-                org.getId(), email, admin.getId());
+        log.info("[ORG_INVITE] operation=createOwnerInvite orgId={} inviteId={} admin={}",
+                org.getId(), invite.getId(), admin.getId());
         return invite;
     }
 

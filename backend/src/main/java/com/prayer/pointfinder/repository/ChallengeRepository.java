@@ -25,10 +25,10 @@ public interface ChallengeRepository extends JpaRepository<Challenge, UUID> {
     @Query("SELECT c FROM Challenge c WHERE c.game.id = :gameId AND c.unlocksBases IS NOT EMPTY")
     List<Challenge> findByGameIdAndUnlocksBasesNotEmpty(@Param("gameId") UUID gameId);
 
-    @Query("SELECT c FROM Challenge c JOIN c.unlocksBases b WHERE b.id = :baseId")
+    @Query("SELECT c FROM Challenge c JOIN c.unlocksBases b WHERE b.id = :baseId AND c.game.id = b.game.id")
     Optional<Challenge> findByUnlocksBasesContaining(@Param("baseId") UUID baseId);
 
     @Modifying
     @Query("UPDATE Challenge c SET c.orderIndex = :orderIndex WHERE c.id = :id AND c.game.id = :gameId")
-    void updateOrderIndex(@Param("id") UUID id, @Param("gameId") UUID gameId, @Param("orderIndex") int orderIndex);
+    int updateOrderIndex(@Param("id") UUID id, @Param("gameId") UUID gameId, @Param("orderIndex") int orderIndex);
 }
