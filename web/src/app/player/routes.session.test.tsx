@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest'
+import { beforeAll, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import { useRoutes } from 'react-router-dom'
 import { http, HttpResponse } from 'msw'
@@ -9,6 +9,10 @@ import { playerRoutes } from './routes'
 function PlayerRoutes() {
   return useRoutes(playerRoutes)
 }
+
+beforeAll(async function preloadSessionRouteModules() {
+  await Promise.all([import('@/features/player/InboxScreen'), import('@/features/player/Join')])
+})
 
 it('returns a retired player to join and keeps their account available for recovery', async () => {
   const denied = vi.fn(() => new HttpResponse(null, { status: 401 }))
