@@ -92,9 +92,9 @@ export function missingPreviousBase(route: BaseRoute, base: BaseProgress | undef
   return base.sequenceNumber > scope.nextRequiredBaseNumber ? scope.nextRequiredBaseNumber : null
 }
 
-export function eligibleVisits(pending: PendingAction[]) {
-  const failed = new Set(pending.filter(row => row.state === 'failed').map(row => row.id))
-  return pending.filter((row): row is PendingCheckIn => row.type === 'check_in' && row.state !== 'failed' && !row.prerequisiteCheckInIds?.some(id => failed.has(id)))
+export function eligibleVisits(pending: PendingAction[], includeValidating = false) {
+  const failed = new Set(pending.filter(row => row.state === 'failed' && !(includeValidating && row.lastErrorCode === 'ROUTE_VALIDATING')).map(row => row.id))
+  return pending.filter((row): row is PendingCheckIn => row.type === 'check_in' && !failed.has(row.id) && !row.prerequisiteCheckInIds?.some(id => failed.has(id)))
 }
 
 export function routeVisit(game: Parameters<typeof baseRoute>[0], progress: BaseProgress[], pending: PendingAction[], baseId: string, route = baseRoute(game, progress, pending)) {

@@ -253,7 +253,7 @@ export class OfflineQueue {
     )
     this.requireSameOwner(owner)
     if (existing) return existing
-    const earlierVisits = holdForRoute ? eligibleVisits(actions).filter(row => row.gameId === input.gameId && !(Date.parse(row.createdAt) > capturedAt)).map(({ id, baseId }) => ({ id, baseId })) : undefined
+    const earlierVisits = holdForRoute ? eligibleVisits(actions, true).filter(row => row.gameId === input.gameId && !(Date.parse(row.createdAt) > capturedAt)).map(({ id, baseId }) => ({ id, baseId })) : undefined
     const action: PendingCheckIn = { type: 'check_in', ...input, ...fresh(capturedAt), ...(holdForRoute ? { state: 'failed', lastErrorCode: 'ROUTE_VALIDATING', preparingUntil: this.now() + LEASE_MS, earlierVisits } as const : {}), ...(owner ? { playerId: owner } : {}) }
     await this.options.store.insert(action)
     // A fresh tag scan supersedes refused proofs at this base. Preserve their dependent
@@ -391,7 +391,7 @@ export class OfflineQueue {
           continue
         }
         const dependencies = queueDependencies(action, records.filter(isPending))
-        const refused = dependencies.find(row => row.state === 'failed')
+        const refused = dependencies.find(row => row.state === 'failed' && !isPreparing(preparationState(row, this.now())))
         if (action.type === 'check_in' && refused) await this.failRouteDependents(refused.id)
         if (dependencies.length) continue
       }

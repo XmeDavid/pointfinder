@@ -60,6 +60,19 @@ describe('OfflineQueue', () => {
     expect(await open().list()).toMatchObject([{ lastErrorCode: 'ROUTE_INTAKE_INTERRUPTED' }])
     expect((await open().sync()).outcomes).toEqual([])
   })
+
+  it('keeps an earlier physical visit still undergoing validation as a conditional prerequisite', async () => {
+    const { queue, exec } = make()
+    await queue.enqueueCheckIn({ id: 'first', gameId: 'g', baseId: '1', proof: nfc() }, true)
+    const later = await queue.enqueueCheckIn({ id: 'second', gameId: 'g', baseId: '2', proof: nfc() }, true)
+    expect(later.earlierVisits).toEqual([{ id: 'first', baseId: '1' }])
+    await queue.releaseRouteIntake('second', ['first'], nfc())
+    expect((await queue.sync()).outcomes).toEqual([])
+    expect((await queue.list()).find(row => row.id === 'second')?.state).toBe('pending')
+    await queue.releaseRouteIntake('first', [], nfc())
+    await queue.sync()
+    expect(vi.mocked(exec.checkIn).mock.calls.map(([row]) => row.id)).toEqual(['first', 'second'])
+  })
   it.each([
     ['other file', ['/api/games/g/files/other.jpg']],
     ['other game', ['/api/games/other/files/mine.jpg']],

@@ -114,7 +114,13 @@ export function usePlayerGame() {
           ? { state: 'failed', error: 'Connect to refresh the base order before checking in.', code: 'ROUTE_STATE_UNAVAILABLE' }
           : { state: 'failed', error: `Visit Base ${missing} first`, code: 'PREVIOUS_BASE_REQUIRED', details: { nextRequiredBaseNumber: String(missing) } }
       }
-      if (!await queue.releaseRouteIntake(action.id, decision.prerequisiteCheckInIds, proof)) return { state: 'queued' }
+      if (!await queue.releaseRouteIntake(action.id, decision.prerequisiteCheckInIds, proof)) {
+        const saved = await queue.savedVisit(gameId, baseId, action.id)
+        if (saved?.state === 'acknowledged') return { state: 'synced' }
+        if (!saved || saved.state === 'discarded') return { state: 'failed', error: '', code: 'ROUTE_INTAKE_INTERRUPTED' }
+        if (saved.state === 'failed' && !isPreparing(saved)) return { state: 'failed', error: saved.lastError ?? '', code: saved.lastErrorCode, details: saved.lastErrorDetails }
+        return { state: 'queued' }
+      }
     }
     const report = await sync()
     const remaining = (await queue.list()).find((a) => a.id === action.id)
