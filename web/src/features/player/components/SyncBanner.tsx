@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Alert, Button } from '@/components'
-import { requiresRescan, type PendingAction, type PendingMedia } from '@pointfinder/game-core'
+import { queueDependencies, requiresRescan, type PendingAction, type PendingMedia } from '@pointfinder/game-core'
 import { describeFailedAction } from '@/app/player/errors'
 
 /** One queued photo or video: how much of it the server already has (OW-10). */
@@ -36,12 +36,13 @@ export function SyncBanner({ fromCache, pending, needsAuth, onRetry, onDiscard }
   fromCache: boolean
   pending: PendingAction[]
   needsAuth: boolean
-  onRetry: (id: string) => void
+  onRetry: (id?: string) => void
   onDiscard: (id: string) => void
 }) {
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
   const failed = pending.filter((a) => a.state === 'failed')
   const queued = pending.length - failed.length
+  const retryable = pending.some(action => action.state === 'pending' && !queueDependencies(action, pending).length)
   const uploads = pending.flatMap((a) => (a.type === 'submission' && a.state !== 'failed' ? a.media ?? [] : []))
   if (!fromCache && !pending.length && !needsAuth) return null
   return (
@@ -52,6 +53,7 @@ export function SyncBanner({ fromCache, pending, needsAuth, onRetry, onDiscard }
         <Alert variant="info">
           <div className="flex flex-col gap-2">
             <span>{t('sync.pending', { count: queued })}</span>
+            {retryable && <Button size="sm" variant="outline" onClick={() => onRetry()}>{t('sync.retryNow')}</Button>}
             {uploads.length > 0 && (
               <ul className="flex flex-col gap-2" aria-label={t('sync.uploads')} data-testid="sync-uploads">
                 {uploads.map((item) => <UploadRow key={item.id} item={item} />)}

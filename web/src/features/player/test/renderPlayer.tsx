@@ -38,7 +38,7 @@ export async function memoryPlatform(auth: StoredAuth | null = playerAuth, pendi
   const tokens = new MemoryTokenStore()
   if (auth) await tokens.save(auth)
   const queue = new MemoryQueueStore()
-  for (const action of pending) await queue.upsert({ ...action, playerId: auth?.kind === 'player' ? auth.playerId : undefined } as unknown as PendingAction)
+  for (const action of pending) await queue.insert({ ...action, playerId: auth?.kind === 'player' ? auth.playerId : undefined } as unknown as PendingAction)
   const cache = new Map<string, { stateVersion: number; fetchedAt: string; snapshot: unknown }>()
   const settings = new Map<string, string>()
   const secretStore = new Map<string, string>()
@@ -50,7 +50,12 @@ export async function memoryPlatform(auth: StoredAuth | null = playerAuth, pendi
     queue,
     cache: {
       load: async <T,>(key: string) => (cache.get(key) as { stateVersion: number; fetchedAt: string; snapshot: T } | undefined) ?? null,
-      save: async (key, version, snapshot) => { cache.set(key, { stateVersion: version, fetchedAt: new Date().toISOString(), snapshot }) },
+      save: async <T,>(key: string, version: number, snapshot: T) => {
+        const current = cache.get(key)
+        if (current && current.stateVersion > version) return current.snapshot as T
+        cache.set(key, { stateVersion: version, fetchedAt: new Date().toISOString(), snapshot })
+        return snapshot
+      },
       clear: async (key) => { if (key) cache.delete(key); else cache.clear() },
     },
     secrets: {

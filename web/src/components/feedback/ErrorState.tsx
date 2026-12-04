@@ -6,6 +6,7 @@ export interface ErrorStateProps {
   title?: string
   description?: string
   retryLabel?: string
+  retrying?: boolean
   onRetry?: () => void
   className?: string
 }
@@ -14,6 +15,7 @@ export function ErrorState({
   title = 'Something went wrong',
   description,
   retryLabel = 'Try again',
+  retrying = false,
   onRetry,
   className,
 }: ErrorStateProps) {
@@ -35,7 +37,7 @@ export function ErrorState({
         )}
       </div>
       {onRetry && (
-        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        <Button type="button" variant="outline" size="sm" onClick={onRetry} loading={retrying} aria-busy={retrying}>
           {retryLabel}
         </Button>
       )}

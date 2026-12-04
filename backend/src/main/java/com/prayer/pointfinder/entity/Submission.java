@@ -161,6 +161,9 @@ public class Submission {
     @Column(name = "archived", nullable = false)
     private boolean archived = false;
 
+    @Column(name = "quiz_run_id")
+    private UUID quizRunId;
+
     @PrePersist
     protected void onCreate() {
         if (submittedAt == null) submittedAt = Instant.now();

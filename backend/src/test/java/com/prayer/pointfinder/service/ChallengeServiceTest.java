@@ -37,6 +37,7 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ChallengeServiceTest {
+    @org.mockito.Mock private com.prayer.pointfinder.quiz.QuizCatalog quizCatalog;
 
     @Mock
     private ChallengeRepository challengeRepository;

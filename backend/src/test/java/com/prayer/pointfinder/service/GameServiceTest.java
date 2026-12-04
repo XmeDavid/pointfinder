@@ -127,7 +127,7 @@ class GameServiceTest {
                 gameTagRepository,
                 stageRepository,
                 quotaService,
-                organizationService
+                organizationService, org.mockito.Mockito.mock(com.prayer.pointfinder.quiz.QuizCatalog.class)
         );
 
         gameService = new GameService(
@@ -135,7 +135,7 @@ class GameServiceTest {
                 gameAccessService, fileStorageService,
                 eventBroadcaster, challengeAssignmentService,
                 new GameProgressResetService(submissionRepository, checkInRepository,
-                        activityEventRepository, uploadSessionRepository, teamLocationRepository),
+                        activityEventRepository, uploadSessionRepository, teamLocationRepository, stageRepository),
                 new GameReadinessValidator(baseRepository, challengeRepository,
                         teamRepository, assignmentRepository, teamVariableService, stageRepository,
                         quotaService),

@@ -197,6 +197,13 @@ public class GameEventBroadcaster {
         publish(teamEvent);
     }
 
+    public void broadcastQuizState(UUID gameId, UUID teamId, UUID baseId) {
+        String type = "quiz_state_changed";
+        var envelope = buildEnvelope(gameId,type,Map.of("baseId",baseId),bumpStateVersion(gameId,type));
+        publish(RealtimeEvent.team(gameId,teamId,type,envelope));
+        publish(RealtimeEvent.operator(gameId,type,envelope));
+    }
+
     private void broadcast(UUID gameId, String type, Object data, boolean bumpStateVersion) {
         Long stateVersion = bumpStateVersion ? bumpStateVersion(gameId, type) : null;
         publish(RealtimeEvent.all(gameId, type, buildEnvelope(gameId, type, data, stateVersion)));

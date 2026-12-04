@@ -160,6 +160,10 @@ public class Game {
     @Builder.Default
     private Long stateVersion = 0L;
 
+    @Builder.Default
+    @Column(name = "quiz_run_id", nullable = false)
+    private UUID quizRunId = UUID.randomUUID();
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

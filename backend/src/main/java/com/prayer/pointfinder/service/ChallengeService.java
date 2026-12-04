@@ -1,5 +1,9 @@
 package com.prayer.pointfinder.service;
 
+import com.prayer.pointfinder.entity.GameStatus;
+import com.prayer.pointfinder.exception.ConflictException;
+import com.prayer.pointfinder.exception.ErrorCode;
+
 import com.prayer.pointfinder.dto.request.CreateChallengeRequest;
 import com.prayer.pointfinder.dto.request.ReorderRequest;
 import com.prayer.pointfinder.dto.request.UpdateChallengeRequest;
@@ -40,6 +44,7 @@ public class ChallengeService {
     private final GameTagRepository gameTagRepository;
     private final ResourceEmbedService resourceEmbedService;
     private final TransactionTemplate transactionTemplate;
+    private final com.prayer.pointfinder.quiz.QuizCatalog quizCatalog;
 
     /** Partial unique index from V84: one challenge per (game, idempotency key). */
     static final String IDEMPOTENCY_CONSTRAINT = "uq_challenges_game_idempotency_key";
@@ -47,8 +52,9 @@ public class ChallengeService {
     @Transactional(readOnly = true)
     public List<ChallengeResponse> getChallengesByGame(UUID gameId) {
         gameAccessService.ensureCurrentUserCanAccessGame(gameId);
+        var refs = quizCatalog.refs(gameId);
         return challengeRepository.findByGameIdOrderByOrderIndexAscCreatedAtAsc(gameId).stream()
-                .map(this::toResponse)
+                .map(challenge -> toResponse(challenge,refs.get(challenge.getId())))
                 .toList();
     }
 
@@ -123,6 +129,7 @@ public class ChallengeService {
                 return toResponse(replay.get());
             }
         }
+        if (request.getFixedBaseId()!=null) quizCatalog.guardPair(gameId,request.getFixedBaseId(),null,false);
 
         long contentSize = (request.getContent() != null ? request.getContent().length() : 0)
                 + (request.getCompletionContent() != null ? request.getCompletionContent().length() : 0);
@@ -191,6 +198,10 @@ public class ChallengeService {
             throw new BadRequestException("Combined content and completion content size exceeds the 8 MB limit");
         }
 
+        if (request.getFixedBaseId()!=null) quizCatalog.guardPair(gameId,request.getFixedBaseId(),challengeId,true);
+        if (quizCatalog.ref(challengeId)!=null && (challenge.getGame().getStatus()!=GameStatus.setup || !"text".equals(request.getAnswerType())
+                || Boolean.TRUE.equals(request.getAutoValidate()) || request.getCorrectAnswer()!=null && !request.getCorrectAnswer().isEmpty()))
+            throw new ConflictException("Incompatible quiz host update",ErrorCode.QUIZ_ATTEMPT_REQUIRED);
         challenge.setTitle(request.getTitle());
         challenge.setDescription(request.getDescription() != null ? request.getDescription() : "");
         challenge.setContent(HtmlSanitizer.sanitize(request.getContent() != null ? request.getContent() : ""));
@@ -238,6 +249,7 @@ public class ChallengeService {
     @Transactional(timeout = 10)
     public void deleteChallenge(UUID gameId, UUID challengeId) {
         gameAccessService.getAccessibleGameForEdit(gameId);
+        quizCatalog.guardDeletion(gameId,null,challengeId);
         Challenge challenge = challengeRepository.findById(challengeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Challenge", challengeId));
         ensureChallengeBelongsToGame(challenge, gameId);
@@ -339,6 +351,10 @@ public class ChallengeService {
     }
 
     private ChallengeResponse toResponse(Challenge c) {
+        return toResponse(c,quizCatalog.ref(c.getId()));
+    }
+
+    private ChallengeResponse toResponse(Challenge c, com.prayer.pointfinder.quiz.QuizTypes.Ref quizRef) {
         List<UUID> unlocksBaseIds = c.getUnlocksBases().stream()
                 .map(Base::getId)
                 .collect(Collectors.toList());
@@ -365,7 +381,7 @@ public class ChallengeService {
                 c.getOperatorNotes(),
                 tagIds.isEmpty() ? null : tagIds,
                 c.getChoiceOptions() == null ? null : c.getChoiceOptions().stream()
-                        .map(o -> new ChoiceOptionResponse(o.getId(), o.getText(), o.isCorrect())).toList()
+                        .map(o -> new ChoiceOptionResponse(o.getId(), o.getText(), o.isCorrect())).toList(), quizRef
         );
     }
 

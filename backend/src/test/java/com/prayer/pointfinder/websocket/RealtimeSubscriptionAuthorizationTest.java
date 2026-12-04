@@ -41,6 +41,8 @@ class RealtimeSubscriptionAuthorizationTest {
     private final String review = RealtimeEvent.operator(game, "submission_status", Map.of()).destination();
     private final String leaderboard = RealtimeEvent.operator(game, "leaderboard", Map.of()).destination();
     private final String teamReview = RealtimeEvent.team(game, team, "submission_status", Map.of()).destination();
+    private final String quizMonitor = RealtimeEvent.operator(game, "quiz_state_changed", Map.of()).destination();
+    private final String quizTeam = RealtimeEvent.team(game, team, "quiz_state_changed", Map.of()).destination();
 
     @Mock GameRepository games;
     @InjectMocks WebSocketAuthChannelInterceptor interceptor;
@@ -50,7 +52,7 @@ class RealtimeSubscriptionAuthorizationTest {
         when(games.isUserOperator(game, account)).thenReturn(true);
         for (var role : List.of(UserRole.operator, UserRole.admin)) {
             var user = authenticated(new WebSocketPrincipals.UserPrincipal(account, role));
-            for (var destination : List.of(gameTopic, review, leaderboard, teamReview)) {
+            for (var destination : List.of(gameTopic, review, leaderboard, teamReview, quizMonitor, quizTeam)) {
                 allowed(subscription(user, destination));
             }
         }
@@ -69,6 +71,10 @@ class RealtimeSubscriptionAuthorizationTest {
         var player = authenticated(new WebSocketPrincipals.PlayerPrincipal(account, game, team));
         allowed(subscription(player, gameTopic));
         allowed(subscription(player, teamReview));
+        allowed(subscription(player, quizTeam));
+        denied(subscription(player, quizMonitor));
+        denied(subscription(player, RealtimeEvent.team(game, UUID.randomUUID(), "quiz_state_changed", Map.of()).destination()));
+        denied(subscription(player, RealtimeEvent.team(UUID.randomUUID(), team, "quiz_state_changed", Map.of()).destination()));
         denied(subscription(player, leaderboard));
         denied(subscription(player, review));
         denied(subscription(player, RealtimeEvent.all(UUID.randomUUID(), "game_config", Map.of()).destination()));
@@ -83,6 +89,8 @@ class RealtimeSubscriptionAuthorizationTest {
         denied(subscription(viewer, review));
         denied(subscription(viewer, leaderboard));
         denied(subscription(viewer, teamReview));
+        denied(subscription(viewer, quizMonitor));
+        denied(subscription(viewer, quizTeam));
         denied(subscription(viewer, RealtimeEvent.all(UUID.randomUUID(), "game_config", Map.of()).destination()));
     }
 
@@ -110,7 +118,8 @@ class RealtimeSubscriptionAuthorizationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"/", "//operator/leaderboard", "/other", "/operator", "/operator/",
-            "/operator/unpublished", "/operator/leaderboard/", "/operator/submission_status/extra",
+            "/operator/unpublished", "/operator/leaderboard/", "/operator/submission_status/extra", "/quiz_state_changed",
+            "/operator/quiz_state_changed/extra", "/team/TEAM/quiz_state_changed/extra",
             "/team", "/team//submission_status", "/team/1-2-3-4-5/submission_status", "/team/TEAM",
             "/team/TEAM/leaderboard", "/team/TEAM/submission_status/extra", "/unused/*", "/unused/**",
             "/unused/?", "/unused/{fixture}"})

@@ -71,6 +71,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class PlayerServiceTest {
+    @org.mockito.Mock private com.prayer.pointfinder.quiz.QuizCatalog quizCatalog;
 
     @Mock
     private com.prayer.pointfinder.xp.XpService xpService;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, Nfc, QrCode } from 'lucide-react'
-import { insideWideRing, missingPreviousBase, parseTagUrl, proofTypeForMethod, type CheckInProof } from '@pointfinder/game-core'
+import { compareInstants, insideWideRing, missingPreviousBase, parseTagUrl, proofTypeForMethod, type CheckInProof } from '@pointfinder/game-core'
 import { BaseSequenceBadge } from '@/components/status/BaseSequenceBadge'
 import { BaseRouteNotice } from './components/BaseRouteNotice'
 import type { SubmissionResponse } from '@pointfinder/api'
@@ -72,8 +72,8 @@ function BaseContent() {
   // One attempt per team: a wrong choice answer closes the question.
   const isChoice = challenge?.answerType === 'single_choice' || challenge?.answerType === 'multiple_choice'
   const pendingSubmission = game.pending.find((a) => a.type === 'submission' && a.baseId === baseId)
-  const latestSubmission = game.snapshot?.submissions.filter((s) => s.baseId === baseId).sort((a, b) => (b.submittedAt ?? '').localeCompare(a.submittedAt ?? ''))[0]
-  const serverSubmission = !lastSubmission || latestSubmission?.id === lastSubmission.id || (latestSubmission?.submittedAt && latestSubmission.submittedAt >= lastSubmission.submittedAt)
+  const latestSubmission = game.snapshot?.submissions.filter((s) => s.baseId === baseId).sort((a, b) => compareInstants(b.submittedAt, a.submittedAt))[0]
+  const serverSubmission = !lastSubmission || latestSubmission?.id === lastSubmission.id || compareInstants(latestSubmission?.submittedAt, lastSubmission.submittedAt) >= 0
     ? latestSubmission : undefined
   // Queue and snapshot updates keep an open result current after reconnect or review.
   const displayedOutcome = pendingSubmission
