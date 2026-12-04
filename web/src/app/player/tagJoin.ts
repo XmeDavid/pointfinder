@@ -1,9 +1,10 @@
 import type { AuthState } from '@pointfinder/api'
 import type { TagPayload } from '@pointfinder/game-core'
+import { kv } from '@/platform'
 
 type Player = Extract<AuthState, { kind: 'player' }>
 type Owner = Pick<Player, 'playerId' | 'teamId' | 'gameId'>
-type Intent = { tag: TagPayload; owner: string | null; expiresAt: number }
+type Intent = { tag: TagPayload; owner: string | null }
 type TagState = { tagJoinId: string; tagOwner?: string }
 
 const prefix = 'pf.tag-join.'
@@ -21,41 +22,32 @@ export function tagDestination(tag: TagPayload): string {
   return `/base/${encodeURIComponent(tag.baseId)}?token=${encodeURIComponent(tag.token ?? '')}`
 }
 
-function readIntent(key: string): Intent | null {
-  const raw = sessionStorage.getItem(key)
-  if (!raw) return null
-  try {
-    const intent: Intent = JSON.parse(raw)
-    if (intent.expiresAt > Date.now() && typeof intent.tag?.baseId === 'string') return intent
-  } catch { return null }
-  return null
-}
+const timestamp = (time: number) => String(time).padStart(16, '0')
 
-export function startTagJoin(tag: TagPayload): TagState {
-  const tagJoinId = crypto.randomUUID()
-  for (let index = sessionStorage.length - 1; index >= 0; index--) {
-    const key = sessionStorage.key(index)
-    if (key?.startsWith(prefix) && !readIntent(key)) sessionStorage.removeItem(key)
-  }
-  sessionStorage.setItem(prefix + tagJoinId, JSON.stringify({ tag, owner: null, expiresAt: Date.now() + lifetime } satisfies Intent))
+export async function startTagJoin(tag: TagPayload): Promise<TagState> {
+  const now = Date.now()
+  const tagJoinId = `${timestamp(now + lifetime)}:${crypto.randomUUID()}`
+  await kv.removeRange(prefix, prefix + timestamp(now + 1))
+  await kv.set(prefix + tagJoinId, JSON.stringify({ tag, owner: null } satisfies Intent))
   return { tagJoinId }
 }
 
-export function joinIntent(state: TagState | null): Intent | null {
-  return state ? readIntent(prefix + state.tagJoinId) : null
+export async function joinIntent(state: TagState | null): Promise<Intent | null> {
+  if (!state || !(Number(state.tagJoinId.split(':', 1)[0]) > Date.now())) return null
+  const raw = await kv.get(prefix + state.tagJoinId)
+  return raw ? JSON.parse(raw) as Intent : null
 }
 
-export function bindTagJoin(state: TagState | null, owner: Owner): boolean {
-  const intent = joinIntent(state)
+export async function bindTagJoin(state: TagState | null, owner: Owner): Promise<boolean> {
+  const intent = await joinIntent(state)
   if (!state || !intent) return false
   const identity = tagOwner(owner)
   if (intent.owner !== null) return intent.owner === identity
-  sessionStorage.setItem(prefix + state.tagJoinId, JSON.stringify({ ...intent, owner: identity }))
-  return true
+  return kv.compareExchange(prefix + state.tagJoinId, JSON.stringify(intent), JSON.stringify({ ...intent, owner: identity }))
 }
 
-export function acknowledgeTagJoin(state: TagState | null, owner: Owner, path: string): void {
+export async function acknowledgeTagJoin(state: TagState | null, owner: Owner, path: string): Promise<void> {
   if (!state || state.tagOwner !== tagOwner(owner)) return
-  const intent = joinIntent(state)
-  if (intent && intent.owner === state.tagOwner && tagDestination(intent.tag) === path) sessionStorage.removeItem(prefix + state.tagJoinId)
+  const intent = await joinIntent(state)
+  if (intent && intent.owner === state.tagOwner && tagDestination(intent.tag) === path) await kv.compareExchange(prefix + state.tagJoinId, JSON.stringify(intent), null)
 }

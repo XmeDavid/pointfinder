@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLayoutEffect } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
@@ -97,46 +98,55 @@ describe('player route recovery', () => {
 
   it('reopens the owning join and acknowledges only its scan after the base commits', async () => {
     const tag = { baseId: 'b1', token: 'tag-proof', format: 'url' as const }
-    const first = startTagJoin(tag)
-    bindTagJoin(first, playerAuth)
-    let second: ReturnType<typeof startTagJoin> | null = null
+    const first = await startTagJoin(tag)
+    await bindTagJoin(first, playerAuth)
+    let atCommit: ReturnType<typeof joinIntent> | undefined
+    let second: ReturnType<typeof startTagJoin> | undefined
     await coldStart({ player: true, entry: { pathname: '/join', state: first }, onCommit(path) {
       if (path !== tagDestination(tag)) return
-      expect(joinIntent(first)?.tag).toEqual(tag)
-      second = startTagJoin(tag)
-      bindTagJoin(second, playerAuth)
+      atCommit = joinIntent(first)
+      second = startTagJoin(tag).then(async state => { await bindTagJoin(state, playerAuth); return state })
     } })
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(tagDestination(tag)))
-    expect(joinIntent(first)).toBeNull()
-    expect(joinIntent(second)?.tag).toEqual(tag)
+    expect((await atCommit)?.tag).toEqual(tag)
+    await waitFor(async () => expect(await joinIntent(first)).toBeNull())
+    expect((await joinIntent(await second ?? null))?.tag).toEqual(tag)
   })
 
   it.each(['playerId', 'teamId', 'gameId'] as const)('does not replay or consume a join bound to another %s', async field => {
-    const state = startTagJoin({ baseId: 'b1', token: 'proof', format: 'url' })
+    const state = await startTagJoin({ baseId: 'b1', token: 'proof', format: 'url' })
     const other = { ...playerAuth, [field]: 'elsewhere' }
-    expect(bindTagJoin(state, other)).toBe(true)
-    expect(bindTagJoin(state, playerAuth)).toBe(false)
+    expect(await bindTagJoin(state, other)).toBe(true)
+    expect(await bindTagJoin(state, playerAuth)).toBe(false)
     await coldStart({ player: true, entry: { pathname: '/join', state } })
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/map'))
-    expect(joinIntent(state)?.owner).toBe(tagOwner(other))
+    expect((await joinIntent(state))?.owner).toBe(tagOwner(other))
+  })
+
+  it('accepts just one owner even if two windows submit copies of the same join entry', async () => {
+    const state = await startTagJoin({ baseId: 'b1', token: 'proof', format: 'url' })
+    const other = { ...playerAuth, playerId: 'other' }
+    const results = await Promise.all([bindTagJoin(state, playerAuth), bindTagJoin({ ...state }, other)])
+    expect(results.filter(Boolean)).toHaveLength(1)
+    expect((await joinIntent(state))?.owner).toBe(tagOwner(results[0] ? playerAuth : other))
   })
 
   it('does not show a previously opened tag destination to a replacement session on reload', async () => {
     const tag = { baseId: 'b1', token: 'proof', format: 'url' as const }
-    const state = startTagJoin(tag)
+    const state = await startTagJoin(tag)
     const previous = { ...playerAuth, gameId: 'previous' }
-    bindTagJoin(state, previous)
+    await bindTagJoin(state, previous)
     await coldStart({ player: true, entry: { pathname: '/base/b1', search: '?token=proof', state: { ...state, tagOwner: tagOwner(previous) } } })
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/map'))
-    expect(joinIntent(state)?.owner).toBe(tagOwner(previous))
+    expect((await joinIntent(state))?.owner).toBe(tagOwner(previous))
   })
 
-  it('expires an abandoned scan instead of binding it on a later join', () => {
-    const state = startTagJoin({ baseId: 'b1', token: 'proof', format: 'url' })
+  it('expires an abandoned scan instead of binding it on a later join', async () => {
+    const state = await startTagJoin({ baseId: 'b1', token: 'proof', format: 'url' })
     const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 24 * 60 * 60_000)
     try {
-      expect(bindTagJoin(state, playerAuth)).toBe(false)
-      expect(joinIntent(state)).toBeNull()
+      expect(await bindTagJoin(state, playerAuth)).toBe(false)
+      expect(await joinIntent(state)).toBeNull()
     } finally { clock.mockRestore() }
   })
 

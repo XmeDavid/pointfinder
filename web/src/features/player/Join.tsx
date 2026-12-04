@@ -85,7 +85,8 @@ export default function Join() {
     try {
       const saved = await guestResume.remember(response)
       if (!active.current) return
-      const bound = !useAuthStore.getState().isAuthenticated && bindTagJoin(state, { playerId: response.player.id, teamId: response.team.id, gameId: response.game.id })
+      const bound = !useAuthStore.getState().isAuthenticated && await bindTagJoin(state, { playerId: response.player.id, teamId: response.team.id, gameId: response.game.id })
+      if (!active.current) return
       await client.session.setPlayer(response)
       if (!saved) toast.info(t('join.savingGuestAccess'))
       if (!bound && active.current) navigate('/map', { replace: true })

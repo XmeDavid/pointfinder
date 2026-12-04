@@ -2,14 +2,16 @@ import { isNative } from './runtime'
 import { BrowserQueueStore, browserGameCache, browserSettings, browserMediaStore } from './browser/storage'
 import { BrowserTokenStore } from './browser/tokenStore'
 import { platformFetch } from './http'
-import type { PlatformServices, GameCache, KeyValueStore } from './contracts'
+import type { AtomicSettings, PlatformServices, GameCache, KeyValueStore } from './contracts'
 
 export { isNative } from './runtime'
 export type { PlatformServices } from './contracts'
-export const kv: KeyValueStore = {
+export const kv: AtomicSettings = {
   get: async (key) => isNative() ? (await import('./tauri/kv')).kv.get(key) : browserSettings.get(key),
   set: async (key, value) => isNative() ? (await import('./tauri/kv')).kv.set(key, value) : browserSettings.set(key, value),
   remove: async (key) => isNative() ? (await import('./tauri/kv')).kv.remove(key) : browserSettings.remove(key),
+  removeRange: async (start, end) => (isNative() ? (await import('./tauri/kv')).kv : browserSettings).removeRange(start, end),
+  compareExchange: async (key, expected, next) => (isNative() ? (await import('./tauri/kv')).kv : browserSettings).compareExchange(key, expected, next),
 }
 /** Secrets that must survive reinstalls of the web bundle: Keychain / Keystore on phones, localStorage in the browser. */
 export const secrets: KeyValueStore = {

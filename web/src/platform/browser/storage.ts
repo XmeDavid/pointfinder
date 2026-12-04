@@ -1,7 +1,7 @@
 import { ApiError } from '@pointfinder/api'
 import { QueueStore, type QueueRecord, type PendingAction, type MediaStore } from '@pointfinder/game-core'
 import { QueueChanges } from '../queueChanges'
-import { OfflineUpgradeBlocked, type CachedSnapshot, type GameCache, type KeyValueStore } from '../contracts'
+import { OfflineUpgradeBlocked, type AtomicSettings, type CachedSnapshot, type GameCache } from '../contracts'
 
 const DB_NAME = 'pointfinder'
 type Store = 'queue' | 'snapshots' | 'settings' | 'media'
@@ -111,10 +111,28 @@ export const browserGameCache: GameCache = {
   },
   async clear(key) { await transaction('snapshots', 'readwrite', (s) => key ? s.delete(key) : s.clear()) },
 }
-export const browserSettings: KeyValueStore = {
+export const browserSettings: AtomicSettings = {
   async get(key) { return (await transaction<string | undefined>('settings', 'readonly', (s) => s.get(key))) ?? null },
   async set(key, value) { await transaction('settings', 'readwrite', (s) => s.put(value, key)) },
   async remove(key) { await transaction('settings', 'readwrite', (s) => s.delete(key)) },
+  async removeRange(start, endExclusive) { await transaction('settings', 'readwrite', store => store.delete(IDBKeyRange.bound(start, endExclusive, false, true))) },
+  async compareExchange(key, expected, next) {
+    const db = await database()
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('settings', 'readwrite')
+      const store = tx.objectStore('settings')
+      const read = store.get(key)
+      let matched = false
+      read.onsuccess = () => {
+        matched = read.result === expected
+        if (!matched) return
+        if (next === null) store.delete(key)
+        else store.put(next, key)
+      }
+      tx.oncomplete = () => resolve(matched)
+      tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('Settings update failed'))
+    })
+  },
 }
 
 export const browserMediaStore: MediaStore = {
