@@ -1,20 +1,20 @@
-import { useEffect, useRef } from 'react'
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { parseTagUrl, type TagPayload } from '@pointfinder/game-core'
 import { useAuth } from './services'
 import { useAuthStore } from '@/lib/auth/store'
 import { listenForTags } from '@/platform/nfc'
 import { listenForLinks } from '@/platform/deepLinks'
-import { kv } from '@/platform'
+import { acknowledgeTagJoin, startTagJoin, tagDestination, tagOwner, tagState } from './tagJoin'
 import { ArrivalToast } from '@/features/player/components/ArrivalToast'
 
-const PENDING_TAG = 'pending-tag'
 export function TagIntake() {
   const auth = useAuth()
   const operator = useAuthStore((s) => s.isAuthenticated)
   const navigate = useNavigate()
   const location = useLocation()
-  const openingTag = useRef<string | null>(null)
+  const state = tagState(location.state)
+  const owner = auth.kind === 'player' ? tagOwner(auth) : null
   useEffect(() => {
     let disposed = false
     const controller = new AbortController()
@@ -22,12 +22,9 @@ export function TagIntake() {
     const open = async (tag: TagPayload) => {
       if (disposed || operator) return
       if (auth.kind === 'player') {
-        const destination = `/base/${encodeURIComponent(tag.baseId)}?token=${encodeURIComponent(tag.token ?? '')}`
-        openingTag.current = destination
-        navigate(destination, { replace: true })
+        return navigate(tagDestination(tag), { replace: true })
       } else {
-        await kv.set(PENDING_TAG, JSON.stringify(tag))
-        if (!disposed) navigate('/join', { replace: true })
+        return navigate('/join', { replace: true, state: startTagJoin(tag) })
       }
     }
     const register = (off: () => void) => disposed ? off() : unsubs.push(off)
@@ -40,13 +37,11 @@ export function TagIntake() {
       const tag = parseTagUrl(`https://pointfinder.pt${location.pathname}${location.search}`)
       if (tag) void open(tag).catch(console.error)
       else navigate('/join', { replace: true })
-    } else if (auth.kind === 'player' && !operator && openingTag.current === location.pathname + location.search) {
-      openingTag.current = null
-      void kv.remove(PENDING_TAG).catch(console.error)
     } else if (auth.kind === 'player' && !operator) {
-      void kv.get(PENDING_TAG).then((pending) => { if (pending && !disposed) return open(JSON.parse(pending) as TagPayload) }).catch(console.error)
+      acknowledgeTagJoin(state, auth, location.pathname + location.search)
     }
     return () => { disposed = true; controller.abort(); unsubs.forEach((off) => off()) }
-  }, [auth.kind, operator, navigate, location.key, location.pathname, location.search])
+  }, [auth, operator, navigate, location.key, location.pathname, location.search, state])
+  if (state?.tagOwner && (state.tagOwner !== owner || operator)) return <Navigate to={owner ? '/map' : '/join'} replace />
   return <><ArrivalToast /><Outlet /></>
 }

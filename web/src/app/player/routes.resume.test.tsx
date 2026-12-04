@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useLayoutEffect } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, type Location as RouterLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { IncomingLink } from '@/platform/deepLinks'
 
@@ -22,38 +23,41 @@ import { __setPreloadedForTests, __setResumeEnabledForTests, resumeTarget } from
 import { ResumeRecorder } from '@/app/ResumeRecorder'
 import { TagIntake } from '@/app/player/TagIntake'
 import { kv } from '@/platform'
-import { Home } from './routes'
+import { Home, playerRoutes } from './routes'
+import { bindTagJoin, joinIntent, startTagJoin, tagDestination, tagOwner } from './tagJoin'
 
 const OPERATOR = { id: 'u-op', email: 'op@example.com', name: 'Op', role: 'operator' as const, createdAt: '2026-01-01T00:00:00.000Z' }
 
-function Location() {
+function Location({ onCommit }: { onCommit?: (path: string) => void }) {
   const { pathname, search } = useLocation()
+  useLayoutEffect(() => onCommit?.(pathname + search), [pathname, search, onCommit])
   return <span data-testid="location">{pathname}{search}</span>
 }
 
 /** Cold start: the router opens at `/`, like the phone does after the process was killed. */
-async function coldStart(options: { player?: boolean; account?: boolean } = {}) {
+async function coldStart(options: { player?: boolean; account?: boolean; entry?: Partial<RouterLocation>; onCommit?: (path: string) => void } = {}) {
   const services = await createServices(await memoryPlatform(options.player ? playerAuth : null, [], options.account ? accountAuth : null))
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   render(
     <QueryClientProvider client={queryClient}>
       <ServicesProvider services={services}>
-        <MemoryRouter initialEntries={['/']}>
+        <MemoryRouter initialEntries={[options.entry ?? '/']}>
           <ResumeRecorder />
           <Routes>
             <Route element={<TagIntake />}>
               <Route path="/" element={<Home />} />
+              <Route path="/join" element={playerRoutes.find(route => route.path === '/join')!.element} />
               <Route path="*" element={<div data-testid="screen" />} />
             </Route>
           </Routes>
-          <Location />
+          <Location onCommit={options.onCommit} />
         </MemoryRouter>
       </ServicesProvider>
     </QueryClientProvider>,
   )
 }
 
-describe('Home resume after a native restart (OW-38 regression reproduction)', () => {
+describe('player route recovery', () => {
   beforeEach(() => {
     __setResumeEnabledForTests(true)
     links.launch = null
@@ -79,27 +83,61 @@ describe('Home resume after a native restart (OW-38 regression reproduction)', (
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/base/b1'))
   })
 
-  it('reaches the saved tag before acknowledging it, even when storage cleanup is slow', async () => {
-    const destination = '/base/b1?token=tag-proof'
+  it('never assigns a legacy anonymous tag to the player resuming an ordinary screen', async () => {
     const get = vi.spyOn(kv, 'get').mockImplementation(async key => key === 'pending-tag' ? JSON.stringify({ baseId: 'b1', token: 'tag-proof', format: 'url' }) : null)
-    let finish!: () => void
-    const cleanup = new Promise<void>(resolve => { finish = resolve })
-    const removedAt: string[] = []
-    const remove = vi.spyOn(kv, 'remove').mockImplementation(async key => {
-      if (key !== 'pending-tag') return
-      removedAt.push(screen.getByTestId('location').textContent ?? '')
-      await cleanup
-    })
     try {
       __setPreloadedForTests({ path: '/map', userId: null, playerId: playerAuth.playerId, at: Date.now() })
       await coldStart({ player: true })
-      await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(destination))
-      expect(removedAt).toEqual([destination])
+      await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/map'))
+      expect(get).not.toHaveBeenCalledWith('pending-tag')
     } finally {
-      finish()
       get.mockRestore()
-      remove.mockRestore()
     }
+  })
+
+  it('reopens the owning join and acknowledges only its scan after the base commits', async () => {
+    const tag = { baseId: 'b1', token: 'tag-proof', format: 'url' as const }
+    const first = startTagJoin(tag)
+    bindTagJoin(first, playerAuth)
+    let second: ReturnType<typeof startTagJoin> | null = null
+    await coldStart({ player: true, entry: { pathname: '/join', state: first }, onCommit(path) {
+      if (path !== tagDestination(tag)) return
+      expect(joinIntent(first)?.tag).toEqual(tag)
+      second = startTagJoin(tag)
+      bindTagJoin(second, playerAuth)
+    } })
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(tagDestination(tag)))
+    expect(joinIntent(first)).toBeNull()
+    expect(joinIntent(second)?.tag).toEqual(tag)
+  })
+
+  it.each(['playerId', 'teamId', 'gameId'] as const)('does not replay or consume a join bound to another %s', async field => {
+    const state = startTagJoin({ baseId: 'b1', token: 'proof', format: 'url' })
+    const other = { ...playerAuth, [field]: 'elsewhere' }
+    expect(bindTagJoin(state, other)).toBe(true)
+    expect(bindTagJoin(state, playerAuth)).toBe(false)
+    await coldStart({ player: true, entry: { pathname: '/join', state } })
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/map'))
+    expect(joinIntent(state)?.owner).toBe(tagOwner(other))
+  })
+
+  it('does not show a previously opened tag destination to a replacement session on reload', async () => {
+    const tag = { baseId: 'b1', token: 'proof', format: 'url' as const }
+    const state = startTagJoin(tag)
+    const previous = { ...playerAuth, gameId: 'previous' }
+    bindTagJoin(state, previous)
+    await coldStart({ player: true, entry: { pathname: '/base/b1', search: '?token=proof', state: { ...state, tagOwner: tagOwner(previous) } } })
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/map'))
+    expect(joinIntent(state)?.owner).toBe(tagOwner(previous))
+  })
+
+  it('expires an abandoned scan instead of binding it on a later join', () => {
+    const state = startTagJoin({ baseId: 'b1', token: 'proof', format: 'url' })
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 24 * 60 * 60_000)
+    try {
+      expect(bindTagJoin(state, playerAuth)).toBe(false)
+      expect(joinIntent(state)).toBeNull()
+    } finally { clock.mockRestore() }
   })
 
   it('goes to the account home when the record belongs to another operator', async () => {

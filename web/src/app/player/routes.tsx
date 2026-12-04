@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { Navigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useParams } from 'react-router-dom'
 import { useAuth, useAccountSession } from './services'
 import { useAuthStore } from '@/lib/auth/store'
 import { isNativeEntry } from '@/platform/runtime'
 import { LoadingState } from '@/components/feedback/LoadingState'
 import { consumeResumeTarget, resumeTarget } from '@/app/resume'
+import { joinIntent, tagDestination, tagOwner, tagState } from './tagJoin'
 
 const Join = lazy(() => import('@/features/player/Join'))
 const Logbook = lazy(() => import('@/features/player/LogbookScreen'))
@@ -49,8 +50,13 @@ function JoinRoute({ children }: { children?: React.ReactNode }) {
   const auth = useAuth()
   const account = useAccountSession()
   const operator = useAuthStore(s=>s.isAuthenticated)
-  if (!children && auth.kind === 'player' && account.kind !== 'operator' && !operator) return <Navigate to="/map" replace />
-  return <Suspense fallback={<LoadingState />}>{children ?? <Join />}</Suspense>
+  const state = tagState(useLocation().state)
+  if (!children && auth.kind === 'player' && !operator) {
+    const intent = joinIntent(state)
+    if (state && intent?.owner === tagOwner(auth)) return <Navigate to={tagDestination(intent.tag)} replace state={{ ...state, tagOwner: intent.owner }} />
+    if (account.kind !== 'operator' && (!intent || intent.owner !== null)) return <Navigate to="/map" replace />
+  }
+  return <Suspense fallback={<LoadingState />}>{children ?? <Join key={state?.tagJoinId} />}</Suspense>
 }
 function OperatorAlias() {
   const { gameId } = useParams()

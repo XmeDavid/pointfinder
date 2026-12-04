@@ -1,8 +1,8 @@
-import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { QrCode } from 'lucide-react'
 import { useAccountSession, useServices } from '@/app/player/services'
 import { getDeviceId } from '@/app/player/device'
@@ -19,6 +19,7 @@ import { useToast } from '@/hooks/useToast'
 import apiClient from '@/lib/api/client'
 import { ApiError, type PlayerAuthResponse } from '@pointfinder/api'
 import { parseJoinCode } from '@/features/player/joinCode'
+import { bindTagJoin, tagState } from '@/app/player/tagJoin'
 
 const DISCLOSURE_KEY = 'disclosureSeen'
 
@@ -30,6 +31,12 @@ export default function Join() {
   const session = useAccountSession()
   const toast = useToast()
   const navigate = useNavigate()
+  const state = tagState(useLocation().state)
+  const active = useRef(false)
+  useLayoutEffect(() => {
+    active.current = true
+    return () => { active.current = false }
+  }, [])
   const [params] = useSearchParams()
   const [joinCode, setJoinCode] = useState(() => parseJoinCode(params.get('code')) ?? params.get('code') ?? '')
   const [displayName, setDisplayName] = useState('')
@@ -77,9 +84,11 @@ export default function Join() {
     setBusy(true)
     try {
       const saved = await guestResume.remember(response)
+      if (!active.current) return
+      const bound = !useAuthStore.getState().isAuthenticated && bindTagJoin(state, { playerId: response.player.id, teamId: response.team.id, gameId: response.game.id })
       await client.session.setPlayer(response)
       if (!saved) toast.info(t('join.savingGuestAccess'))
-      navigate('/map', { replace: true })
+      if (!bound && active.current) navigate('/map', { replace: true })
     } catch {
       setJoined(response)
     } finally {
@@ -175,8 +184,8 @@ export default function Join() {
         </>
       ) : (
         <>
-          <Link to="/join/account?mode=signIn&next=/join" className="text-center text-sm text-primary underline" data-testid="player-join-sign-in-link">{t('account.orSignIn')}</Link>
-          <Link to="/join/account?next=/join" className="text-center text-sm text-primary underline" data-testid="player-join-create-link">{t('account.orCreate')}</Link>
+          <Link to="/join/account?mode=signIn&next=/join" state={state} className="text-center text-sm text-primary underline" data-testid="player-join-sign-in-link">{t('account.orSignIn')}</Link>
+          <Link to="/join/account?next=/join" state={state} className="text-center text-sm text-primary underline" data-testid="player-join-create-link">{t('account.orCreate')}</Link>
           <Link to="/join/recover" className="text-center text-sm text-primary underline" data-testid="player-join-recover-link">{t('recover.link')}</Link>
         </>
       )}
