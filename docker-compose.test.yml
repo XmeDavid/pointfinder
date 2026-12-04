@@ -21,7 +21,7 @@ services:
       - gradle-cache:/root/.gradle
 
   frontend-test:
-    image: oven/bun:1-alpine
+    image: oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b
     working_dir: /workspace
     command: sh -lc "bun install --frozen-lockfile && bun run --cwd web test"
     mem_limit: 3g
