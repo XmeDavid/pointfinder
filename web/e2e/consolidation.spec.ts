@@ -1,8 +1,16 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Route } from '@playwright/test'
 
 const player = { kind: 'player', token: 'header.eyJ0ZWFtSWQiOiJ0In0.signature', playerId: 'p', teamId: 't', gameId: 'g', displayName: 'Scout', teamName: 'Falcons', teamColor: '#22c55e', gameName: 'Forest game', gameStatus: 'live' }
 const snapshot = { stateVersion: 1, serverTime: '2026-09-05T00:00:00Z', game: { id: 'g', name: 'Forest game', status: 'live' }, team: { id: 't', name: 'Falcons' }, progress: [{ baseId: 'b', status: 'checked_in', challengeTitle: 'Oak tree', lat: 40, lng: -8, nfcLinked: true }], submissions: [], uploadSessions: [] }
 const data = { bases: [{ id: 'b', name: 'Oak tree', lat: 40, lng: -8, nfcLinked: true, fixedChallengeId: 'c' }], challenges: [{ id: 'c', title: 'Find the clue', description: 'Look near the roots', answerType: 'text', content: '<div data-type="file-embed" data-resource-name="Clue.pdf" data-resource-url="https://files.example.test/clue.pdf">Clue.pdf</div>', completionContent: '' }], assignments: [], progress: [] }
+
+function playerResponse(route: Route, gameData = data, gameSnapshot = snapshot) {
+  const path = new URL(route.request().url()).pathname
+  if (route.request().method() !== 'GET') return route.fulfill({ json: {} })
+  if (path === '/api/player/games/g/data') return route.fulfill({ json: gameData })
+  if (path === '/api/games/g/snapshot') return route.fulfill({ json: gameSnapshot })
+  return route.fulfill({ json: path.endsWith('/unseen-count') ? { count: 0 } : [] })
+}
 
 for (const [language, guidance] of Object.entries({ en: 'Close other PointFinder tabs', pt: 'Feche os outros separadores do PointFinder', de: 'Schließe die anderen PointFinder-Tabs' })) {
   test(`blocked offline upgrade explains how to recover in ${language}`, async ({ context, page }, info) => {
@@ -67,7 +75,7 @@ test('both targets expose the same operator login and player join screens', asyn
 
 test('player screens share the same feature and keep operator routes protected', async ({ context, page }) => {
   await context.addInitScript((auth) => localStorage.setItem('pf.auth', JSON.stringify(auth)), player)
-  await page.route('**/api/**', (route) => route.fulfill({ json: route.request().url().endsWith('/data') ? data : snapshot }))
+  await page.route('**/api/**', route => playerResponse(route))
   await page.goto('/base/b')
   await expect(page.getByRole('heading', { name: 'Find the clue' })).toBeVisible()
   await expect(page.getByRole('textbox')).toBeVisible()
@@ -85,11 +93,11 @@ test('browser player submissions survive an offline reload and sync after reconn
   await context.addInitScript((auth) => localStorage.setItem('pf.auth', JSON.stringify(auth)), player)
   await page.route('**/api/**', async (route) => {
     if (!online) return route.abort('internetdisconnected')
-    if (route.request().method() === 'POST') {
+    if (route.request().method() === 'POST' && new URL(route.request().url()).pathname === '/api/player/games/g/submissions') {
       submissions.push(route.request().postDataJSON())
       return route.fulfill({ json: { ...route.request().postDataJSON(), id: 'submission', teamId: 't', status: 'pending', submittedAt: new Date().toISOString() } })
     }
-    return route.fulfill({ json: route.request().url().endsWith('/data') ? data : snapshot })
+    return playerResponse(route)
   })
   await page.goto('/base/b')
   await expect(page.getByRole('heading', { name: 'Find the clue' })).toBeVisible()
@@ -104,14 +112,15 @@ test('browser player submissions survive an offline reload and sync after reconn
   await expect(page.getByTestId('player-submission-status')).toHaveText('Saved offline')
   await page.goto('/list')
   await expect(page.getByText('1 action waiting to sync').first()).toBeVisible()
-  await page.waitForTimeout(2200)
   online = true
   await context.setOffline(false)
   await expect.poll(() => submissions.length, { timeout: 40_000 }).toBe(1)
   expect(submissions[0]).toMatchObject({ answer: 'The oak has five branches', idempotencyKey: expect.any(String) })
   await expect(page.getByText('1 action waiting to sync')).toHaveCount(0)
   await page.reload()
+  await expect(page.getByRole('link', { name: /Oak tree/ })).toBeVisible()
   await expect(page.getByText('1 action waiting to sync')).toHaveCount(0)
+  expect(submissions).toHaveLength(1)
 })
 
 test('operator login opens the shared dashboard and workspace, including the former mobile URL', async ({ page }) => {
@@ -148,8 +157,7 @@ test('a tag link survives joining and leads to its base', async ({ page }) => {
     if (route.request().url().endsWith('/auth/player/join')) return route.fulfill({ json: {
       token: player.token, player: { id: 'p', displayName: 'Scout' }, team: { id: 't', name: 'Falcons', color: '#22c55e' }, game: { id: 'g', name: 'Forest game', status: 'live' },
     } })
-    if (route.request().url().endsWith('/data')) return route.fulfill({ json: { ...data, bases: [{ ...data.bases[0], id: baseId }] } })
-    return route.fulfill({ json: { ...snapshot, progress: [{ ...snapshot.progress[0], baseId }] } })
+    return playerResponse(route, { ...data, bases: [{ ...data.bases[0], id: baseId }] }, { ...snapshot, progress: [{ ...snapshot.progress[0], baseId }] })
   })
   await page.goto(`/tag/${baseId}?t=tag-proof`)
   await expect(page).toHaveURL(/\/join$/)
