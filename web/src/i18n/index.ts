@@ -30,12 +30,17 @@ const catalogs = {
   de: () => import('@pointfinder/i18n/locales/de.json'),
 };
 
+let pendingCatalogs = 0;
+export const isLoadingCatalog = () => pendingCatalogs > 0;
+
 const catalogBackend: BackendModule = {
   type: 'backend',
   init() {},
   read(language, _namespace, done) {
     if (language !== 'pt' && language !== 'de') return done(new Error(`Unsupported language: ${language}`), false);
-    void catalogs[language]().then(({ default: catalog }) => done(null, catalog), (error) => done(error, false));
+    pendingCatalogs++;
+    void catalogs[language]().finally(() => { pendingCatalogs--; })
+      .then(({ default: catalog }) => done(null, catalog), (error) => done(error, false));
   },
 };
 

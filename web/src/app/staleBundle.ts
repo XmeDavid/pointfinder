@@ -13,25 +13,35 @@ export function isStaleChunkError(reason: unknown): boolean {
   return /dynamically imported module|Importing a module script failed|Failed to fetch dynamically imported module/i.test(message)
 }
 
-export async function reloadAppShell(win: Window, once = false): Promise<void> {
+async function shellAvailable(win: Window): Promise<boolean> {
   try {
-    if (once && (!win.navigator.onLine || win.sessionStorage.getItem(FLAG) === '1')) return
     const shell = await win.fetch('/index.html', { cache: 'no-store' })
-    if (!shell.ok || shell.redirected || !shell.headers.get('content-type')?.startsWith('text/html')) return
-    if (once) {
-      if (win.sessionStorage.getItem(FLAG) === '1') return
-      win.sessionStorage.setItem(FLAG, '1')
-    }
-    win.location.reload()
+    return shell.ok && !shell.redirected && shell.headers.get('content-type')?.startsWith('text/html') === true
   } catch {
-    return
+    return false
   }
 }
 
-export function recoverFromStaleBundle(win: Window = window): () => void {
-  const onPreloadError = () => { void reloadAppShell(win, true) }
+export async function reloadAppShell(win: Window): Promise<void> {
+  if (await shellAvailable(win)) win.location.reload()
+}
+
+export function recoverFromStaleBundle(win: Window = window, isLoadingCatalog = () => false): () => void {
+  const recover = async (event: Event) => {
+    try {
+      if (!win.navigator.onLine || win.sessionStorage.getItem(FLAG) === '1') return
+      const optional = isLoadingCatalog()
+      if (optional && (!await shellAvailable(win) || win.sessionStorage.getItem(FLAG) === '1')) return
+      win.sessionStorage.setItem(FLAG, '1')
+      if (!optional) event.preventDefault()
+      win.location.reload()
+    } catch {
+      return
+    }
+  }
+  const onPreloadError = (event: Event) => { void recover(event) }
   const onRejection = (event: PromiseRejectionEvent) => {
-    if (isStaleChunkError(event.reason)) void reloadAppShell(win, true)
+    if (isStaleChunkError(event.reason)) void recover(event)
   }
   win.addEventListener('vite:preloadError', onPreloadError)
   win.addEventListener('unhandledrejection', onRejection)

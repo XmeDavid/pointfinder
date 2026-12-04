@@ -21,40 +21,48 @@ function fakeWindow() {
 describe('recoverFromStaleBundle', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('reloads once on a failed chunk preload, then stops so a broken build cannot loop', async () => {
-    const { win, fire, reload, store } = fakeWindow()
+  it('immediately reloads once on a required chunk preload, then stops so a broken build cannot loop', () => {
+    const { win, fire, fetch, reload, store } = fakeWindow()
     recoverFromStaleBundle(win)
     const event = new Event('vite:preloadError', { cancelable: true })
     fire('vite:preloadError', event)
-    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
-    expect(event.defaultPrevented).toBe(false)
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(fetch).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(true)
     fire('vite:preloadError', new Event('vite:preloadError', { cancelable: true }))
     expect(reload).toHaveBeenCalledTimes(1)
     expect(store.size).toBe(1)
   })
 
   it('does not discard the page or spend the reload on a disconnected shell', async () => {
-    const { win, store, fetch, reload } = fakeWindow()
+    const { win, fire, store, fetch, reload } = fakeWindow()
+    recoverFromStaleBundle(win, () => true)
     fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'))
-    await reloadAppShell(win, true)
+    const event = new Event('vite:preloadError', { cancelable: true })
+    fire('vite:preloadError', event)
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce())
     expect(reload).not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(false)
     expect(store.size).toBe(0)
-    await reloadAppShell(win, true)
-    expect(reload).toHaveBeenCalledOnce()
+    fire('vite:preloadError', event)
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
   })
 
   it('permits an explicit retry after the automatic reload was spent', async () => {
-    const { win, reload } = fakeWindow()
-    await Promise.all([reloadAppShell(win, true), reloadAppShell(win, true)])
-    expect(reload).toHaveBeenCalledOnce()
+    const { win, fire, reload } = fakeWindow()
+    recoverFromStaleBundle(win, () => true)
+    fire('vite:preloadError', new Event('vite:preloadError'))
+    fire('vite:preloadError', new Event('vite:preloadError'))
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
     await reloadAppShell(win)
     expect(reload).toHaveBeenCalledTimes(2)
   })
 
-  it('does not automatically reload if the loop guard cannot be persisted', async () => {
-    const { win, reload } = fakeWindow()
+  it('does not automatically reload if the loop guard cannot be persisted', () => {
+    const { win, fire, reload } = fakeWindow()
+    recoverFromStaleBundle(win)
     vi.spyOn(win.sessionStorage, 'setItem').mockImplementation(() => { throw new Error('Storage blocked') })
-    await reloadAppShell(win, true)
+    fire('vite:preloadError', new Event('vite:preloadError'))
     expect(reload).not.toHaveBeenCalled()
   })
 

@@ -2,7 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import './styles/variable-tag.css'
-import i18n, { languageReady } from './i18n'
+import i18n, { isLoadingCatalog, languageReady } from './i18n'
 import { restoreNativeOperator } from './lib/auth/store'
 import { getServices } from './app/player/client'
 import { isNative, kv } from './platform'
@@ -25,7 +25,7 @@ applyTheme()
 dark.addEventListener('change', applyTheme)
 window.addEventListener('storage', (event) => { if (event.key === 'pointfinder-theme') applyTheme() })
 // A tab from before a deploy reloads once when the server no longer has its lazy chunks.
-if (!isNative()) recoverFromStaleBundle()
+if (!isNative()) recoverFromStaleBundle(window, isLoadingCatalog)
 const applyDocumentLanguage = () => { document.documentElement.lang = i18n.resolvedLanguage ?? 'en' }
 i18n.on('languageChanged', applyDocumentLanguage)
 const root = createRoot(document.getElementById('root')!)
