@@ -1,6 +1,6 @@
 import type { ApiError, CheckInResponse, EntityId, PlayerSnapshotResponse, QuizFinalize, QuizReceipt, SubmissionResponse } from '@pointfinder/api'
 import type { CheckInProof } from './proof'
-import { receiptFor, type ObservedSnapshot, type QueueReceipt } from './receipts'
+import { quizPayloadHash, receiptFor, type ObservedSnapshot, type QueueReceipt } from './receipts'
 
 /**
  * Offline action queue for the player.
@@ -66,6 +66,8 @@ export interface PendingQuiz extends PendingActionBase {
 
 export type PendingSubmission = LegacySubmission | PendingQuiz
 export type QuizInput = Pick<PendingQuiz, 'id' | 'gameId' | 'baseId' | 'challengeId' | 'playerId' | 'teamId' | 'quizAttempt'>
+
+export class QuizFinalConflict extends Error {}
 
 /** The bytes live in app-owned storage; only recoverable metadata goes in the queue. */
 export interface PendingMedia {
@@ -274,15 +276,14 @@ export class OfflineQueue {
   }
 
   async enqueueQuiz(input: QuizInput): Promise<void> {
+    const payloadHash = await quizPayloadHash(input)
     const existing = async () => {
       const row = (await this.options.store.records(input.gameId)).find(record => record.id === input.id)
-      if (!row || row.playerId !== input.playerId || row.baseId !== input.baseId) return false
-      const { runId, revisionId, expectedSlotVersion } = input.quizAttempt
-      if (row.type === 'base_quiz') return row.teamId === input.teamId && row.quizReceipt.runId === runId &&
-        row.quizReceipt.revisionId === revisionId && row.quizReceipt.slotVersionUsed === expectedSlotVersion
-      return row.state !== 'acknowledged' && row.type === 'submission' && row.submissionKind === 'base_quiz' && row.teamId === input.teamId &&
-        row.challengeId === input.challengeId && row.quizAttempt.runId === runId && row.quizAttempt.revisionId === revisionId && row.quizAttempt.expectedSlotVersion === expectedSlotVersion &&
-        JSON.stringify(row.quizAttempt.answers) === JSON.stringify(input.quizAttempt.answers)
+      if (!row) return false
+      const frozenHash = row.type === 'base_quiz' ? row.payloadHash :
+        row.state !== 'acknowledged' && row.type === 'submission' && row.submissionKind === 'base_quiz' ? await quizPayloadHash(row) : undefined
+      if (frozenHash !== payloadHash) throw new QuizFinalConflict('A different final was already saved on this device')
+      return true
     }
     const frozen = await existing()
     this.requireSameOwner(input.playerId)
@@ -384,7 +385,7 @@ export class OfflineQueue {
       const current = (await this.stored()).find(row => row.id === action.id && row.lease?.token === token)
       if (!current) continue
       if (!cls) {
-        try { receipt = receiptFor(current, response, teamId) }
+        try { receipt = await receiptFor(current, response, teamId) }
         catch (error) { cls = classify(error, []) }
       }
       if (cls?.kind === 'already_done') {

@@ -15,6 +15,20 @@ function setup() {
 }
 
 describe('durable quiz finalization', () => {
+  it('compares the frozen payload both before and after acknowledgement without retaining acknowledged picks', async () => {
+    const { open, executor } = setup()
+    const changed = { ...input, quizAttempt: { ...attempt, answers: [{ questionId: 'q', selectedOptionIds: ['b'] }] } }
+    await Promise.all([open().enqueueQuiz(input), open().enqueueQuiz(input)])
+    await expect(open().enqueueQuiz(changed)).rejects.toThrow('different final')
+    await open().sync()
+    await open().enqueueQuiz(input)
+    await expect(open().enqueueQuiz(changed)).rejects.toThrow('different final')
+    expect(executor.finalizeQuiz).toHaveBeenCalledTimes(1)
+    const { receipts } = await open().view('game')
+    expect(receipts).toHaveLength(1)
+    expect(receipts[0]).not.toHaveProperty('quizAttempt')
+  })
+
   it('waits for check-in and replays the same frozen key and answers after a timeout and restart', async () => {
     const { open, executor, tick } = setup()
     const queue = open()

@@ -7,6 +7,7 @@ import { OfflineQueue, type LegacySubmission } from '@pointfinder/game-core'
 import { ApiError } from '@pointfinder/api'
 import { SqliteQueueStore } from './sqliteQueueStore'
 import { gameCache } from './gameCache'
+import { openQuizDraft } from '@/app/player/quizStorage'
 
 const handle = vi.hoisted(() => vi.fn())
 vi.mock('./db', () => ({ db: handle }))
@@ -25,6 +26,22 @@ function openDatabase() {
   })
   return sqlite
 }
+
+it('keeps one draft identity in SQLite, clears only its picks and refuses late writes after cleanup', async () => {
+  const sqlite = openDatabase()
+  try {
+    const key = 'quiz:slot'
+    const [first, twin] = await Promise.all([openQuizDraft(gameCache, key), openQuizDraft(gameCache, key)])
+    expect(twin.id).toBe(first.id)
+    const edited = { ...first, picks: { tree: ['oak'] } }
+    await gameCache.save(key, 0, edited, 'update')
+    await gameCache.clear(key, 'different-id')
+    expect((await gameCache.load(key))?.snapshot).toEqual(edited)
+    await gameCache.clear(key, first.id)
+    await expect(gameCache.save(key, 0, edited, 'update')).rejects.toThrow()
+    expect(await openQuizDraft(gameCache, key)).toEqual(first)
+  } finally { sqlite.close() }
+})
 
 it('returns and retains the newer native snapshot when a delayed response arrives', async () => {
   const sqlite = openDatabase()

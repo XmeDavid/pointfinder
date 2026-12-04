@@ -13,9 +13,19 @@ export function quizDraftKey(scope: QuizScope, slot: Pick<QuizInput['quizAttempt
   return `${prefix(scope, slot.revisionId)}:${encodeURIComponent(slot.runId)}:draft:${slot.expectedSlotVersion}`
 }
 
-export async function readPlayerQuiz(cache: GameCache, scope: QuizScope, ref: QuizRef, fetchView: () => Promise<QuizPlayerView>, checkedInAt?: string | null) {
+export async function openQuizDraft(cache: GameCache, key: string): Promise<QuizDraft> {
+  const existing = await cache.load<QuizDraft>(key)
+  const id = await cache.save(`${key}:identity`, 0, existing?.snapshot.id ?? crypto.randomUUID(), 'create')
+  return cache.save<QuizDraft>(key, 0, { id, position: 0, picks: {} }, 'create')
+}
+
+export function quizProjectionKey(scope: QuizScope, revisionId: string, runId: string) {
+  return `${prefix(scope, revisionId)}:${encodeURIComponent(runId)}`
+}
+
+export async function readPlayerQuiz(cache: GameCache, scope: QuizScope, ref: QuizRef, fetchView: () => Promise<QuizPlayerView>, visit?: string | null, onCacheFailure?: () => void) {
   const key = prefix(scope, ref.revisionId)
-  const index = `${key}:visit:${encodeURIComponent(checkedInAt ?? 'provisional')}`
+  const index = visit ? `${key}:visit:${encodeURIComponent(visit)}` : null
   let view: QuizPlayerView
   try {
     view = await fetchView()
@@ -23,16 +33,21 @@ export async function readPlayerQuiz(cache: GameCache, scope: QuizScope, ref: Qu
       throw new ApiError({ status: 409, code: 'QUIZ_REVISION_STALE', message: 'Quiz changed' })
     }
   } catch (error) {
-    if (error instanceof ApiError && error.status === 0) {
+    if (index && error instanceof ApiError && error.status === 0) {
       const run = await cache.load<string>(index)
-      const hit = run && await cache.load<QuizPlayerView>(`${key}:${encodeURIComponent(run.snapshot)}`)
+      const hit = run && await cache.load<QuizPlayerView>(quizProjectionKey(scope, ref.revisionId, run.snapshot))
       if (hit && hit.snapshot.quizId === ref.quizId) return hit.snapshot
-    } else if (error instanceof ApiError && [401, 403, 404, 409].includes(error.status)) {
-      await cache.clear(index)
+    } else if (index && error instanceof ApiError && [401, 403, 404, 409].includes(error.status)) {
+      await cache.clear(index).catch(() => {})
     }
     throw error
   }
-  const saved = await cache.save(`${key}:${encodeURIComponent(view.runId)}`, view.team.slotVersion, view)
-  await cache.save(index, 0, view.runId)
-  return saved
+  try {
+    const saved = await cache.save(quizProjectionKey(scope, ref.revisionId, view.runId), view.team.slotVersion, view)
+    if (index) await cache.save(index, 0, view.runId)
+    return saved
+  } catch {
+    onCacheFailure?.()
+    return view
+  }
 }

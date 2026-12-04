@@ -6,7 +6,7 @@ import { ApiError, type QuizPlayerView } from '@pointfinder/api'
 import { server } from '@/test/msw/server'
 import { memoryPlatform, playerAuth, renderPlayer } from './test/renderPlayer'
 import BaseScreen from './BaseScreen'
-import { quizDraftKey, readPlayerQuiz } from '@/app/player/quizStorage'
+import { quizDraftKey, quizProjectionKey, readPlayerQuiz } from '@/app/player/quizStorage'
 
 const scope = { gameId: 'g1', teamId: 'team1', playerId: 'p1', baseId: 'b1' }
 const quiz = { quizId: 'quiz', revisionId: 'revision' }
@@ -116,6 +116,31 @@ it('does not offer a cached form after authorization is refused', async () => {
   expect(screen.queryByRole('radio')).toBeNull()
 })
 
+it('keeps the authorized result and warns when offline caching fails', async () => {
+  fixture({ ...playerView, team: { state: 'rescued', attemptsRemaining: 0, slotVersion: 2 } })
+  const platform = await memoryPlatform()
+  vi.spyOn(platform.cache, 'save').mockRejectedValue(new Error('Quota exceeded'))
+  await renderPlayer(<BaseScreen />, { ...options, platform })
+  expect(await screen.findByText('The organizer marked this base complete for your team.')).toBeVisible()
+  expect(screen.getByText(/could not be saved for offline use/)).toBeVisible()
+})
+
+it.each([true, false])('keeps historical finals read-only and never borrows current option labels (cached: %s)', async cached => {
+  fixture()
+  const platform = await memoryPlatform()
+  const old = { ...playerView, runId: 'old-run', revisionId: 'old-revision', questions: [{ ...question, options: [{ id: 'oak', text: 'Old oak label' }] }] }
+  if (cached) await platform.cache.save(quizProjectionKey(scope, old.revisionId, old.runId), 1, old)
+  await platform.queue.insert({ type: 'submission', submissionKind: 'base_quiz', ...scope, challengeId: 'host', id: 'old-final', state: 'failed', attempts: 1, nextAttemptAt: 0, createdAt: '', lastErrorCode: 'QUIZ_REVISION_STALE',
+    quizAttempt: { runId: old.runId, revisionId: old.revisionId, expectedSlotVersion: 1, answers: [{ questionId: 'first', selectedOptionIds: ['oak'] }] } })
+  await renderPlayer(<BaseScreen />, { ...options, platform })
+  expect(await screen.findByRole('radio', { name: 'Oak' })).not.toBeChecked()
+  const summary = screen.getByText('Review answers', { exact: true })
+  await userEvent.click(summary)
+  const history = within(summary.closest('details')!)
+  expect(await history.findByText(cached ? 'Old oak label' : /no longer available on this device/)).toBeVisible()
+  expect(history.queryByText('Oak')).toBeNull()
+})
+
 it('requires configured native presence only at final submission and preserves a refused scan’s draft', async () => {
   fixture()
   server.use(http.get('/api/player/games/g1/data', () => HttpResponse.json({ bases: [{ id: 'b1', fixedChallengeId: 'host' }], challenges: [{ id: 'host', title: 'Trail quiz', quizRef: quiz, requirePresenceToSubmit: true }], assignments: [], progress: [] })))
@@ -136,14 +161,15 @@ it('requires configured native presence only at final submission and preserves a
 it('isolates cache and drafts by identity, run, revision and slot, and revokes offline access on refusal', async () => {
   const { cache } = await memoryPlatform()
   const offline = () => Promise.reject(ApiError.network(null))
-  await readPlayerQuiz(cache, scope, quiz, async () => playerView)
-  expect(await readPlayerQuiz(cache, scope, quiz, offline)).toEqual(playerView)
+  await readPlayerQuiz(cache, scope, quiz, async () => playerView, 'proof:same-visit')
+  expect(await readPlayerQuiz(cache, scope, quiz, offline, 'proof:same-visit')).toEqual(playerView)
+  await expect(readPlayerQuiz(cache, scope, quiz, offline)).rejects.toMatchObject({ status: 0 })
   await expect(readPlayerQuiz(cache, scope, quiz, offline, 'new-visit')).rejects.toMatchObject({ status: 0 })
   for (const changed of [{ playerId: 'bob' }, { teamId: 'other' }, { gameId: 'new' }, { baseId: 'unseen' }]) {
-    await expect(readPlayerQuiz(cache, { ...scope, ...changed }, quiz, offline)).rejects.toMatchObject({ status: 0 })
+    await expect(readPlayerQuiz(cache, { ...scope, ...changed }, quiz, offline, 'proof:same-visit')).rejects.toMatchObject({ status: 0 })
   }
   const slot = { ...playerView, expectedSlotVersion: 1 }, key = quizDraftKey(scope, slot)
   for (const change of [{ runId: 'next' }, { revisionId: 'revised' }, { expectedSlotVersion: 3 }]) expect(quizDraftKey(scope, { ...slot, ...change })).not.toBe(key)
-  await expect(readPlayerQuiz(cache, scope, quiz, () => Promise.reject(new ApiError({ status: 403, message: 'Denied' })))).rejects.toMatchObject({ status: 403 })
-  await expect(readPlayerQuiz(cache, scope, quiz, offline)).rejects.toMatchObject({ status: 0 })
+  await expect(readPlayerQuiz(cache, scope, quiz, () => Promise.reject(new ApiError({ status: 403, message: 'Denied' })), 'proof:same-visit')).rejects.toMatchObject({ status: 403 })
+  await expect(readPlayerQuiz(cache, scope, quiz, offline, 'proof:same-visit')).rejects.toMatchObject({ status: 0 })
 })

@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@pointfinder/api'
 import { BrowserQueueStore, browserGameCache } from './storage'
+import { openQuizDraft } from '@/app/player/quizStorage'
 import { BrowserTokenStore } from './tokenStore'
 import { OfflineQueue, type PendingAction } from '@pointfinder/game-core'
 import { playerQueueStore } from '@/app/player/client'
@@ -83,6 +84,18 @@ describe('browser offline storage', () => {
     expect((await queue.sync()).outcomes).toEqual([])
     expect(await playerQueueStore(store, () => 'alice').list()).toHaveLength(1)
     await store.replace((await store.list())[0], null)
+  })
+  it('shares one draft identity across editors without clearing another final or resurrecting acknowledged picks', async () => {
+    const key = 'quiz:slot'
+    const [first, twin] = await Promise.all([openQuizDraft(browserGameCache, key), openQuizDraft(browserGameCache, key)])
+    expect(twin.id).toBe(first.id)
+    const edited = { ...first, picks: { tree: ['oak'] } }
+    await browserGameCache.save(key, 0, edited, 'update')
+    await browserGameCache.clear(key, 'different-id')
+    expect((await browserGameCache.load(key))?.snapshot).toEqual(edited)
+    await browserGameCache.clear(key, first.id)
+    await expect(browserGameCache.save(key, 0, edited, 'update')).rejects.toThrow()
+    expect(await openQuizDraft(browserGameCache, key)).toEqual(first)
   })
   it('persists snapshots separately by player and game', async () => {
     await browserGameCache.save('snapshot:alice:g', 7, { secret: 'own-team' })

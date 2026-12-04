@@ -60,6 +60,11 @@ export async function createServices(platform?: PlatformServices): Promise<AppSe
   }
   const restored = client.session.current
   if (restored.kind === 'player') {
+    for (const row of await p.queue.records(restored.gameId)) {
+      if (row.type !== 'base_quiz' || row.playerId !== restored.playerId || row.teamId !== restored.teamId) continue
+      const key = quizDraftKey({ ...row, playerId: restored.playerId }, { ...row.quizReceipt, expectedSlotVersion: row.quizReceipt.slotVersionUsed })
+      await p.cache.clear(key, row.id).catch(() => {})
+    }
     for (const kind of ['data', 'snapshot']) {
       const oldKey = `${kind}:${restored.gameId}`
       const key = `${kind}:${restored.playerId}:${restored.gameId}`
@@ -102,7 +107,7 @@ export async function createServices(platform?: PlatformServices): Promise<AppSe
     },
     onRemoved: async (action) => {
       if (action.type !== 'submission') return
-      if (action.submissionKind === 'base_quiz') await p.cache.clear(quizDraftKey(action, action.quizAttempt))
+      if (action.submissionKind === 'base_quiz') await p.cache.clear(quizDraftKey(action, action.quizAttempt), action.id)
       else await Promise.allSettled((action.media ?? []).map((item) => p.media.remove(item.id)))
     },
   })

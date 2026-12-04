@@ -1,11 +1,11 @@
 import { ApiError, type CheckInResponse, type PlayerSnapshotResponse, type PlayerSnapshotSubmissionSummary, type QuizReceipt, type SubmissionResponse } from '@pointfinder/api'
-import type { PendingAction, PendingActionBase } from './queue'
+import type { PendingAction, PendingActionBase, QuizInput } from './queue'
 import { statusFromSubmission } from './progress'
 
 type ReceiptBase = Pick<PendingActionBase, 'id' | 'baseId' | 'gameId' | 'playerId' | 'createdAt' | 'sequence' | 'revision'> & { state: 'acknowledged'; coveredAtVersion?: number }
 export type QueueReceipt = ReceiptBase & (
   | { type: 'check_in'; checkInId?: string; checkedInAt: string }
-  | { type: 'base_quiz'; teamId: string; quizReceipt: QuizReceipt }
+  | { type: 'base_quiz'; teamId: string; quizReceipt: QuizReceipt; payloadHash?: string }
   | { type: 'submission'; teamId: string; submission: PlayerSnapshotSubmissionSummary & Pick<SubmissionResponse, 'status' | 'submittedAt'> }
 )
 
@@ -45,7 +45,15 @@ export function compareInstants(left?: string | null, right?: string | null): nu
   return nanos(left).localeCompare(nanos(right))
 }
 
-export function receiptFor(action: PendingAction, response: CheckInResponse | SubmissionResponse | QuizReceipt | undefined, teamId?: string | null): QueueReceipt {
+export async function quizPayloadHash(input: QuizInput): Promise<string> {
+  const { runId, revisionId, expectedSlotVersion, answers } = input.quizAttempt
+  const data = [input.id, input.playerId, input.teamId, input.gameId, input.baseId, input.challengeId, runId, revisionId, expectedSlotVersion,
+    answers.map(answer => [answer.questionId, answer.selectedOptionIds])]
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(data)))
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export async function receiptFor(action: PendingAction, response: CheckInResponse | SubmissionResponse | QuizReceipt | undefined, teamId?: string | null): Promise<QueueReceipt> {
   const invalid = () => new ApiError({ status: 0, code: 'INVALID_RESPONSE', message: 'No matching acknowledgement received' })
   if (!response || typeof response !== 'object' || response.baseId !== action.baseId ||
       ('gameId' in response && response.gameId !== action.gameId) ||
@@ -62,7 +70,7 @@ export function receiptFor(action: PendingAction, response: CheckInResponse | Su
     if (!('attemptId' in response) || !nonempty(response.attemptId) || response.runId !== runId || response.revisionId !== revisionId ||
         response.slotVersionUsed !== expectedSlotVersion || !['passed', 'failed', 'duplicate'].includes(response.outcome) ||
         response.duplicate !== (response.outcome === 'duplicate') || (response.outcome === 'passed' ? !nonempty(response.completionSubmissionId) : response.completionSubmissionId != null)) throw invalid()
-    return { ...base, type: 'base_quiz', teamId: action.teamId, quizReceipt: response }
+    return { ...base, type: 'base_quiz', teamId: action.teamId, quizReceipt: response, payloadHash: await quizPayloadHash(action) }
   }
   if (!('id' in response) || !nonempty(response.id) || response.challengeId !== action.challengeId || !nonempty(response.teamId) ||
       !['pending', 'approved', 'correct', 'rejected'].includes(response.status) || !timestamp(response.submittedAt) ||

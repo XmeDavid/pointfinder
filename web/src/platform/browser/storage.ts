@@ -1,7 +1,7 @@
 import { ApiError } from '@pointfinder/api'
 import { QueueStore, type QueueRecord, type PendingAction, type MediaStore } from '@pointfinder/game-core'
 import { QueueChanges } from '../queueChanges'
-import { OfflineUpgradeBlocked, type CachedSnapshot, type GameCache, type KeyValueStore } from '../contracts'
+import { OfflineUpgradeBlocked, type CachedSnapshot, type CacheWriteMode, type GameCache, type KeyValueStore } from '../contracts'
 
 const DB_NAME = 'pointfinder'
 type Store = 'queue' | 'snapshots' | 'settings' | 'media'
@@ -94,7 +94,7 @@ export class BrowserQueueStore extends QueueStore {
 }
 export const browserGameCache: GameCache = {
   async load<T>(key: string) { return (await transaction<CachedSnapshot<T> | undefined>('snapshots', 'readonly', (s) => s.get(key))) ?? null },
-  async save<T>(key: string, stateVersion: number, snapshot: T) {
+  async save<T>(key: string, stateVersion: number, snapshot: T, mode?: CacheWriteMode) {
     const db = await database()
     return new Promise<T>((resolve, reject) => {
       const tx = db.transaction('snapshots', 'readwrite')
@@ -102,14 +102,22 @@ export const browserGameCache: GameCache = {
       const read: IDBRequest<CachedSnapshot<T> | undefined> = store.get(key)
       let winner = snapshot
       read.onsuccess = () => {
-        if (read.result && read.result.stateVersion > stateVersion) winner = read.result.snapshot
+        if (read.result && (mode === 'create' || read.result.stateVersion > stateVersion)) winner = read.result.snapshot
+        else if (!read.result && mode === 'update') tx.abort()
         else store.put({ stateVersion, fetchedAt: new Date().toISOString(), snapshot }, key)
       }
       tx.oncomplete = () => resolve(winner)
       tx.onabort = () => reject(tx.error ?? new Error('Snapshot update aborted'))
     })
   },
-  async clear(key) { await transaction('snapshots', 'readwrite', (s) => key ? s.delete(key) : s.clear()) },
+  async clear(key, expectedId) {
+    await transaction('snapshots', 'readwrite', store => {
+      if (expectedId === undefined) return key ? store.delete(key) : store.clear()
+      const read = store.get(key!)
+      read.onsuccess = () => { if (read.result?.snapshot?.id === expectedId) store.delete(key!) }
+      return read
+    })
+  },
 }
 export const browserSettings: KeyValueStore = {
   async get(key) { return (await transaction<string | undefined>('settings', 'readonly', (s) => s.get(key))) ?? null },
