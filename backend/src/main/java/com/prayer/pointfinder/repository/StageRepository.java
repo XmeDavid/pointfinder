@@ -19,8 +19,6 @@ public interface StageRepository extends JpaRepository<Stage, UUID> {
 
     boolean existsByIdAndGameId(UUID id, UUID gameId);
 
-    boolean existsByTriggerBaseIdAndGameIdNot(UUID baseId, UUID gameId);
-
     void deleteByGameId(UUID gameId);
 
     @Modifying

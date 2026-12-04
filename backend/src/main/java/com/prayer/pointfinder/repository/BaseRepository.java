@@ -11,6 +11,9 @@ import java.util.UUID;
 
 public interface BaseRepository extends JpaRepository<Base, UUID> {
 
+    @Query(value = IncomingStructureReferences.EXISTS + IncomingStructureReferences.BASE + IncomingStructureReferences.TARGET, nativeQuery = true)
+    boolean hasIncomingForeignReferences(@Param("gameId") UUID gameId, @Param("targetId") UUID baseId);
+
     List<Base> findByGameId(UUID gameId);
 
     List<Base> findByGameIdOrderByCreatedAtAsc(UUID gameId);

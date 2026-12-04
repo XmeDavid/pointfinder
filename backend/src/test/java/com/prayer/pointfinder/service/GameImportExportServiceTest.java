@@ -2071,6 +2071,41 @@ class GameImportExportServiceTest {
         return request;
     }
 
+    @Test
+    void validatesStageReferencesBeforeImportingAndRemapsValidOnes() {
+        var request = buildMinimalRequest();
+        var data = request.getGameData();
+        var base = BaseExportDto.builder().tempId("base").name("Gate").lat(47.0).lng(8.0).stageTempId("stage").build();
+        var stage = StageExportDto.builder().tempId("stage").name("Trail").transitionType("trigger").build();
+        data.setBases(List.of(base));
+        when(userRepository.findById(authenticatedUser.getId())).thenReturn(Optional.of(authenticatedUser));
+        assertThrows(BadRequestException.class, () -> service.importGame(request));
+        data.setStages(List.of(stage, stage));
+        assertThrows(BadRequestException.class, () -> service.importGame(request));
+        data.setStages(List.of(stage));
+        stage.setTriggerBaseTempId("missing");
+        assertThrows(BadRequestException.class, () -> service.importGame(request));
+        verifyNoInteractions(gameRepository, stageRepository, baseRepository);
+
+        stage.setTriggerBaseTempId("base");
+        var baseId = UUID.randomUUID();
+        var stageId = UUID.randomUUID();
+        stubImportSaves(UUID.randomUUID());
+        when(baseRepository.save(any(Base.class))).thenAnswer(call -> {
+            Base saved = call.getArgument(0);
+            saved.setId(baseId);
+            return saved;
+        });
+        when(stageRepository.save(any(Stage.class))).thenAnswer(call -> {
+            Stage saved = call.getArgument(0);
+            assertEquals(baseId, saved.getTriggerBaseId());
+            saved.setId(stageId);
+            return saved;
+        });
+        service.importGame(request);
+        verify(baseRepository, atLeastOnce()).save(argThat(saved -> stageId.equals(saved.getStageId())));
+    }
+
     /**
      * Stubs the minimum repository saves needed for a successful import with no sub-entities.
      */

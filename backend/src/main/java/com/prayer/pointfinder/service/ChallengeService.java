@@ -181,8 +181,7 @@ public class ChallengeService {
         );
         handleUnlocksBases(challenge, unlocksBaseIds, gameId, effectiveFixedBaseId);
 
-        resourceEmbedService.syncChallengeEmbeds(challenge.getId(), challenge.getDescription(),
-                challenge.getContent(), challenge.getCompletionContent());
+        resourceEmbedService.syncChallengeEmbeds(challenge);
         eventBroadcaster.broadcastGameConfig(game.getId(), "challenges", "created");
         return toResponse(challenge);
     }
@@ -194,6 +193,7 @@ public class ChallengeService {
                 .orElseThrow(() -> new ResourceNotFoundException("Challenge", challengeId));
         ensureChallengeBelongsToGame(challenge, gameId);
 
+        String[] previousHtml = {challenge.getDescription(), challenge.getContent(), challenge.getCompletionContent()};
         long contentSize = (request.getContent() != null ? request.getContent().length() : 0)
                 + (request.getCompletionContent() != null ? request.getCompletionContent().length() : 0);
         if (contentSize > 8_000_000) {
@@ -242,8 +242,7 @@ public class ChallengeService {
         );
         handleUnlocksBases(challenge, unlocksBaseIds, gameId, effectiveFixedBaseId);
 
-        resourceEmbedService.syncChallengeEmbeds(challenge.getId(), challenge.getDescription(),
-                challenge.getContent(), challenge.getCompletionContent());
+        resourceEmbedService.syncChallengeEmbeds(challenge, previousHtml);
         eventBroadcaster.broadcastGameConfig(gameId, "challenges", "updated");
         return toResponse(challenge);
     }
@@ -257,6 +256,9 @@ public class ChallengeService {
         ensureChallengeBelongsToGame(challenge, gameId);
         if (submissionRepository.countByChallengeId(challengeId) > 0) {
             throw new BadRequestException("Cannot delete challenge with existing submissions");
+        }
+        if (challengeRepository.hasIncomingForeignReferences(gameId, challengeId)) {
+            throw new BadRequestException("Cannot delete a challenge referenced outside this game");
         }
         challengeRepository.delete(challenge);
         eventBroadcaster.broadcastGameConfig(gameId, "challenges", "deleted");

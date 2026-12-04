@@ -9,6 +9,15 @@ import java.util.List;
 import java.util.UUID;
 
 public interface ResourceRepository extends JpaRepository<Resource, UUID> {
+    @Query("""
+            select r from Resource r where r.id in :ids and (
+                (r.game.id = :gameId and r.organization is null) or
+                (r.game is null and r.organization.id = :orgId and (:admin = true or exists (
+                    select m.id from OrgMembership m where m.organization = r.organization and m.user.id = :userId))))
+            """)
+    List<Resource> findEmbeddable(@Param("ids") java.util.Set<UUID> ids, @Param("gameId") UUID gameId,
+                                  @Param("orgId") UUID orgId, @Param("userId") UUID userId, @Param("admin") boolean admin);
+
     List<Resource> findByFolderId(UUID folderId);
     List<Resource> findByOrganizationIdAndGameIdIsNull(UUID orgId);
     List<Resource> findByOrganizationIdAndGameIdIsNullAndFolderId(UUID orgId, UUID folderId);

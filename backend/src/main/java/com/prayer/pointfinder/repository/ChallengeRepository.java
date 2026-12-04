@@ -12,6 +12,9 @@ import java.util.UUID;
 
 public interface ChallengeRepository extends JpaRepository<Challenge, UUID> {
 
+    @Query(value = IncomingStructureReferences.EXISTS + IncomingStructureReferences.CHALLENGE + IncomingStructureReferences.TARGET, nativeQuery = true)
+    boolean hasIncomingForeignReferences(@Param("gameId") UUID gameId, @Param("targetId") UUID challengeId);
+
     List<Challenge> findByGameId(UUID gameId);
 
     List<Challenge> findByGameIdOrderByCreatedAtAsc(UUID gameId);

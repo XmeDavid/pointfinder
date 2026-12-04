@@ -148,7 +148,7 @@ public class BaseService {
             }
             enforceChallengeUnlockGuardrails(fc.getId());
         }
-        resourceEmbedService.syncBaseEmbeds(base.getId(), base.getDescription());
+        resourceEmbedService.syncBaseEmbeds(base);
         eventBroadcaster.broadcastGameConfig(gameId, "bases", "created");
         return toResponse(base);
     }
@@ -161,6 +161,7 @@ public class BaseService {
                 .orElseThrow(() -> new ResourceNotFoundException("Base", baseId));
         ensureBaseBelongsToGame(base, gameId);
         boolean wasHidden = Boolean.TRUE.equals(base.getHidden());
+        String previousDescription = base.getDescription();
         UUID previousFixedChallengeId = localFixedChallengeId(base, gameId);
 
         base.setName(request.getName());
@@ -247,7 +248,7 @@ public class BaseService {
         }
         impactedChallengeIds.forEach(this::enforceChallengeUnlockGuardrails);
 
-        resourceEmbedService.syncBaseEmbeds(base.getId(), base.getDescription());
+        resourceEmbedService.syncBaseEmbeds(base, previousDescription);
         eventBroadcaster.broadcastGameConfig(gameId, "bases", "updated");
         return toResponse(base);
     }
@@ -275,8 +276,8 @@ public class BaseService {
         if (submissionRepository.countByBaseId(baseId) > 0) {
             throw new BadRequestException("Cannot delete base with existing submissions");
         }
-        if (stageRepository.existsByTriggerBaseIdAndGameIdNot(baseId, gameId)) {
-            throw new BadRequestException("Cannot delete a base referenced by a stage outside this game", ErrorCode.STAGE_GAME_MISMATCH);
+        if (baseRepository.hasIncomingForeignReferences(gameId, baseId)) {
+            throw new BadRequestException("Cannot delete a base referenced outside this game", ErrorCode.STAGE_GAME_MISMATCH);
         }
         UUID fixedChallengeId = localFixedChallengeId(base, gameId);
         clearUnlockTarget(base.getId());

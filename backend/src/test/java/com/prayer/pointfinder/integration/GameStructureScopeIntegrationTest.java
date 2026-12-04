@@ -2,6 +2,9 @@ package com.prayer.pointfinder.integration;
 
 import com.prayer.pointfinder.IntegrationTestBase;
 import com.prayer.pointfinder.dto.request.CreateAssignmentRequest;
+import com.prayer.pointfinder.dto.request.CreateBaseRequest;
+import com.prayer.pointfinder.dto.request.CreateChallengeRequest;
+import com.prayer.pointfinder.dto.request.UpdateChallengeRequest;
 import com.prayer.pointfinder.dto.request.CreateStageRequest;
 import com.prayer.pointfinder.dto.request.ReorderRequest;
 import com.prayer.pointfinder.dto.request.UpdateBaseRequest;
@@ -10,13 +13,24 @@ import com.prayer.pointfinder.entity.AnswerType;
 import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.entity.GameStatus;
 import com.prayer.pointfinder.entity.Stage;
+import com.prayer.pointfinder.entity.Assignment;
+import com.prayer.pointfinder.entity.Resource;
+import com.prayer.pointfinder.entity.ResourceType;
+import com.prayer.pointfinder.entity.Organization;
+import com.prayer.pointfinder.entity.OrgMembership;
 import com.prayer.pointfinder.exception.BadRequestException;
 import com.prayer.pointfinder.exception.ResourceNotFoundException;
 import com.prayer.pointfinder.repository.StageRepository;
+import com.prayer.pointfinder.repository.ResourceRepository;
+import com.prayer.pointfinder.repository.ResourceEmbedRepository;
+import com.prayer.pointfinder.repository.OrganizationRepository;
+import com.prayer.pointfinder.repository.OrgMembershipRepository;
 import com.prayer.pointfinder.service.AssignmentService;
 import com.prayer.pointfinder.service.BaseService;
 import com.prayer.pointfinder.service.ChallengeService;
 import com.prayer.pointfinder.service.StageService;
+import com.prayer.pointfinder.service.GameService;
+import com.prayer.pointfinder.service.TeamService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +49,12 @@ class GameStructureScopeIntegrationTest extends IntegrationTestBase {
     @Autowired private ChallengeService challenges;
     @Autowired private AssignmentService assignments;
     @Autowired private StageRepository stageRepository;
+    @Autowired private GameService games;
+    @Autowired private TeamService teams;
+    @Autowired private ResourceRepository resources;
+    @Autowired private ResourceEmbedRepository embeds;
+    @Autowired private OrganizationRepository organizations;
+    @Autowired private OrgMembershipRepository memberships;
     private Game game;
     private Game other;
 
@@ -124,6 +144,124 @@ class GameStructureScopeIntegrationTest extends IntegrationTestBase {
         assertThat(stageRepository.findById(stage.getId()).orElseThrow().getTriggerBaseId()).isNull();
         stages.deleteStage(game.getId(), stage.getId());
         assertThat(baseRepository.findById(member.getId()).orElseThrow().getStageId()).isNull();
+    }
+
+    @Test
+    void deletesOnlyCascadeWithinTheOwningGame() {
+        var base = createBase(game, "Gate");
+        var challenge = createChallenge(game, "Map", AnswerType.text, 1);
+        var team = createTeam(game, "Hikers", "HIKERS");
+        var otherBase = createBase(other, "Cabin");
+        otherBase.setFixedChallenge(challenge);
+        baseRepository.save(otherBase);
+        assertThrows(BadRequestException.class, () -> challenges.deleteChallenge(game.getId(), challenge.getId()));
+        assertThrows(BadRequestException.class, () -> games.deleteGame(game.getId()));
+        assertThat(baseRepository.findById(otherBase.getId()).orElseThrow().getFixedChallenge().getId()).isEqualTo(challenge.getId());
+        otherBase.setFixedChallenge(null);
+        baseRepository.save(otherBase);
+
+        var row = assignmentRepository.save(Assignment.builder().game(other).base(base).challenge(challenge).team(team).build());
+        assertThrows(BadRequestException.class, () -> bases.deleteBase(game.getId(), base.getId()));
+        assertThrows(BadRequestException.class, () -> challenges.deleteChallenge(game.getId(), challenge.getId()));
+        assertThrows(BadRequestException.class, () -> teams.deleteTeam(game.getId(), team.getId()));
+        assertThrows(BadRequestException.class, () -> games.deleteGame(game.getId()));
+        assertThat(assignmentRepository.existsById(row.getId())).isTrue();
+        assignmentRepository.deleteById(row.getId());
+
+        var otherChallenge = createChallenge(other, "View", AnswerType.text, 1);
+        otherChallenge.getUnlocksBases().add(base);
+        challengeRepository.save(otherChallenge);
+        assertThrows(BadRequestException.class, () -> bases.deleteBase(game.getId(), base.getId()));
+        assertThrows(BadRequestException.class, () -> games.deleteGame(game.getId()));
+        otherChallenge.getUnlocksBases().clear();
+        challengeRepository.save(otherChallenge);
+
+        base.setFixedChallenge(challenge);
+        baseRepository.save(base);
+        assignmentRepository.save(Assignment.builder().game(game).base(base).challenge(challenge).team(team).build());
+        challenges.deleteChallenge(game.getId(), challenge.getId());
+        assertThat(baseRepository.findById(base.getId()).orElseThrow().getFixedChallenge()).isNull();
+        teams.deleteTeam(game.getId(), team.getId());
+        games.deleteGame(game.getId());
+        assertThat(gameRepository.existsById(game.getId())).isFalse();
+        assertThat(baseRepository.existsById(otherBase.getId())).isTrue();
+    }
+
+    @Test
+    void baseAndChallengeWritersOnlyLinkAvailableResources() {
+        var local = resource(game, null);
+        var foreign = resource(other, null);
+        var base = new CreateBaseRequest();
+        base.setName("Gate");
+        base.setLat(47.0);
+        base.setLng(8.0);
+        base.setDescription(placeholder(foreign));
+        assertThrows(BadRequestException.class, () -> bases.createBase(game.getId(), base));
+        base.setDescription(placeholder(local) + placeholder(local));
+        var baseId = bases.createBase(game.getId(), base).id();
+        var edit = new UpdateBaseRequest();
+        edit.setName(base.getName());
+        edit.setLat(base.getLat());
+        edit.setLng(base.getLng());
+        edit.setDescription(placeholder(foreign));
+        assertThrows(BadRequestException.class, () -> bases.updateBase(game.getId(), baseId, edit));
+        edit.setDescription(placeholder(local));
+        bases.updateBase(game.getId(), baseId, edit);
+        assertThat(embeds.findResourceIdsByBaseIdIn(List.of(baseId))).containsExactly(local.getId());
+
+        var challenge = new CreateChallengeRequest();
+        challenge.setTitle("Task");
+        challenge.setAnswerType("text");
+        challenge.setPoints(1);
+        challenge.setDescription(placeholder(foreign));
+        assertThrows(BadRequestException.class, () -> challenges.createChallenge(game.getId(), challenge));
+        challenge.setDescription(placeholder(local));
+        var challengeId = challenges.createChallenge(game.getId(), challenge).id();
+        var change = new UpdateChallengeRequest();
+        change.setTitle(challenge.getTitle());
+        change.setAnswerType("text");
+        change.setPoints(1);
+        change.setDescription(placeholder(foreign));
+        assertThrows(BadRequestException.class, () -> challenges.updateChallenge(game.getId(), challengeId, change));
+        change.setDescription(placeholder(local));
+        challenges.updateChallenge(game.getId(), challengeId, change);
+        assertThat(embeds.findResourceIdsByChallengeIdIn(List.of(challengeId))).containsExactly(local.getId());
+
+        var imported = createBase(game, "Imported");
+        imported.setDescription(placeholder(foreign));
+        baseRepository.save(imported);
+        edit.setDescription(placeholder(foreign) + placeholder(local));
+        bases.updateBase(game.getId(), imported.getId(), edit);
+        assertThat(embeds.findResourceIdsByBaseIdIn(List.of(imported.getId()))).containsExactly(local.getId());
+    }
+
+    @Test
+    void orgLibraryRequiresBothTheOwningWorkspaceAndLibraryAccess() {
+        var user = game.getCreatedBy();
+        var org = organizations.save(Organization.builder().name("Club").slug("club-" + game.getId()).createdBy(user).build());
+        var libraryFile = resource(null, org);
+        var ids = java.util.Set.of(libraryFile.getId());
+        assertThat(resources.findEmbeddable(ids, game.getId(), org.getId(), user.getId(), false)).isEmpty();
+        memberships.save(OrgMembership.builder().organization(org).user(user).build());
+        assertThat(resources.findEmbeddable(ids, game.getId(), null, user.getId(), false)).isEmpty();
+        game.setOrganization(org);
+        gameRepository.save(game);
+        var base = new CreateBaseRequest();
+        base.setName("Library");
+        base.setLat(47.0);
+        base.setLng(8.0);
+        base.setDescription(placeholder(libraryFile));
+        var baseId = bases.createBase(game.getId(), base).id();
+        assertThat(embeds.findResourceIdsByBaseIdIn(List.of(baseId))).containsExactly(libraryFile.getId());
+    }
+
+    private Resource resource(Game owner, Organization org) {
+        return resources.save(Resource.builder().game(owner).organization(org).createdBy(game.getCreatedBy())
+                .type(ResourceType.document).name("Fixture").contentType("text/html").build());
+    }
+
+    private String placeholder(Resource resource) {
+        return "<span data-resource-id=\"" + resource.getId() + "\"></span>";
     }
 
     @Test

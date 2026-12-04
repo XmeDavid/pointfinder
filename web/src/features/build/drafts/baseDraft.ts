@@ -10,7 +10,7 @@ export interface BaseDraftFields {
   hidden: boolean
   method: CheckInMethod
   radius: string
-  clearUnavailablePin?: string
+  clearUnavailablePin?: string | null
 }
 
 export function baseDraftFields(base: Base): BaseDraftFields {

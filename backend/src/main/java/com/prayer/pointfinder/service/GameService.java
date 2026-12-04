@@ -255,6 +255,9 @@ public class GameService {
             organizationService.ensureCurrentUserHasPermission(
                     game.getOrganization().getId(), OrgPermission.DELETE_GAMES);
         }
+        if (gameRepository.hasIncomingForeignReferences(id)) {
+            throw new BadRequestException("Cannot delete a game referenced by another game's structure");
+        }
         gameRepository.deleteById(id);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
