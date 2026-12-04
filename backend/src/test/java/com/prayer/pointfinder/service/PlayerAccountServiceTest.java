@@ -85,6 +85,7 @@ class PlayerAccountServiceTest {
         ana = User.builder().id(UUID.randomUUID()).email("ana@example.com").name("Ana").passwordHash("hash").role(UserRole.participant).emailVerified(true).build();
 
         when(playerRepository.findById(guest.getId())).thenReturn(Optional.of(guest));
+        when(playerRepository.lockById(guest.getId())).thenReturn(Optional.of(guest));
         when(playerRepository.save(any(Player.class))).thenAnswer(inv -> inv.getArgument(0));
         when(playerRepository.saveAndFlush(any(Player.class))).thenAnswer(inv -> inv.getArgument(0));
         when(userRepository.save(any(User.class))).thenAnswer(inv -> { User u = inv.getArgument(0); if (u.getId() == null) u.setId(UUID.randomUUID()); return u; });
@@ -264,12 +265,16 @@ class PlayerAccountServiceTest {
         guest.setUser(ana);
         Player ghost = Player.builder().id(UUID.randomUUID()).team(owls).game(game).deviceId("device-b").displayName("Ana again").build();
         when(playerRepository.findByUserIdAndGameId(ana.getId(), game.getId())).thenReturn(Optional.of(guest));
-        when(playerRepository.findFirstByDeviceIdAndTeamGameIdOrderByCreatedAtDesc("device-b", game.getId())).thenReturn(Optional.of(ghost));
+        PlayerRecoverRequest switchPhone = recover("FALC01", "device-b");
+        switchPhone.setGuestToken("guest-session");
+        when(tokenProvider.validateToken("guest-session")).thenReturn(true);
+        when(tokenProvider.getTokenType("guest-session")).thenReturn("player");
+        when(tokenProvider.getUserIdFromToken("guest-session")).thenReturn(ghost.getId());
+        when(playerRepository.lockById(ghost.getId())).thenReturn(Optional.of(ghost));
 
-        PlayerAuthResponse auth = service.recover(recover("FALC01", "device-b"));
+        PlayerAuthResponse auth = service.recover(switchPhone);
 
         assertEquals(guest.getId(), auth.player().id());
-        // The ghost keeps its data (check-ins cascade from it) but can never be resolved by a phone again.
         verify(playerRepository, never()).delete(any(Player.class));
         assertTrue(ghost.getDeviceId().startsWith(Player.RETIRED_DEVICE_PREFIX));
         ArgumentCaptor<com.prayer.pointfinder.entity.ActivityEvent> audit = ArgumentCaptor.forClass(com.prayer.pointfinder.entity.ActivityEvent.class);
@@ -286,10 +291,9 @@ class PlayerAccountServiceTest {
         when(playerRepository.findByUserIdAndGameId(ana.getId(), game.getId())).thenReturn(Optional.of(guest));
         when(playerRepository.findFirstByDeviceIdAndTeamGameIdOrderByCreatedAtDesc("device-b", game.getId())).thenReturn(Optional.of(bobsRow));
 
-        BadRequestException ex = assertThrows(BadRequestException.class, () -> service.recover(recover("FALC01", "device-b")));
-        assertEquals(ErrorCode.DEVICE_ALREADY_IN_DIFFERENT_TEAM, ex.getErrorCode());
+        assertEquals(guest.getId(), service.recover(recover("FALC01", "device-b")).player().id());
         verify(playerRepository, never()).delete(any(Player.class));
-        assertEquals("device-a", guest.getDeviceId());
+        verify(playerRepository, never()).save(bobsRow);
     }
 
     @Test
@@ -380,7 +384,13 @@ class PlayerAccountServiceTest {
     @Test
     void unlinkMakesTheRowAGuestAgain() {
         guest.setUser(ana);
-        PlayerAccountResponse account = service.unlink(authPlayer());
+        assertThrows(BadRequestException.class, () -> service.unlink(authPlayer(), null));
+        User other = User.builder().id(UUID.randomUUID()).build();
+        sessionToken("other-account", other);
+        assertThrows(BadRequestException.class, () -> service.unlink(authPlayer(), "other-account"));
+        assertSame(ana, guest.getUser());
+        sessionToken("account", ana);
+        PlayerAccountResponse account = service.unlink(authPlayer(), "account");
         assertFalse(account.linked());
         assertNull(guest.getUser());
         verify(playerRepository).save(guest);

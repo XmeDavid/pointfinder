@@ -12,6 +12,16 @@ import java.util.UUID;
 
 public interface PlayerRepository extends JpaRepository<Player, UUID> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Player p WHERE p.id = :id")
+    Optional<Player> lockById(UUID id);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    Optional<Player> findByResumeHash(String resumeHash);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    Optional<Player> findByRejoinCodeHash(String rejoinCodeHash);
+
     List<Player> findByTeamId(UUID teamId);
 
     List<Player> findByTeamGameId(UUID gameId);

@@ -6,6 +6,11 @@ import lombok.Data;
 
 @Data
 public class PlayerJoinRequest {
+    @lombok.ToString.Exclude
+    @Size(max = 128)
+    private String resumeSecret;
+
+    @lombok.ToString.Exclude
     @NotBlank
     @Size(min = 6, max = 20, message = "Join code must be between 6 and 20 characters")
     private String joinCode;

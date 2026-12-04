@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
-@SpringJUnitWebConfig({WebSocketConfig.class, WebSocketAuthChannelInterceptor.class, StompAuthErrorHandler.class,
+@SpringJUnitWebConfig({WebSocketConfig.class, WebSocketAuthChannelInterceptor.class, StompAuthErrorHandler.class, OrgCreatorDeliveryGuard.class,
         RealtimeBrokerAuthorizationTest.SynchronousChannels.class})
 @TestPropertySource(properties = "app.cors.allowed-origins=http://localhost")
 @MockitoBean(types = {BroadcastCodeThrottle.class, JwtTokenProvider.class, UserRepository.class,

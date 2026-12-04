@@ -131,7 +131,7 @@ public class AuthService {
 
         // If the invite was game-specific, add user as game operator
         if (invite.getGame() != null) {
-            invite.getGame().getOperators().add(user);
+            invite.getGame().grantOperator(user);
         }
 
         // Create free-tier subscription row so checkout webhooks can find it

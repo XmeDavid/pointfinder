@@ -259,7 +259,7 @@ public class GamePublicationService {
         gameAccessService.ensureCurrentUserCanAccessGame(game);
         User user = SecurityUtils.getCurrentUser();
         if (user.getRole() == UserRole.admin) return game;
-        if (game.getCreatedBy() != null && game.getCreatedBy().getId().equals(user.getId())) return game;
+        if (gameAccessService.isCurrentCreator(game, user.getId())) return game;
         if (game.getOrganization() != null) {
             boolean gameAdmin = orgMembershipRepository
                     .findByOrganizationIdAndUserId(game.getOrganization().getId(), user.getId())

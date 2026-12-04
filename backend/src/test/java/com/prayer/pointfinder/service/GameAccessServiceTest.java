@@ -62,6 +62,18 @@ class GameAccessServiceTest {
     }
 
     @Test
+    void formerMemberNeedsAnExplicitGrantEvenWhenListedAsCreator() {
+        authenticate(operator);
+        Game game = Game.builder().id(UUID.randomUUID()).createdBy(operator).organization(Organization.builder().id(UUID.randomUUID()).build()).build();
+        game.getOperators().add(operator);
+        when(gameRepository.isDepartedImplicitCreator(game.getId(), operator.getId())).thenReturn(true, false);
+        assertThrows(ForbiddenException.class, () -> gameAccessService.ensureCurrentUserCanAccessGame(game));
+        game.grantOperator(operator);
+        assertTrue(game.isCreatorExplicitlyInvited());
+        assertDoesNotThrow(() -> gameAccessService.ensureCurrentUserCanAccessGame(game));
+    }
+
+    @Test
     void creatorCanAccessOwnGame() {
         authenticate(operator);
         UUID gameId = UUID.randomUUID();

@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "players")
 @Getter @Setter
 @NoArgsConstructor @AllArgsConstructor
@@ -40,6 +41,24 @@ public class Player {
 
     @Column(name = "device_id", nullable = false)
     private String deviceId;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "resume_hash")
+    private String resumeHash;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "rejoin_code_hash")
+    private String rejoinCodeHash;
+
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "rejoin_code_expires_at")
+    private Instant rejoinCodeExpiresAt;
+
+    public void clearGuestProofs() {
+        resumeHash = null;
+        rejoinCodeHash = null;
+        rejoinCodeExpiresAt = null;
+    }
 
     @Column(name = "display_name", nullable = false)
     private String displayName;
