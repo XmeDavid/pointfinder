@@ -1,7 +1,7 @@
 import { ApiError } from '@pointfinder/api'
 import { QueueStore, type QueueRecord, type PendingAction, type MediaStore } from '@pointfinder/game-core'
 import { QueueChanges } from '../queueChanges'
-import { OfflineUpgradeBlocked, type CachedSnapshot, type CacheWriteMode, type GameCache, type KeyValueStore } from '../contracts'
+import { OfflineUpgradeBlocked, type AtomicSettings, type CachedSnapshot, type CacheWriteMode, type GameCache } from '../contracts'
 
 const DB_NAME = 'pointfinder'
 type Store = 'queue' | 'snapshots' | 'settings' | 'media'
@@ -119,7 +119,7 @@ export const browserGameCache: GameCache = {
     })
   },
 }
-export const browserSettings = {
+export const browserSettings: AtomicSettings = {
   async keys(prefix: string) {
     const range = IDBKeyRange.bound(prefix, prefix + '\uffff')
     return (await transaction('settings', 'readonly', store => store.getAllKeys(range))).map(String)
@@ -127,18 +127,25 @@ export const browserSettings = {
   async get(key) { return (await transaction<string | undefined>('settings', 'readonly', (s) => s.get(key))) ?? null },
   async set(key, value) { await transaction('settings', 'readwrite', (s) => s.put(value, key)) },
   async remove(key) { await transaction('settings', 'readwrite', (s) => s.delete(key)) },
-  async removeIfValue(key: string, expected: string) {
+  async removeRange(start, endExclusive) { await transaction('settings', 'readwrite', store => store.delete(IDBKeyRange.bound(start, endExclusive, false, true))) },
+  async compareExchange(key, expected, next) {
     const db = await database()
-    return new Promise<void>((resolve, reject) => {
+    return new Promise((resolve, reject) => {
       const tx = db.transaction('settings', 'readwrite')
       const store = tx.objectStore('settings')
       const read = store.get(key)
-      read.onsuccess = () => { if (read.result === expected) store.delete(key) }
-      tx.oncomplete = () => resolve()
-      tx.onabort = () => reject(tx.error)
+      let matched = false
+      read.onsuccess = () => {
+        matched = read.result === expected
+        if (!matched) return
+        if (next === null) store.delete(key)
+        else store.put(next, key)
+      }
+      tx.oncomplete = () => resolve(matched)
+      tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('Settings update failed'))
     })
   },
-} satisfies KeyValueStore & { keys(prefix: string): Promise<string[]>; removeIfValue(key: string, expected: string): Promise<void> }
+}
 
 export const browserMediaStore: MediaStore = {
   async put(id, file) { await transaction('media', 'readwrite', (s) => s.put({ file, createdAt: Date.now(), id }, id)) },

@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -83,6 +84,30 @@ class BroadcastControllerTest {
                 .andExpect(jsonPath("$.code").value("RATE_LIMITED"))
                 .andExpect(jsonPath("$.retryable").value(true));
         verifyNoInteractions(broadcastService);
+    }
+
+    @Test
+    void unresolvedClientGetsTheExistingForbiddenResponseBeforeAccessingState() throws Exception {
+        clearInvocations(store);
+        mockMvc.perform(get("/api/broadcast/" + BROADCAST_CODE).header("X-Forwarded-For", "unknown"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.message").value("You are not authorized to perform this action"));
+        verifyNoInteractions(store, broadcastService);
+    }
+
+    @Test
+    void ipv6BudgetIsSharedWithinOnePrefixButNotTheNext() throws Exception {
+        when(broadcastService.getBroadcastData("MISSING")).thenThrow(new BroadcastCodeNotFoundException("MISSING"));
+        for (int failure = 0; failure < 5; failure++) {
+            mockMvc.perform(get("/api/broadcast/MISSING").header("X-Forwarded-For", "2001:db8:1:2::11"))
+                    .andExpect(status().isNotFound());
+        }
+        mockMvc.perform(get("/api/broadcast/" + BROADCAST_CODE + "/locations").header("X-Forwarded-For", "2001:db8:1:2::22"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+        mockMvc.perform(get("/api/broadcast/" + BROADCAST_CODE + "/locations").header("X-Forwarded-For", "2001:db8:1:3::22"))
+                .andExpect(status().isOk());
     }
 
     @Test

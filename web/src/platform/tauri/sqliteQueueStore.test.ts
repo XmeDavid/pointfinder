@@ -7,6 +7,7 @@ import { OfflineQueue, type LegacySubmission } from '@pointfinder/game-core'
 import { ApiError } from '@pointfinder/api'
 import { SqliteQueueStore } from './sqliteQueueStore'
 import { gameCache } from './gameCache'
+import { kv } from './kv'
 import { openQuizDraft } from '@/app/player/quizStorage'
 
 const handle = vi.hoisted(() => vi.fn())
@@ -64,6 +65,23 @@ it('returns and retains the newer native snapshot when a delayed response arrive
     expect(await gameCache.save('snapshot:alice:g', 10, { reset: false })).toEqual({ reset: true })
     expect(await gameCache.load('snapshot:alice:g')).toMatchObject({ stateVersion: 12, snapshot: { reset: true } })
     expect(await gameCache.load('snapshot:bob:g')).toBeNull()
+  } finally { sqlite.close() }
+})
+
+it('binds a shared navigation record once and removes only the matching value or expired range', async () => {
+  const sqlite = openDatabase()
+  try {
+    await kv.set('scan:001', 'pending')
+    await kv.set('scan:002', 'pending')
+    await kv.set('user-setting', 'unchanged')
+    const claims = await Promise.all(['alice', 'bobby'].map(owner => kv.compareExchange('scan:002', 'pending', owner)))
+    expect(claims.filter(Boolean)).toHaveLength(1)
+    await kv.removeRange('scan:', 'scan:002')
+    expect(await kv.get('scan:001')).toBeNull()
+    expect(await kv.compareExchange('scan:002', 'pending', null)).toBe(false)
+    expect(await kv.compareExchange('scan:002', claims[0] ? 'alice' : 'bobby', null)).toBe(true)
+    expect(await kv.get('scan:002')).toBeNull()
+    expect(await kv.get('user-setting')).toBe('unchanged')
   } finally { sqlite.close() }
 })
 

@@ -12,7 +12,8 @@ import com.prayer.pointfinder.core.model.CreateAssignmentRequest
 import com.prayer.pointfinder.core.model.CreateBaseRequest
 import com.prayer.pointfinder.core.model.CreateChallengeRequest
 import com.prayer.pointfinder.core.model.Game
-import com.prayer.pointfinder.core.model.GameExportDto
+import com.prayer.pointfinder.core.data.repo.GameBackup
+import com.prayer.pointfinder.core.data.repo.GameImportException
 import com.prayer.pointfinder.core.model.InviteResponse
 import com.prayer.pointfinder.core.model.NotificationResponse
 import com.prayer.pointfinder.core.model.OperatorUserResponse
@@ -240,17 +241,27 @@ class OperatorViewModel @Inject constructor(
         }
     }
 
-    fun importGame(name: String, exportData: GameExportDto, onSuccess: (Game) -> Unit) {
+    fun importGame(name: String, backup: GameBackup, onSuccess: (Game) -> Unit) {
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true)
             runCatching {
-                gameCrudUseCase.importGame(name, exportData)
-            }.onSuccess { game ->
+                gameCrudUseCase.importGame(name, backup)
+            }.onSuccess { (game, renameError) ->
                 _state.value = _state.value.copy(isLoading = false, games = _state.value.games + game)
                 loadGames()
                 onSuccess(game)
+                if (renameError != null) {
+                    val saved = context.getString(StringR.string.toast_game_saved)
+                    val message = context.getString(StringR.string.error_import_rename)
+                    _state.value = _state.value.copy(errorMessage = "$saved: ${game.name}\n$message")
+                }
             }.onFailure { e ->
-                _state.value = _state.value.copy(isLoading = false, errorMessage = friendlyError(e))
+                val message = when (e) {
+                    is GameImportException -> e.messageRes
+                    is java.io.IOException -> StringR.string.error_network_unavailable
+                    else -> StringR.string.error_import_failed
+                }
+                _state.value = _state.value.copy(isLoading = false, errorMessage = context.getString(message))
             }
         }
     }
@@ -302,7 +313,7 @@ class OperatorViewModel @Inject constructor(
         }
     }
 
-    fun exportGame(onSuccess: (GameExportDto) -> Unit) {
+    fun exportGame(onSuccess: (ByteArray) -> Unit) {
         val gameId = _state.value.selectedGame?.id ?: return
         viewModelScope.launch {
             runCatching {

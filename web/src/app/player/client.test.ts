@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { MemoryQueueStore, type PendingAction } from '@pointfinder/game-core'
 import type { StoredAuth } from '@pointfinder/api'
 import { createServices } from './client'
@@ -27,7 +27,7 @@ it('migrates the existing player’s unowned native queue and cached snapshots b
   expect(cache.has('snapshot:g')).toBe(false)
 })
 
-it('replays a queued choice answer with the options the team chose', async () => {
+it('keeps an offline choice answer unclaimed across restart and replays its options on reconnect', async () => {
   const auth: StoredAuth = { kind: 'player', token: 'token', playerId: 'p', teamId: 't', gameId: 'g', displayName: 'Scout', teamName: 'Team', teamColor: '', gameName: 'Game', gameStatus: 'live' }
   const bodies: unknown[] = []
   const fetch: typeof globalThis.fetch = async (input, init) => {
@@ -44,6 +44,18 @@ it('replays a queued choice answer with the options the team chose', async () =>
   }
   const services = await createServices(platform)
   await services.queue.enqueueSubmission({ id: 'answer-1', gameId: 'g', baseId: 'b', challengeId: 'c', answer: '', selectedOptionIds: ['opt-2', 'opt-3'] })
-  expect((await services.queue.sync()).outcomes[0]).toMatchObject({ result: 'synced' })
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  try {
+    await services.queue.sync()
+    const reopened = await createServices(platform)
+    await reopened.queue.sync()
+    expect(bodies).toEqual([])
+    expect(await reopened.queue.list()).toMatchObject([{ id: 'answer-1', state: 'pending', attempts: 0, nextAttemptAt: 0 }])
+    online.mockReturnValue(true)
+    expect((await reopened.queue.sync()).outcomes[0]).toMatchObject({ result: 'synced' })
+    await reopened.queue.sync()
+  } finally {
+    online.mockRestore()
+  }
   expect(bodies).toEqual([expect.objectContaining({ challengeId: 'c', selectedOptionIds: ['opt-2', 'opt-3'], idempotencyKey: 'answer-1' })])
 })

@@ -208,7 +208,7 @@ class WaveBSecurityIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void playerJoinPerIpRateLimitTripsAtAttempt11() {
+    void playerJoinPerPrefixRateLimitTripsAtAttempt11ButLeavesOtherPrefixesAvailable() {
         User operator = createOperator("rl-ip-op@test.com", "Password1");
         Game game = createLiveGameWithBase(operator, "Alpha", "nfc-x");
         Team team = createTeam(game, "Team A", "RLIPTEST");
@@ -217,19 +217,23 @@ class WaveBSecurityIntegrationTest extends IntegrationTestBase {
         req.setJoinCode(team.getJoinCode());
         req.setDisplayName("Scout");
 
-        // 10 attempts from distinct deviceIds all share the same source IP.
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Forwarded-For", "2001:db8:5:7::1");
         for (int i = 0; i < 10; i++) {
             req.setDeviceId("rl-ip-dev-" + i);
-            ResponseEntity<Map> r = restTemplate.postForEntity("/api/auth/player/join", req, Map.class);
+            ResponseEntity<Map> r = restTemplate.postForEntity("/api/auth/player/join", new HttpEntity<>(req, headers), Map.class);
             assertEquals(HttpStatus.OK, r.getStatusCode(),
                     "attempt " + (i + 1) + " should succeed, got " + r.getStatusCode());
         }
 
-        // 11th (new device, same IP) trips the IP bucket.
         req.setDeviceId("rl-ip-dev-11");
-        ResponseEntity<Map> tripped = restTemplate.postForEntity("/api/auth/player/join", req, Map.class);
+        headers.set("X-Forwarded-For", "2001:db8:5:7::2");
+        ResponseEntity<Map> tripped = restTemplate.postForEntity("/api/auth/player/join", new HttpEntity<>(req, headers), Map.class);
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, tripped.getStatusCode());
         assertEquals("RATE_LIMITED", tripped.getBody().get("code"));
+
+        headers.set("X-Forwarded-For", "2001:db8:5:6::2");
+        assertEquals(HttpStatus.OK, restTemplate.postForEntity("/api/auth/player/join", new HttpEntity<>(req, headers), Map.class).getStatusCode());
     }
 
     // ── 4) tokenVersion bump invalidates prior JWTs ────────────────────

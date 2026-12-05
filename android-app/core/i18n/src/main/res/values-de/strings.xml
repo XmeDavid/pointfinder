@@ -56,6 +56,12 @@
     <string name="label_import_from_file">Aus Datei importieren</string>
     <string name="label_select_file">Datei auswählen</string>
     <string name="label_file_loaded">Datei geladen</string>
+    <string name="error_invalid_export">Ungültige Struktur der Exportdatei</string>
+    <string name="error_export_version">Diese Version der Spielexportdatei wird nicht unterstützt.</string>
+    <string name="error_import_denied">Mit den aktuellen Berechtigungen oder Einstellungen kannst du dieses Spiel nicht importieren.</string>
+    <string name="error_import_rename">Der Name des importierten Spiels konnte nicht geändert werden.</string>
+    <string name="error_import_failed">Import fehlgeschlagen. Bitte erneut versuchen.</string>
+    <string name="error_import_size">Dateigröße überschreitet das Limit von 5 MB</string>
     <string name="action_create">Erstellen</string>
     <string name="label_creating">Wird erstellt…</string>
     <string name="label_offline">Du bist offline. Änderungen werden synchronisiert, wenn du verbunden bist.</string>
