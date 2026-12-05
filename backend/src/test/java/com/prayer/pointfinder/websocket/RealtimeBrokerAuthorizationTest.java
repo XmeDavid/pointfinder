@@ -13,6 +13,7 @@ import com.prayer.pointfinder.repository.GameRepository;
 import com.prayer.pointfinder.repository.PlayerRepository;
 import com.prayer.pointfinder.repository.UserRepository;
 import com.prayer.pointfinder.security.JwtTokenProvider;
+import com.prayer.pointfinder.security.RateLimitClientAddress;
 
 import io.jsonwebtoken.Jwts;
 import org.junit.jupiter.api.AfterEach;
@@ -23,6 +24,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.core.task.SyncTaskExecutor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.ServerHttpRequest;
+import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.SubscribableChannel;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
@@ -32,6 +34,7 @@ import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -221,6 +224,8 @@ class RealtimeBrokerAuthorizationTest {
         }
         var headers = StompHeaderAccessor.create(StompCommand.CONNECT);
         headers.setSessionId(session);
+        new RateLimitClientAddress().beforeHandshake(new ServletServerHttpRequest(new MockHttpServletRequest()),
+                null, null, attributes);
         headers.setSessionAttributes(attributes);
         headers.setNativeHeader(header, value);
         headers.setLeaveMutable(true);

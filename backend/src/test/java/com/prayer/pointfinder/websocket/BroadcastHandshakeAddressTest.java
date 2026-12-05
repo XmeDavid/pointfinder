@@ -3,6 +3,7 @@ package com.prayer.pointfinder.websocket;
 import com.prayer.pointfinder.config.WebSocketConfig;
 import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.repository.GameRepository;
+import com.prayer.pointfinder.security.RateLimitClientAddress;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -11,6 +12,7 @@ import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.StompWebSocketEndpointRegistration;
@@ -21,10 +23,33 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 class BroadcastHandshakeAddressTest {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void unresolvedHandshakeDoesNotBlockTransportButCannotAuthorizeBroadcast(boolean servlet) {
+        var request = new MockHttpServletRequest();
+        request.setRemoteAddr("::");
+        var attributes = new HashMap<String, Object>();
+        attributes.put(RateLimitClientAddress.class.getName(), "unknown");
+        assertTrue(new RateLimitClientAddress().beforeHandshake(servlet ? new ServletServerHttpRequest(request) : mock(),
+                mock(), mock(), attributes));
+
+        var throttle = mock(BroadcastCodeThrottle.class);
+        var games = mock(GameRepository.class);
+        var inbound = new WebSocketAuthChannelInterceptor(throttle, mock(), mock(), mock(), games);
+        var connect = StompHeaderAccessor.create(StompCommand.CONNECT);
+        connect.setSessionAttributes(attributes);
+        connect.addNativeHeader("X-Broadcast-Code", "VIEWER");
+        connect.addNativeHeader("X-Real-IP", "192.0.2.41");
+        assertThrows(AccessDeniedException.class,
+                () -> inbound.preSend(MessageBuilder.createMessage(new byte[0], connect.getMessageHeaders()), mock()));
+        verifyNoInteractions(throttle, games);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"/ws", "/ws-native"})
     void connectUsesThePeerCapturedByTheRegisteredHandshake(String path) throws Exception {

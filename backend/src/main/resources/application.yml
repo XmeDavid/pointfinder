@@ -147,6 +147,9 @@ app:
       heartbeat-interval-ms: ${APP_HA_PRESENCE_HEARTBEAT_INTERVAL_MS:15000}
       ttl-seconds: ${APP_HA_PRESENCE_TTL_SECONDS:45}
     rate-limit:
+      # Comma-separated ingress IPs/CIDRs. Listed hops require XFF identifying an unlisted client.
+      # Empty preserves private-network trust and direct private clients on mixed listeners.
+      trusted-proxies: ${APP_HA_RATE_LIMIT_TRUSTED_PROXIES:}
       store: ${APP_HA_RATE_LIMIT_STORE:db}        # db | memory
       retention-hours: ${APP_HA_RATE_LIMIT_RETENTION_HOURS:24}
     jobs:

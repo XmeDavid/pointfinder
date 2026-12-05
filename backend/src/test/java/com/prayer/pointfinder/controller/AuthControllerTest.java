@@ -106,6 +106,19 @@ class AuthControllerTest {
     }
 
     @Test
+    void unresolvedJoinClientIsRefusedBeforeCheckingEitherBudget() throws Exception {
+        mockMvc.perform(post("/api/auth/player/join")
+                        .with(request -> { request.setRemoteAddr(null); return request; })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"joinCode":"TEST01","deviceId":"fixture-device","displayName":"Scout"}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+        verifyNoInteractions(playerJoinRateLimiter, playerService);
+    }
+
+    @Test
     void recoverIsRateLimitedLikeJoin() throws Exception {
         when(playerJoinRateLimiter.tryAcquire(any(), any())).thenReturn(false);
         com.prayer.pointfinder.dto.request.PlayerRecoverRequest request = new com.prayer.pointfinder.dto.request.PlayerRecoverRequest();
