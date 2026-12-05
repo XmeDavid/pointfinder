@@ -19,15 +19,16 @@ import { useToast } from '@/hooks/useToast'
 import apiClient from '@/lib/api/client'
 import { ApiError, type PlayerAuthResponse } from '@pointfinder/api'
 import { parseJoinCode } from '@/features/player/joinCode'
-import { bindTagJoin, tagState } from '@/app/player/tagJoin'
+import { tagState, takeFreshTag } from '@/app/player/tagJoin'
+import { captureTag } from '@/app/player/tagVisit'
 
 const DISCLOSURE_KEY = 'disclosureSeen'
 
 type ScanError = { code: string; message: string }
 
-export default function Join() {
+export default function Join({ initialCode }: { initialCode?: string | null }) {
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
-  const { client, account, guestResume } = useServices()
+  const { client, account, guestResume, queue } = useServices()
   const session = useAccountSession()
   const toast = useToast()
   const navigate = useNavigate()
@@ -38,7 +39,7 @@ export default function Join() {
     return () => { active.current = false }
   }, [])
   const [params] = useSearchParams()
-  const [joinCode, setJoinCode] = useState(() => parseJoinCode(params.get('code')) ?? params.get('code') ?? '')
+  const [joinCode, setJoinCode] = useState(() => initialCode === undefined ? parseJoinCode(params.get('code')) ?? '' : initialCode ?? '')
   const [displayName, setDisplayName] = useState('')
   const [busy, setBusy] = useState(false)
   const [joined, setJoined] = useState<PlayerAuthResponse | null>(null)
@@ -85,11 +86,15 @@ export default function Join() {
     try {
       const saved = await guestResume.remember(response)
       if (!active.current) return
-      const bound = !useAuthStore.getState().isAuthenticated && await bindTagJoin(state, { playerId: response.player.id, teamId: response.team.id, gameId: response.game.id })
-      if (!active.current) return
       await client.session.setPlayer(response)
       if (!saved) toast.info(t('join.savingGuestAccess'))
-      if (!bound && active.current) navigate('/map', { replace: true })
+      if (!active.current) return
+      const scan = takeFreshTag(state)
+      const owner = client.session.current
+      if (scan && owner.kind === 'player' && owner.playerId === response.player.id && owner.gameId === response.game.id && !useAuthStore.getState().isAuthenticated) {
+        const visit = await captureTag(queue, owner.gameId, scan.tag.baseId, scan.tag.token ?? '', { intentId: scan.id, capturedAt: scan.capturedAt })
+        if (active.current && owner === client.session.current && !useAuthStore.getState().isAuthenticated) navigate(`/base/${encodeURIComponent(scan.tag.baseId)}`, { replace: true, state: visit })
+      } else navigate('/map', { replace: true })
     } catch {
       setJoined(response)
     } finally {

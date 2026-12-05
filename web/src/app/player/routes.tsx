@@ -1,11 +1,14 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { Navigate, useLocation, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigationType, useParams } from 'react-router-dom'
 import { useAuth, useAccountSession } from './services'
 import { useAuthStore } from '@/lib/auth/store'
 import { isNativeEntry } from '@/platform/runtime'
 import { LoadingState } from '@/components/feedback/LoadingState'
 import { consumeResumeTarget, resumeTarget } from '@/app/resume'
-import { tagState } from './tagJoin'
+import { isLiveTagJoin, tagState } from './tagJoin'
+import { normalizeBaseId, parseJoinCode, parseJoinLink, parseTagUrl } from '@pointfinder/game-core'
+import { AppHandoff } from '@/features/player/AppHandoff'
+import { tagNavigation } from './tagVisit'
 
 const Join = lazy(() => import('@/features/player/Join'))
 const Logbook = lazy(() => import('@/features/player/LogbookScreen'))
@@ -43,16 +46,53 @@ export function Home() {
 }
 function PlayerRoute({ children }: { children: React.ReactNode }) {
   const auth = useAuth()
+  const { pathname, search, state } = useLocation()
+  const navigation = useNavigationType()
+  const { baseId } = useParams()
+  if (auth.kind !== 'player' && !isNativeEntry()) return <AppHandoff baseId={normalizeBaseId(baseId)} rescan={pathname.startsWith('/base/')} />
   if (auth.kind !== 'player') return <Navigate to="/join" replace />
+  if (baseId && (!isNativeEntry() || navigation === 'POP')) {
+    const params = new URLSearchParams(search)
+    if (params.has('token')) {
+      params.delete('token')
+      const visit = tagNavigation(state) && state.playerId === auth.playerId && state.gameId === auth.gameId && state.baseId === baseId ? state : null
+      return <Navigate to={{ pathname, search: params.toString() }} state={visit} replace />
+    }
+  }
   return <Suspense fallback={<LoadingState />}>{children}</Suspense>
 }
 function JoinRoute({ children }: { children?: React.ReactNode }) {
   const auth = useAuth()
   const account = useAccountSession()
   const operator = useAuthStore(s=>s.isAuthenticated)
-  const state = tagState(useLocation().state)
-  if (!children && !state && auth.kind === 'player' && account.kind !== 'operator' && !operator) return <Navigate to="/map" replace />
-  return <Suspense fallback={<LoadingState />}>{children ?? <Join key={state?.tagJoinId} />}</Suspense>
+  const location = useLocation()
+  const state = tagState(location.state)
+  const url = new URL(location.pathname + location.search, 'https://pointfinder.pt')
+  const join = parseJoinLink(url.href)
+  const nested = !url.searchParams.has('v') && url.searchParams.get('code')
+  const code = join?.code ?? (nested ? parseJoinCode(nested) : null)
+  if (!children && !isNativeEntry()) {
+    if (auth.kind === 'player' && account.kind !== 'operator' && !operator && url.pathname === '/join' && !url.search) return <Navigate to="/map" replace />
+    return <AppHandoff code={code} invalid={!join && !code} />
+  }
+  if (!children && !isLiveTagJoin(state) && auth.kind === 'player' && account.kind !== 'operator' && !operator) return <Navigate to="/map" replace />
+  return <Suspense fallback={<LoadingState />}>{children ?? <Join initialCode={code} key={`${state?.tagJoinId ?? ''}:${location.key}`} />}</Suspense>
+}
+function TagRoute() {
+  const auth = useAuth()
+  const { pathname } = useLocation()
+  const tag = parseTagUrl(`https://pointfinder.pt${pathname}`)
+  if (tag && auth.kind === 'player') return <Navigate to={`/base/${tag.baseId}`} replace />
+  return isNativeEntry() ? <Navigate to="/join" replace /> : <AppHandoff baseId={tag?.baseId} invalid={!tag} rescan />
+}
+function AccountRoute() {
+  const auth = useAuth()
+  const account = useAccountSession()
+  const operator = useAuthStore(s => s.isAuthenticated)
+  if (!isNativeEntry() && auth.kind !== 'player') {
+    return <Navigate to={operator || account.kind === 'operator' ? '/profile' : '/join/account?mode=signIn&next=/profile'} replace />
+  }
+  return <PlayerRoute><Account /></PlayerRoute>
 }
 function OperatorAlias() {
   const { gameId } = useParams()
@@ -61,6 +101,8 @@ function OperatorAlias() {
 // eslint-disable-next-line react-refresh/only-export-components
 export const playerRoutes = [
   { path: '/join', element: <JoinRoute /> },
+  { path: '/join/:code', element: <JoinRoute /> },
+  { path: '/tag/*', element: <TagRoute /> },
   { path: '/join/recover', element: <JoinRoute><Recover /></JoinRoute> },
   { path: '/join/account', element: <JoinRoute><AccountSignIn /></JoinRoute> },
   { path: '/map', element: <PlayerRoute><PlayerMap /></PlayerRoute> },
@@ -70,6 +112,6 @@ export const playerRoutes = [
   { path: '/inbox', element: <PlayerRoute><Inbox /></PlayerRoute> },
   { path: '/documents', element: <PlayerRoute><Documents /></PlayerRoute> },
   { path: '/documents/:resourceId', element: <PlayerRoute><Document /></PlayerRoute> },
-  { path: '/account', element: <PlayerRoute><Account /></PlayerRoute> },
+  { path: '/account', element: <AccountRoute /> },
   { path: '/operator/games/:gameId', element: <OperatorAlias /> },
 ]

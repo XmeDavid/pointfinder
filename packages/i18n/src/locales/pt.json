@@ -1962,6 +1962,20 @@
     "declined": "Convite recusado."
   },
   "playerApp": {
+    "handoff": {
+      "title": "Joga na aplicação PointFinder",
+      "description": "Abre a aplicação no telemóvel para entrares na tua equipa e jogares.",
+      "rescan": "Abre a aplicação e volta a ler a base para registares a visita.",
+      "invalid": "Esta ligação não é válida. Pede o código da equipa a quem organiza o jogo.",
+      "manual": "Também podes introduzir este código de equipa na aplicação:",
+      "ask": "Vais juntar-te a uma equipa? Pede a quem organiza o jogo o código para introduzir na aplicação.",
+      "open": "Abrir o PointFinder",
+      "install": "Precisas da aplicação? Instala-a aqui.",
+      "notOpened": "Se a aplicação não abriu, instala-a abaixo e tenta novamente.",
+      "ios": "Descarregar na App Store",
+      "android": "Instalar a partir do Google Play",
+      "continue": "Continuar o meu jogo neste navegador"
+    },
     "quiz": {
       "title": "Questionário da equipa",
       "questionOf": "Pergunta {{number}} de {{total}}",

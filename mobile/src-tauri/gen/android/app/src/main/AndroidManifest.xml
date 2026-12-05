@@ -49,7 +49,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
                 <data android:host="pointfinder.pt" />
-                
+                <data android:path="/join" />
                 
                 <data android:pathPrefix="/tag/" />
                 <data android:pathPrefix="/dashboard" />
@@ -63,7 +63,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
                 <data android:host="pointfinder.ch" />
-                
+                <data android:path="/join" />
                 
                 <data android:pathPrefix="/tag/" />
                 <data android:pathPrefix="/dashboard" />

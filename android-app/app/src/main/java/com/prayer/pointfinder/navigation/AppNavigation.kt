@@ -1,6 +1,6 @@
 package com.prayer.pointfinder.navigation
 
-import android.net.Uri
+import com.prayer.pointfinder.core.model.JoinLink
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +40,8 @@ import kotlinx.coroutines.delay
 fun AppNavigation(
     navController: NavHostController = rememberNavController(),
     modifier: Modifier = Modifier,
+    joinLink: JoinLink? = null,
+    onJoinLinkHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val sessionViewModel: AppSessionViewModel = hiltViewModel()
@@ -86,6 +88,16 @@ fun AppNavigation(
         }
     }
 
+    LaunchedEffect(joinLink) {
+        if (joinLink != null) {
+            if (sessionState.authType == AuthType.None) {
+                joinCode = joinLink.code.orEmpty()
+                navController.navigate(Routes.PLAYER_JOIN) { launchSingleTop = true }
+            }
+            onJoinLinkHandled()
+        }
+    }
+
     NavHost(
         navController = navController,
         startDestination = Routes.WELCOME,
@@ -112,7 +124,7 @@ fun AppNavigation(
                 joinCode = joinCode,
                 canContinue = isJoinCodeValid(joinCode),
                 onJoinCodeChange = {
-                    joinCode = extractJoinCodeFromPayload(it) ?: normalizeJoinCodeInput(it)
+                    joinCode = if (it.contains("://")) JoinLink.parse(it)?.code.orEmpty() else normalizeJoinCodeInput(it)
                     cameraDenied = false
                     sessionViewModel.clearError()
                 },
@@ -130,7 +142,7 @@ fun AppNavigation(
                     scanner.startScan()
                         .addOnSuccessListener { barcode ->
                             val scanned = barcode.rawValue.orEmpty()
-                            val parsed = extractJoinCodeFromPayload(scanned) ?: normalizeJoinCodeInput(scanned)
+                            val parsed = JoinLink.parse(scanned)?.code ?: JoinLink.code(scanned).orEmpty()
                             joinCode = parsed
                             cameraDenied = false
                             sessionViewModel.clearError()
@@ -253,31 +265,6 @@ private fun normalizeJoinCodeInput(value: String): String {
 
 private fun isJoinCodeValid(value: String): Boolean {
     return JOIN_CODE_REGEX.matches(normalizeJoinCodeInput(value))
-}
-
-private fun extractJoinCodeFromPayload(payload: String): String? {
-    val raw = payload.trim()
-    if (raw.isBlank()) return null
-
-    val direct = normalizeJoinCodeInput(raw)
-    if (JOIN_CODE_REGEX.matches(direct)) {
-        return direct
-    }
-
-    val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return null
-    val candidates = listOfNotNull(
-        uri.getQueryParameter("joinCode"),
-        uri.getQueryParameter("join_code"),
-        uri.getQueryParameter("code"),
-        uri.getQueryParameter("join"),
-        uri.lastPathSegment,
-        uri.pathSegments.lastOrNull(),
-    )
-
-    return candidates
-        .asSequence()
-        .map(::normalizeJoinCodeInput)
-        .firstOrNull(JOIN_CODE_REGEX::matches)
 }
 
 @Composable

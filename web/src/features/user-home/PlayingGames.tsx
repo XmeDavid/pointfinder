@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useServices, useAccountSession, useAuth } from "@/app/player/services";
 import { getDeviceId } from "@/app/player/device";
+import { isNativeEntry } from "@/platform/runtime";
 import { LoadingState } from "@/components/feedback/LoadingState";
 import { EmptyState } from "@/components/feedback/EmptyState";
 import { SurfacePanel } from "@/components/layout/SurfacePanel";
@@ -34,6 +35,7 @@ export function PlayingGames({ past }: { past: boolean }) {
     enabled: account.kind === "operator" || authenticated,
   });
   async function open(id: string) {
+    if (!isNativeEntry()) return navigate(player.kind === "player" && player.gameId === id ? "/map" : "/join?v=1");
     try {
       const deviceId = await getDeviceId();
       const auth =

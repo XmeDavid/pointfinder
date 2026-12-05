@@ -9,6 +9,14 @@ import Testing
 /// accidentally routing one through the other's pipeline.
 @MainActor
 struct DeepLinkTests {
+    @Test func joinLinksPrefillWithoutJoining() {
+        let state = AppState()
+        state.handleDeepLink(url: URL(string: JoinLink.url(code: "FOX123"))!)
+        #expect(state.pendingJoinLink?.code == "FOX123")
+        #expect(!state.isAuthenticated)
+        #expect(JoinLink.parse(URL(string: "https://pointfinder.ch/join/fox123")!)?.code == "FOX123")
+        #expect(JoinLink.parse(URL(string: "https://pointfinder.pt/join?v=2&code=FOX123")!) == nil)
+    }
 
     // MARK: - /tag/ deep links
 

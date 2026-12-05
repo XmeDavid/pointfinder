@@ -2,6 +2,31 @@ import Foundation
 import UIKit
 import os
 
+struct JoinLink: Equatable {
+    let code: String?
+
+    static func url(code: String) -> String { "https://pointfinder.pt/join?v=1&code=\(code)" }
+
+    static func normalized(_ raw: String) -> String? {
+        let code = raw.filter { !$0.isWhitespace && $0 != "-" }.uppercased()
+        return code.range(of: "^[A-Z0-9]{4,32}$", options: .regularExpression) != nil ? code : nil
+    }
+
+    static func parse(_ url: URL) -> JoinLink? {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              parts.scheme == "https", ["pointfinder.pt", "pointfinder.ch"].contains(parts.host?.lowercased() ?? ""),
+              parts.user == nil, parts.password == nil, parts.port == nil else { return nil }
+        let path = parts.percentEncodedPath.split(separator: "/")
+        guard path.first == "join", path.count <= 2 else { return nil }
+        let segment = path.count == 2 ? String(path[1]) : nil
+        guard !["account", "recover"].contains(segment?.lowercased() ?? "") else { return nil }
+        func query(_ key: String) -> String? { parts.queryItems?.first { $0.name == key }.map { $0.value ?? "" } }
+        guard query("v") == nil || query("v") == "1" else { return nil }
+        guard let raw = query("code") ?? query("joinCode") ?? query("join_code") ?? query("join") ?? segment else { return JoinLink(code: nil) }
+        return normalized(raw).map { JoinLink(code: $0) }
+    }
+}
+
 // MARK: - Game Actions (Check-in, Submissions, Progress)
 
 extension AppState {
@@ -488,6 +513,10 @@ extension AppState {
     private static let dashboardPath = "/dashboard"
 
     func handleDeepLink(url: URL) {
+        if let join = JoinLink.parse(url) {
+            if !isAuthenticated { pendingJoinLink = join }
+            return
+        }
         guard let host = url.host?.lowercased(),
               Self.supportedTagHosts.contains(host) else { return }
         let path = url.path
