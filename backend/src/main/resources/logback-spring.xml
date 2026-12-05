@@ -76,9 +76,8 @@
         <logger name="org.springframework.web" level="WARN"/>
     </springProfile>
 
-    <!-- Development profile: DEBUG level for detailed output -->
     <springProfile name="dev,development">
-        <root level="DEBUG">
+        <root level="INFO">
             <appender-ref ref="CONSOLE"/>
             <appender-ref ref="FILE"/>
             <appender-ref ref="ERROR_FILE"/>
