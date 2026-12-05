@@ -496,12 +496,24 @@ actor APIClient {
 
     // MARK: - Export/Import
 
-    func exportGame(gameId: UUID, token: String) async throws -> GameExportDto {
-        try await get("/api/games/\(gameId)/export", token: token)
+    func exportGame(gameId: UUID, token: String) async throws -> Data {
+        let request = try buildRequest(path: "/api/games/\(gameId)/export", method: "GET", token: token)
+        return try await executeRaw(request, retry: true).0
     }
 
-    func importGame(request: ImportGameRequest, token: String) async throws -> Game {
-        try await post("/api/games/import", body: request, token: token)
+    func importGame(backup: GameBackup, name: String, token: String) async throws -> GameImportResult {
+        var request = try buildRequest(path: "/api/games/import", method: "POST", token: token)
+        request.httpBody = backup.importBody
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let game: Game = try await execute(request, gameImport: true)
+        guard name != backup.name, name != game.name else { return GameImportResult(game: game, renameError: nil) }
+        do {
+            let rename = RenameImportedGameRequest(name: name, description: game.description, startDate: game.startDate, endDate: game.endDate)
+            let renamed: Game = try await put("/api/games/\(game.id)", body: rename, token: token, gameImport: true)
+            return GameImportResult(game: renamed, renameError: nil)
+        } catch {
+            return GameImportResult(game: game, renameError: Translations.string("import.renameFailed"))
+        }
     }
 
     // MARK: - Tag Management (Wave F — operator-only)
@@ -591,11 +603,11 @@ actor APIClient {
         try await executeVoid(request)
     }
 
-    private func put<T: Decodable, B: Encodable>(_ path: String, body: B, token: String? = nil) async throws -> T {
+    private func put<T: Decodable, B: Encodable>(_ path: String, body: B, token: String? = nil, gameImport: Bool = false) async throws -> T {
         var request = try buildRequest(path: path, method: "PUT", token: token)
         request.httpBody = try encoder.encode(body)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        return try await execute(request)
+        return try await execute(request, gameImport: gameImport)
     }
 
     private func putVoid<B: Encodable>(_ path: String, body: B, token: String? = nil) async throws {
@@ -646,11 +658,12 @@ actor APIClient {
         return request
     }
 
-    private func execute<T: Decodable>(_ request: URLRequest) async throws -> T {
-        let (data, _) = try await executeRaw(request, retry: true)
+    private func execute<T: Decodable>(_ request: URLRequest, gameImport: Bool = false) async throws -> T {
+        let (data, _) = try await executeRaw(request, retry: true, gameImport: gameImport)
         do {
             return try decoder.decode(T.self, from: data)
         } catch {
+            if gameImport { throw GameBackupError.failed }
             let path = request.url?.path ?? "unknown"
             let preview = String(data: data.prefix(500), encoding: .utf8) ?? "binary"
             print("⚠️ DECODE FAILED for \(T.self) at \(path): \(error)\nResponse preview: \(preview)")
@@ -751,7 +764,7 @@ actor APIClient {
     /// - Parameter retry: When `true` and a refresh token is available, attempts one token refresh on 401/403.
     /// - Returns: The raw response body and the HTTP response.
     @discardableResult
-    private func executeRaw(_ request: URLRequest, retry: Bool) async throws -> (Data, HTTPURLResponse) {
+    private func executeRaw(_ request: URLRequest, retry: Bool, gameImport: Bool = false) async throws -> (Data, HTTPURLResponse) {
         let data: Data
         let response: URLResponse
 
@@ -766,6 +779,17 @@ actor APIClient {
         }
 
         guard (200...299).contains(httpResponse.statusCode) else {
+            if gameImport, httpResponse.statusCode != 401 {
+                switch httpResponse.statusCode {
+                case 400, 422:
+                    struct Refusal: Decodable { let message: String }
+                    let refusal = try? decoder.decode(Refusal.self, from: data)
+                    throw refusal?.message.hasPrefix("Unsupported export version:") == true ? GameBackupError.unsupported : .invalid
+                case 403: throw GameBackupError.denied
+                case 413: throw GameBackupError.tooLarge
+                default: throw GameBackupError.failed
+                }
+            }
             let isAuthRequest = request.value(forHTTPHeaderField: "Authorization") != nil
             let isAuthFailureStatus = httpResponse.statusCode == 401 || httpResponse.statusCode == 403
 
@@ -774,7 +798,7 @@ actor APIClient {
                 let newAccessToken = try await getRefreshedAccessToken()
                 var retryRequest = request
                 retryRequest.setValue("Bearer \(newAccessToken)", forHTTPHeaderField: "Authorization")
-                return try await executeRaw(retryRequest, retry: false)
+                return try await executeRaw(retryRequest, retry: false, gameImport: gameImport)
             }
 
             // No refresh possible — treat auth failure as expired session.
