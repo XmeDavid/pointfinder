@@ -74,17 +74,22 @@ public interface GameRepository extends JpaRepository<Game, UUID> {
 
     Optional<Game> findByBroadcastCodeAndBroadcastEnabledTrue(String broadcastCode);
 
+    boolean existsByIdAndBroadcastCodeAndBroadcastEnabledTrue(UUID game, String code);
+
+    @Query(value = """
+            SELECT EXISTS (SELECT 1 FROM games WHERE id = :game AND status = 'live'
+              AND quiz_run_id = :run FOR SHARE)
+            """, nativeQuery = true)
+    boolean lockLiveRun(UUID game, UUID run);
+
+    @Query(value = "SELECT EXISTS (SELECT 1 " + GameOperatorEligibility.ACCOUNT + ")", nativeQuery = true)
+    boolean canOperateGame(@Param("game") UUID game, @Param("account") UUID account);
+
+    @Query(value = "SELECT EXISTS (SELECT 1 " + GameOperatorEligibility.ACCOUNT + " AND u.token_version <= :version)", nativeQuery = true)
+    boolean hasRealtimeOperator(@Param("game") UUID game, @Param("account") UUID account, @Param("version") int version);
+
     @Query("SELECT COUNT(o) > 0 FROM Game g JOIN g.operators o WHERE g.id = :gameId AND o.id = :userId")
     boolean isUserOperator(@Param("gameId") UUID gameId, @Param("userId") UUID userId);
-
-    @Query("""
-        SELECT COUNT(g) > 0 FROM Game g WHERE g.id = :gameId AND g.createdBy.id = :userId
-          AND g.organization IS NOT NULL AND g.creatorExplicitlyInvited = false
-          AND NOT EXISTS (SELECT m.id FROM OrgMembership m WHERE m.organization = g.organization AND m.user.id = :userId)
-        """)
-    boolean isDepartedImplicitCreator(UUID gameId, UUID userId);
-
-    boolean existsByIdAndCreatedByIdAndOrganizationIsNotNull(UUID gameId, UUID userId);
 
     boolean existsByCreatedByIdAndStatusNot(@Param("createdById") UUID createdById, @Param("status") GameStatus status);
 

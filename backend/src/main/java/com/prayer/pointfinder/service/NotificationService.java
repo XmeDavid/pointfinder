@@ -4,24 +4,18 @@ import com.prayer.pointfinder.dto.request.CreateNotificationRequest;
 import com.prayer.pointfinder.dto.response.NotificationResponse;
 import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.entity.GameNotification;
-import com.prayer.pointfinder.entity.Player;
-import com.prayer.pointfinder.entity.PlayerPushToken;
-import com.prayer.pointfinder.entity.PushPlatform;
 import com.prayer.pointfinder.entity.Team;
 import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.exception.BadRequestException;
 import com.prayer.pointfinder.exception.ResourceNotFoundException;
 import com.prayer.pointfinder.repository.GameNotificationRepository;
-import com.prayer.pointfinder.repository.GameRepository;
-import com.prayer.pointfinder.repository.PlayerPushTokenRepository;
-import com.prayer.pointfinder.repository.PlayerRepository;
 import com.prayer.pointfinder.repository.TeamRepository;
 import com.prayer.pointfinder.repository.UserRepository;
 import com.prayer.pointfinder.security.SecurityUtils;
 import com.prayer.pointfinder.util.NotificationMapper;
 import com.prayer.pointfinder.websocket.GameEventBroadcaster;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,24 +23,17 @@ import org.springframework.data.domain.PageRequest;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
 
     private final GameNotificationRepository notificationRepository;
-    private final GameRepository gameRepository;
     private final TeamRepository teamRepository;
     private final UserRepository userRepository;
-    private final PlayerRepository playerRepository;
-    private final PlayerPushTokenRepository playerPushTokenRepository;
     private final GameEventBroadcaster eventBroadcaster;
-    private final ApnsPushService apnsPushService;
-    private final FcmPushService fcmPushService;
+    private final ApplicationEventPublisher events;
     private final GameAccessService gameAccessService;
 
     @Transactional(readOnly = true)
@@ -89,42 +76,8 @@ public class NotificationService {
         NotificationResponse response = toResponse(notification);
         eventBroadcaster.broadcastNotification(gameId, response);
 
-        // Send push notifications to every phone registered for the targeted players
-        List<PlayerPushToken> pushTargets = targetTeam != null
-                ? playerPushTokenRepository.findByPlayerTeamId(targetTeam.getId())
-                : playerPushTokenRepository.findByGameId(gameId);
-
-        if (!pushTargets.isEmpty()) {
-            List<String> apnsTokens = pushTargets.stream()
-                    .filter(t -> t.getPlatform() == PushPlatform.ios)
-                    .map(PlayerPushToken::getToken)
-                    .distinct()
-                    .toList();
-            List<String> fcmTokens = pushTargets.stream()
-                    .filter(t -> t.getPlatform() == PushPlatform.android)
-                    .map(PlayerPushToken::getToken)
-                    .distinct()
-                    .toList();
-
-            if (!apnsTokens.isEmpty()) {
-                apnsPushService.sendPush(
-                        apnsTokens,
-                        game.getName(),
-                        request.getMessage(),
-                        Map.of("gameId", gameId.toString())
-                );
-            }
-
-            if (!fcmTokens.isEmpty()) {
-                fcmPushService.sendPush(
-                        fcmTokens,
-                        game.getName(),
-                        request.getMessage(),
-                        Map.of("gameId", gameId.toString())
-                );
-            }
-        }
-
+        events.publishEvent(new PushNotice.Player(notification.getId(), gameId, request.getTargetTeamId(),
+                game.getName(), notification.getMessage()));
         return response;
     }
 

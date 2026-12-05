@@ -5,9 +5,11 @@ import com.prayer.pointfinder.entity.GameStatus;
 import com.prayer.pointfinder.entity.Player;
 import com.prayer.pointfinder.entity.Team;
 import com.prayer.pointfinder.exception.BadRequestException;
+import com.prayer.pointfinder.repository.GameRepository;
 import com.prayer.pointfinder.repository.PlayerLocationRepository;
 import com.prayer.pointfinder.repository.PlayerRepository;
 import com.prayer.pointfinder.websocket.GameEventBroadcaster;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -34,6 +36,7 @@ class PlayerLocationServiceTest {
     private PlayerRepository playerRepository;
     @Mock
     private PlayerLocationRepository playerLocationRepository;
+    @Mock private GameRepository games;
     @Mock
     private GameAccessService gameAccessService;
     @Mock

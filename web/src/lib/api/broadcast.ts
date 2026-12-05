@@ -33,8 +33,8 @@ export interface BroadcastBase {
 
 export interface BroadcastLocation {
   teamId: string;
-  playerId: string;
-  displayName: string;
+  playerId: string | null;
+  displayName: string | null;
   lat: number;
   lng: number;
   updatedAt: string;

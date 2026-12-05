@@ -135,7 +135,7 @@ class GameServiceTest {
                 gameAccessService, fileStorageService,
                 eventBroadcaster, challengeAssignmentService,
                 new GameProgressResetService(submissionRepository, checkInRepository,
-                        activityEventRepository, uploadSessionRepository, teamLocationRepository, stageRepository),
+                        activityEventRepository, uploadSessionRepository, teamLocationRepository, org.mockito.Mockito.mock(), stageRepository),
                 new GameReadinessValidator(baseRepository, challengeRepository,
                         teamRepository, assignmentRepository, teamVariableService, stageRepository,
                         quotaService),
