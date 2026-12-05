@@ -13,6 +13,7 @@ import com.prayer.pointfinder.core.model.CreateBaseRequest
 import com.prayer.pointfinder.core.model.CreateChallengeRequest
 import com.prayer.pointfinder.core.model.Game
 import com.prayer.pointfinder.core.data.repo.GameBackup
+import com.prayer.pointfinder.core.data.repo.GameImportException
 import com.prayer.pointfinder.core.model.InviteResponse
 import com.prayer.pointfinder.core.model.NotificationResponse
 import com.prayer.pointfinder.core.model.OperatorUserResponse
@@ -251,11 +252,16 @@ class OperatorViewModel @Inject constructor(
                 onSuccess(game)
                 if (renameError != null) {
                     val saved = context.getString(StringR.string.toast_game_saved)
-                    val label = context.getString(StringR.string.label_game_name)
-                    _state.value = _state.value.copy(errorMessage = "$saved: ${game.name}\n$label: ${friendlyError(renameError)}")
+                    val message = context.getString(StringR.string.error_import_rename)
+                    _state.value = _state.value.copy(errorMessage = "$saved: ${game.name}\n$message")
                 }
             }.onFailure { e ->
-                _state.value = _state.value.copy(isLoading = false, errorMessage = friendlyError(e))
+                val message = when (e) {
+                    is GameImportException -> e.messageRes
+                    is java.io.IOException -> StringR.string.error_network_unavailable
+                    else -> StringR.string.error_import_failed
+                }
+                _state.value = _state.value.copy(isLoading = false, errorMessage = context.getString(message))
             }
         }
     }

@@ -973,16 +973,28 @@ internal fun OperatorGameRoot(
 
 private suspend fun shareGameBackup(context: Context, gameName: String, bytes: ByteArray) {
     val name = "${gameName.replace('/', '_')}_export.json"
-    val uri = withContext(Dispatchers.IO) {
+    withContext(Dispatchers.IO) {
         val file = GameBackup.writeForSharing(bytes, context.cacheDir)
-        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file, name)
+        var shared = false
+        try {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file, name)
+            val share = Intent(Intent.ACTION_SEND).apply {
+                type = "application/json"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, name)
+                clipData = ClipData.newRawUri(name, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            withContext(Dispatchers.Main.immediate) {
+                try {
+                    context.startActivity(Intent.createChooser(share, null))
+                    shared = true
+                } catch (missing: android.content.ActivityNotFoundException) {
+                    throw IOException(missing)
+                }
+            }
+        } finally {
+            if (!shared) file.delete()
+        }
     }
-    val share = Intent(Intent.ACTION_SEND).apply {
-        type = "application/json"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, name)
-        clipData = ClipData.newRawUri(name, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(share, null))
 }

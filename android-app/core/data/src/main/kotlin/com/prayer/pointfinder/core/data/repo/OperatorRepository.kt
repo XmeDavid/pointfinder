@@ -52,6 +52,8 @@ import com.prayer.pointfinder.core.model.BaseUnlockOverrideResponse
 import com.prayer.pointfinder.core.model.UpdatePermissionsRequest
 import com.prayer.pointfinder.core.model.WorkspaceResponse
 import com.prayer.pointfinder.core.network.CompanionApi
+import com.prayer.pointfinder.core.network.ApiErrorParser
+import com.prayer.pointfinder.core.i18n.R
 import kotlinx.coroutines.CancellationException
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -460,7 +462,19 @@ class OperatorRepository @Inject constructor(
         apiCall { api.exportGame(gameId).use { it.bytes() } }
 
     suspend fun importGame(name: String, backup: GameBackup): GameImportResult {
-        val game = apiCall { api.importGame(backup.importBody.toRequestBody("application/json".toMediaType())) }
+        val game = try {
+            api.importGame(backup.importBody.toRequestBody("application/json".toMediaType()))
+        } catch (error: retrofit2.HttpException) {
+            throw GameImportException(when (error.code()) {
+                400, 422 -> if (ApiErrorParser.extractMessage(error).startsWith("Unsupported export version:")) {
+                    R.string.error_export_version
+                } else R.string.error_invalid_export
+                401 -> R.string.error_session_expired
+                403 -> R.string.error_import_denied
+                413 -> R.string.error_import_size
+                else -> R.string.error_import_failed
+            })
+        }
         if (name == backup.name || name == game.name) return GameImportResult(game)
         return try {
             val rename = RenameImportedGameRequest(name, game.description, game.startDate, game.endDate)

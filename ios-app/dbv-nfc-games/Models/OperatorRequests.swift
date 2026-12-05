@@ -258,6 +258,17 @@ struct ActivityEvent: Codable, Identifiable {
 }
 
 // MARK: - Export/Import
+enum GameBackupError: String, LocalizedError {
+    case tooLarge = "game.fileTooLarge"
+    case invalid = "import.invalidStructure"
+    case unsupported = "import.unsupportedVersion"
+    case denied = "import.denied"
+    case failed = "import.failed"
+    case inaccessible = "operator.fileAccessError"
+
+    var errorDescription: String? { Translations.string(rawValue) }
+}
+
 struct GameBackup {
     private struct Header: Decodable {
         struct Metadata: Decodable { let name: String }
@@ -266,23 +277,62 @@ struct GameBackup {
 
     let name: String
     let importBody: Data
+    static let maxBytes = 5 * 1024 * 1024
+
+    init(reading stream: InputStream) throws {
+        stream.open()
+        defer { stream.close() }
+        var contents = Data()
+        var buffer = [UInt8](repeating: 0, count: 32 * 1024)
+        while true {
+            try Task.checkCancellation()
+            let count = stream.read(&buffer, maxLength: min(buffer.count, Self.maxBytes + 1 - contents.count))
+            guard count >= 0 else { throw GameBackupError.inaccessible }
+            guard count > 0 else { break }
+            guard contents.count + count <= Self.maxBytes else { throw GameBackupError.tooLarge }
+            contents.append(buffer, count: count)
+        }
+        try self.init(contents: contents)
+    }
 
     init(contents: Data) throws {
+        guard contents.count <= Self.maxBytes else { throw GameBackupError.tooLarge }
         guard contents.first(where: { ![9, 10, 13, 32].contains($0) }) == 0x7B,
-              !contents.contains(0), String(data: contents, encoding: .utf8) != nil else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        name = try JSONDecoder().decode(Header.self, from: contents).game.name
+              !contents.contains(0), String(data: contents, encoding: .utf8) != nil,
+              let header = try? JSONDecoder().decode(Header.self, from: contents) else { throw GameBackupError.invalid }
+        name = header.game.name
         importBody = Data("{\"gameData\":".utf8) + contents + Data("}".utf8)
     }
 
+    private static var shareDirectory: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("game-exports", isDirectory: true)
+    }
+
     static func writeForSharing(_ bytes: Data, name: String) throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let folder = shareDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let separators = CharacterSet(charactersIn: "/\\:").union(.controlCharacters).union(.whitespacesAndNewlines)
+        var stem = ""
+        for character in name.trimmingCharacters(in: separators).precomposedStringWithCanonicalMapping {
+            let part = character.unicodeScalars.contains(where: separators.contains) ? "_" : String(character)
+            guard stem.utf8.count + part.utf8.count <= 120 else { break }
+            stem += part
+        }
+        let file = folder.appendingPathComponent("\(stem.isEmpty ? "game" : stem)_export.json")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let safeName = name.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: " ", with: "_")
-        let file = folder.appendingPathComponent("\(safeName)_export.json")
-        try bytes.write(to: file, options: .atomic)
-        return file
+        do {
+            try bytes.write(to: file, options: .atomic)
+            return file
+        } catch {
+            finishSharing(file)
+            throw error
+        }
+    }
+
+    static func finishSharing(_ file: URL) {
+        let folder = file.deletingLastPathComponent()
+        guard UUID(uuidString: folder.lastPathComponent) != nil,
+              folder.deletingLastPathComponent().standardizedFileURL.path == shareDirectory.standardizedFileURL.path else { return }
+        try? FileManager.default.removeItem(at: folder)
     }
 }
 

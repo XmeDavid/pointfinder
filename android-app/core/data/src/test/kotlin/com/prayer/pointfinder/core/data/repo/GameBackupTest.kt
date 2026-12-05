@@ -1,6 +1,7 @@
 package com.prayer.pointfinder.core.data.repo
 
 import com.prayer.pointfinder.core.network.ApiFactory
+import com.prayer.pointfinder.core.i18n.R
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -17,6 +18,8 @@ import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.IOException
 
 class GameBackupTest {
     @get:Rule val folder = TemporaryFolder()
@@ -51,6 +54,70 @@ class GameBackupTest {
         for (invalid in listOf((legacy + ",\"orgId\":null").encodeToByteArray(), "[]".encodeToByteArray(), legacy.encodeToByteArray() + 0xff.toByte())) {
             assertThrows(Exception::class.java) { GameBackup.fromBytes(invalid) }
         }
+    }
+
+    @Test fun `unmeasured provider accepts exactly five MiB unchanged and stops one byte over`() {
+        val limit = 5 * 1024 * 1024
+        val bytes = ByteArray(limit) { 32 }.also { legacy.encodeToByteArray().copyInto(it) }
+        fun provider(input: ByteArray) = object : ByteArrayInputStream(input) {
+            override fun available() = 0
+            fun consumed() = pos
+        }
+        val wrapped = "{\"gameData\":".encodeToByteArray() + bytes + "}".encodeToByteArray()
+        assertArrayEquals(wrapped, GameBackup.read(provider(bytes)).importBody)
+        val over = bytes + 32.toByte()
+        assertEquals(R.string.error_import_size, assertThrows(GameImportException::class.java) { GameBackup.fromBytes(over) }.messageRes)
+        val stream = provider(over + ByteArray(4096))
+        assertEquals(R.string.error_import_size, assertThrows(GameImportException::class.java) { GameBackup.read(stream) }.messageRes)
+        assertEquals(limit + 1, stream.consumed())
+    }
+
+    @Test fun `server import refusals select localized UI resources without exposing raw responses`() = runBlocking {
+        data class Refusal(val status: Int, val reason: String, val source: String, val message: Int)
+        for (refusal in listOf(
+            Refusal(400, "Unsupported export version: 9.0", legacy.replace("1.0", "9.0"), R.string.error_export_version),
+            Refusal(400, "Bases data is required", """{"exportVersion":"1.0","game":{"name":"Preview"}}""", R.string.error_invalid_export),
+            Refusal(403, "Quiz authoring is disabled", quiz, R.string.error_import_denied),
+            Refusal(413, "Content too large", legacy, R.string.error_import_size),
+        )) {
+            val http = OkHttpClient.Builder().addInterceptor { chain ->
+                val request = chain.request()
+                assertEquals("/api/games/import", request.url.encodedPath)
+                val body = Buffer().also { requireNotNull(request.body).writeTo(it) }
+                assertEquals("{\"gameData\":" + refusal.source + "}", body.readUtf8())
+                Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(refusal.status).message("refused")
+                    .body("""{"message":"${refusal.reason}","status":${refusal.status}}""".toResponseBody("application/json".toMediaType())).build()
+            }.build()
+            val repository = OperatorRepository(ApiFactory.buildApi("https://example.test", http))
+            val backup = GameBackup.fromBytes(refusal.source.encodeToByteArray())
+            val error = runCatching { repository.importGame(backup.name, backup) }.exceptionOrNull() as GameImportException
+            assertEquals(refusal.message, error.messageRes)
+        }
+    }
+
+    @Test fun `aged exports survive concurrent readers but are pruned after the last close`() {
+        val bytes = quiz.encodeToByteArray()
+        val file = GameBackup.writeForSharing(bytes, folder.root)
+        fun open() = GameBackup.openSharedFile(folder.root, file.name) { shared, closed -> shared.inputStream() to closed }
+        val first = open()
+        val delayed = open()
+        file.setLastModified(1L)
+        first.first.close(); first.second()
+        val fresh = GameBackup.writeForSharing(bytes, folder.root)
+        assertEquals(true, file.exists())
+        delayed.first.use { assertArrayEquals(bytes, it.readBytes()) }; delayed.second()
+        GameBackup.pruneShares(folder.root)
+        assertEquals(false, file.exists())
+        assertEquals(true, fresh.exists())
+    }
+
+    @Test fun `burst of exports cannot evict a fresh delayed share or grow without bound`() {
+        val files = List(32) { GameBackup.writeForSharing(byteArrayOf(it.toByte()), folder.root) }
+        assertThrows(IOException::class.java) { GameBackup.writeForSharing(byteArrayOf(), folder.root) }
+        assertArrayEquals(byteArrayOf(0), files.first().readBytes())
+        files.last().setLastModified(1L)
+        GameBackup.writeForSharing(byteArrayOf(), folder.root)
+        assertEquals(32, files.first().parentFile!!.list()!!.size)
     }
 
     private suspend fun roundTrip(json: String, checkExport: Boolean, renameStatus: Int? = null) {

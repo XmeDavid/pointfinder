@@ -10,6 +10,7 @@ struct CreateGameView: View {
     @State private var description = ""
     @State private var importMode = false
     @State private var importData: GameBackup?
+    @State private var selectedFile: URL?
     @State private var importResult: GameImportResult?
     @State private var showRenameError = false
     @State private var isCreating = false
@@ -95,12 +96,29 @@ struct CreateGameView: View {
                 }
             }
             .onChange(of: importMode) { _, newValue in
-                if !newValue { importData = nil }
+                if !newValue { selectedFile = nil; importData = nil }
+            }
+            .task(id: selectedFile) {
+                guard let url = selectedFile else { return }
+                do {
+                    let backup = try await Self.readFile(url)
+                    try Task.checkCancellation()
+                    guard url == selectedFile else { return }
+                    if name.isEmpty { name = backup.name }
+                    importData = backup
+                } catch {
+                    guard !Task.isCancelled, url == selectedFile else { return }
+                    errorMessage = error.localizedDescription
+                }
+                selectedFile = nil
             }
             .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.json]) { result in
                 switch result {
                 case .success(let url):
-                    loadImportFile(url: url)
+                    if name == importData?.name { name = "" }
+                    errorMessage = nil
+                    importData = nil
+                    selectedFile = url
                 case .failure(let error):
                     errorMessage = error.localizedDescription
                 }
@@ -108,28 +126,11 @@ struct CreateGameView: View {
         }
     }
 
-    private func loadImportFile(url: URL) {
-        guard url.startAccessingSecurityScopedResource() else {
-            importData = nil
-            errorMessage = locale.t("operator.fileAccessError")
-            return
-        }
+    private nonisolated static func readFile(_ url: URL) async throws -> GameBackup {
+        guard url.startAccessingSecurityScopedResource() else { throw GameBackupError.inaccessible }
         defer { url.stopAccessingSecurityScopedResource() }
-
-        guard let data = try? Data(contentsOf: url) else {
-            importData = nil
-            errorMessage = locale.t("operator.fileAccessError")
-            return
-        }
-        do {
-            let backup = try GameBackup(contents: data)
-            if name.isEmpty || name == importData?.name { name = backup.name }
-            importData = backup
-            errorMessage = nil
-        } catch {
-            errorMessage = "\(locale.t("import.invalidStructure")) (UTF-8 JSON)"
-            importData = nil
-        }
+        guard let stream = InputStream(url: url) else { throw GameBackupError.inaccessible }
+        return try GameBackup(reading: stream)
     }
 
     private func createGame() async {

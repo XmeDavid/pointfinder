@@ -50,6 +50,10 @@ import androidx.compose.ui.unit.dp
 import com.prayer.pointfinder.core.i18n.R
 import com.prayer.pointfinder.core.model.Game
 import com.prayer.pointfinder.core.data.repo.GameBackup
+import com.prayer.pointfinder.core.data.repo.GameImportException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private enum class StartFrom { EMPTY, IMPORT }
 
@@ -71,6 +75,7 @@ fun CreateGameScreen(
     var description by remember { mutableStateOf("") }
     var startFrom by remember { mutableStateOf(StartFrom.EMPTY) }
     var importData by remember { mutableStateOf<GameBackup?>(null) }
+    var selectedFile by remember { mutableStateOf<Uri?>(null) }
     var parseError by remember { mutableStateOf<String?>(null) }
     var isCreating by remember { mutableStateOf(false) }
 
@@ -78,21 +83,33 @@ fun CreateGameScreen(
         contract = ActivityResultContracts.GetContent(),
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                val backup = context.contentResolver.openInputStream(uri)?.use { GameBackup.fromBytes(it.readBytes()) }
-                if (backup != null) {
-                    if (name.isBlank() || name == importData?.name) name = backup.name
-                    importData = backup
-                    parseError = null
-                } else {
-                    parseError = context.getString(R.string.error_generic)
-                    importData = null
-                }
-            } catch (_: Exception) {
-                parseError = "${context.getString(R.string.error_invalid_export)} (UTF-8 JSON)"
-                importData = null
-            }
+            if (name == importData?.name) name = ""
+            importData = null
+            parseError = null
+            selectedFile = uri
         }
+    }
+
+    LaunchedEffect(selectedFile) {
+        val uri = selectedFile ?: return@LaunchedEffect
+        try {
+            val backup = withContext(Dispatchers.IO) {
+                context.contentResolver.openInputStream(uri)?.use { GameBackup.read(it) }
+            }
+            if (uri != selectedFile) return@LaunchedEffect
+            if (backup == null) parseError = context.getString(R.string.error_generic)
+            else {
+                if (name.isBlank()) name = backup.name
+                importData = backup
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: GameImportException) {
+            parseError = context.getString(error.messageRes)
+        } catch (_: Exception) {
+            parseError = context.getString(R.string.error_invalid_export)
+        }
+        selectedFile = null
     }
 
     LaunchedEffect(errorMessage) {
@@ -181,6 +198,7 @@ fun CreateGameScreen(
                             selected = startFrom == StartFrom.EMPTY,
                             onClick = {
                                 startFrom = StartFrom.EMPTY
+                                selectedFile = null
                                 importData = null
                             },
                             role = Role.RadioButton,
