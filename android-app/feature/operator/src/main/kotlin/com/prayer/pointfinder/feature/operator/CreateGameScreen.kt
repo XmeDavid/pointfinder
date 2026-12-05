@@ -49,12 +49,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.prayer.pointfinder.core.i18n.R
 import com.prayer.pointfinder.core.model.Game
-import com.prayer.pointfinder.core.model.GameExportDto
-import kotlinx.serialization.json.Json
+import com.prayer.pointfinder.core.data.repo.GameBackup
+import com.prayer.pointfinder.core.data.repo.GameImportException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private enum class StartFrom { EMPTY, IMPORT }
-
-private val lenientJson = Json { ignoreUnknownKeys = true }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,7 +63,7 @@ fun CreateGameScreen(
     onBack: () -> Unit,
     onGameCreated: (Game) -> Unit,
     createGame: (name: String, description: String, onSuccess: (Game) -> Unit) -> Unit,
-    importGame: (name: String, exportData: GameExportDto, onSuccess: (Game) -> Unit) -> Unit,
+    importGame: (name: String, backup: GameBackup, onSuccess: (Game) -> Unit) -> Unit,
     isLoading: Boolean,
     errorMessage: String?,
     onClearError: () -> Unit,
@@ -73,8 +74,8 @@ fun CreateGameScreen(
     var name by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var startFrom by remember { mutableStateOf(StartFrom.EMPTY) }
-    var importData by remember { mutableStateOf<GameExportDto?>(null) }
-    var fileLoaded by remember { mutableStateOf(false) }
+    var importData by remember { mutableStateOf<GameBackup?>(null) }
+    var selectedFile by remember { mutableStateOf<Uri?>(null) }
     var parseError by remember { mutableStateOf<String?>(null) }
     var isCreating by remember { mutableStateOf(false) }
 
@@ -82,23 +83,33 @@ fun CreateGameScreen(
         contract = ActivityResultContracts.GetContent(),
     ) { uri: Uri? ->
         if (uri != null) {
-            try {
-                val content = context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText()
-                if (content != null) {
-                    importData = lenientJson.decodeFromString<GameExportDto>(content)
-                    fileLoaded = true
-                    parseError = null
-                } else {
-                    parseError = context.getString(R.string.error_generic)
-                    fileLoaded = false
-                    importData = null
-                }
-            } catch (e: Exception) {
-                parseError = e.message ?: context.getString(R.string.error_generic)
-                fileLoaded = false
-                importData = null
-            }
+            if (name == importData?.name) name = ""
+            importData = null
+            parseError = null
+            selectedFile = uri
         }
+    }
+
+    LaunchedEffect(selectedFile) {
+        val uri = selectedFile ?: return@LaunchedEffect
+        try {
+            val backup = withContext(Dispatchers.IO) {
+                context.contentResolver.openInputStream(uri)?.use { GameBackup.read(it) }
+            }
+            if (uri != selectedFile) return@LaunchedEffect
+            if (backup == null) parseError = context.getString(R.string.error_generic)
+            else {
+                if (name.isBlank()) name = backup.name
+                importData = backup
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: GameImportException) {
+            parseError = context.getString(error.messageRes)
+        } catch (_: Exception) {
+            parseError = context.getString(R.string.error_invalid_export)
+        }
+        selectedFile = null
     }
 
     LaunchedEffect(errorMessage) {
@@ -187,8 +198,8 @@ fun CreateGameScreen(
                             selected = startFrom == StartFrom.EMPTY,
                             onClick = {
                                 startFrom = StartFrom.EMPTY
+                                selectedFile = null
                                 importData = null
-                                fileLoaded = false
                             },
                             role = Role.RadioButton,
                         )
@@ -226,7 +237,7 @@ fun CreateGameScreen(
             if (startFrom == StartFrom.IMPORT) {
                 Spacer(Modifier.height(8.dp))
 
-                if (fileLoaded) {
+                if (importData != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Default.CheckCircle,

@@ -1634,6 +1634,9 @@
     "title": "Import Game",
     "description": "Upload a game export file to create a new game with all bases, challenges, and teams.",
     "invalidStructure": "Invalid game export file structure",
+    "unsupportedVersion": "This game export version is not supported.",
+    "denied": "You cannot import this game with the current permissions or settings.",
+    "renameFailed": "Could not change the name of the imported game.",
     "failed": "Failed to import game. Please try again.",
     "importing": "Importing...",
     "importBtn": "Import"

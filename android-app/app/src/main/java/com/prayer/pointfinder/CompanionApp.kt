@@ -3,7 +3,11 @@ package com.prayer.pointfinder
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import android.util.Log
+import com.prayer.pointfinder.core.data.repo.GameBackup
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import org.maplibre.android.MapLibre
 import org.maplibre.android.offline.OfflineManager
@@ -15,6 +19,7 @@ class CompanionApp : android.app.Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        CoroutineScope(Dispatchers.IO).launch { GameBackup.pruneShares(cacheDir) }
         MapLibre.getInstance(this)
         configureOfflineMapCache()
     }

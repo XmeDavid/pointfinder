@@ -1634,6 +1634,9 @@
     "title": "Spiel importieren",
     "description": "Lade eine Spiel-Exportdatei hoch, um ein neues Spiel mit allen Basen, Challenges und Teams zu erstellen.",
     "invalidStructure": "Ungültige Struktur der Exportdatei",
+    "unsupportedVersion": "Diese Version der Spielexportdatei wird nicht unterstützt.",
+    "denied": "Mit den aktuellen Berechtigungen oder Einstellungen kannst du dieses Spiel nicht importieren.",
+    "renameFailed": "Der Name des importierten Spiels konnte nicht geändert werden.",
     "failed": "Import fehlgeschlagen. Bitte erneut versuchen.",
     "importing": "Wird importiert...",
     "importBtn": "Importieren"

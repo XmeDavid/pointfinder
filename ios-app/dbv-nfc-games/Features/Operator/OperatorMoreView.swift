@@ -60,9 +60,18 @@ struct OperatorMoreView: View {
             .task {
                 await loadNotificationSettings()
             }
-            .sheet(isPresented: $showShareSheet) {
+            .task(id: isExporting) {
+                if isExporting { await exportGame() }
+            }
+            .sheet(isPresented: $showShareSheet, onDismiss: {
+                if let url = exportedFileURL { GameBackup.finishSharing(url) }
+                exportedFileURL = nil
+            }) {
                 if let url = exportedFileURL {
-                    ShareSheet(activityItems: [url])
+                    ShareSheet(activityItems: [url]) {
+                        GameBackup.finishSharing(url)
+                        showShareSheet = false
+                    }
                 }
             }
             .fullScreenCover(isPresented: $showBases) {
@@ -189,7 +198,7 @@ struct OperatorMoreView: View {
                 label: isExporting ? locale.t("operator.exporting") : locale.t("operator.exportGame"),
                 isLoading: isExporting
             ) {
-                Task { await exportGame() }
+                isExporting = true
             }
             .disabled(isExporting)
             .accessibilityIdentifier("game-export-btn")
@@ -383,24 +392,18 @@ struct OperatorMoreView: View {
     // MARK: - Export
 
     private func exportGame() async {
+        defer { isExporting = false }
         guard let token else { return }
-        isExporting = true
         exportError = nil
         do {
-            let exportDto = try await appState.apiClient.exportGame(gameId: game.id, token: token)
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            let jsonData = try encoder.encode(exportDto)
-
-            let fileName = "\(game.name.replacingOccurrences(of: " ", with: "_"))_export.json"
-            let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
-            try jsonData.write(to: tempURL)
+            let jsonData = try await appState.apiClient.exportGame(gameId: game.id, token: token)
+            try Task.checkCancellation()
+            let tempURL = try GameBackup.writeForSharing(jsonData, name: game.name)
             exportedFileURL = tempURL
             showShareSheet = true
         } catch {
-            exportError = "\(locale.t("operator.exportError")): \(error.localizedDescription)"
+            if !Task.isCancelled { exportError = "\(locale.t("operator.exportError")): \(error.localizedDescription)" }
         }
-        isExporting = false
     }
 
     // MARK: - Notification Settings
@@ -591,9 +594,12 @@ private struct MoreDivider: View {
 
 private struct ShareSheet: UIViewControllerRepresentable {
     let activityItems: [Any]
+    let onFinish: () -> Void
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
+        controller.completionWithItemsHandler = { _, _, _, _ in onFinish() }
+        return controller
     }
 
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}

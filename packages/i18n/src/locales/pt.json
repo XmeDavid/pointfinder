@@ -1634,6 +1634,9 @@
     "title": "Importar Jogo",
     "description": "Carrega um ficheiro de exportação para criar um novo jogo com todas as bases, desafios e equipas.",
     "invalidStructure": "Estrutura do ficheiro de exportação inválida",
+    "unsupportedVersion": "Esta versão do ficheiro de exportação não é suportada.",
+    "denied": "Não podes importar este jogo com as permissões ou definições atuais.",
+    "renameFailed": "Não foi possível alterar o nome do jogo importado.",
     "failed": "Falha ao importar jogo. Tenta novamente.",
     "importing": "A importar...",
     "importBtn": "Importar"

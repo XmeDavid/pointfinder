@@ -605,6 +605,14 @@ data class UpdateGameRequest(
 )
 
 @Serializable
+data class RenameImportedGameRequest(
+    val name: String,
+    val description: String,
+    val startDate: String?,
+    val endDate: String?,
+)
+
+@Serializable
 data class UpdateGameStatusRequest(
     val status: String,
     val resetProgress: Boolean = false,
@@ -809,73 +817,4 @@ data class ActivityEvent(
     val challengeId: String? = null,
     val message: String,
     val timestamp: String,
-)
-
-// === Export/Import ===
-
-@Serializable
-data class GameExportDto(
-    val exportVersion: String,
-    val exportedAt: String,
-    val game: GameExportGame,
-    val bases: List<GameExportBase>,
-    val challenges: List<GameExportChallenge>,
-    val assignments: List<GameExportAssignment>,
-    val teams: List<GameExportTeam>,
-)
-
-@Serializable
-data class GameExportGame(
-    val name: String,
-    val description: String,
-    val uniformAssignment: Boolean,
-    val tileSource: String? = null,
-)
-
-@Serializable
-data class GameExportBase(
-    val tempId: String,
-    val name: String,
-    val description: String,
-    val lat: Double,
-    val lng: Double,
-    val hidden: Boolean,
-    val fixedChallengeTempId: String?,
-)
-
-@Serializable
-data class GameExportChallenge(
-    val tempId: String,
-    val title: String,
-    val description: String,
-    val content: String,
-    val completionContent: String,
-    val answerType: String,
-    val autoValidate: Boolean,
-    val correctAnswer: List<String>,
-    val points: Int,
-    val locationBound: Boolean,
-    val unlocksBaseTempIds: List<String>?,
-    val requirePresenceToSubmit: Boolean = false,
-)
-
-@Serializable
-data class GameExportAssignment(
-    val baseTempId: String,
-    val challengeTempId: String,
-    val teamTempId: String?,
-)
-
-@Serializable
-data class GameExportTeam(
-    val tempId: String,
-    val name: String,
-    val color: String,
-)
-
-@Serializable
-data class ImportGameRequest(
-    val gameData: GameExportDto,
-    val startDate: String? = null,
-    val endDate: String? = null,
 )

@@ -9,7 +9,10 @@ struct CreateGameView: View {
     @State private var name = ""
     @State private var description = ""
     @State private var importMode = false
-    @State private var importData: GameExportDto?
+    @State private var importData: GameBackup?
+    @State private var selectedFile: URL?
+    @State private var importResult: GameImportResult?
+    @State private var showRenameError = false
     @State private var isCreating = false
     @State private var showFilePicker = false
     @State private var errorMessage: String?
@@ -72,6 +75,14 @@ struct CreateGameView: View {
                 }
             }
             .navigationTitle(locale.t("operator.createGame"))
+            .alert(locale.t("common.saved"), isPresented: $showRenameError, presenting: importResult) { result in
+                Button(locale.t("common.ok")) {
+                    onCreated(result.game)
+                    dismiss()
+                }
+            } message: { result in
+                Text("\(result.game.name)\n\(locale.t("operator.gameName")): \(result.renameError ?? "")")
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(locale.t("common.cancel")) { dismiss() }
@@ -85,12 +96,29 @@ struct CreateGameView: View {
                 }
             }
             .onChange(of: importMode) { _, newValue in
-                if !newValue { importData = nil }
+                if !newValue { selectedFile = nil; importData = nil }
+            }
+            .task(id: selectedFile) {
+                guard let url = selectedFile else { return }
+                do {
+                    let backup = try await Self.readFile(url)
+                    try Task.checkCancellation()
+                    guard url == selectedFile else { return }
+                    if name.isEmpty { name = backup.name }
+                    importData = backup
+                } catch {
+                    guard !Task.isCancelled, url == selectedFile else { return }
+                    errorMessage = error.localizedDescription
+                }
+                selectedFile = nil
             }
             .fileImporter(isPresented: $showFilePicker, allowedContentTypes: [.json]) { result in
                 switch result {
                 case .success(let url):
-                    loadImportFile(url: url)
+                    if name == importData?.name { name = "" }
+                    errorMessage = nil
+                    importData = nil
+                    selectedFile = url
                 case .failure(let error):
                     errorMessage = error.localizedDescription
                 }
@@ -98,21 +126,11 @@ struct CreateGameView: View {
         }
     }
 
-    private func loadImportFile(url: URL) {
-        guard url.startAccessingSecurityScopedResource() else {
-            errorMessage = locale.t("operator.fileAccessError")
-            return
-        }
+    private nonisolated static func readFile(_ url: URL) async throws -> GameBackup {
+        guard url.startAccessingSecurityScopedResource() else { throw GameBackupError.inaccessible }
         defer { url.stopAccessingSecurityScopedResource() }
-
-        do {
-            let data = try Data(contentsOf: url)
-            importData = try JSONDecoder().decode(GameExportDto.self, from: data)
-            errorMessage = nil
-        } catch {
-            errorMessage = error.localizedDescription
-            importData = nil
-        }
+        guard let stream = InputStream(url: url) else { throw GameBackupError.inaccessible }
+        return try GameBackup(reading: stream)
     }
 
     private func createGame() async {
@@ -122,14 +140,15 @@ struct CreateGameView: View {
 
         do {
             let game: Game
-            if importMode, var exportData = importData {
-                exportData.game.name = name
-                game = try await appState.apiClient.importGame(
-                    request: ImportGameRequest(
-                        gameData: exportData
-                    ),
-                    token: token
-                )
+            if importMode, let backup = importData {
+                let result = try await appState.apiClient.importGame(backup: backup, name: name, token: token)
+                if result.renameError != nil {
+                    importResult = result
+                    showRenameError = true
+                    isCreating = false
+                    return
+                }
+                game = result.game
             } else {
                 game = try await appState.apiClient.createGame(
                     request: CreateGameRequest(name: name, description: description),
@@ -138,8 +157,12 @@ struct CreateGameView: View {
             }
             onCreated(game)
             dismiss()
+        } catch let refusal as GameBackupError {
+            errorMessage = locale.t(refusal.rawValue)
+        } catch APIError.authExpired {
+            errorMessage = locale.t("apiError.authExpired")
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = importMode ? locale.t("import.failed") : error.localizedDescription
         }
 
         isCreating = false
