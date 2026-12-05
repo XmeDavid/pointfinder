@@ -1,5 +1,6 @@
 package com.prayer.pointfinder.security;
 
+import com.prayer.pointfinder.exception.ForbiddenException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -8,6 +9,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class RateLimitClientAddressTest {
 
@@ -56,11 +58,10 @@ class RateLimitClientAddressTest {
         assertEquals("10.0.1.5", RateLimitClientAddress.fromRequest(request("10.0.1.5")));
     }
 
-    @Test
-    void malformedHopStopsAtTheLastTrustedAddress() {
-        assertEquals("10.0.1.6",
-                RateLimitClientAddress.fromRequest(request("10.0.1.5", "198.51.100.7, not-an-ip, 10.0.1.6")));
-        assertEquals("10.0.1.5", RateLimitClientAddress.fromRequest(request("10.0.1.5", "999.1.1.1")));
+    @ParameterizedTest
+    @ValueSource(strings = {"198.51.100.7, not-an-ip, 10.0.1.6", "999.1.1.1", "198.51.100.7,", "", "fd01::1, 10.0.1.6"})
+    void unresolvedForwardingDoesNotIdentifyTheClient(String chain) {
+        assertThrows(ForbiddenException.class, () -> RateLimitClientAddress.fromRequest(request("10.0.1.5", chain)));
     }
 
     @Test
@@ -95,7 +96,7 @@ class RateLimitClientAddressTest {
     void ipv6ChainSkipsOnlyTrustedHopsBeforeNormalizing() {
         assertEquals("2001:db8:cafe:42::/64", RateLimitClientAddress.fromRequest(request("fd01::1",
                 "192.0.2.7, 2001:db8:cafe:42::1", "::ffff:10.0.1.5, fe80::7")));
-        assertEquals("fd01:0:0:1::/64", RateLimitClientAddress.fromRequest(request("fd01::1",
+        assertThrows(ForbiddenException.class, () -> RateLimitClientAddress.fromRequest(request("fd01::1",
                 "192.0.2.7, unknown, fd01:0:0:1::9")));
     }
 
@@ -107,8 +108,32 @@ class RateLimitClientAddressTest {
 
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {" ", "unknown", "example.org", "2001:db8:::7", "198.51.100.1%eth0", "fe80::1%", "fe80::1%a%b"})
-    void unidentifiablePeerGetsOnlyTheConservativeFallback(String peer) {
-        assertEquals("unknown", RateLimitClientAddress.fromRequest(request(peer, "192.0.2.7")));
+    @ValueSource(strings = {" ", "unknown", "example.org", "2001:db8:::7", "198.51.100.1%eth0", "fe80::1%", "fe80::1%a%b",
+            "::", "::%eth0", "0.0.0.0", "::ffff:0.0.0.0"})
+    void unidentifiablePeerIsRefused(String peer) {
+        assertThrows(ForbiddenException.class, () -> RateLimitClientAddress.fromRequest(request(peer, "192.0.2.7")));
+    }
+
+    @Test
+    void configuredHopsCanIdentifyAPrivateClientButCannotBeUsedAsClients() {
+        var proxies = new RateLimitProxyPolicy("10.0.1.5, fd01::/64");
+        var request = request("fd01::3");
+        proxies.onStartup(request.getServletContext());
+        assertThrows(ForbiddenException.class, () -> RateLimitClientAddress.fromRequest(request));
+        request.addHeader("X-Forwarded-For", "10.0.1.5");
+        assertThrows(ForbiddenException.class, () -> RateLimitClientAddress.fromRequest(request));
+        request.removeHeader("X-Forwarded-For");
+        request.addHeader("X-Forwarded-For", "192.0.2.7, 10.0.2.8, 10.0.1.5");
+        assertEquals("10.0.2.8", RateLimitClientAddress.fromRequest(request));
+        request.setRemoteAddr("10.0.2.9");
+        assertEquals("10.0.2.9", RateLimitClientAddress.fromRequest(request));
+        request.setRemoteAddr("fd01::3%eth0");
+        assertThrows(ForbiddenException.class, () -> RateLimitClientAddress.fromRequest(request));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"localhost", "10.0.1.2,", "10.0.1.2/-1", "10.0.1.2/33", "::/0"})
+    void invalidProxyConfigurationIsRefusedAtStartup(String entries) {
+        assertThrows(IllegalArgumentException.class, () -> new RateLimitProxyPolicy(entries));
     }
 }
