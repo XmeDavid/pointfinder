@@ -69,11 +69,12 @@ function JoinRoute({ children }: { children?: React.ReactNode }) {
   const state = tagState(location.state)
   const url = new URL(location.pathname + location.search, 'https://pointfinder.pt')
   const join = parseJoinLink(url.href)
-  const nested = !url.searchParams.has('v') && url.searchParams.get('code')
+  const nested = !url.searchParams.has('v') && !url.searchParams.has('base') && url.searchParams.get('code')
   const code = join?.code ?? (nested ? parseJoinCode(nested) : null)
   if (!children && !isNativeEntry()) {
     if (auth.kind === 'player' && account.kind !== 'operator' && !operator && url.pathname === '/join' && !url.search) return <Navigate to="/map" replace />
-    return <AppHandoff code={code} invalid={!join && !code} />
+    if (auth.kind === 'player' && join?.baseId) return <Navigate to={`/base/${join.baseId}`} replace />
+    return <AppHandoff code={code} invalid={!join && !code} baseId={join?.baseId} rescan={!!join?.baseId} />
   }
   if (!children && !isLiveTagJoin(state) && auth.kind === 'player' && account.kind !== 'operator' && !operator) return <Navigate to="/map" replace />
   return <Suspense fallback={<LoadingState />}>{children ?? <Join initialCode={code} key={`${state?.tagJoinId ?? ''}:${location.key}`} />}</Suspense>

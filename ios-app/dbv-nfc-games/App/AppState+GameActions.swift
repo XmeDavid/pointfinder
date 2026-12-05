@@ -4,6 +4,7 @@ import os
 
 struct JoinLink: Equatable {
     let code: String?
+    var baseId: UUID? = nil
 
     static func url(code: String) -> String { "https://pointfinder.pt/join?v=1&code=\(code)" }
 
@@ -22,7 +23,12 @@ struct JoinLink: Equatable {
         guard !["account", "recover"].contains(segment?.lowercased() ?? "") else { return nil }
         func query(_ key: String) -> String? { parts.queryItems?.first { $0.name == key }.map { $0.value ?? "" } }
         guard query("v") == nil || query("v") == "1" else { return nil }
-        guard let raw = query("code") ?? query("joinCode") ?? query("join_code") ?? query("join") ?? segment else { return JoinLink(code: nil) }
+        let candidate = query("code") ?? query("joinCode") ?? query("join_code") ?? query("join") ?? segment
+        if let base = query("base") {
+            guard query("v") == "1", candidate == nil, let id = UUID(uuidString: base) else { return nil }
+            return JoinLink(code: nil, baseId: id)
+        }
+        guard let raw = candidate else { return JoinLink(code: nil) }
         return normalized(raw).map { JoinLink(code: $0) }
     }
 }
@@ -514,7 +520,7 @@ extension AppState {
 
     func handleDeepLink(url: URL) {
         if let join = JoinLink.parse(url) {
-            if !isAuthenticated { pendingJoinLink = join }
+            if !isAuthenticated || (isPlayer && join.baseId != nil) { pendingJoinLink = join }
             return
         }
         guard let host = url.host?.lowercased(),

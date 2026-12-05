@@ -12,6 +12,7 @@ export type IncomingLink =
 
 export function classifyLink(url: string, source: 'event' | 'current' = 'event'): IncomingLink {
   const join = parseJoinLink(url)
+  if (join?.baseId) return { kind: 'base', baseId: join.baseId, url: buildBaseEntryLink(join.baseId) }
   if (join) return { kind: 'join', ...join, url }
   const tag = parseTagUrl(url)
   if (tag && (!tag.token || source === 'current')) return { kind: 'base', baseId: tag.baseId, url: buildBaseEntryLink(tag.baseId) }

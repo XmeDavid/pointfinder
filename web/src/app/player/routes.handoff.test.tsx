@@ -30,9 +30,9 @@ it('keeps the browser account page outside the play handoff', async () => {
 it('distinguishes a native join, a proof-free base handoff, and the original printed tag', () => {
   const base = '12345678-1111-2222-3333-123456789abc'
   expect(classifyLink('https://pointfinder.pt/join?v=1&code=FOX123')).toMatchObject({ kind: 'join', code: 'FOX123' })
-  expect(classifyLink(`https://pointfinder.ch/tag/${base}?v=1`)).toMatchObject({ kind: 'base', baseId: base })
+  expect(classifyLink(`https://pointfinder.ch/join?v=1&base=${base}`)).toMatchObject({ kind: 'base', baseId: base })
   expect(classifyLink(`https://pointfinder.pt/tag/${base}?t=scanned`)).toMatchObject({ kind: 'tag', tag: { baseId: base, token: 'scanned' } })
-  expect(classifyLink(`https://pointfinder.pt/tag/${base}?t=scanned`, 'current')).toEqual({ kind: 'base', baseId: base, url: `https://pointfinder.pt/tag/${base}?v=1` })
+  expect(classifyLink(`https://pointfinder.pt/tag/${base}?t=scanned`, 'current')).toEqual({ kind: 'base', baseId: base, url: `https://pointfinder.pt/join?v=1&base=${base}` })
 })
 
 it('keeps Explore browsable without creating a browser participation', async () => {
@@ -60,8 +60,9 @@ it('offers the stores and explains an unsupported link without guessing a code',
   expect(screen.getByRole('link', { name: 'Get it on Google Play' })).toHaveAttribute('href', 'https://play.google.com/store/apps/details?id=com.prayer.pointfinder')
 })
 
-it.each([['/map', '/join'], ['/base/b1?token=discard-me', '/join'], ['/base/12345678-1111-2222-3333-123456789abc?token=discard-me', '/tag/12345678-1111-2222-3333-123456789abc'], ['/tag/12345678-1111-2222-3333-123456789abc?t=discard-me', '/tag/12345678-1111-2222-3333-123456789abc']])('never transfers a saved proof from %s', async (route, path) => {
+const base = '12345678-1111-2222-3333-123456789abc'
+it.each([['/map', ''], ['/base/b1?token=discard-me', ''], [`/base/${base}?token=discard-me`, `&base=${base}`], [`/tag/${base}?t=discard-me`, `&base=${base}`], [`/join?v=1&base=${base}`, `&base=${base}`]])('never transfers a saved proof from %s', async (route, query) => {
   const { services } = await renderPlayer(<Routes />, { auth: null, route })
-  expect(await screen.findByRole('link', { name: 'Open PointFinder' })).toHaveAttribute('href', `https://pointfinder.pt${path}?v=1`)
+  expect(await screen.findByRole('link', { name: 'Open PointFinder' })).toHaveAttribute('href', `https://pointfinder.pt/join?v=1${query}`)
   expect(await services.queue.list()).toEqual([])
 })

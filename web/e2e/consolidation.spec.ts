@@ -161,7 +161,7 @@ test('a saved tag URL is not a fresh scan', async ({ page }, info) => {
   await page.goto('/tag/00000000-0000-0000-0000-000000000001?t=old-proof')
   await page.reload()
   if (info.project.name === 'browser') {
-    await expect(page.getByRole('link', { name: 'Open PointFinder' })).toHaveAttribute('href', 'https://pointfinder.pt/tag/00000000-0000-0000-0000-000000000001?v=1')
+    await expect(page.getByRole('link', { name: 'Open PointFinder' })).toHaveAttribute('href', 'https://pointfinder.pt/join?v=1&base=00000000-0000-0000-0000-000000000001')
     await expect(page.getByText('Open the app and scan the base again to check in.')).toBeVisible()
   } else {
     await expect(page.getByRole('heading', { name: 'Join your team' })).toBeVisible()

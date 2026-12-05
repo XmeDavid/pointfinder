@@ -13,5 +13,8 @@ class JoinLinkTest {
         assertNull(JoinLink.parse("https://pointfinder.pt/join?v=2&code=FOX123"))
         assertNull(JoinLink.parse("https://elsewhere.example/join?code=FOX123"))
         assertNull(JoinLink.parse("https://pointfinder.pt/join/account"))
+        val base = "12345678-1111-2222-3333-123456789abc"
+        assertEquals(JoinLink(null, base), JoinLink.parse("https://pointfinder.pt/join?v=1&base=$base"))
+        assertNull(JoinLink.parse("https://pointfinder.pt/join?v=1&base=$base&code=FOX123"))
     }
 }

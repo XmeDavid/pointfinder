@@ -4,7 +4,7 @@ import java.net.URI
 import java.net.URLDecoder
 import java.util.Locale
 
-data class JoinLink(val code: String?) {
+data class JoinLink(val code: String?, val baseId: String? = null) {
     companion object {
         fun url(code: String) = "https://pointfinder.pt/join?v=1&code=$code"
 
@@ -18,8 +18,13 @@ data class JoinLink(val code: String?) {
                 it.substringBefore('=') to URLDecoder.decode(it.substringAfter('=', ""), "UTF-8")
             }
             if (params["v"]?.let { it != "1" } == true) return null
-            val raw = params["code"] ?: params["joinCode"] ?: params["join_code"] ?: params["join"] ?: segment.ifEmpty { return JoinLink(null) }
-            return code(raw)?.let(::JoinLink)
+            val raw = params["code"] ?: params["joinCode"] ?: params["join_code"] ?: params["join"] ?: segment.takeIf { it.isNotEmpty() }
+            params["base"]?.let { base ->
+                if (params["v"] != "1" || raw != null || !Regex("[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}").matches(base)) return null
+                return JoinLink(null, base.lowercase(Locale.ROOT))
+            }
+            if (raw == null) return JoinLink(null)
+            return code(raw)?.let { JoinLink(it) }
         }
 
         fun code(raw: String): String? = raw.replace(Regex("[\\s-]"), "").uppercase(Locale.ROOT)

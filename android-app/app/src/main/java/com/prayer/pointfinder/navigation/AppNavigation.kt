@@ -49,6 +49,7 @@ fun AppNavigation(
     val sessionState by sessionViewModel.state.collectAsStateWithLifecycle()
 
     var joinCode by rememberSaveable { mutableStateOf("") }
+    var previewBase by remember { mutableStateOf<String?>(null) }
     var displayName by rememberSaveable { mutableStateOf("") }
     var cameraDenied by rememberSaveable { mutableStateOf(false) }
     var operatorEmail by rememberSaveable { mutableStateOf("") }
@@ -93,6 +94,8 @@ fun AppNavigation(
             if (sessionState.authType == AuthType.None) {
                 joinCode = joinLink.code.orEmpty()
                 navController.navigate(Routes.PLAYER_JOIN) { launchSingleTop = true }
+            } else if (sessionState.authType is AuthType.Player) {
+                previewBase = joinLink.baseId
             }
             onJoinLinkHandled()
         }
@@ -199,6 +202,8 @@ fun AppNavigation(
             androidx.compose.runtime.key(auth.playerId, auth.teamId, auth.gameId, auth.sessionId) {
                 PlayerRootScreen(
                     auth = auth,
+                    previewBase = previewBase,
+                    onPreviewHandled = { previewBase = null },
                     sessionViewModel = sessionViewModel,
                     isOnline = sessionState.isOnline,
                     pendingActionsCount = sessionState.pendingActionsCount,
