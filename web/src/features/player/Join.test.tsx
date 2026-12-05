@@ -8,8 +8,17 @@ import { http, HttpResponse } from 'msw'
 import { server } from '@/test/msw/server'
 import { vi } from 'vitest'
 import Join from './Join'
+import { startTagJoin } from '@/app/player/tagJoin'
 
 describe('Join', () => {
+  it('captures the fresh native scan once after the user explicitly joins', async () => {
+    const state = startTagJoin({ baseId: 'b1', token: 'new-scan', format: 'url' })
+    const { services } = await renderPlayer(<Join initialCode="FALCONS1" />, { auth: null, path: '/join', route: { pathname: '/join', state } })
+    expect(await services.queue.list()).toEqual([])
+    await userEvent.type(await screen.findByTestId('player-join-name-input'), 'Scout')
+    await userEvent.click(screen.getByTestId('player-join-submit-btn'))
+    await waitFor(async () => expect(await services.queue.list()).toMatchObject([{ baseId: 'b1', proof: { token: 'new-scan' } }]))
+  })
   it('sends saved proof and waits for an explicit choice before forgetting it', async () => {
     const sent = vi.fn()
     server.use(http.post('/api/auth/player/join', async ({ request }) => {

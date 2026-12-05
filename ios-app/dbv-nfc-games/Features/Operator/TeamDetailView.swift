@@ -1042,7 +1042,7 @@ private struct QRCodeSheet: View {
                     .font(.title2)
                     .fontWeight(.bold)
 
-                if let qrImage = generateQRCode(from: joinCode) {
+                if let qrImage = generateQRCode(from: JoinLink.url(code: joinCode)) {
                     Image(uiImage: qrImage)
                         .interpolation(.none)
                         .resizable()

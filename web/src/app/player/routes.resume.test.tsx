@@ -24,8 +24,9 @@ import { __setPreloadedForTests, __setResumeEnabledForTests, resumeTarget } from
 import { ResumeRecorder } from '@/app/ResumeRecorder'
 import { TagIntake } from '@/app/player/TagIntake'
 import { kv } from '@/platform'
+import * as runtime from '@/platform/runtime'
 import { Home, playerRoutes } from './routes'
-import { bindTagJoin, joinIntent, startTagJoin, tagDestination, tagOwner } from './tagJoin'
+import { tagOwner } from './tagJoin'
 
 const OPERATOR = { id: 'u-op', email: 'op@example.com', name: 'Op', role: 'operator' as const, createdAt: '2026-01-01T00:00:00.000Z' }
 
@@ -60,11 +61,13 @@ async function coldStart(options: { player?: boolean; account?: boolean; entry?:
 
 describe('player route recovery', () => {
   beforeEach(() => {
+    vi.spyOn(runtime, 'isNativeEntry').mockReturnValue(true)
     __setResumeEnabledForTests(true)
     links.launch = null
     useAuthStore.setState({ user: null, isAuthenticated: false, accessToken: null, hasHydrated: true })
   })
   afterEach(() => {
+    vi.restoreAllMocks()
     __setResumeEnabledForTests(null)
     useAuthStore.setState({ user: null, isAuthenticated: false, accessToken: null })
   })
@@ -96,58 +99,22 @@ describe('player route recovery', () => {
     }
   })
 
-  it('reopens the owning join and acknowledges only its scan after the base commits', async () => {
-    const tag = { baseId: 'b1', token: 'tag-proof', format: 'url' as const }
-    const first = await startTagJoin(tag)
-    await bindTagJoin(first, playerAuth)
-    let atCommit: ReturnType<typeof joinIntent> | undefined
-    let second: ReturnType<typeof startTagJoin> | undefined
-    await coldStart({ player: true, entry: { pathname: '/join', state: first }, onCommit(path) {
-      if (path !== tagDestination(tag)) return
-      atCommit = joinIntent(first)
-      second = startTagJoin(tag).then(async state => { await bindTagJoin(state, playerAuth); return state })
-    } })
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(tagDestination(tag)))
-    expect((await atCommit)?.tag).toEqual(tag)
-    await waitFor(async () => expect(await joinIntent(first)).toBeNull())
-    expect((await joinIntent(await second ?? null))?.tag).toEqual(tag)
-  })
-
-  it.each(['playerId', 'teamId', 'gameId'] as const)('does not replay or consume a join bound to another %s', async field => {
-    const state = await startTagJoin({ baseId: 'b1', token: 'proof', format: 'url' })
-    const other = { ...playerAuth, [field]: 'elsewhere' }
-    expect(await bindTagJoin(state, other)).toBe(true)
-    expect(await bindTagJoin(state, playerAuth)).toBe(false)
-    await coldStart({ player: true, entry: { pathname: '/join', state } })
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/map'))
-    expect((await joinIntent(state))?.owner).toBe(tagOwner(other))
-  })
-
-  it('accepts just one owner even if two windows submit copies of the same join entry', async () => {
-    const state = await startTagJoin({ baseId: 'b1', token: 'proof', format: 'url' })
-    const other = { ...playerAuth, playerId: 'other' }
-    const results = await Promise.all([bindTagJoin(state, playerAuth), bindTagJoin({ ...state }, other)])
-    expect(results.filter(Boolean)).toHaveLength(1)
-    expect((await joinIntent(state))?.owner).toBe(tagOwner(results[0] ? playerAuth : other))
-  })
-
-  it('does not show a previously opened tag destination to a replacement session on reload', async () => {
-    const tag = { baseId: 'b1', token: 'proof', format: 'url' as const }
-    const state = await startTagJoin(tag)
-    const previous = { ...playerAuth, gameId: 'previous' }
-    await bindTagJoin(state, previous)
-    await coldStart({ player: true, entry: { pathname: '/base/b1', search: '?token=proof', state: { ...state, tagOwner: tagOwner(previous) } } })
-    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/map'))
-    expect((await joinIntent(state))?.owner).toBe(tagOwner(previous))
-  })
-
-  it('expires an abandoned scan instead of binding it on a later join', async () => {
-    const state = await startTagJoin({ baseId: 'b1', token: 'proof', format: 'url' })
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 24 * 60 * 60_000)
+  it('does not replay a persisted proof even on the owning join entry', async () => {
+    const state = { tagJoinId: `${Date.now() + 100_000}:old` }
+    const key = `pf.tag-join.${state.tagJoinId}`
+    const get = vi.spyOn(kv, 'get')
     try {
-      expect(await bindTagJoin(state, playerAuth)).toBe(false)
-      expect(await joinIntent(state)).toBeNull()
-    } finally { clock.mockRestore() }
+      await kv.set(key, JSON.stringify({ intentId: 'old', owner: tagOwner(playerAuth), tag: { baseId: 'b1', token: 'old-proof' } }))
+      await coldStart({ player: true, entry: { pathname: '/join', state } })
+      await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/map'))
+      expect(get).not.toHaveBeenCalledWith(key)
+    } finally { get.mockRestore(); await kv.remove(key) }
+  })
+
+  it('does not show a previously opened tag destination to a replacement session', async () => {
+    const previous = { ...playerAuth, gameId: 'previous' }
+    await coldStart({ player: true, entry: { pathname: '/base/b1', search: '?token=proof', state: { tagJoinId: 'old', tagOwner: tagOwner(previous) } } })
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/map'))
   })
 
   it('goes to the account home when the record belongs to another operator', async () => {

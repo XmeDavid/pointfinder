@@ -1007,7 +1007,7 @@ private fun QrCodeDialog(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(24.dp))
-            val bitmap = remember(content) { generateQrBitmap(content) }
+            val bitmap = remember(content) { generateQrBitmap(com.prayer.pointfinder.core.model.JoinLink.url(content)) }
             if (bitmap != null) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),

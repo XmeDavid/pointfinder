@@ -49,6 +49,7 @@
             "https"
           ],
           "host": "pointfinder.pt",
+          "path": ["/join"],
           "pathPrefix": [
             "/tag/",
             "/dashboard"
@@ -60,6 +61,7 @@
             "https"
           ],
           "host": "pointfinder.ch",
+          "path": ["/join"],
           "pathPrefix": [
             "/tag/",
             "/dashboard"

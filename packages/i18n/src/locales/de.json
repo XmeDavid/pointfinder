@@ -1965,6 +1965,20 @@
     "declined": "Einladung abgelehnt."
   },
   "playerApp": {
+    "handoff": {
+      "title": "Spiele in der PointFinder-App",
+      "description": "Öffne die App auf deinem Smartphone, um deinem Team beizutreten und mitzuspielen.",
+      "rescan": "Öffne die App und scanne die Station erneut, um deinen Besuch zu bestätigen.",
+      "invalid": "Dieser Link ist ungültig. Bitte die Spielleitung um den Teamcode.",
+      "manual": "Du kannst diesen Teamcode auch in der App eingeben:",
+      "ask": "Du möchtest einem Team beitreten? Frage die Spielleitung nach dem Code für die App.",
+      "open": "PointFinder öffnen",
+      "install": "Brauchst du die App? Installiere sie hier.",
+      "notOpened": "Falls sich die App nicht geöffnet hat, installiere sie unten und versuche es erneut.",
+      "ios": "Im App Store laden",
+      "android": "Bei Google Play herunterladen",
+      "continue": "Mein aktuelles Spiel im Browser fortsetzen"
+    },
     "quiz": {
       "title": "Teamquiz",
       "questionOf": "Frage {{number}} von {{total}}",

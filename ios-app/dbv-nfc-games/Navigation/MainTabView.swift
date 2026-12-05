@@ -46,6 +46,9 @@ struct MainTabView: View {
                 selectedTab = 1
             }
         }
+        .onChange(of: appState.pendingJoinLink, initial: true) { _, link in
+            if link?.baseId != nil { selectedTab = 1 }
+        }
         // Top-level snapshot refresh on foreground. Catches every tab
         // (Map / CheckIn / Settings) so no player screen is left behind.
         // Runs alongside `MobileRealtimeClient.ensureConnected()` (wired on

@@ -22,6 +22,7 @@ import { BillingWarningBanner } from "@/components/feedback/BillingWarningBanner
 import { FrozenBlocker } from "@/components/feedback/FrozenBlocker";
 import { setThemePreference } from "@/lib/theme";
 import { useLocalDesign, localDesign } from "../user-home/useLocalDesign";
+import { isNativeEntry } from '@/platform/runtime';
 import { PlayingGames } from "../user-home/PlayingGames";
 import { useAuth, useAccountSession } from "@/app/player/services";
 import { OrganizePanel } from "./OrganizePanel";
@@ -101,6 +102,7 @@ export function DashboardPage() {
     }
     const actual = local.data?.[0];
     if (!actual) return;
+    if (!isNativeEntry()) return navigate(`/join?code=${encodeURIComponent(actual.joinCode)}`);
     setOpening(true);
     setOpenError(false);
     try {
