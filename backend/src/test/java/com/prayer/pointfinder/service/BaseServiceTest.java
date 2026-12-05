@@ -7,8 +7,10 @@ import com.prayer.pointfinder.entity.Base;
 import com.prayer.pointfinder.entity.Challenge;
 import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.exception.BadRequestException;
+import com.prayer.pointfinder.exception.ErrorCode;
 import com.prayer.pointfinder.repository.BaseRepository;
 import com.prayer.pointfinder.repository.ChallengeRepository;
+import com.prayer.pointfinder.repository.StageRepository;
 import com.prayer.pointfinder.repository.SubmissionRepository;
 import com.prayer.pointfinder.websocket.GameEventBroadcaster;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +39,7 @@ class BaseServiceTest {
     @org.mockito.Mock private com.prayer.pointfinder.quiz.QuizCatalog quizCatalog;
 
     @Mock private BaseOrderService baseOrderService;
+    @Mock private StageRepository stageRepository;
     @Mock
     private BaseRepository baseRepository;
     @Mock
@@ -67,6 +70,32 @@ class BaseServiceTest {
         gameId = UUID.randomUUID();
         game = Game.builder().id(gameId).name("Game").description("Desc").status(com.prayer.pointfinder.entity.GameStatus.setup).build();
         org.mockito.Mockito.lenient().when(gameAccessService.getAccessibleGameForEdit(gameId)).thenReturn(game);
+    }
+
+    @Test
+    void updateBaseAcceptsALocalStageAndCanClearIt() {
+        Base base = Base.builder().id(UUID.randomUUID()).game(game).build();
+        when(baseRepository.findById(base.getId())).thenReturn(Optional.of(base));
+        when(baseRepository.save(base)).thenReturn(base);
+        UUID stageId = UUID.randomUUID();
+        when(stageRepository.existsByIdAndGameId(stageId, gameId)).thenReturn(true);
+        UpdateBaseRequest request = baseUpdateRequest("Gate", false, null);
+        request.setStageId(stageId);
+        assertEquals(stageId, baseService.updateBase(gameId, base.getId(), request).stageId());
+        request.setStageId(null);
+        assertNull(baseService.updateBase(gameId, base.getId(), request).stageId());
+    }
+
+    @Test
+    void updateBaseRejectsAStageOutsideItsGame() {
+        Base base = Base.builder().id(UUID.randomUUID()).game(game).build();
+        when(baseRepository.findById(base.getId())).thenReturn(Optional.of(base));
+        UpdateBaseRequest request = baseUpdateRequest("Gate", false, null);
+        request.setStageId(UUID.randomUUID());
+
+        var error = assertThrows(BadRequestException.class, () -> baseService.updateBase(gameId, base.getId(), request));
+        assertEquals(ErrorCode.STAGE_GAME_MISMATCH, error.getErrorCode());
+        verify(baseRepository, never()).save(any());
     }
 
     @Test

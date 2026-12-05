@@ -16,6 +16,9 @@ import java.util.UUID;
 
 public interface GameRepository extends JpaRepository<Game, UUID> {
 
+    @Query(value = IncomingStructureReferences.EXISTS + IncomingStructureReferences.GAME + IncomingStructureReferences.IN_GAME + ")", nativeQuery = true)
+    boolean hasIncomingForeignReferences(@Param("gameId") UUID gameId);
+
     /**
      * Fetches the Game row with a {@code SELECT ... FOR UPDATE} database lock.
      * Used by {@link com.prayer.pointfinder.service.GameService#updateStatus} to

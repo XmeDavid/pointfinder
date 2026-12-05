@@ -112,6 +112,9 @@ public class TeamService {
         Team team = teamRepository.findById(teamId)
                 .orElseThrow(() -> new ResourceNotFoundException("Team", teamId));
         gameAccessService.ensureBelongsToGame("Team", team.getGame().getId(), gameId);
+        if (teamRepository.hasIncomingForeignReferences(gameId, teamId)) {
+            throw new BadRequestException("Cannot delete a team referenced outside this game");
+        }
         teamRepository.delete(team);
         eventBroadcaster.broadcastGameConfig(gameId, "teams", "deleted");
     }

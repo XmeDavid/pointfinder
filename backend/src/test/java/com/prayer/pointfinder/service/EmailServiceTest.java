@@ -9,6 +9,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -19,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class EmailServiceTest {
 
     @Mock
@@ -80,19 +83,20 @@ class EmailServiceTest {
     // ── Registration invite — mail disabled ─────────────────────────
 
     @Test
-    void sendRegistrationInvite_mailDisabled_logsOnly() {
+    void sendRegistrationInvite_mailDisabled_logsOnly(CapturedOutput output) {
         ReflectionTestUtils.setField(emailService, "mailEnabled", false);
 
         emailService.sendRegistrationInvite("user@example.com", "token123", "Admin User", "pointfinder.pt");
 
         verify(mailSender, never()).createMimeMessage();
+        assertThat(output.getAll()).contains("recipientRef=").doesNotContain("user@example.com", "token123");
         verify(mailSender, never()).send(any(MimeMessage.class));
     }
 
     // ── Registration invite — mail enabled ──────────────────────────
 
     @Test
-    void sendRegistrationInvite_mailEnabled_sendsEmail() throws MessagingException {
+    void sendRegistrationInvite_mailEnabled_sendsEmail(CapturedOutput output) throws MessagingException {
         ReflectionTestUtils.setField(emailService, "mailEnabled", true);
         MimeMessage mimeMessage = mock(MimeMessage.class);
         when(mailSender.createMimeMessage()).thenReturn(mimeMessage);
@@ -100,6 +104,7 @@ class EmailServiceTest {
         emailService.sendRegistrationInvite("user@example.com", "token123", "Admin User", "pointfinder.pt");
 
         verify(mailSender).send(mimeMessage);
+        assertThat(output.getAll()).contains("recipientRef=").doesNotContain("user@example.com");
     }
 
     @Test
@@ -381,11 +386,22 @@ class EmailServiceTest {
     // ── Error handling ──────────────────────────────────────────────
 
     @Test
-    void sendHtmlEmail_messagingException_doesNotPropagate() {
+    void mailTransportFailurePropagatesWithoutPrivateDetails() {
+        ReflectionTestUtils.setField(emailService, "mailEnabled", true);
+        when(mailSender.createMimeMessage()).thenReturn(mock(MimeMessage.class));
+        doThrow(new MailSendException("Rejected user@example.com"))
+                .when(mailSender).send(any(MimeMessage.class));
+        var error = assertThrows(MailSendException.class,
+                () -> emailService.sendRegistrationInvite("user@example.com", "token", "Inviter", null));
+        assertThat(error).hasMessageContaining("recipientRef=").hasMessageNotContaining("user@example.com").hasNoCause();
+    }
+
+    @Test
+    void sendHtmlEmail_messagingException_doesNotPropagate(CapturedOutput output) {
         ReflectionTestUtils.setField(emailService, "mailEnabled", true);
         MimeMessage mimeMessage = mock(MimeMessage.class);
         try {
-            doThrow(new MessagingException("SMTP failure"))
+            doThrow(new MessagingException("Rejected user@example.com"))
                     .when(mimeMessage).setContent(any());
         } catch (MessagingException e) {
             fail("Setup should not throw");
@@ -396,6 +412,7 @@ class EmailServiceTest {
         assertDoesNotThrow(() ->
                 emailService.sendRegistrationInvite("user@example.com", "token", "Inviter", null));
         verify(mailSender, never()).send(any(MimeMessage.class));
+        assertThat(output.getAll()).contains("recipientRef=", "MessagingException").doesNotContain("user@example.com");
     }
 
     // ── Self-registration email ─────────────────────────────────────

@@ -9,11 +9,14 @@ import com.prayer.pointfinder.entity.Challenge;
 import com.prayer.pointfinder.entity.CheckInMethod;
 import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.entity.GameTag;
+import com.prayer.pointfinder.entity.Stage;
 import com.prayer.pointfinder.exception.BadRequestException;
+import com.prayer.pointfinder.exception.ErrorCode;
 import com.prayer.pointfinder.exception.ResourceNotFoundException;
 import com.prayer.pointfinder.repository.BaseRepository;
 import com.prayer.pointfinder.repository.ChallengeRepository;
 import com.prayer.pointfinder.repository.GameTagRepository;
+import com.prayer.pointfinder.repository.StageRepository;
 import com.prayer.pointfinder.repository.SubmissionRepository;
 import com.prayer.pointfinder.websocket.GameEventBroadcaster;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +48,7 @@ public class BaseService {
     }
 
     private final BaseRepository baseRepository;
+    private final StageRepository stageRepository;
     private final BaseOrderService baseOrderService;
     private final ChallengeRepository challengeRepository;
     private final SubmissionRepository submissionRepository;
@@ -62,7 +66,11 @@ public class BaseService {
                 .sorted(BaseOrderService.ROUTE_ORDER).toList();
         java.util.Map<UUID, Integer> numbers = bases.isEmpty() ? java.util.Map.of()
                 : baseOrderService.sequenceNumbers(bases.getFirst().getGame());
-        return bases.stream().map(base -> toResponse(base, numbers.get(base.getId()))).toList();
+        Set<UUID> stageIds = bases.stream().noneMatch(base -> base.getStageId() != null) ? Set.of()
+                : stageRepository.findByGameIdOrderByOrderIndexAsc(gameId).stream()
+                        .map(Stage::getId).collect(Collectors.toSet());
+        return bases.stream().map(base -> toResponse(base, numbers.get(base.getId()),
+                base.getStageId() != null && stageIds.contains(base.getStageId()) ? base.getStageId() : null)).toList();
     }
 
     @Transactional(timeout = 10)
@@ -140,7 +148,7 @@ public class BaseService {
             }
             enforceChallengeUnlockGuardrails(fc.getId());
         }
-        resourceEmbedService.syncBaseEmbeds(base.getId(), base.getDescription());
+        resourceEmbedService.syncBaseEmbeds(base);
         eventBroadcaster.broadcastGameConfig(gameId, "bases", "created");
         return toResponse(base);
     }
@@ -153,6 +161,7 @@ public class BaseService {
                 .orElseThrow(() -> new ResourceNotFoundException("Base", baseId));
         ensureBaseBelongsToGame(base, gameId);
         boolean wasHidden = Boolean.TRUE.equals(base.getHidden());
+        String previousDescription = base.getDescription();
         UUID previousFixedChallengeId = localFixedChallengeId(base, gameId);
 
         base.setName(request.getName());
@@ -193,6 +202,10 @@ public class BaseService {
         // Stage assignment — write through (null clears)
         if (!java.util.Objects.equals(base.getStageId(), request.getStageId()) && baseOrderService.anyRouteEnforced(base.getGame())) {
             requireSetup(base.getGame()); // moving a base between routes renumbers both
+        }
+        if (request.getStageId() != null && !stageRepository.existsByIdAndGameId(request.getStageId(), gameId)) {
+            throw new BadRequestException("Stage does not belong to game " + gameId,
+                    ErrorCode.STAGE_GAME_MISMATCH);
         }
         base.setStageId(request.getStageId());
 
@@ -235,7 +248,7 @@ public class BaseService {
         }
         impactedChallengeIds.forEach(this::enforceChallengeUnlockGuardrails);
 
-        resourceEmbedService.syncBaseEmbeds(base.getId(), base.getDescription());
+        resourceEmbedService.syncBaseEmbeds(base, previousDescription);
         eventBroadcaster.broadcastGameConfig(gameId, "bases", "updated");
         return toResponse(base);
     }
@@ -262,6 +275,9 @@ public class BaseService {
         ensureBaseBelongsToGame(base, gameId);
         if (submissionRepository.countByBaseId(baseId) > 0) {
             throw new BadRequestException("Cannot delete base with existing submissions");
+        }
+        if (baseRepository.hasIncomingForeignReferences(gameId, baseId)) {
+            throw new BadRequestException("Cannot delete a base referenced outside this game", ErrorCode.STAGE_GAME_MISMATCH);
         }
         UUID fixedChallengeId = localFixedChallengeId(base, gameId);
         clearUnlockTarget(base.getId());
@@ -335,11 +351,14 @@ public class BaseService {
     }
 
     private BaseResponse toResponse(Base base) {
-        return toResponse(base, baseOrderService.sequenceNumbers(base.getGame()).get(base.getId()));
+        UUID stageId = base.getStageId();
+        return toResponse(base, baseOrderService.sequenceNumbers(base.getGame()).get(base.getId()),
+                stageId != null && stageRepository.existsByIdAndGameId(stageId, base.getGame().getId()) ? stageId : null);
     }
 
-    private BaseResponse toResponse(Base base, Integer sequenceNumber) {
+    private BaseResponse toResponse(Base base, Integer sequenceNumber, UUID stageId) {
         List<UUID> tagIds = base.getTags().stream()
+                .filter(tag -> base.getGame().getId().equals(tag.getGame().getId()))
                 .map(GameTag::getId)
                 .collect(Collectors.toList());
         return new BaseResponse(
@@ -352,9 +371,9 @@ public class BaseService {
                 base.getNfcLinked(),
                 base.getNfcToken(),
                 base.getHidden(),
-                base.getFixedChallenge() != null ? base.getFixedChallenge().getId() : null,
+                localFixedChallengeId(base, base.getGame().getId()),
                 tagIds.isEmpty() ? null : tagIds,
-                base.getStageId(),
+                stageId,
                 sequenceNumber,
                 base.getCheckInMethod() != null ? base.getCheckInMethod().name() : CheckInMethod.NFC.name(),
                 base.getCheckInRadiusM()

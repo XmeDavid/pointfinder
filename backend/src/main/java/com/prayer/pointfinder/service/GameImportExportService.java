@@ -408,13 +408,8 @@ public class GameImportExportService {
         if (data.getStages() != null && !data.getStages().isEmpty()) {
             boolean isFirst = true;
             for (StageExportDto stageDto : data.getStages()) {
-                UUID triggerBaseId = null;
-                if (stageDto.getTriggerBaseTempId() != null) {
-                    Base triggerBase = baseEntityMap.get(stageDto.getTriggerBaseTempId());
-                    if (triggerBase != null) {
-                        triggerBaseId = triggerBase.getId();
-                    }
-                }
+                UUID triggerBaseId = stageDto.getTriggerBaseTempId() == null ? null
+                        : baseEntityMap.get(stageDto.getTriggerBaseTempId()).getId();
 
                 TransitionType transitionType;
                 try {
@@ -459,10 +454,8 @@ public class GameImportExportService {
                 if (baseDto.getStageTempId() != null) {
                     Stage stage = stageEntityMap.get(baseDto.getStageTempId());
                     Base base = baseEntityMap.get(baseDto.getTempId());
-                    if (stage != null && base != null) {
-                        base.setStageId(stage.getId());
-                        baseRepository.save(base);
-                    }
+                    base.setStageId(stage.getId());
+                    baseRepository.save(base);
                 }
             }
         }
@@ -685,8 +678,22 @@ public class GameImportExportService {
 
         validateImportAssignmentConflicts(data.getAssignments());
 
+        Set<String> stageTempIds = new HashSet<>();
+        if (data.getStages() != null) {
+            for (StageExportDto stage : data.getStages()) {
+                requireNotNull(stage, "stage");
+                requireNotBlank(stage.getTempId(), "stage.tempId");
+                if (!stageTempIds.add(stage.getTempId())) throw new BadRequestException("Duplicate stage tempId");
+                if (stage.getTriggerBaseTempId() != null && !baseTempIds.contains(stage.getTriggerBaseTempId())) {
+                    throw new BadRequestException("Stage references non-existent trigger base");
+                }
+            }
+        }
         for (int i = 0; i < data.getBases().size(); i++) {
             BaseExportDto base = data.getBases().get(i);
+            if (base.getStageTempId() != null && !stageTempIds.contains(base.getStageTempId())) {
+                throw new BadRequestException("Base references non-existent stage");
+            }
             if (base.getFixedChallengeTempId() != null &&
                     !challengeTempIds.contains(base.getFixedChallengeTempId())) {
                 throw new BadRequestException("Base at index " + i

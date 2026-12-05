@@ -1,4 +1,6 @@
 import { useState, useMemo, useCallback } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { getReadiness, readinessKey, readinessLifetime } from '@/lib/api/readiness'
 import { ChevronDown, Pin, Save } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { TagPicker } from '@/components/data/TagPicker'
@@ -54,6 +56,13 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
 
   const { data: game } = useGame(gameId)
+  const { data: blockedByPin } = useQuery({
+    queryKey: readinessKey(gameId),
+    queryFn: ({ signal }) => getReadiness(gameId, signal),
+    enabled: !game || game.status === 'setup',
+    staleTime: readinessLifetime,
+    select: data => data.issues.some(issue => issue.code === 'invalidPin' && issue.entityId === baseId),
+  })
   const { data: bases = [] } = useBases(gameId)
   const { data: assignments = [], isSuccess: assignmentsLoaded } = useAssignments(gameId)
   const challengeQuery = useChallenges(gameId)
@@ -99,7 +108,7 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
           hidden: fields.hidden,
           tagIds: current.tagIds,
           stageId: current.stageId,
-          fixedChallengeId: fields.clearUnavailablePin === current.fixedChallengeId ? undefined : current.fixedChallengeId,
+          fixedChallengeId: fields.clearUnavailablePin === (current.fixedChallengeId ?? null) ? undefined : current.fixedChallengeId,
           checkInMethod: fields.method,
           checkInRadiusM: fields.method === 'LOCATION' && radius.ok ? radius.value : null,
         },
@@ -607,7 +616,7 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
         />
       </section>
       {/* Fixed Challenge */}
-      {base.fixedChallengeId && (fixedChallenge || (challengeQuery.isSuccess && !challengeQuery.isFetching)) && (
+      {(blockedByPin || (base.fixedChallengeId && (fixedChallenge || (challengeQuery.isSuccess && !challengeQuery.isFetching)))) && (
         <>
           <section className="border-t border-border pt-4 mt-4">
             <div className="flex items-center justify-between mb-2">
@@ -635,7 +644,7 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
               <div className="space-y-2">
                 <p className="text-sm text-muted-foreground">{t('build.unavailablePin')}</p>
                 <Button type="button" variant="outline" disabled={!canSave || !draft.hydrated} onClick={() => {
-                  update({ clearUnavailablePin: base.fixedChallengeId })
+                  update({ clearUnavailablePin: base.fixedChallengeId ?? null })
                   void draft.saveNow()
                 }}>{t('build.clearUnavailablePin')}</Button>
               </div>

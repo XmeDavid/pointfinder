@@ -63,7 +63,9 @@ public class ChallengeService {
         gameAccessService.getAccessibleGameForEdit(gameId);
         List<UUID> ids = request.getIds();
         for (int i = 0; i < ids.size(); i++) {
-            challengeRepository.updateOrderIndex(ids.get(i), gameId, i);
+            if (challengeRepository.updateOrderIndex(ids.get(i), gameId, i) != 1) {
+                throw new ResourceNotFoundException("Challenge", ids.get(i));
+            }
         }
         eventBroadcaster.broadcastGameConfig(gameId, "challenges", "reordered");
     }
@@ -179,8 +181,7 @@ public class ChallengeService {
         );
         handleUnlocksBases(challenge, unlocksBaseIds, gameId, effectiveFixedBaseId);
 
-        resourceEmbedService.syncChallengeEmbeds(challenge.getId(), challenge.getDescription(),
-                challenge.getContent(), challenge.getCompletionContent());
+        resourceEmbedService.syncChallengeEmbeds(challenge);
         eventBroadcaster.broadcastGameConfig(game.getId(), "challenges", "created");
         return toResponse(challenge);
     }
@@ -192,6 +193,7 @@ public class ChallengeService {
                 .orElseThrow(() -> new ResourceNotFoundException("Challenge", challengeId));
         ensureChallengeBelongsToGame(challenge, gameId);
 
+        String[] previousHtml = {challenge.getDescription(), challenge.getContent(), challenge.getCompletionContent()};
         long contentSize = (request.getContent() != null ? request.getContent().length() : 0)
                 + (request.getCompletionContent() != null ? request.getCompletionContent().length() : 0);
         if (contentSize > 8_000_000) {
@@ -240,8 +242,7 @@ public class ChallengeService {
         );
         handleUnlocksBases(challenge, unlocksBaseIds, gameId, effectiveFixedBaseId);
 
-        resourceEmbedService.syncChallengeEmbeds(challenge.getId(), challenge.getDescription(),
-                challenge.getContent(), challenge.getCompletionContent());
+        resourceEmbedService.syncChallengeEmbeds(challenge, previousHtml);
         eventBroadcaster.broadcastGameConfig(gameId, "challenges", "updated");
         return toResponse(challenge);
     }
@@ -255,6 +256,9 @@ public class ChallengeService {
         ensureChallengeBelongsToGame(challenge, gameId);
         if (submissionRepository.countByChallengeId(challengeId) > 0) {
             throw new BadRequestException("Cannot delete challenge with existing submissions");
+        }
+        if (challengeRepository.hasIncomingForeignReferences(gameId, challengeId)) {
+            throw new BadRequestException("Cannot delete a challenge referenced outside this game");
         }
         challengeRepository.delete(challenge);
         eventBroadcaster.broadcastGameConfig(gameId, "challenges", "deleted");
@@ -356,11 +360,13 @@ public class ChallengeService {
 
     private ChallengeResponse toResponse(Challenge c, com.prayer.pointfinder.quiz.QuizTypes.Ref quizRef) {
         List<UUID> unlocksBaseIds = c.getUnlocksBases().stream()
+                .filter(base -> c.getGame().getId().equals(base.getGame().getId()))
                 .map(Base::getId)
                 .collect(Collectors.toList());
         List<Base> fixedBases = baseRepository.findByFixedChallengeId(c.getId());
         UUID fixedBaseId = fixedBases.isEmpty() ? null : fixedBases.get(0).getId();
         List<UUID> tagIds = c.getTags().stream()
+                .filter(tag -> c.getGame().getId().equals(tag.getGame().getId()))
                 .map(GameTag::getId)
                 .collect(Collectors.toList());
         return new ChallengeResponse(

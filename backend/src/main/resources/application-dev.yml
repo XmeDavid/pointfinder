@@ -10,4 +10,4 @@ spring:
 logging:
   level:
     com.prayer.pointfinder: DEBUG
-    org.springframework.security: DEBUG
+    org.springframework.security: INFO

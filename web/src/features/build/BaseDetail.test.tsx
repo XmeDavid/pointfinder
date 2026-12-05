@@ -75,6 +75,33 @@ describe('BaseDetail', () => {
     })
   })
 
+  it.each([null, 'unavailable'])('repairs an unavailable pin (%s) without another edit', async fixedChallengeId => {
+    const user = userEvent.setup()
+    const base = createMockBase({ id: 'base-1', name: 'Camp', lat: 47, lng: 8 })
+    let repaired = false
+    let saved: Record<string, unknown> | undefined
+    let readinessAfterSave = false
+    server.use(
+      http.get('/api/games/:gameId/bases', () => HttpResponse.json([{ ...base, fixedChallengeId: repaired ? null : fixedChallengeId }])),
+      http.get('/api/games/:gameId/readiness', () => {
+        readinessAfterSave = repaired
+        return HttpResponse.json({ issues: repaired ? [] : [{ code: 'invalidPin', entityId: base.id, params: {} }], totalRules: 1 })
+      }),
+      http.put('/api/games/:gameId/bases/base-1', async ({ request }) => {
+        saved = await request.json() as Record<string, unknown>
+        repaired = true
+        return HttpResponse.json({ ...base, fixedChallengeId: null })
+      }),
+    )
+    renderBaseDetail()
+    await waitFor(() => expect(screen.getByTestId('base-name-input')).toHaveValue('Camp'))
+    await user.click(await screen.findByRole('button', { name: 'Clear unavailable pin' }))
+    await waitFor(() => expect(readinessAfterSave).toBe(true))
+    expect(saved?.name).toBe('Camp')
+    expect(saved?.fixedChallengeId).toBeUndefined()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Clear unavailable pin' })).toBeNull())
+  })
+
   it('renders NFC linked status', async () => {
     renderBaseDetail()
     await waitFor(() => {

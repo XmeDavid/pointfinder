@@ -17,6 +17,8 @@ public interface StageRepository extends JpaRepository<Stage, UUID> {
 
     int countByGameId(UUID gameId);
 
+    boolean existsByIdAndGameId(UUID id, UUID gameId);
+
     void deleteByGameId(UUID gameId);
 
     @Modifying
@@ -25,7 +27,7 @@ public interface StageRepository extends JpaRepository<Stage, UUID> {
 
     @Modifying
     @Query("UPDATE Stage s SET s.orderIndex = :orderIndex WHERE s.id = :id AND s.game.id = :gameId")
-    void updateOrderIndex(@Param("id") UUID id, @Param("gameId") UUID gameId, @Param("orderIndex") int orderIndex);
+    int updateOrderIndex(@Param("id") UUID id, @Param("gameId") UUID gameId, @Param("orderIndex") int orderIndex);
 
     /**
      * Finds stages that are due for scheduled activation: transition type is 'scheduled',

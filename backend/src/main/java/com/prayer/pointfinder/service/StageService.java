@@ -52,6 +52,8 @@ public class StageService {
 
         TransitionType transitionType = parseTransitionType(request.getTransitionType());
 
+        requireLocalTriggerBase(gameId, request.getTriggerBaseId());
+
         int existingCount = stageRepository.countByGameId(gameId);
         boolean isFirstStage = existingCount == 0;
         // A new stage changes which bases belong to which route: setup only once any route is enforced.
@@ -114,15 +116,7 @@ public class StageService {
 
         TransitionType transitionType = parseTransitionType(request.getTransitionType());
 
-        // Validate trigger base exists if transition type is trigger
-        if (transitionType == TransitionType.trigger && request.getTriggerBaseId() != null) {
-            if (!baseRepository.existsById(request.getTriggerBaseId())) {
-                throw new BadRequestException(
-                        "Trigger base not found: " + request.getTriggerBaseId(),
-                        ErrorCode.STAGE_TRIGGER_BASE_NOT_FOUND
-                );
-            }
-        }
+        requireLocalTriggerBase(gameId, request.getTriggerBaseId());
 
         stage.setName(request.getName());
         stage.setDescription(request.getDescription() != null ? request.getDescription() : "");
@@ -158,8 +152,10 @@ public class StageService {
         Stage stage = findStageOrThrow(stageId);
         ensureStageBelongsToGame(stage, gameId);
 
-        // Clear stageId on all bases assigned to this stage
-        baseRepository.clearStageId(stageId);
+        if (baseRepository.existsByStageIdAndGameIdNot(stageId, gameId)) {
+            throw new BadRequestException("Cannot delete a stage referenced outside this game", ErrorCode.STAGE_GAME_MISMATCH);
+        }
+        baseRepository.clearStageId(gameId, stageId);
 
         log.info("[OP] operation=deleteStage gameId={} stageId={} name={}",
                 gameId, stageId, stage.getName());
@@ -177,7 +173,9 @@ public class StageService {
         gameAccessService.getAccessibleGameForEdit(gameId);
         List<UUID> ids = request.getIds();
         for (int i = 0; i < ids.size(); i++) {
-            stageRepository.updateOrderIndex(ids.get(i), gameId, i);
+            if (stageRepository.updateOrderIndex(ids.get(i), gameId, i) != 1) {
+                throw new ResourceNotFoundException("Stage", ids.get(i));
+            }
         }
 
         log.info("[OP] operation=reorderStages gameId={} count={}", gameId, ids.size());
@@ -273,7 +271,8 @@ public class StageService {
     // ── Helpers ──────────────────────────────────────────────────────
 
     public StageResponse toResponse(Stage stage) {
-        List<UUID> baseIds = baseRepository.findByStageId(stage.getId()).stream()
+        UUID gameId = stage.getGame().getId();
+        List<UUID> baseIds = baseRepository.findByGameIdAndStageId(gameId, stage.getId()).stream()
                 .map(Base::getId)
                 .collect(Collectors.toList());
 
@@ -285,13 +284,23 @@ public class StageService {
                 stage.getOrderIndex(),
                 stage.getTransitionType().name(),
                 stage.getScheduledAt(),
-                stage.getTriggerBaseId(),
+                isLocalTriggerBase(gameId, stage.getTriggerBaseId()) ? stage.getTriggerBaseId() : null,
                 stage.getIsActive(),
                 baseIds.isEmpty() ? List.of() : baseIds,
                 stage.getCreatedAt(),
                 stage.getUpdatedAt(),
                 Boolean.TRUE.equals(stage.getEnforceBaseOrder())
         );
+    }
+
+    private boolean isLocalTriggerBase(UUID gameId, UUID baseId) {
+        return baseId != null && baseRepository.existsByIdAndGameId(baseId, gameId);
+    }
+
+    private void requireLocalTriggerBase(UUID gameId, UUID baseId) {
+        if (baseId != null && !isLocalTriggerBase(gameId, baseId)) {
+            throw new BadRequestException("Trigger base not found: " + baseId, ErrorCode.STAGE_TRIGGER_BASE_NOT_FOUND);
+        }
     }
 
     private Stage findStageOrThrow(UUID stageId) {

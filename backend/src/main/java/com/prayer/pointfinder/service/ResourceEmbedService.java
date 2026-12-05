@@ -4,8 +4,7 @@ import com.prayer.pointfinder.dto.response.ResourceResponse;
 import com.prayer.pointfinder.entity.*;
 import com.prayer.pointfinder.exception.BadRequestException;
 import com.prayer.pointfinder.exception.ForbiddenException;
-import com.prayer.pointfinder.repository.BaseRepository;
-import com.prayer.pointfinder.repository.ChallengeRepository;
+import com.prayer.pointfinder.security.SecurityUtils;
 import com.prayer.pointfinder.repository.CheckInRepository;
 import com.prayer.pointfinder.repository.ResourceEmbedRepository;
 import com.prayer.pointfinder.repository.ResourceRepository;
@@ -29,8 +28,6 @@ public class ResourceEmbedService {
 
     private final ResourceEmbedRepository resourceEmbedRepository;
     private final ResourceRepository resourceRepository;
-    private final BaseRepository baseRepository;
-    private final ChallengeRepository challengeRepository;
     private final CheckInRepository checkInRepository;
     private final SubmissionRepository submissionRepository;
     private final ObjectStorageService objectStorageService;
@@ -57,24 +54,12 @@ public class ResourceEmbedService {
      * Syncs resource_embeds for a base: removes old entries, inserts current ones.
      */
     @Transactional
-    public void syncBaseEmbeds(UUID baseId, String description) {
-        resourceEmbedRepository.deleteByBaseId(baseId);
-
-        List<UUID> resourceIds = extractResourceIds(description);
-        if (resourceIds.isEmpty()) return;
-
-        Base baseRef = baseRepository.getReferenceById(baseId);
-
-        for (UUID resourceId : resourceIds) {
-            resourceRepository.findById(resourceId).ifPresent(resource -> {
-                ResourceEmbed embed = ResourceEmbed.builder()
-                        .resource(resource)
-                        .base(baseRef)
-                        .build();
-                resourceEmbedRepository.save(embed);
-            });
+    public void syncBaseEmbeds(Base base, String... previousHtml) {
+        var resources = resolveEmbeds(base.getGame(), new LinkedHashSet<>(extractResourceIds(base.getDescription())), previousHtml);
+        resourceEmbedRepository.deleteByBaseId(base.getId());
+        for (var resource : resources) {
+            resourceEmbedRepository.save(ResourceEmbed.builder().resource(resource).base(base).build());
         }
-        log.debug("[EMBED] syncBaseEmbeds baseId={} embeds={}", baseId, resourceIds.size());
     }
 
     /**
@@ -82,28 +67,30 @@ public class ResourceEmbedService {
      * from description, content, and completionContent combined.
      */
     @Transactional
-    public void syncChallengeEmbeds(UUID challengeId, String description, String content, String completionContent) {
-        resourceEmbedRepository.deleteByChallengeId(challengeId);
-
+    public void syncChallengeEmbeds(Challenge challenge, String... previousHtml) {
         Set<UUID> resourceIds = new LinkedHashSet<>();
-        resourceIds.addAll(extractResourceIds(description));
-        resourceIds.addAll(extractResourceIds(content));
-        resourceIds.addAll(extractResourceIds(completionContent));
-
-        if (resourceIds.isEmpty()) return;
-
-        Challenge challengeRef = challengeRepository.getReferenceById(challengeId);
-
-        for (UUID resourceId : resourceIds) {
-            resourceRepository.findById(resourceId).ifPresent(resource -> {
-                ResourceEmbed embed = ResourceEmbed.builder()
-                        .resource(resource)
-                        .challenge(challengeRef)
-                        .build();
-                resourceEmbedRepository.save(embed);
-            });
+        resourceIds.addAll(extractResourceIds(challenge.getDescription()));
+        resourceIds.addAll(extractResourceIds(challenge.getContent()));
+        resourceIds.addAll(extractResourceIds(challenge.getCompletionContent()));
+        var resources = resolveEmbeds(challenge.getGame(), resourceIds, previousHtml);
+        resourceEmbedRepository.deleteByChallengeId(challenge.getId());
+        for (var resource : resources) {
+            resourceEmbedRepository.save(ResourceEmbed.builder().resource(resource).challenge(challenge).build());
         }
-        log.debug("[EMBED] syncChallengeEmbeds challengeId={} embeds={}", challengeId, resourceIds.size());
+    }
+
+    private List<Resource> resolveEmbeds(Game game, Set<UUID> ids, String[] previousHtml) {
+        if (ids.isEmpty()) return List.of();
+        var user = SecurityUtils.getCurrentUser();
+        var resources = resourceRepository.findEmbeddable(ids, game.getId(),
+                game.getOrganization() == null ? null : game.getOrganization().getId(), user.getId(), user.getRole() == UserRole.admin);
+        if (resources.size() != ids.size()) {
+            var unresolved = new HashSet<>(ids);
+            resources.forEach(resource -> unresolved.remove(resource.getId()));
+            for (String html : previousHtml) unresolved.removeAll(extractResourceIds(html));
+            if (!unresolved.isEmpty()) throw new BadRequestException("Resource is unavailable in this workspace");
+        }
+        return resources;
     }
 
     /**

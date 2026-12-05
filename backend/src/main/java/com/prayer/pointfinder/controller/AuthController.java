@@ -15,6 +15,7 @@ import com.prayer.pointfinder.service.InviteService;
 import com.prayer.pointfinder.service.PlayerJoinRateLimiter;
 import com.prayer.pointfinder.service.PlayerAccountService;
 import com.prayer.pointfinder.service.PlayerService;
+import com.prayer.pointfinder.util.LogReference;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -73,8 +74,8 @@ public class AuthController {
             HttpServletRequest httpRequest) {
         String ip = RateLimitClientAddress.fromRequest(httpRequest);
         if (!playerJoinRateLimiter.tryAcquire(ip, request.getDeviceId())) {
-            log.warn("[AUTH] operation=playerJoin result=rateLimited ip={} deviceId={}",
-                    ip, request.getDeviceId());
+            log.warn("[AUTH] operation=playerJoin result=rateLimited ip={} deviceRef={}",
+                    ip, LogReference.device(request.getDeviceId()));
             throw new RateLimitExceededException("Too many join attempts. Please try again shortly.");
         }
         return ResponseEntity.ok(playerService.joinTeam(request));
@@ -91,7 +92,7 @@ public class AuthController {
             HttpServletRequest httpRequest) {
         String ip = RateLimitClientAddress.fromRequest(httpRequest);
         if (!playerJoinRateLimiter.tryAcquire(ip, request.getDeviceId())) {
-            log.warn("[AUTH] operation=playerRecover result=rateLimited ip={} deviceId={}", ip, request.getDeviceId());
+            log.warn("[AUTH] operation=playerRecover result=rateLimited ip={} deviceRef={}", ip, LogReference.device(request.getDeviceId()));
             throw new RateLimitExceededException("Too many attempts. Please try again shortly.");
         }
         return ResponseEntity.ok(playerAccountService.recover(request));
@@ -105,7 +106,7 @@ public class AuthController {
             HttpServletRequest httpRequest) {
         String ip = RateLimitClientAddress.fromRequest(httpRequest);
         if (!playerJoinRateLimiter.tryAcquire(ip, request.getDeviceId())) {
-            log.warn("[AUTH] operation=participantRegister result=rateLimited ip={} deviceId={}", ip, request.getDeviceId());
+            log.warn("[AUTH] operation=participantRegister result=rateLimited ip={} deviceRef={}", ip, LogReference.device(request.getDeviceId()));
             throw new RateLimitExceededException("Too many attempts. Please try again shortly.");
         }
         AuthResponse response = authService.registerParticipant(request.getEmail().trim(), request.getName(), request.getPassword(), forwardedHost);

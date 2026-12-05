@@ -1,6 +1,8 @@
 package com.prayer.pointfinder.exception;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.prayer.pointfinder.entity.Player;
+import com.prayer.pointfinder.entity.User;
 import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,6 +22,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.HandlerMapping;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -49,9 +52,13 @@ public class GlobalExceptionHandler {
         // Thrown by WebSocketAuthChannelInterceptor and Spring Security.
         // Return 403 with a clean message; do not leak internal auth state.
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        String principalName = auth != null ? auth.getName() : null;
-        log.warn("[AUTH] operation=accessDenied method={} uri={} principal={}",
-                request.getMethod(), request.getRequestURI(), principalName);
+        UUID actorId = switch (auth == null ? null : auth.getPrincipal()) {
+            case User user -> user.getId();
+            case Player player -> player.getId();
+            case null, default -> null;
+        };
+        log.warn("[AUTH] operation=accessDenied method={} route={} actorId={}",
+                request.getMethod(), request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE), actorId);
         return jsonError(HttpStatus.FORBIDDEN, "You are not authorized to perform this action");
     }
 
@@ -83,7 +90,8 @@ public class GlobalExceptionHandler {
             com.prayer.pointfinder.service.ratelimit.RateLimitStoreUnavailableException ex) {
         // Fail closed: the shared limiter could not decide, so the request is
         // refused rather than allowed through unprotected.
-        log.error("Rate-limit store unavailable: {}", ex.getMessage(), ex);
+        log.error("Rate-limit store unavailable: {} category={}", ex.getMessage(),
+                ex.getCause() == null ? "unknown" : ex.getCause().getClass().getSimpleName());
         return jsonError(HttpStatus.SERVICE_UNAVAILABLE, "Service temporarily unavailable. Please try again shortly.");
     }
 
