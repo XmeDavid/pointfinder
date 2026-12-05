@@ -1,14 +1,13 @@
 package com.prayer.pointfinder.websocket;
 
-import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.entity.UserRole;
 import com.prayer.pointfinder.realtime.RealtimeEvent.Audience;
 import com.prayer.pointfinder.repository.GameRepository;
-import com.prayer.pointfinder.repository.PlayerRepository;
 import com.prayer.pointfinder.repository.UserRepository;
-import com.prayer.pointfinder.security.RateLimitClientAddress;
 import com.prayer.pointfinder.security.JwtTokenProvider;
+import com.prayer.pointfinder.security.RateLimitClientAddress;
+
 import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,7 +41,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
     private final BroadcastCodeThrottle broadcastCodeThrottle;
     private final JwtTokenProvider tokenProvider;
     private final UserRepository userRepository;
-    private final PlayerRepository playerRepository;
+    private final RealtimeAccess access;
     private final GameRepository gameRepository;
 
     @Override
@@ -100,6 +99,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
             throw new AccessDeniedException("Invalid broadcast code");
         }
         var game = gameOpt.get();
+        accessor.getSessionAttributes().put(RealtimeGrant.ATTRIBUTE, new RealtimeGrant.Viewer(game.getId(), code));
         broadcastCodeThrottle.recordSuccess(remoteIp);
         WebSocketPrincipals.BroadcastPrincipal principal = new WebSocketPrincipals.BroadcastPrincipal(game.getId());
         var authorities = List.of(new SimpleGrantedAuthority("ROLE_BROADCAST_VIEWER"));
@@ -117,6 +117,8 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         }
 
         WebSocketPrincipals.UserPrincipal principal = new WebSocketPrincipals.UserPrincipal(user.getId(), user.getRole());
+        accessor.getSessionAttributes().put(RealtimeGrant.ATTRIBUTE, new RealtimeGrant.Operator(userId,
+                tokenProvider.getTokenVersion(token), tokenProvider.getClaims(token).getExpiration().toInstant()));
         var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name().toUpperCase()));
         UsernamePasswordAuthenticationToken authentication =
                 new UsernamePasswordAuthenticationToken(principal, null, authorities);
@@ -125,10 +127,6 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
 
     private void authenticatePlayer(String token, StompHeaderAccessor accessor) {
         UUID playerId = tokenProvider.getUserIdFromToken(token);
-        if (playerRepository.findActiveAuthPlayerById(playerId).isEmpty()) {
-            throw new AccessDeniedException("WebSocket player not found");
-        }
-
         Claims claims = tokenProvider.getClaims(token);
         String gameIdClaim = claims.get("gameId", String.class);
         if (!StringUtils.hasText(gameIdClaim)) {
@@ -156,6 +154,11 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
             throw new AccessDeniedException("Invalid player team scope in token");
         }
         WebSocketPrincipals.PlayerPrincipal principal = new WebSocketPrincipals.PlayerPrincipal(playerId, gameId, teamId);
+        var grant = new RealtimeGrant.Player(playerId, gameId, teamId, claims.getExpiration().toInstant());
+        if (!access.current(grant, gameId)) {
+            throw new AccessDeniedException("WebSocket participation is not current");
+        }
+        accessor.getSessionAttributes().put(RealtimeGrant.ATTRIBUTE, grant);
         var authorities = List.of(new SimpleGrantedAuthority("ROLE_PLAYER"));
         UsernamePasswordAuthenticationToken authentication =
                 new UsernamePasswordAuthenticationToken(principal, null, authorities);
@@ -168,9 +171,16 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         }
         Object principal = auth.getPrincipal();
         GameTopic topic = GameTopic.parse(accessor.getDestination());
+        var attributes = accessor.getSessionAttributes();
+        if (attributes == null || !(attributes.get(RealtimeGrant.ATTRIBUTE) instanceof RealtimeGrant grant)
+                || !access.current(grant, topic.gameId())) {
+            throw new AccessDeniedException("No current subscription grant");
+        }
 
         if (principal instanceof WebSocketPrincipals.UserPrincipal userPrincipal) {
-            authorizeUserSubscription(userPrincipal, topic.gameId());
+            if (userPrincipal.role() != UserRole.operator && userPrincipal.role() != UserRole.admin) {
+                throw new AccessDeniedException("Operator access required");
+            }
             return;
         }
 
@@ -200,7 +210,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
         throw new AccessDeniedException("Unknown WebSocket principal");
     }
 
-    private record GameTopic(UUID gameId, Audience audience, UUID teamId) {
+    record GameTopic(UUID gameId, Audience audience, UUID teamId) {
         static GameTopic parse(String destination) {
             var match = GAME_TOPIC.matcher(destination == null ? "" : destination);
             if (!match.matches()) throw new AccessDeniedException("Invalid game topic destination");
@@ -209,33 +219,6 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
             String team = match.group("team");
             if (team != null) return new GameTopic(gameId, Audience.TEAM, UUID.fromString(team));
             return new GameTopic(gameId, Audience.ALL, null);
-        }
-    }
-
-    private void authorizeUserSubscription(WebSocketPrincipals.UserPrincipal principal, UUID gameId) {
-        if (principal.role() == UserRole.admin) {
-            return;
-        }
-        if (principal.role() != UserRole.operator) {
-            throw new AccessDeniedException("Operator access required");
-        }
-
-        UUID userId = principal.userId();
-        if (gameRepository.isDepartedImplicitCreator(gameId, userId)) {
-            throw new AccessDeniedException("User cannot subscribe to this game topic");
-        }
-
-        // Use a COUNT query to avoid lazy-loading the operators collection
-        // (loading it outside a transaction causes LazyInitializationException
-        // with open-in-view disabled)
-        if (!gameRepository.isUserOperator(gameId, userId)) {
-            // Also check if they're the game creator
-            Game game = gameRepository.findById(gameId)
-                    .orElseThrow(() -> new AccessDeniedException("Game not found"));
-            boolean isCreator = game.getCreatedBy() != null && game.getCreatedBy().getId().equals(userId);
-            if (!isCreator) {
-                throw new AccessDeniedException("User cannot subscribe to this game topic");
-            }
         }
     }
 

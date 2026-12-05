@@ -24,13 +24,16 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.Map;
 import java.util.List;
+import java.util.ArrayDeque;
 import java.util.UUID;
+import java.util.concurrent.Executor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
@@ -47,6 +50,7 @@ class OrgLeaveAndDeclineTest extends IntegrationTestBase {
     /** Outbound mail is a side effect, not the thing under test. */
     @MockitoBean private EmailService emailService;
     @MockitoBean private FcmPushService pushSender;
+    @MockitoBean(name = "pushNotificationExecutor") private Executor pushExecutor;
     @Autowired private OperatorPushNotificationService pushes;
 
     private void sendPendingSubmission(Game game) {
@@ -140,9 +144,13 @@ class OrgLeaveAndDeclineTest extends IntegrationTestBase {
         Game adminGame = createGame(admin, "Admin game", GameStatus.live);
         adminGame.setOrganization(org);
         gameRepository.save(adminGame);
+        var pending = new ArrayDeque<Runnable>();
+        doAnswer(call -> { pending.add(call.getArgument(0)); return null; }).when(pushExecutor).execute(any());
         sendPendingSubmission(implicit);
         sendPendingSubmission(explicit);
         sendPendingSubmission(adminGame);
+        assertEquals(3, pending.size());
+        pending.forEach(Runnable::run);
         verify(pushSender).sendPush(eq(List.of("member-device")), eq(explicit.getName()), anyString(), anyMap());
         verify(pushSender).sendPush(eq(List.of("admin-device")), eq(adminGame.getName()), anyString(), anyMap());
         verifyNoMoreInteractions(pushSender);

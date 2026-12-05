@@ -1,14 +1,15 @@
 package com.prayer.pointfinder.service;
 
-import com.prayer.pointfinder.entity.GameStatus;
 import com.prayer.pointfinder.entity.Player;
 import com.prayer.pointfinder.entity.PlayerLocation;
 import com.prayer.pointfinder.entity.Team;
 import com.prayer.pointfinder.exception.BadRequestException;
 import com.prayer.pointfinder.exception.ResourceNotFoundException;
+import com.prayer.pointfinder.repository.GameRepository;
 import com.prayer.pointfinder.repository.PlayerLocationRepository;
 import com.prayer.pointfinder.repository.PlayerRepository;
 import com.prayer.pointfinder.websocket.GameEventBroadcaster;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -26,6 +27,7 @@ public class PlayerLocationService {
 
     private final PlayerRepository playerRepository;
     private final PlayerLocationRepository playerLocationRepository;
+    private final GameRepository games;
     private final GameAccessService gameAccessService;
     private final GameEventBroadcaster eventBroadcaster;
 
@@ -54,7 +56,9 @@ public class PlayerLocationService {
         team.getId(); // force initialization
 
         gameAccessService.ensurePlayerBelongsToGame(player, gameId);
-        ensureGameIsLiveForPlayerActions(team);
+        if (!games.lockLiveRun(gameId, team.getGame().getQuizRunId())) {
+            throw new BadRequestException("Game is not active yet");
+        }
 
         PlayerLocation location = playerLocationRepository.findById(player.getId()).orElse(null);
         if (location == null) {
@@ -91,9 +95,4 @@ public class PlayerLocationService {
                 .orElseThrow(() -> new ResourceNotFoundException("Player", playerId));
     }
 
-    private void ensureGameIsLiveForPlayerActions(Team team) {
-        if (team.getGame().getStatus() != GameStatus.live) {
-            throw new BadRequestException("Game is not active yet");
-        }
-    }
 }

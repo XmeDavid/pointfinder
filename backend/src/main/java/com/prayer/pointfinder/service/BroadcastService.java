@@ -12,8 +12,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -60,9 +60,7 @@ public class BroadcastService {
                 leaderboard,
                 teams,
                 bases,
-                game.getStatus() == GameStatus.live
-                        ? monitoringService.computeLocations(gameId).stream().limit(500).toList()
-                        : java.util.Collections.emptyList(),
+                liveTeamLocations(game).stream().limit(500).toList(),
                 monitoringService.computeProgress(gameId, false)
         );
     }
@@ -80,8 +78,17 @@ public class BroadcastService {
 
     @Transactional(readOnly = true)
     public List<TeamLocationResponse> getLocations(String code) {
-        Game game = resolveGame(code);
-        return monitoringService.computeLocations(game.getId());
+        return liveTeamLocations(resolveGame(code));
+    }
+
+    private List<TeamLocationResponse> liveTeamLocations(Game game) {
+        if (game.getStatus() != GameStatus.live) return List.of();
+        var latest = new LinkedHashMap<UUID, TeamLocationResponse>();
+        for (var fix : monitoringService.computeLocations(game.getId())) {
+            latest.merge(fix.teamId(), fix, (first, next) -> next.updatedAt().isAfter(first.updatedAt()) ? next : first);
+        }
+        return latest.values().stream().map(fix -> new TeamLocationResponse(
+                fix.teamId(), null, null, fix.lat(), fix.lng(), fix.updatedAt())).toList();
     }
 
     @Transactional(readOnly = true)

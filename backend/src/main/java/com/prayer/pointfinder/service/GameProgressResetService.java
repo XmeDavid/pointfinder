@@ -2,9 +2,11 @@ package com.prayer.pointfinder.service;
 
 import com.prayer.pointfinder.repository.ActivityEventRepository;
 import com.prayer.pointfinder.repository.CheckInRepository;
+import com.prayer.pointfinder.repository.PlayerLocationRepository;
 import com.prayer.pointfinder.repository.SubmissionRepository;
 import com.prayer.pointfinder.repository.TeamLocationRepository;
 import com.prayer.pointfinder.repository.UploadSessionRepository;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +27,7 @@ public class GameProgressResetService {
     private final ActivityEventRepository activityEventRepository;
     private final UploadSessionRepository uploadSessionRepository;
     private final TeamLocationRepository teamLocationRepository;
+    private final PlayerLocationRepository playerLocationRepository;
     private final com.prayer.pointfinder.repository.StageRepository stageRepository;
 
     /**
@@ -54,5 +57,6 @@ public class GameProgressResetService {
         // team_locations are transient per-event positions, not audit data.
         // Hard delete remains the right call.
         teamLocationRepository.deleteByGameId(gameId);
+        playerLocationRepository.deleteByGameId(gameId);
     }
 }

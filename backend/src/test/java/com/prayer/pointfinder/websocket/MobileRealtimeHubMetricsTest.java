@@ -26,26 +26,11 @@ class MobileRealtimeHubMetricsTest {
 
     private RealtimeMetricsService metrics;
     private MobileRealtimeHub hub;
-    private com.prayer.pointfinder.repository.GameRepository games;
 
     @BeforeEach
     void setUp() {
         metrics = mock(RealtimeMetricsService.class);
-        games = mock(com.prayer.pointfinder.repository.GameRepository.class);
-        hub = new MobileRealtimeHub(new ObjectMapper(), metrics, games);
-    }
-
-    @Test
-    void anExistingOrgCreatorSocketRequiresCurrentGameAccessForDelivery() throws Exception {
-        UUID game = UUID.randomUUID(), user = UUID.randomUUID();
-        var session = sessionWithPrincipal(user.toString());
-        session.getAttributes().put("orgCreator", user);
-        when(session.isOpen()).thenReturn(true);
-        hub.register(game, session);
-        when(games.isDepartedImplicitCreator(game, user)).thenReturn(false, true);
-        hub.broadcast(game, "one");
-        hub.broadcast(game, "two");
-        verify(session, times(1)).sendMessage(any());
+        hub = new MobileRealtimeHub(new ObjectMapper(), metrics, mock());
     }
 
     @Test

@@ -62,7 +62,7 @@ class WebSocketAuthChannelInterceptorTokenVersionTest {
         playerRepository = mock(PlayerRepository.class, CALLS_REAL_METHODS);
         interceptor = new WebSocketAuthChannelInterceptor(
                 mock(BroadcastCodeThrottle.class), tokenProvider, userRepository,
-                playerRepository, mock(GameRepository.class));
+                new RealtimeAccess(mock(), playerRepository), mock(GameRepository.class));
 
         operator = User.builder().id(UUID.randomUUID()).email("op@test.com").name("Op")
                 .role(UserRole.operator).tokenVersion(0).build();
@@ -71,6 +71,7 @@ class WebSocketAuthChannelInterceptorTokenVersionTest {
 
     private Message<byte[]> connect(String token) {
         StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.CONNECT);
+        accessor.setSessionAttributes(new HashMap<>());
         accessor.addNativeHeader("Authorization", "Bearer " + token);
         accessor.setLeaveMutable(true);
         return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
@@ -88,10 +89,12 @@ class WebSocketAuthChannelInterceptorTokenVersionTest {
     @Test
     void bothPlayerHandshakesRequireAnActiveParticipation() {
         Player player = Player.builder().id(UUID.randomUUID()).deviceId("phone").build();
-        when(playerRepository.findAuthPlayerById(player.getId())).thenReturn(Optional.of(player));
-        String token = tokenProvider.generatePlayerToken(player.getId(), UUID.randomUUID(), UUID.randomUUID());
+        UUID team = UUID.randomUUID();
+        UUID game = UUID.randomUUID();
+        when(playerRepository.hasRealtimeParticipation(player.getId(), game, team)).thenAnswer(call -> player.participates());
+        String token = tokenProvider.generatePlayerToken(player.getId(), team, game);
         MobileWebSocketAuthHandshakeInterceptor mobile = new MobileWebSocketAuthHandshakeInterceptor(
-                tokenProvider, userRepository, mock(GameRepository.class), playerRepository);
+                tokenProvider, userRepository, new RealtimeAccess(mock(GameRepository.class), playerRepository));
         ServerHttpRequest request = mock(ServerHttpRequest.class);
         ServerHttpResponse response = mock(ServerHttpResponse.class);
         HttpHeaders headers = new HttpHeaders();

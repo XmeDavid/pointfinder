@@ -2,7 +2,9 @@ package com.prayer.pointfinder.websocket;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.prayer.pointfinder.realtime.RealtimeDelivery;
 import com.prayer.pointfinder.service.RealtimeMetricsService;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -11,10 +13,15 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Phaser;
+import java.util.concurrent.Semaphore;
+import java.util.function.Predicate;
 
 /**
  * Tracks mobile-native websocket sessions per game and broadcasts JSON payloads.
@@ -34,13 +41,14 @@ public class MobileRealtimeHub {
 
     private final ObjectMapper objectMapper;
     private final RealtimeMetricsService realtimeMetricsService;
-    private final com.prayer.pointfinder.repository.GameRepository games;
+    private final RealtimeAccess access;
 
     private static final int MAX_SESSIONS_PER_GAME = 200;
 
     private final Map<UUID, Set<WebSocketSession>> sessionsByGame = new ConcurrentHashMap<>();
     // Reverse mapping for O(1) lookup during unregister
-    private final Map<WebSocketSession, UUID> gameBySession = new ConcurrentHashMap<>();
+    private record Writer(UUID game, Semaphore permit) {}
+    private final Map<WebSocketSession, Writer> gameBySession = new ConcurrentHashMap<>();
 
     public void register(UUID gameId, WebSocketSession session) {
         Set<WebSocketSession> sessions = sessionsByGame.computeIfAbsent(gameId, ignored -> ConcurrentHashMap.newKeySet());
@@ -54,7 +62,7 @@ public class MobileRealtimeHub {
             return;
         }
         sessions.add(session);
-        gameBySession.put(session, gameId);
+        gameBySession.put(session, new Writer(gameId, new Semaphore(1)));
         realtimeMetricsService.recordMobileConnect(gameId, extractClientId(session));
         log.debug("Mobile realtime session connected for game {} (sessions={})", gameId, sessions.size());
     }
@@ -64,8 +72,9 @@ public class MobileRealtimeHub {
     }
 
     public void unregister(WebSocketSession session, String reason) {
-        UUID gameId = gameBySession.remove(session);
-        if (gameId != null) {
+        Writer writer = gameBySession.remove(session);
+        if (writer != null) {
+            UUID gameId = writer.game();
             Set<WebSocketSession> sessions = sessionsByGame.get(gameId);
             if (sessions != null) {
                 sessions.remove(session);
@@ -85,35 +94,8 @@ public class MobileRealtimeHub {
         return principalId.toString();
     }
 
-    public void broadcast(UUID gameId, Object payload) {
-        fanOut(gameId, payload, session -> true);
-    }
-
-    /**
-     * Delivers {@code payload} only to mobile sessions authenticated as
-     * operators/admins (handshake-set {@code principalType == "user"}).
-     * Used by {@link GameEventBroadcaster} for payloads that must never
-     * reach player clients (leaderboard, full submission_status with
-     * points/feedback). Sessions whose principal type is missing (legacy
-     * connections predating handshake attribute population) are treated as
-     * players and filtered out; that is the safe default.
-     */
-    public void broadcastToOperators(UUID gameId, Object payload) {
-        fanOut(gameId, payload, MobileRealtimeHub::isOperatorSession);
-    }
-
-    /**
-     * Delivers {@code payload} to operators/admins AND to players whose
-     * handshake-set {@code teamId} attribute matches the given team. Used
-     * for the sanitized player-facing submission_status projection: the
-     * owning team's players see their submission transition, operators see
-     * the same event for monitoring, and other teams' players see nothing.
-     */
-    public void broadcastToTeam(UUID gameId, UUID teamId, Object payload) {
-        fanOut(gameId, payload, session -> isOperatorSession(session) || isTeamSession(session, teamId));
-    }
-
-    private void fanOut(UUID gameId, Object payload, java.util.function.Predicate<WebSocketSession> filter) {
+    public void deliver(RealtimeDelivery delivery) {
+        UUID gameId = delivery.recipients().gameId();
         Set<WebSocketSession> sessions = sessionsByGame.get(gameId);
         if (sessions == null || sessions.isEmpty()) {
             return;
@@ -121,28 +103,51 @@ public class MobileRealtimeHub {
 
         final String json;
         try {
-            json = objectMapper.writeValueAsString(payload);
+            json = objectMapper.writeValueAsString(delivery.envelope());
         } catch (JsonProcessingException e) {
             log.warn("Failed to serialize mobile realtime payload for game {}: {}", gameId, e.getMessage());
             return;
         }
 
         TextMessage message = new TextMessage(json);
-        sessions.forEach(session -> {
-            if (!filter.test(session)) return;
-            if (session.getAttributes().get("orgCreator") instanceof UUID creator && games.isDepartedImplicitCreator(gameId, creator)) return;
-            sendSafely(gameId, session, message);
-        });
-    }
-
-    private static boolean isOperatorSession(WebSocketSession session) {
-        Object principalType = session.getAttributes().get("principalType");
-        return "user".equals(principalType);
-    }
-
-    private static boolean isTeamSession(WebSocketSession session, UUID teamId) {
-        Object sessionTeamId = session.getAttributes().get("teamId");
-        return teamId != null && teamId.equals(sessionTeamId);
+        var recipients = delivery.recipients();
+        var ready = new ReadyGrantChecks();
+        var targets = List.copyOf(sessions);
+        if (targets.size() == 1) {
+            var session = targets.getFirst();
+            var writer = gameBySession.get(session);
+            if (writer != null) {
+                writer.permit().acquireUninterruptibly();
+                write(writer, session, recipients, message, grant -> access.current(grant, gameId));
+            }
+            return;
+        }
+        var arrived = new Phaser(targets.size() + 1);
+        try (var writers = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (var session : targets) {
+                var writer = gameBySession.get(session);
+                if (writer == null || !(session.getAttributes().get(RealtimeGrant.ATTRIBUTE) instanceof RealtimeGrant grant)
+                        || !grant.receives(recipients)) {
+                    arrived.arriveAndDeregister();
+                    continue;
+                }
+                if (writer.permit().tryAcquire()) {
+                    writers.execute(() -> {
+                        var decision = ready.register(grant);
+                        arrived.arriveAndDeregister();
+                        write(writer, session, recipients, message, current -> current.equals(grant) && decision.join());
+                    });
+                } else {
+                    arrived.arriveAndDeregister();
+                    writers.execute(() -> {
+                        writer.permit().acquireUninterruptibly();
+                        write(writer, session, recipients, message, current -> access.current(current, gameId));
+                    });
+                }
+            }
+            arrived.arriveAndAwaitAdvance();
+            ready.flush(access, gameId);
+        }
     }
 
     @Scheduled(fixedRate = 60000)
@@ -158,18 +163,16 @@ public class MobileRealtimeHub {
         sessionsByGame.entrySet().removeIf(entry -> entry.getValue().isEmpty());
     }
 
-    private void sendSafely(UUID gameId, WebSocketSession session, TextMessage message) {
-        if (!session.isOpen()) {
-            unregister(session, "socket_closed");
-            return;
-        }
+    private void write(Writer writer, WebSocketSession session, RealtimeDelivery.Recipients recipients,
+                       TextMessage message, Predicate<RealtimeGrant> check) {
         try {
-            synchronized (session) {
-                session.sendMessage(message);
-            }
+            if (!session.isOpen()) unregister(session, "socket_closed");
+            else if (access.maySend(session, recipients, check)) session.sendMessage(message);
         } catch (IOException e) {
-            log.debug("Failed to send mobile realtime message for game {}: {}", gameId, e.getMessage());
+            log.debug("Failed to send mobile realtime message for game {}: {}", recipients.gameId(), e.getMessage());
             unregister(session, "send_failure");
+        } finally {
+            writer.permit().release();
         }
     }
 }

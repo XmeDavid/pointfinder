@@ -1,6 +1,8 @@
 package com.prayer.pointfinder.websocket;
 
 import com.prayer.pointfinder.entity.*;
+import com.prayer.pointfinder.dto.response.NotificationResponse;
+import com.prayer.pointfinder.realtime.RealtimeDelivery;
 import com.prayer.pointfinder.repository.GameRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -85,8 +87,10 @@ class GameEventBroadcasterTest {
         broadcaster.broadcastActivityEvent(gameId, event);
 
         ArgumentCaptor<Map<String, Object>> payloadCaptor = ArgumentCaptor.forClass(Map.class);
-        verify(messagingTemplate).convertAndSend(eq("/topic/games/" + gameId), payloadCaptor.capture());
-        verify(mobileRealtimeHub).broadcast(eq(gameId), any());
+        verify(messagingTemplate).convertAndSend(eq("/topic/games/" + gameId), payloadCaptor.capture(),
+                argThat((Map<String, Object> headers) -> new RealtimeDelivery.Recipients(gameId,
+                        RealtimeDelivery.Group.OPERATORS, null).equals(headers.get(RealtimeDelivery.Recipients.HEADER))));
+        verify(mobileRealtimeHub, times(3)).deliver(any());
 
         Map<String, Object> payload = payloadCaptor.getValue();
         assertEquals(1, payload.get("version"));
@@ -137,7 +141,7 @@ class GameEventBroadcasterTest {
         ArgumentCaptor<Map<String, Object>> operatorCaptor = ArgumentCaptor.forClass(Map.class);
         verify(messagingTemplate).convertAndSend(
                 eq("/topic/games/" + gameId + "/operator/submission_status"),
-                operatorCaptor.capture());
+                operatorCaptor.capture(), anyMap());
         Map<String, Object> operatorData = (Map<String, Object>) operatorCaptor.getValue().get("data");
         assertEquals(submissionId, operatorData.get("id"));
         assertEquals(teamId, operatorData.get("teamId"));
@@ -151,7 +155,7 @@ class GameEventBroadcasterTest {
         ArgumentCaptor<Map<String, Object>> teamCaptor = ArgumentCaptor.forClass(Map.class);
         verify(messagingTemplate).convertAndSend(
                 eq("/topic/games/" + gameId + "/team/" + teamId + "/submission_status"),
-                teamCaptor.capture());
+                teamCaptor.capture(), anyMap());
         Map<String, Object> teamData = (Map<String, Object>) teamCaptor.getValue().get("data");
         assertEquals(submissionId, teamData.get("id"));
         assertEquals(teamId, teamData.get("teamId"));
@@ -161,10 +165,9 @@ class GameEventBroadcasterTest {
         assertFalse(teamData.containsKey("reviewedBy"), "team payload must not include reviewedBy");
 
         // Mobile hub fan-out must also split by audience.
-        verify(mobileRealtimeHub).broadcastToOperators(eq(gameId), any(Map.class));
-        verify(mobileRealtimeHub).broadcastToTeam(eq(gameId), eq(teamId), any(Map.class));
-        // Legacy full-fan-out must NOT be called for submission_status.
-        verify(mobileRealtimeHub, never()).broadcast(eq(gameId), any(Map.class));
+        verify(mobileRealtimeHub).deliver(argThat(delivery -> delivery.recipients().group() == RealtimeDelivery.Group.OPERATORS));
+        verify(mobileRealtimeHub).deliver(argThat(delivery -> teamId.equals(delivery.recipients().teamId())));
+        verifyNoMoreInteractions(mobileRealtimeHub);
     }
 
     @Test
@@ -173,7 +176,7 @@ class GameEventBroadcasterTest {
         broadcaster.broadcastGameStatus(gameId, "live");
 
         ArgumentCaptor<Map<String, Object>> payloadCaptor = ArgumentCaptor.forClass(Map.class);
-        verify(messagingTemplate).convertAndSend(eq("/topic/games/" + gameId), payloadCaptor.capture());
+        verify(messagingTemplate).convertAndSend(eq("/topic/games/" + gameId), payloadCaptor.capture(), anyMap());
 
         Map<String, Object> payload = payloadCaptor.getValue();
         assertEquals("game_status", payload.get("type"));
@@ -192,8 +195,7 @@ class GameEventBroadcasterTest {
             broadcaster.broadcastGameStatus(gameId, "ended");
 
             // Should NOT have dispatched yet
-            verify(messagingTemplate, never()).convertAndSend(any(String.class), any(Object.class));
-            verify(mobileRealtimeHub, never()).broadcast(any(), any());
+            verifyNoInteractions(messagingTemplate, mobileRealtimeHub);
 
             // Simulate transaction commit
             for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
@@ -201,8 +203,8 @@ class GameEventBroadcasterTest {
             }
 
             // Now it should have dispatched
-            verify(messagingTemplate).convertAndSend(eq("/topic/games/" + gameId), any(Object.class));
-            verify(mobileRealtimeHub).broadcast(eq(gameId), any(Map.class));
+            verify(messagingTemplate).convertAndSend(eq("/topic/games/" + gameId), any(Object.class), anyMap());
+            verify(mobileRealtimeHub).deliver(any());
         } finally {
             TransactionSynchronizationManager.setActualTransactionActive(false);
             TransactionSynchronizationManager.clearSynchronization();
@@ -217,8 +219,8 @@ class GameEventBroadcasterTest {
         broadcaster.broadcastGameStatus(gameId, "setup");
 
         // Should dispatch immediately
-        verify(messagingTemplate).convertAndSend(eq("/topic/games/" + gameId), any(Object.class));
-        verify(mobileRealtimeHub).broadcast(eq(gameId), any(Map.class));
+        verify(messagingTemplate).convertAndSend(eq("/topic/games/" + gameId), any(Object.class), anyMap());
+        verify(mobileRealtimeHub).deliver(any());
     }
 
     // ── State version bump contract (P0 Track 2 Slice 1) ───────────────
@@ -236,7 +238,7 @@ class GameEventBroadcasterTest {
 
         verify(gameRepository).incrementStateVersion(gameId);
         ArgumentCaptor<Map<String, Object>> payloadCaptor = ArgumentCaptor.forClass(Map.class);
-        verify(messagingTemplate).convertAndSend(eq("/topic/games/" + gameId), payloadCaptor.capture());
+        verify(messagingTemplate).convertAndSend(eq("/topic/games/" + gameId), payloadCaptor.capture(), anyMap());
         assertEquals(42L, payloadCaptor.getValue().get("stateVersion"));
     }
 
@@ -254,7 +256,7 @@ class GameEventBroadcasterTest {
 
     @Test
     void broadcastNotificationBumpsStateVersion() {
-        broadcaster.broadcastNotification(gameId, null);
+        broadcaster.broadcastNotification(gameId, new NotificationResponse(UUID.randomUUID(), gameId, "Message", null, Instant.now(), UUID.randomUUID()));
         verify(gameRepository).incrementStateVersion(gameId);
     }
 
@@ -300,7 +302,7 @@ class GameEventBroadcasterTest {
         verify(gameRepository, never()).incrementStateVersion(any(UUID.class));
 
         ArgumentCaptor<Map<String, Object>> payloadCaptor = ArgumentCaptor.forClass(Map.class);
-        verify(messagingTemplate).convertAndSend(eq("/topic/games/" + gameId), payloadCaptor.capture());
+        verify(messagingTemplate, times(2)).convertAndSend(eq("/topic/games/" + gameId), payloadCaptor.capture(), anyMap());
         assertFalse(payloadCaptor.getValue().containsKey("stateVersion"),
                 "location events must not carry stateVersion");
     }
@@ -312,7 +314,7 @@ class GameEventBroadcasterTest {
         verify(gameRepository, never()).incrementStateVersion(any(UUID.class));
 
         ArgumentCaptor<Map<String, Object>> payloadCaptor = ArgumentCaptor.forClass(Map.class);
-        verify(messagingTemplate).convertAndSend(eq("/topic/games/" + gameId), payloadCaptor.capture());
+        verify(messagingTemplate, times(2)).convertAndSend(eq("/topic/games/" + gameId), payloadCaptor.capture(), anyMap());
         assertFalse(payloadCaptor.getValue().containsKey("stateVersion"),
                 "presence events must not carry stateVersion");
     }
@@ -327,7 +329,7 @@ class GameEventBroadcasterTest {
 
         broadcaster.broadcastGameStatus(gameId, "live");
 
-        verify(messagingTemplate).convertAndSend(eq("/topic/games/" + gameId), any(Object.class));
-        verify(mobileRealtimeHub).broadcast(eq(gameId), any(Map.class));
+        verify(messagingTemplate).convertAndSend(eq("/topic/games/" + gameId), any(Object.class), anyMap());
+        verify(mobileRealtimeHub).deliver(any());
     }
 }

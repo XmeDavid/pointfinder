@@ -1,10 +1,9 @@
 package com.prayer.pointfinder.websocket;
 
-import com.prayer.pointfinder.entity.Game;
-import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.entity.UserRole;
 import com.prayer.pointfinder.realtime.RealtimeEvent;
 import com.prayer.pointfinder.repository.GameRepository;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -22,9 +21,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 import java.security.Principal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -45,11 +44,12 @@ class RealtimeSubscriptionAuthorizationTest {
     private final String quizTeam = RealtimeEvent.team(game, team, "quiz_state_changed", Map.of()).destination();
 
     @Mock GameRepository games;
+    @Mock RealtimeAccess access;
     @InjectMocks WebSocketAuthChannelInterceptor interceptor;
 
     @Test
     void operatorAndAdminCanReadEachPublishedDestination() {
-        when(games.isUserOperator(game, account)).thenReturn(true);
+        allowOperator();
         for (var role : List.of(UserRole.operator, UserRole.admin)) {
             var user = authenticated(new WebSocketPrincipals.UserPrincipal(account, role));
             for (var destination : List.of(gameTopic, review, leaderboard, teamReview, quizMonitor, quizTeam)) {
@@ -60,14 +60,14 @@ class RealtimeSubscriptionAuthorizationTest {
 
     @Test
     void creatorRetainsOperatorAccessButAnUnassignedUserDoesNot() {
-        var creator = User.builder().id(account).build();
-        when(games.findById(game)).thenReturn(Optional.of(Game.builder().createdBy(creator).build()));
+        allowOperator();
         allowed(subscription(authenticated(new WebSocketPrincipals.UserPrincipal(account, UserRole.operator)), review));
         denied(subscription(authenticated(new WebSocketPrincipals.UserPrincipal(UUID.randomUUID(), UserRole.operator)), review));
     }
 
     @Test
     void playerMayReadOwnGameAndTeamOnly() {
+        when(access.current(new RealtimeGrant.Player(account, game, team, Instant.MAX), game)).thenReturn(true);
         var player = authenticated(new WebSocketPrincipals.PlayerPrincipal(account, game, team));
         allowed(subscription(player, gameTopic));
         allowed(subscription(player, teamReview));
@@ -84,6 +84,7 @@ class RealtimeSubscriptionAuthorizationTest {
 
     @Test
     void broadcastGrantIsForOneGameWideDestinationOnly() {
+        when(access.current(new RealtimeGrant.Viewer(game, "viewer"), game)).thenReturn(true);
         var viewer = authenticated(new WebSocketPrincipals.BroadcastPrincipal(game));
         allowed(subscription(viewer, gameTopic));
         denied(subscription(viewer, review));
@@ -154,9 +155,22 @@ class RealtimeSubscriptionAuthorizationTest {
         return UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of());
     }
 
+    private void allowOperator() {
+        when(access.current(new RealtimeGrant.Operator(account, 0, Instant.MAX), game)).thenReturn(true);
+    }
+
     private static Message<byte[]> subscription(Principal user, String destination) {
         var headers = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
         headers.setUser(user);
+        if (user instanceof UsernamePasswordAuthenticationToken auth) {
+            RealtimeGrant grant = switch (auth.getPrincipal()) {
+                case WebSocketPrincipals.UserPrincipal op -> new RealtimeGrant.Operator(op.userId(), 0, Instant.MAX);
+                case WebSocketPrincipals.PlayerPrincipal player -> new RealtimeGrant.Player(player.playerId(), player.gameId(), player.teamId(), Instant.MAX);
+                case WebSocketPrincipals.BroadcastPrincipal viewer -> new RealtimeGrant.Viewer(viewer.gameId(), "viewer");
+                default -> null;
+            };
+            if (grant != null) headers.setSessionAttributes(Map.of(RealtimeGrant.ATTRIBUTE, grant));
+        }
         if (destination != null) headers.setDestination(destination);
         return message(headers);
     }
