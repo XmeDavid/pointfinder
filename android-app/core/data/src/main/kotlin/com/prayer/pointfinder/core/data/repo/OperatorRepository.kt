@@ -11,8 +11,6 @@ import com.prayer.pointfinder.core.model.CreateChallengeRequest
 import com.prayer.pointfinder.core.model.CreateGameRequest
 import com.prayer.pointfinder.core.model.CreateTeamRequest
 import com.prayer.pointfinder.core.model.Game
-import com.prayer.pointfinder.core.model.GameExportDto
-import com.prayer.pointfinder.core.model.ImportGameRequest
 import com.prayer.pointfinder.core.model.InviteRequest
 import com.prayer.pointfinder.core.model.InviteResponse
 import com.prayer.pointfinder.core.model.LeaderboardEntry
@@ -22,6 +20,7 @@ import com.prayer.pointfinder.core.model.OperatorNotificationSettingsResponse
 import com.prayer.pointfinder.core.model.OperatorUserResponse
 import com.prayer.pointfinder.core.model.PlayerResponse
 import com.prayer.pointfinder.core.model.ReviewSubmissionRequest
+import com.prayer.pointfinder.core.model.RenameImportedGameRequest
 import com.prayer.pointfinder.core.model.SendNotificationRequest
 import com.prayer.pointfinder.core.model.SubmissionResponse
 import com.prayer.pointfinder.core.model.SubmissionStatus
@@ -53,12 +52,17 @@ import com.prayer.pointfinder.core.model.BaseUnlockOverrideResponse
 import com.prayer.pointfinder.core.model.UpdatePermissionsRequest
 import com.prayer.pointfinder.core.model.WorkspaceResponse
 import com.prayer.pointfinder.core.network.CompanionApi
+import kotlinx.coroutines.CancellationException
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private data class CacheEntry<T>(val value: T, val timestamp: Long)
+
+data class GameImportResult(val game: Game, val renameError: Exception? = null)
 
 private const val CACHE_TTL_MS = 30_000L
 
@@ -452,11 +456,22 @@ class OperatorRepository @Inject constructor(
 
     // === Export/Import ===
 
-    suspend fun exportGame(gameId: String): GameExportDto =
-        apiCall { api.exportGame(gameId) }
+    suspend fun exportGame(gameId: String): ByteArray =
+        apiCall { api.exportGame(gameId).use { it.bytes() } }
 
-    suspend fun importGame(request: ImportGameRequest): Game =
-        apiCall { api.importGame(request) }
+    suspend fun importGame(name: String, backup: GameBackup): GameImportResult {
+        val game = apiCall { api.importGame(backup.importBody.toRequestBody("application/json".toMediaType())) }
+        if (name == backup.name || name == game.name) return GameImportResult(game)
+        return try {
+            val rename = RenameImportedGameRequest(name, game.description, game.startDate, game.endDate)
+            val renamed = apiCall { api.renameImportedGame(game.id, rename) }
+            GameImportResult(renamed)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            GameImportResult(game, error)
+        }
+    }
 
     // === Tag Management (Wave F — operator-only) ===
 

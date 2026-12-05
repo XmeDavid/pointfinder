@@ -1,5 +1,7 @@
 package com.prayer.pointfinder.navigation
 
+import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -17,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.content.FileProvider
+import com.prayer.pointfinder.core.data.repo.GameBackup
 import com.prayer.pointfinder.core.model.CreateBaseRequest
 import com.prayer.pointfinder.core.model.CreateChallengeRequest
 import com.prayer.pointfinder.core.model.GameStatus
@@ -54,7 +58,9 @@ import com.prayer.pointfinder.feature.player.NfcScanDialog
 import com.prayer.pointfinder.session.AppSessionViewModel
 import com.prayer.pointfinder.session.OperatorViewModel
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 @Composable
 internal fun OperatorGameRoot(
@@ -614,7 +620,6 @@ internal fun OperatorGameRoot(
             }
 
             OperatorTab.MORE -> {
-                val moreContext = LocalContext.current
                 when (moreSubScreen) {
                     "settings" -> {
                         GameSettingsScreen(
@@ -930,17 +935,14 @@ internal fun OperatorGameRoot(
                                 { moreSubScreen = "org:$orgId" }
                             },
                             onExportGame = {
-                                viewModel.exportGame { exportDto ->
-                                    val jsonString = Json { prettyPrint = true }.encodeToString(
-                                        com.prayer.pointfinder.core.model.GameExportDto.serializer(),
-                                        exportDto,
-                                    )
-                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/json"
-                                        putExtra(Intent.EXTRA_TEXT, jsonString)
-                                        putExtra(Intent.EXTRA_SUBJECT, "${selectedGame.name}_export.json")
+                                viewModel.exportGame { bytes ->
+                                    scope.launch {
+                                        try {
+                                            shareGameBackup(context, selectedGame.name, bytes)
+                                        } catch (_: IOException) {
+                                            snackbarHostState.showSnackbar(context.getString(com.prayer.pointfinder.core.i18n.R.string.error_generic))
+                                        }
                                     }
-                                    moreContext.startActivity(Intent.createChooser(shareIntent, null))
                                 }
                             },
                             onSwitchGame = {
@@ -967,4 +969,20 @@ internal fun OperatorGameRoot(
             message = stringResource(com.prayer.pointfinder.core.i18n.R.string.nfc_write_dialog_message),
         )
     }
+}
+
+private suspend fun shareGameBackup(context: Context, gameName: String, bytes: ByteArray) {
+    val name = "${gameName.replace('/', '_')}_export.json"
+    val uri = withContext(Dispatchers.IO) {
+        val file = GameBackup.writeForSharing(bytes, context.cacheDir)
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file, name)
+    }
+    val share = Intent(Intent.ACTION_SEND).apply {
+        type = "application/json"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_SUBJECT, name)
+        clipData = ClipData.newRawUri(name, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(share, null))
 }

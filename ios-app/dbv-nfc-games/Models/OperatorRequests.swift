@@ -258,69 +258,42 @@ struct ActivityEvent: Codable, Identifiable {
 }
 
 // MARK: - Export/Import
-struct GameExportDto: Codable {
-    let exportVersion: String
-    let exportedAt: String
-    var game: GameExportGame
-    let bases: [GameExportBase]
-    let challenges: [GameExportChallenge]
-    let assignments: [GameExportAssignment]
-    let teams: [GameExportTeam]
+struct GameBackup {
+    private struct Header: Decodable {
+        struct Metadata: Decodable { let name: String }
+        let game: Metadata
+    }
+
+    let name: String
+    let importBody: Data
+
+    init(contents: Data) throws {
+        guard contents.first(where: { ![9, 10, 13, 32].contains($0) }) == 0x7B,
+              !contents.contains(0), String(data: contents, encoding: .utf8) != nil else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        name = try JSONDecoder().decode(Header.self, from: contents).game.name
+        importBody = Data("{\"gameData\":".utf8) + contents + Data("}".utf8)
+    }
+
+    static func writeForSharing(_ bytes: Data, name: String) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let safeName = name.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: " ", with: "_")
+        let file = folder.appendingPathComponent("\(safeName)_export.json")
+        try bytes.write(to: file, options: .atomic)
+        return file
+    }
 }
 
-struct GameExportGame: Codable {
-    var name: String
-    let description: String
-    let uniformAssignment: Bool?
-    let tileSource: String?
+struct GameImportResult {
+    let game: Game
+    let renameError: String?
 }
 
-struct GameExportBase: Codable {
-    let tempId: String
+struct RenameImportedGameRequest: Encodable {
     let name: String
     let description: String
-    let lat: Double
-    let lng: Double
-    let hidden: Bool
-    let fixedChallengeTempId: String?
-}
-
-struct GameExportChallenge: Codable {
-    let tempId: String
-    let title: String
-    let description: String
-    let content: String
-    let completionContent: String?
-    let answerType: String
-    let autoValidate: Bool?
-    let correctAnswer: [String]?
-    let points: Int
-    let locationBound: Bool?
-    let requirePresenceToSubmit: Bool?
-    let fixedBaseTempId: String?
-    let unlocksBaseTempIds: [String]?
-}
-
-struct GameExportAssignment: Codable {
-    let baseTempId: String
-    let challengeTempId: String
-    let teamTempId: String?
-}
-
-struct GameExportTeam: Codable {
-    let tempId: String
-    let name: String
-    let color: String
-}
-
-struct ImportGameRequest: Encodable {
-    let gameData: GameExportDto
     let startDate: String?
     let endDate: String?
-
-    init(gameData: GameExportDto, startDate: String? = nil, endDate: String? = nil) {
-        self.gameData = gameData
-        self.startDate = startDate
-        self.endDate = endDate
-    }
 }

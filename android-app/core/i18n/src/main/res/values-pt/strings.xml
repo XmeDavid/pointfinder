@@ -53,6 +53,7 @@
     <string name="label_import_from_file">Importar de ficheiro</string>
     <string name="label_select_file">Selecionar Ficheiro</string>
     <string name="label_file_loaded">Ficheiro carregado</string>
+    <string name="error_invalid_export">Estrutura do ficheiro de exportação inválida</string>
     <string name="action_create">Criar</string>
     <string name="label_creating">A criar…</string>
     <string name="label_offline">Modo offline</string>

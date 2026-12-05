@@ -29,8 +29,6 @@ import com.prayer.pointfinder.core.model.CreateGameRequest
 import com.prayer.pointfinder.core.model.CreateTeamRequest
 import com.prayer.pointfinder.core.model.Game
 import com.prayer.pointfinder.core.model.GameDataResponse
-import com.prayer.pointfinder.core.model.GameExportDto
-import com.prayer.pointfinder.core.model.ImportGameRequest
 import com.prayer.pointfinder.core.model.InviteRequest
 import com.prayer.pointfinder.core.model.InviteResponse
 import com.prayer.pointfinder.core.model.LeaderboardEntry
@@ -62,6 +60,7 @@ import com.prayer.pointfinder.core.model.UpdateBaseRequest
 import com.prayer.pointfinder.core.model.UpdateChallengeRequest
 import com.prayer.pointfinder.core.model.UpdateGameRequest
 import com.prayer.pointfinder.core.model.UpdateGameStatusRequest
+import com.prayer.pointfinder.core.model.RenameImportedGameRequest
 import com.prayer.pointfinder.core.model.UpdateOperatorNotificationSettingsRequest
 import com.prayer.pointfinder.core.model.UpdateTeamRequest
 import com.prayer.pointfinder.core.model.MarkCompletedRequest
@@ -76,6 +75,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -464,10 +464,13 @@ interface CompanionApi {
     // === Export/Import ===
 
     @GET("api/games/{gameId}/export")
-    suspend fun exportGame(@Path("gameId") gameId: String): GameExportDto
+    suspend fun exportGame(@Path("gameId") gameId: String): ResponseBody
 
     @POST("api/games/import")
-    suspend fun importGame(@Body request: ImportGameRequest): Game
+    suspend fun importGame(@Body request: RequestBody): Game
+
+    @PUT("api/games/{gameId}")
+    suspend fun renameImportedGame(@Path("gameId") gameId: String, @Body request: RenameImportedGameRequest): Game
 
     // === Workspace & Organizations ===
 

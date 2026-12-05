@@ -9,7 +9,9 @@ struct CreateGameView: View {
     @State private var name = ""
     @State private var description = ""
     @State private var importMode = false
-    @State private var importData: GameExportDto?
+    @State private var importData: GameBackup?
+    @State private var importResult: GameImportResult?
+    @State private var showRenameError = false
     @State private var isCreating = false
     @State private var showFilePicker = false
     @State private var errorMessage: String?
@@ -72,6 +74,14 @@ struct CreateGameView: View {
                 }
             }
             .navigationTitle(locale.t("operator.createGame"))
+            .alert(locale.t("common.saved"), isPresented: $showRenameError, presenting: importResult) { result in
+                Button(locale.t("common.ok")) {
+                    onCreated(result.game)
+                    dismiss()
+                }
+            } message: { result in
+                Text("\(result.game.name)\n\(locale.t("operator.gameName")): \(result.renameError ?? "")")
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(locale.t("common.cancel")) { dismiss() }
@@ -100,17 +110,24 @@ struct CreateGameView: View {
 
     private func loadImportFile(url: URL) {
         guard url.startAccessingSecurityScopedResource() else {
+            importData = nil
             errorMessage = locale.t("operator.fileAccessError")
             return
         }
         defer { url.stopAccessingSecurityScopedResource() }
 
+        guard let data = try? Data(contentsOf: url) else {
+            importData = nil
+            errorMessage = locale.t("operator.fileAccessError")
+            return
+        }
         do {
-            let data = try Data(contentsOf: url)
-            importData = try JSONDecoder().decode(GameExportDto.self, from: data)
+            let backup = try GameBackup(contents: data)
+            if name.isEmpty || name == importData?.name { name = backup.name }
+            importData = backup
             errorMessage = nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = "\(locale.t("import.invalidStructure")) (UTF-8 JSON)"
             importData = nil
         }
     }
@@ -122,14 +139,15 @@ struct CreateGameView: View {
 
         do {
             let game: Game
-            if importMode, var exportData = importData {
-                exportData.game.name = name
-                game = try await appState.apiClient.importGame(
-                    request: ImportGameRequest(
-                        gameData: exportData
-                    ),
-                    token: token
-                )
+            if importMode, let backup = importData {
+                let result = try await appState.apiClient.importGame(backup: backup, name: name, token: token)
+                if result.renameError != nil {
+                    importResult = result
+                    showRenameError = true
+                    isCreating = false
+                    return
+                }
+                game = result.game
             } else {
                 game = try await appState.apiClient.createGame(
                     request: CreateGameRequest(name: name, description: description),

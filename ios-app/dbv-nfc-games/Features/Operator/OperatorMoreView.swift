@@ -387,14 +387,8 @@ struct OperatorMoreView: View {
         isExporting = true
         exportError = nil
         do {
-            let exportDto = try await appState.apiClient.exportGame(gameId: game.id, token: token)
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            let jsonData = try encoder.encode(exportDto)
-
-            let fileName = "\(game.name.replacingOccurrences(of: " ", with: "_"))_export.json"
-            let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
-            try jsonData.write(to: tempURL)
+            let jsonData = try await appState.apiClient.exportGame(gameId: game.id, token: token)
+            let tempURL = try GameBackup.writeForSharing(jsonData, name: game.name)
             exportedFileURL = tempURL
             showShareSheet = true
         } catch {

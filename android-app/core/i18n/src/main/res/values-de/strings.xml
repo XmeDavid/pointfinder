@@ -56,6 +56,7 @@
     <string name="label_import_from_file">Aus Datei importieren</string>
     <string name="label_select_file">Datei auswählen</string>
     <string name="label_file_loaded">Datei geladen</string>
+    <string name="error_invalid_export">Ungültige Struktur der Exportdatei</string>
     <string name="action_create">Erstellen</string>
     <string name="label_creating">Wird erstellt…</string>
     <string name="label_offline">Du bist offline. Änderungen werden synchronisiert, wenn du verbunden bist.</string>

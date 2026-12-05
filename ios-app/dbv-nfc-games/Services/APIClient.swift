@@ -496,12 +496,24 @@ actor APIClient {
 
     // MARK: - Export/Import
 
-    func exportGame(gameId: UUID, token: String) async throws -> GameExportDto {
-        try await get("/api/games/\(gameId)/export", token: token)
+    func exportGame(gameId: UUID, token: String) async throws -> Data {
+        let request = try buildRequest(path: "/api/games/\(gameId)/export", method: "GET", token: token)
+        return try await executeRaw(request, retry: true).0
     }
 
-    func importGame(request: ImportGameRequest, token: String) async throws -> Game {
-        try await post("/api/games/import", body: request, token: token)
+    func importGame(backup: GameBackup, name: String, token: String) async throws -> GameImportResult {
+        var request = try buildRequest(path: "/api/games/import", method: "POST", token: token)
+        request.httpBody = backup.importBody
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let game: Game = try await execute(request)
+        guard name != backup.name, name != game.name else { return GameImportResult(game: game, renameError: nil) }
+        do {
+            let rename = RenameImportedGameRequest(name: name, description: game.description, startDate: game.startDate, endDate: game.endDate)
+            let renamed: Game = try await put("/api/games/\(game.id)", body: rename, token: token)
+            return GameImportResult(game: renamed, renameError: nil)
+        } catch {
+            return GameImportResult(game: game, renameError: error.localizedDescription)
+        }
     }
 
     // MARK: - Tag Management (Wave F — operator-only)
