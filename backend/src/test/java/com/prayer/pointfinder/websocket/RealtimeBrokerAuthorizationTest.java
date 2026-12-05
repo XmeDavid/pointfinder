@@ -7,11 +7,13 @@ import com.prayer.pointfinder.repository.GameRepository;
 import com.prayer.pointfinder.repository.PlayerRepository;
 import com.prayer.pointfinder.repository.UserRepository;
 import com.prayer.pointfinder.security.JwtTokenProvider;
+import com.prayer.pointfinder.security.RateLimitClientAddress;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.core.task.SyncTaskExecutor;
+import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.MessageHandler;
 import org.springframework.messaging.SubscribableChannel;
@@ -22,6 +24,7 @@ import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -30,6 +33,7 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 
 import java.security.Principal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -86,6 +90,10 @@ class RealtimeBrokerAuthorizationTest {
                 .thenReturn(Optional.of(Game.builder().id(game).build()));
         var headers = StompHeaderAccessor.create(StompCommand.CONNECT);
         headers.setSessionId(session);
+        var attributes = new HashMap<String, Object>();
+        new RateLimitClientAddress().beforeHandshake(new ServletServerHttpRequest(new MockHttpServletRequest()),
+                null, null, attributes);
+        headers.setSessionAttributes(attributes);
         headers.setNativeHeader("X-Broadcast-Code", session);
         headers.setLeaveMutable(true);
         inbound.send(MessageBuilder.createMessage(new byte[0], headers.getMessageHeaders()));
