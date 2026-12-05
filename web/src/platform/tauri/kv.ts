@@ -1,7 +1,8 @@
 import { db } from '@/platform/tauri/db'
+import type { AtomicSettings } from '../contracts'
 
 /** Small, non-secret settings (language, last opened game). Secrets go to the secure store. */
-export const kv = {
+export const kv: AtomicSettings = {
   async keys(prefix: string): Promise<string[]> {
     const rows = await (await db()).select<{ key: string }[]>('SELECT key FROM kv WHERE key >= $1 AND key < $2', [prefix, prefix + '\uffff'])
     return rows.map(row => row.key)
@@ -16,7 +17,14 @@ export const kv = {
   async remove(key: string): Promise<void> {
     await (await db()).execute('DELETE FROM kv WHERE key = $1', [key])
   },
-  async removeIfValue(key: string, expected: string): Promise<void> {
-    await (await db()).execute('DELETE FROM kv WHERE key = $1 AND value = $2', [key, expected])
+  async removeRange(start, endExclusive) {
+    await (await db()).execute('DELETE FROM kv WHERE key >= $1 AND key < $2', [start, endExclusive])
+  },
+  async compareExchange(key, expected, next) {
+    const database = await db()
+    const result = next === null
+      ? await database.execute('DELETE FROM kv WHERE key = $1 AND value = $2', [key, expected])
+      : await database.execute('UPDATE kv SET value = $1 WHERE key = $2 AND value = $3', [next, key, expected])
+    return result.rowsAffected === 1
   },
 }

@@ -2,18 +2,21 @@ import { isNative } from './runtime'
 import { BrowserQueueStore, browserGameCache, browserSettings, browserMediaStore } from './browser/storage'
 import { BrowserTokenStore } from './browser/tokenStore'
 import { platformFetch } from './http'
-import type { PlatformServices, GameCache, KeyValueStore } from './contracts'
+import type { AtomicSettings, PlatformServices, GameCache, KeyValueStore } from './contracts'
 
 export { isNative } from './runtime'
 export type { PlatformServices } from './contracts'
-export const kv: KeyValueStore & { keys(prefix: string): Promise<string[]>; remove(key: string, expected?: string): Promise<void> } = {
+export const kv: AtomicSettings & { remove(key: string, expected?: string): Promise<void> } = {
   keys: async prefix => isNative() ? (await import('./tauri/kv')).kv.keys(prefix) : browserSettings.keys(prefix),
   get: async (key) => isNative() ? (await import('./tauri/kv')).kv.get(key) : browserSettings.get(key),
   set: async (key, value) => isNative() ? (await import('./tauri/kv')).kv.set(key, value) : browserSettings.set(key, value),
   remove: async (key: string, expected?: string) => {
     const store = isNative() ? (await import('./tauri/kv')).kv : browserSettings
-    return expected === undefined ? store.remove(key) : store.removeIfValue(key, expected)
+    if (expected === undefined) await store.remove(key)
+    else await store.compareExchange(key, expected, null)
   },
+  removeRange: async (start, end) => (isNative() ? (await import('./tauri/kv')).kv : browserSettings).removeRange(start, end),
+  compareExchange: async (key, expected, next) => (isNative() ? (await import('./tauri/kv')).kv : browserSettings).compareExchange(key, expected, next),
 }
 /** Secrets that must survive reinstalls of the web bundle: Keychain / Keystore on phones, localStorage in the browser. */
 export const secrets: KeyValueStore = {

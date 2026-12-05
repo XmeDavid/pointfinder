@@ -6,6 +6,8 @@ test('saved photos survive offline reload and a lost upload completion response'
   const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD1kAAAAASUVORK5CYII=', 'base64')
   let online = true
   let completed = false
+  let dropResponse!: () => void
+  const lostResponse = new Promise<void>(resolve => { dropResponse = resolve })
   let mediaKey = ''
   let starts = 0
   let chunks = 0
@@ -29,6 +31,7 @@ test('saved photos survive offline reload and a lost upload completion response'
       completed = true
       // The server committed the file, but the client never received its URL.
       online = false
+      await lostResponse
       return route.abort('internetdisconnected')
     }
     if (path.endsWith('/uploads/sessions/upload')) return route.fulfill({ json: session() })
@@ -44,7 +47,7 @@ test('saved photos survive offline reload and a lost upload completion response'
       stateVersion: 1, game: { id: 'g', name: 'Game', status: 'live' }, team: { id: 't' },
       progress: [{ baseId: 'b', challengeTitle: 'Take a photo', status: 'checked_in', nfcLinked: true }], submissions: [], uploadSessions: [],
     } })
-    return route.fulfill({ json: path.endsWith('/unseen-count') ? { count: 0 } : [] })
+    return route.fulfill({ json: route.request().method() !== 'GET' ? {} : path.endsWith('/unseen-count') ? { count: 0 } : [] })
   })
   await page.goto('/base/b')
   await expect(page.getByTestId('player-media-library-btn')).toBeVisible()
@@ -59,21 +62,24 @@ test('saved photos survive offline reload and a lost upload completion response'
   await expect(page.getByTestId('player-submission-status')).toHaveText('Saved offline')
   await page.reload()
   await expect(page.getByText('1 action waiting to sync').first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Retry now' }).first()).toBeVisible()
+  const retry = page.getByRole('button', { name: 'Retry now' })
+  await expect(retry.first()).toBeVisible()
   const screenshot = info.outputPath('pending-photo-recovery.png')
   await page.screenshot({ path: screenshot })
   await info.attach('pending-photo-recovery', { path: screenshot, contentType: 'image/png' })
-  await page.waitForTimeout(2200)
   online = true
   await context.setOffline(false)
-  // Reload can retry while offline and extend the backoff. Recovery runs on the
-  // app-level 15-second timer when the online event precedes the next due time.
-  await expect.poll(() => completed, { timeout: 35_000 }).toBe(true)
-  expect(submissions).toHaveLength(0)
-  await context.setOffline(true)
+  try {
+    await expect.poll(() => completed, { timeout: 35_000 }).toBe(true)
+    await expect(retry).toHaveCount(0)
+    expect(submissions).toHaveLength(0)
+    await context.setOffline(true)
+  } finally {
+    dropResponse()
+  }
+  await expect(retry.first()).toBeVisible()
   await page.reload()
   await expect(page.getByText('1 action waiting to sync').first()).toBeVisible()
-  await page.waitForTimeout(4200)
   online = true
   await context.setOffline(false)
   await expect.poll(() => submissions.length, { timeout: 35_000 }).toBe(1)

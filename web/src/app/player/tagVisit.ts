@@ -10,7 +10,7 @@ export async function captureTag(queue: OfflineQueue, gameId: string, baseId: st
   return { tagVisit: action.id === id ? id : null, playerId: action.playerId, gameId, baseId }
 }
 
-export function tagNavigation(state: unknown): state is Awaited<ReturnType<typeof captureTag>> & { savedTagValue?: string } {
+export function tagNavigation(state: unknown): state is Awaited<ReturnType<typeof captureTag>> {
   return !!state && typeof state === 'object' && 'gameId' in state && 'playerId' in state && 'tagVisit' in state
 }
 

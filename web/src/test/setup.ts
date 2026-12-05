@@ -12,7 +12,13 @@ vi.mock('@/platform/browser/storage', async importOriginal => {
     async get(key) { return sessionStorage.getItem(key) },
     async set(key, value) { sessionStorage.setItem(key, value) },
     async remove(key) { sessionStorage.removeItem(key) },
-    async removeIfValue(key, expected) { if (sessionStorage.getItem(key) === expected) sessionStorage.removeItem(key) },
+    async removeRange(start, endExclusive) { for (const key of Array.from({ length: sessionStorage.length }, (_, index) => sessionStorage.key(index)!)) if (key >= start && key < endExclusive) sessionStorage.removeItem(key) },
+    async compareExchange(key, expected, next) {
+      if (sessionStorage.getItem(key) !== expected) return false
+      if (next === null) sessionStorage.removeItem(key)
+      else sessionStorage.setItem(key, next)
+      return true
+    },
     async keys(prefix) { return Array.from({ length: sessionStorage.length }, (_, index) => sessionStorage.key(index)!).filter(key => key.startsWith(prefix)) },
   }
   return { ...actual, get browserSettings() { return typeof indexedDB === 'undefined' ? settings : actual.browserSettings } }
