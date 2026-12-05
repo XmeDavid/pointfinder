@@ -13,6 +13,7 @@ test('two phones retain an offline finalization and converge on the counted team
     { id: 'trail', promptHtml: '<p>Which trail markers did you pass?</p>', kind: 'multiple_choice', options: [{ id: 'leaf', text: 'Leaf' }, { id: 'sun', text: 'Sun' }] },
   ]
   let teamState: QuizPlayerView['team']['state'] = 'available', aliceOffline = false
+  let offlineFinals = 0
   const attempts = new Map<string, { actor: string; body: QuizFinalize; receipt: QuizReceipt }>()
   async function photos(page: Page, state: string) {
     for (const colorScheme of ['light', 'dark'] as const) {
@@ -26,8 +27,11 @@ test('two phones retain an offline finalization and converge on the counted team
     for (const [context, actor] of [[alice, 'Alice'], [bob, 'Bob']] as const) {
       await context.addInitScript(name => localStorage.setItem('pf.auth', JSON.stringify({ kind: 'player', token: `header.${btoa(JSON.stringify({ teamId: 't' }))}.${name}`, playerId: name, teamId: 't', gameId: 'g', gameStatus: 'live', displayName: name, teamName: 'Owls', gameName: 'Forest game' })), actor)
       await context.route('**/api/**', async route => {
-        if (actor === 'Alice' && aliceOffline) return route.abort('internetdisconnected')
         const path = new URL(route.request().url()).pathname
+        if (actor === 'Alice' && aliceOffline) {
+          if (path.endsWith('/quiz/attempts')) offlineFinals++
+          return route.abort('internetdisconnected')
+        }
         const progress = [{ baseId: 'b', challengeId: 'host', challengeTitle: challenge.title, lat: 40, lng: -8, nfcLinked: true, checkedInAt: '2026-12-02T12:00:00Z', status: teamState === 'passed' ? 'completed' : 'checked_in' }]
         if (path.endsWith('/data')) return route.fulfill({ json: { gameStatus: 'live', bases: [{ id: 'b', fixedChallengeId: 'host', hidden: false }], challenges: [challenge], assignments: [], progress } })
         if (path.endsWith('/snapshot')) return route.fulfill({ json: { game: { id: 'g', status: 'live' }, team: { id: 't' }, stateVersion: 1 + attempts.size, serverTime: '2026-12-02T12:00:00Z', progress, submissions: [], uploadSessions: [] } })
@@ -41,28 +45,40 @@ test('two phones retain an offline finalization and converge on the counted team
           attempts.set(body.idempotencyKey, { actor, body, receipt }); teamState = 'passed'
           return route.fulfill({ status: 201, json: receipt })
         }
-        return route.fulfill({ json: [] })
+        return route.fulfill({ json: route.request().method() === 'GET' ? [] : {} })
       })
     }
     const first = await alice.newPage(), second = await bob.newPage()
+    const network = await alice.newCDPSession(first)
+    async function setAliceOffline(offline: boolean) {
+      aliceOffline = offline
+      await alice.setOffline(offline)
+      await network.send('Network.overrideNetworkState', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
+      await expect.poll(() => first.evaluate(() => navigator.onLine)).toBe(!offline)
+    }
+    async function reloadOffline() {
+      await first.reload({ waitUntil: 'commit' })
+      await setAliceOffline(true)
+    }
     await first.goto('/base/b'); await second.goto('/base/b')
     await expect(first.getByRole('radio', { name: 'Elm' })).toBeVisible()
     await first.waitForFunction(() => !!navigator.serviceWorker.controller)
-    aliceOffline = true; await alice.setOffline(true)
+    await setAliceOffline(true)
     await first.getByRole('radio', { name: 'Elm' }).check()
     await expect(first.getByText('Draft saved on this device')).toBeVisible()
     await photos(first, 'question')
     await first.getByRole('button', { name: 'Next' }).click()
     await first.getByRole('checkbox', { name: 'Leaf' }).check()
     await expect(first.getByRole('button', { name: 'Review answers' })).toBeEnabled()
-    await first.reload()
+    await reloadOffline()
     await expect(first.getByRole('checkbox', { name: 'Leaf' })).toBeChecked()
     await first.getByRole('button', { name: 'Review answers' }).click()
     await photos(first, 'review')
     await first.getByRole('button', { name: 'Submit for team' }).click()
     await expect(first.getByText('Your answers are queued on this device.')).toBeVisible()
-    await first.reload(); await expect(first.getByText('Your answers are queued on this device.')).toBeVisible()
+    await reloadOffline(); await expect(first.getByText('Your answers are queued on this device.')).toBeVisible()
     await photos(first, 'queued'); expect(attempts.size).toBe(0)
+    expect(offlineFinals).toBe(0)
 
     await second.getByRole('radio', { name: 'Oak' }).check()
     await second.getByRole('button', { name: 'Next' }).click()
@@ -71,7 +87,7 @@ test('two phones retain an offline finalization and converge on the counted team
     await second.getByRole('button', { name: 'Submit for team' }).click()
     await expect(second.getByText('Your team passed.')).toBeVisible()
     await photos(second, 'passed')
-    aliceOffline = false; await alice.setOffline(false)
+    await setAliceOffline(false)
     await expect(first.getByText(/Your answers were kept for the organizer/)).toBeVisible({ timeout: 40_000 })
     await first.reload()
     await expect(first.getByText('Your team passed.')).toBeVisible()
