@@ -1,6 +1,7 @@
 package com.prayer.pointfinder.core.data.repo
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.prayer.pointfinder.core.data.local.CachedChallengeEntity
@@ -24,15 +25,23 @@ import com.prayer.pointfinder.core.model.SubmissionStatus
 import com.prayer.pointfinder.core.model.UploadSessionInitRequest
 import com.prayer.pointfinder.core.model.UploadSessionResponse
 import com.prayer.pointfinder.core.network.CompanionApi
+import com.prayer.pointfinder.core.network.PlayerSessionGuard
+import com.prayer.pointfinder.core.network.ParticipationChangedException
+import com.prayer.pointfinder.core.network.participation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import kotlinx.coroutines.flow.Flow
 import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
@@ -60,12 +69,9 @@ data class SubmitResult(
     val queued: Boolean,
 )
 
-sealed interface MediaSyncOutcome {
-    data object Synced : MediaSyncOutcome
-    data object Retry : MediaSyncOutcome
-    data object NeedsReselect : MediaSyncOutcome
-    data object PermanentFailure : MediaSyncOutcome
-}
+enum class QueueSyncResult { Finished, AwaitingSession, CredentialsRejected, Retry }
+
+private enum class ActionSyncOutcome { Synced, Retry, NeedsReselect, PermanentFailure }
 
 internal fun completedUploadFileUrl(session: UploadSessionResponse): String? {
     if (session.status != "completed") return null
@@ -78,19 +84,39 @@ class PlayerRepository @Inject constructor(
     private val api: CompanionApi,
     private val db: CompanionDatabase,
     @ApplicationContext private val context: Context,
+    private val sessions: SessionStore? = null,
 ) {
     private val syncMutex = Mutex()
+    private val queueMutex = Mutex()
+    private val discardEpoch = AtomicLong()
+    private val cleanup by lazy { QueueMediaCleanup(db.pendingActionDao(), context) }
+
+    private suspend fun <T> admit(auth: AuthType.Player, epoch: Long, block: suspend () -> T): T {
+        val commit: suspend () -> T = {
+            queueMutex.withLock {
+                if (epoch != discardEpoch.get()) throw ParticipationChangedException()
+                block()
+            }
+        }
+        val store = sessions ?: return commit()
+        return store.withPlayer(auth, commit)
+    }
+
+    fun hasQuarantine(): Flow<Boolean> = db.pendingActionDao().hasQuarantine()
+
+    suspend fun finishCleanup() = queueMutex.withLock { cleanup.finishJournal() }
+
 
     /** In-memory cache of the last fetched game data for offline unlock logic. */
     @Volatile
     private var lastGameData: GameDataResponse? = null
 
-    suspend fun pendingCount(): Int = db.pendingActionDao().pendingCount()
-
-    fun pendingCountFlow(): Flow<Int> = db.pendingActionDao().pendingCountFlow()
+    fun pendingCountFlow(auth: AuthType.Player): Flow<Int> =
+        db.pendingActionDao().pendingCountFlow(auth.gameId, auth.teamId, auth.playerId)
 
     // Audit 11.2: expose permanently failed count as a reactive flow
-    fun failedCountFlow(): Flow<Int> = db.pendingActionDao().failedCountFlow()
+    fun failedCountFlow(auth: AuthType.Player): Flow<Int> =
+        db.pendingActionDao().failedCountFlow(auth.gameId, auth.teamId, auth.playerId)
 
     suspend fun loadProgress(auth: AuthType.Player, online: Boolean): ProgressResult {
         if (online) {
@@ -176,9 +202,10 @@ class PlayerRepository @Inject constructor(
     }
 
     suspend fun checkIn(auth: AuthType.Player, baseId: String, nfcToken: String?, online: Boolean): CheckInResult {
+        val epoch = discardEpoch.get()
         if (online) {
             try {
-                val response = api.checkIn(auth.gameId, baseId, CheckInRequest(nfcToken = nfcToken))
+                val response = api.checkIn(auth.gameId, baseId, CheckInRequest(nfcToken = nfcToken), auth.participation)
                 response.challenge?.let { challenge ->
                     db.challengeDao().upsert(
                         CachedChallengeEntity(
@@ -204,43 +231,49 @@ class PlayerRepository @Inject constructor(
                     response
                 }
                 return CheckInResult(response = enrichedResponse, queued = false)
+            } catch (changed: ParticipationChangedException) {
+                throw changed
             } catch (_: IOException) {
                 // Fall back to queue
             }
         }
 
-        val alreadyQueued = db.pendingActionDao().hasPendingCheckIn(auth.gameId, baseId)
-        if (!alreadyQueued) {
-            ensureQueueCapacity()
-            db.pendingActionDao().upsert(
-                PendingActionEntity(
-                    id = UUID.randomUUID().toString(),
-                    type = "check_in",
-                    gameId = auth.gameId,
+        return admit(auth, epoch) {
+            val alreadyQueued = db.pendingActionDao().hasPendingCheckIn(auth.gameId, auth.teamId, auth.playerId, baseId)
+            if (!alreadyQueued) {
+                ensureQueueCapacity(auth)
+                db.pendingActionDao().upsert(
+                    PendingActionEntity(
+                        id = UUID.randomUUID().toString(),
+                        type = "check_in",
+                        gameId = auth.gameId,
+                        playerId = auth.playerId,
+                        teamId = auth.teamId,
+                        baseId = baseId,
+                        challengeId = null,
+                        answer = null,
+                        createdAtEpochMs = System.currentTimeMillis(),
+                        retryCount = 0,
+                        nfcToken = nfcToken,
+                    ),
+                )
+            }
+
+            db.progressDao().updateStatus(auth.gameId, baseId, "checked_in")
+            val challenge = db.challengeDao().challengeForBase(auth.gameId, auth.teamId, baseId)?.toChallengeInfo()
+            // P1 Phase 4 W4: CheckInResponse no longer carries baseName. The
+            // offline fallback returns the same shape the online path does;
+            // the UI shows the challenge title (from the nested challenge).
+            CheckInResult(
+                response = CheckInResponse(
+                    checkInId = UUID.randomUUID().toString(),
                     baseId = baseId,
-                    challengeId = null,
-                    answer = null,
-                    createdAtEpochMs = System.currentTimeMillis(),
-                    retryCount = 0,
-                    nfcToken = nfcToken,
+                    checkedInAt = java.time.Instant.now().toString(),
+                    challenge = challenge,
                 ),
+                queued = true,
             )
         }
-
-        db.progressDao().updateStatus(auth.gameId, baseId, "checked_in")
-        val challenge = db.challengeDao().challengeForBase(auth.gameId, auth.teamId, baseId)?.toChallengeInfo()
-        // P1 Phase 4 W4: CheckInResponse no longer carries baseName. The
-        // offline fallback returns the same shape the online path does;
-        // the UI shows the challenge title (from the nested challenge).
-        return CheckInResult(
-            response = CheckInResponse(
-                checkInId = UUID.randomUUID().toString(),
-                baseId = baseId,
-                checkedInAt = java.time.Instant.now().toString(),
-                challenge = challenge,
-            ),
-            queued = true,
-        )
     }
 
     suspend fun submitText(
@@ -250,12 +283,12 @@ class PlayerRepository @Inject constructor(
         answer: String,
         online: Boolean,
     ): SubmitResult {
-        // Game-live guard removed: auth.gameStatus can be stale (set at join time,
-        // never updated). The backend enforces game-live status on submissions.
+        val epoch = discardEpoch.get()
         if (online) {
             try {
                 val response = api.submitAnswer(
                     gameId = auth.gameId,
+                    participation = auth.participation,
                     request = PlayerSubmissionRequest(
                         baseId = baseId,
                         challengeId = challengeId,
@@ -267,43 +300,49 @@ class PlayerRepository @Inject constructor(
                 db.progressDao().updateStatus(auth.gameId, baseId, "submitted")
                 db.progressDao().updateSubmissionStatus(auth.gameId, baseId, "pending")
                 return SubmitResult(response = response, queued = false)
+            } catch (changed: ParticipationChangedException) {
+                throw changed
             } catch (_: IOException) {
                 // Fall through to queue
             }
         }
 
-        ensureQueueCapacity()
-        val idempotencyKey = UUID.randomUUID().toString()
-        db.pendingActionDao().upsert(
-            PendingActionEntity(
-                id = idempotencyKey,
-                type = "submission",
-                gameId = auth.gameId,
-                baseId = baseId,
-                challengeId = challengeId,
-                answer = answer,
-                createdAtEpochMs = System.currentTimeMillis(),
-                retryCount = 0,
-            ),
-        )
-        db.progressDao().updateStatus(auth.gameId, baseId, "submitted")
-        db.progressDao().updateSubmissionStatus(auth.gameId, baseId, "pending")
-        return SubmitResult(
-            response = SubmissionResponse(
-                id = idempotencyKey,
-                teamId = auth.teamId,
-                challengeId = challengeId,
-                baseId = baseId,
-                answer = answer,
-                fileUrl = null,
-                status = SubmissionStatus.PENDING,
-                submittedAt = java.time.Instant.now().toString(),
-                reviewedBy = null,
-                feedback = null,
-                completionContent = null,
-            ),
-            queued = true,
-        )
+        return admit(auth, epoch) {
+            ensureQueueCapacity(auth)
+            val idempotencyKey = UUID.randomUUID().toString()
+            db.pendingActionDao().upsert(
+                PendingActionEntity(
+                    id = idempotencyKey,
+                    type = "submission",
+                    gameId = auth.gameId,
+                    playerId = auth.playerId,
+                    teamId = auth.teamId,
+                    baseId = baseId,
+                    challengeId = challengeId,
+                    answer = answer,
+                    createdAtEpochMs = System.currentTimeMillis(),
+                    retryCount = 0,
+                ),
+            )
+            db.progressDao().updateStatus(auth.gameId, baseId, "submitted")
+            db.progressDao().updateSubmissionStatus(auth.gameId, baseId, "pending")
+            SubmitResult(
+                response = SubmissionResponse(
+                    id = idempotencyKey,
+                    teamId = auth.teamId,
+                    challengeId = challengeId,
+                    baseId = baseId,
+                    answer = answer,
+                    fileUrl = null,
+                    status = SubmissionStatus.PENDING,
+                    submittedAt = java.time.Instant.now().toString(),
+                    reviewedBy = null,
+                    feedback = null,
+                    completionContent = null,
+                ),
+                queued = true,
+            )
+        }
     }
 
     suspend fun submitMedia(
@@ -317,50 +356,53 @@ class PlayerRepository @Inject constructor(
         mediaSourceUri: String?,
         mediaFileName: String?,
     ): SubmitResult {
-        // Game-live guard removed: auth.gameStatus can be stale (set at join time,
-        // never updated). The backend enforces game-live status on submissions.
-        ensureQueueCapacity()
-        val idempotencyKey = UUID.randomUUID().toString()
-        db.pendingActionDao().upsert(
-            PendingActionEntity(
-                id = idempotencyKey,
-                type = ACTION_TYPE_MEDIA_SUBMISSION,
-                gameId = auth.gameId,
-                baseId = baseId,
-                challengeId = challengeId,
-                answer = answer,
-                createdAtEpochMs = System.currentTimeMillis(),
-                retryCount = 0,
-                mediaContentType = mediaContentType,
-                mediaLocalPath = mediaLocalPath,
-                mediaSourceUri = mediaSourceUri,
-                mediaSizeBytes = mediaSizeBytes,
-                mediaFileName = mediaFileName,
-                uploadSessionId = null,
-                uploadChunkIndex = 0,
-                uploadTotalChunks = null,
-                requiresReselect = false,
-                lastError = null,
-            ),
-        )
-        db.progressDao().updateStatus(auth.gameId, baseId, "submitted")
-        db.progressDao().updateSubmissionStatus(auth.gameId, baseId, "pending")
-        return SubmitResult(
-            response = SubmissionResponse(
-                id = idempotencyKey,
-                teamId = auth.teamId,
-                challengeId = challengeId,
-                baseId = baseId,
-                answer = answer,
-                fileUrl = null,
-                status = SubmissionStatus.PENDING,
-                submittedAt = java.time.Instant.now().toString(),
-                reviewedBy = null,
-                feedback = null,
-                completionContent = null,
-            ),
-            queued = true,
-        )
+        val epoch = discardEpoch.get()
+        return admitMedia(auth, epoch, listOf(PendingMediaItem(mediaLocalPath, mediaSourceUri, mediaContentType, mediaSizeBytes, mediaFileName))) {
+            ensureQueueCapacity(auth)
+            val idempotencyKey = UUID.randomUUID().toString()
+            db.pendingActionDao().upsert(
+                PendingActionEntity(
+                    id = idempotencyKey,
+                    type = ACTION_TYPE_MEDIA_SUBMISSION,
+                    gameId = auth.gameId,
+                    playerId = auth.playerId,
+                    teamId = auth.teamId,
+                    baseId = baseId,
+                    challengeId = challengeId,
+                    answer = answer,
+                    createdAtEpochMs = System.currentTimeMillis(),
+                    retryCount = 0,
+                    mediaContentType = mediaContentType,
+                    mediaLocalPath = mediaLocalPath,
+                    mediaSourceUri = mediaSourceUri,
+                    mediaSizeBytes = mediaSizeBytes,
+                    mediaFileName = mediaFileName,
+                    uploadSessionId = null,
+                    uploadChunkIndex = 0,
+                    uploadTotalChunks = null,
+                    requiresReselect = false,
+                    lastError = null,
+                ),
+            )
+            db.progressDao().updateStatus(auth.gameId, baseId, "submitted")
+            db.progressDao().updateSubmissionStatus(auth.gameId, baseId, "pending")
+            SubmitResult(
+                response = SubmissionResponse(
+                    id = idempotencyKey,
+                    teamId = auth.teamId,
+                    challengeId = challengeId,
+                    baseId = baseId,
+                    answer = answer,
+                    fileUrl = null,
+                    status = SubmissionStatus.PENDING,
+                    submittedAt = java.time.Instant.now().toString(),
+                    reviewedBy = null,
+                    feedback = null,
+                    completionContent = null,
+                ),
+                queued = true,
+            )
+        }
     }
 
     suspend fun submitMultiMedia(
@@ -369,20 +411,22 @@ class PlayerRepository @Inject constructor(
         challengeId: String,
         answer: String,
         mediaItems: List<PendingMediaItem>,
+        stage: (suspend () -> Unit)? = null,
     ): SubmitResult {
-        // Game-live guard removed: auth.gameStatus can be stale (set at join time,
-        // never updated). The backend enforces game-live status on submissions.
-        ensureQueueCapacity()
-        val idempotencyKey = UUID.randomUUID().toString()
-        val mediaItemsJson = kotlinx.serialization.json.Json.encodeToString(
-            kotlinx.serialization.builtins.ListSerializer(PendingMediaItem.serializer()),
-            mediaItems,
-        )
-        db.pendingActionDao().upsert(
-            PendingActionEntity(
+        val epoch = discardEpoch.get()
+        return admitMedia(auth, epoch, mediaItems) {
+            ensureQueueCapacity(auth)
+            val idempotencyKey = UUID.randomUUID().toString()
+            val mediaItemsJson = kotlinx.serialization.json.Json.encodeToString(
+                kotlinx.serialization.builtins.ListSerializer(PendingMediaItem.serializer()),
+                mediaItems,
+            )
+            val action = PendingActionEntity(
                 id = idempotencyKey,
                 type = ACTION_TYPE_MEDIA_SUBMISSION,
                 gameId = auth.gameId,
+                playerId = auth.playerId,
+                teamId = auth.teamId,
                 baseId = baseId,
                 challengeId = challengeId,
                 answer = answer,
@@ -399,31 +443,61 @@ class PlayerRepository @Inject constructor(
                 requiresReselect = false,
                 lastError = null,
                 mediaItemsJson = mediaItemsJson,
-            ),
-        )
-        db.progressDao().updateStatus(auth.gameId, baseId, "submitted")
-        db.progressDao().updateSubmissionStatus(auth.gameId, baseId, "pending")
-        return SubmitResult(
-            response = SubmissionResponse(
-                id = idempotencyKey,
-                teamId = auth.teamId,
-                challengeId = challengeId,
-                baseId = baseId,
-                answer = answer,
-                fileUrl = null,
-                status = SubmissionStatus.PENDING,
-                submittedAt = java.time.Instant.now().toString(),
-                reviewedBy = null,
-                feedback = null,
-                completionContent = null,
-            ),
-            queued = true,
-        )
+            )
+            val dao = db.pendingActionDao()
+            if (stage != null) {
+                dao.upsert(action.copy(type = "cleanup", answer = null))
+                stage()
+            }
+            dao.upsert(action)
+            db.progressDao().updateStatus(auth.gameId, baseId, "submitted")
+            db.progressDao().updateSubmissionStatus(auth.gameId, baseId, "pending")
+            SubmitResult(
+                response = SubmissionResponse(
+                    id = idempotencyKey,
+                    teamId = auth.teamId,
+                    challengeId = challengeId,
+                    baseId = baseId,
+                    answer = answer,
+                    fileUrl = null,
+                    status = SubmissionStatus.PENDING,
+                    submittedAt = java.time.Instant.now().toString(),
+                    reviewedBy = null,
+                    feedback = null,
+                    completionContent = null,
+                ),
+                queued = true,
+            )
+        }
     }
 
-    suspend fun syncMediaSubmission(auth: AuthType.Player, action: PendingActionEntity): MediaSyncOutcome {
-        if (action.requiresReselect) return MediaSyncOutcome.NeedsReselect
-        val challengeId = action.challengeId ?: return MediaSyncOutcome.PermanentFailure
+    private suspend fun <T> admitMedia(auth: AuthType.Player, epoch: Long, items: List<PendingMediaItem>, block: suspend () -> T): T {
+        try {
+            return admit(auth, epoch) {
+                val result = block()
+                for (uri in items.mapNotNull { it.sourceUri }.distinct()) {
+                    try {
+                        context.contentResolver.takePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    } catch (_: SecurityException) { }
+                }
+                result
+            }
+        } catch (err: Exception) {
+            releaseUnqueued(items)
+            throw err
+        }
+    }
+
+    private suspend fun releaseUnqueued(items: List<PendingMediaItem>) = withContext(NonCancellable) {
+        queueMutex.withLock {
+            cleanup.releaseUnqueued(items)
+            cleanup.finishJournal()
+        }
+    }
+
+    private suspend fun syncMediaSubmission(auth: AuthType.Player, action: PendingActionEntity): ActionSyncOutcome {
+        if (action.requiresReselect) return ActionSyncOutcome.NeedsReselect
+        val challengeId = action.challengeId ?: return ActionSyncOutcome.PermanentFailure
 
         // Check if this is a multi-media submission
         val multiMediaItems = action.mediaItemsJson?.let { json ->
@@ -440,10 +514,10 @@ class PlayerRepository @Inject constructor(
         }
 
         // Single media item (legacy path)
-        val contentType = action.mediaContentType ?: return MediaSyncOutcome.PermanentFailure
+        val contentType = action.mediaContentType ?: return ActionSyncOutcome.PermanentFailure
         val source = resolveMediaSource(action) ?: run {
             markNeedsReselect(action.id, "Media source missing. Please reselect the file.")
-            return MediaSyncOutcome.NeedsReselect
+            return ActionSyncOutcome.NeedsReselect
         }
 
         return try {
@@ -451,7 +525,7 @@ class PlayerRepository @Inject constructor(
             val completedFileUrl = completedUploadFileUrl(session)
             if (completedFileUrl != null) {
                 submitMediaAnswer(auth, action, challengeId, completedFileUrl)
-                return MediaSyncOutcome.Synced
+                return ActionSyncOutcome.Synced
             }
 
             val uploadedSet = session.uploadedChunks.toMutableSet()
@@ -465,12 +539,13 @@ class PlayerRepository @Inject constructor(
                     )
                     val chunkBytes = readExactChunk(input, expectedSize)
                     if (chunkBytes == null || chunkBytes.size != expectedSize) {
-                        return MediaSyncOutcome.PermanentFailure
+                        return ActionSyncOutcome.PermanentFailure
                     }
                     if (uploadedSet.contains(chunkIndex)) continue
 
                     session = api.uploadSessionChunk(
                         gameId = auth.gameId,
+                        participation = auth.participation,
                         sessionId = session.sessionId,
                         chunkIndex = chunkIndex,
                         chunkBody = chunkBytes.toRequestBody("application/octet-stream".toMediaType()),
@@ -486,19 +561,13 @@ class PlayerRepository @Inject constructor(
                 }
             }
 
-            val completed = api.completeUploadSession(auth.gameId, session.sessionId)
-            val fileUrl = completed.fileUrl ?: return MediaSyncOutcome.PermanentFailure
+            val completed = api.completeUploadSession(auth.gameId, session.sessionId, participation = auth.participation)
+            val fileUrl = completed.fileUrl ?: return ActionSyncOutcome.PermanentFailure
             submitMediaAnswer(auth, action, challengeId, fileUrl)
-            MediaSyncOutcome.Synced
+            ActionSyncOutcome.Synced
         } catch (_: SecurityException) {
             markNeedsReselect(action.id, "Media permission lost. Please reselect the file.")
-            MediaSyncOutcome.NeedsReselect
-        } catch (_: IOException) {
-            MediaSyncOutcome.Retry
-        } catch (_: HttpException) {
-            MediaSyncOutcome.PermanentFailure
-        } catch (_: Exception) {
-            MediaSyncOutcome.Retry
+            ActionSyncOutcome.NeedsReselect
         }
     }
 
@@ -507,7 +576,7 @@ class PlayerRepository @Inject constructor(
         action: PendingActionEntity,
         challengeId: String,
         mediaItems: List<PendingMediaItem>,
-    ): MediaSyncOutcome {
+    ): ActionSyncOutcome {
         val fileUrls = mutableListOf<String>()
         // Estimate total chunks across all files for overall progress tracking
         val chunkSize = DEFAULT_CHUNK_SIZE_BYTES.toLong()
@@ -521,11 +590,12 @@ class PlayerRepository @Inject constructor(
             for ((itemIndex, item) in mediaItems.withIndex()) {
                 val source = resolveMediaItemSource(item) ?: run {
                     markNeedsReselect(action.id, "Media source missing. Please reselect files.")
-                    return MediaSyncOutcome.NeedsReselect
+                    return ActionSyncOutcome.NeedsReselect
                 }
 
                 val session = api.createUploadSession(
                     gameId = auth.gameId,
+                    participation = auth.participation,
                     request = UploadSessionInitRequest(
                         originalFileName = item.fileName,
                         contentType = item.contentType,
@@ -548,8 +618,8 @@ class PlayerRepository @Inject constructor(
                             chunkIndex = chunkIndex,
                         )
                         val chunkBytes = readExactChunk(input, expectedSize)
-                            ?: return MediaSyncOutcome.PermanentFailure
-                        if (chunkBytes.size != expectedSize) return MediaSyncOutcome.PermanentFailure
+                            ?: return ActionSyncOutcome.PermanentFailure
+                        if (chunkBytes.size != expectedSize) return ActionSyncOutcome.PermanentFailure
                         if (uploadedSet.contains(chunkIndex)) {
                             completedChunksAllFiles++
                             continue
@@ -557,6 +627,7 @@ class PlayerRepository @Inject constructor(
 
                         currentSession = api.uploadSessionChunk(
                             gameId = auth.gameId,
+                            participation = auth.participation,
                             sessionId = currentSession.sessionId,
                             chunkIndex = chunkIndex,
                             chunkBody = chunkBytes.toRequestBody("application/octet-stream".toMediaType()),
@@ -573,14 +644,15 @@ class PlayerRepository @Inject constructor(
                     }
                 }
 
-                val completed = api.completeUploadSession(auth.gameId, currentSession.sessionId)
-                val fileUrl = completed.fileUrl ?: return MediaSyncOutcome.PermanentFailure
+                val completed = api.completeUploadSession(auth.gameId, currentSession.sessionId, participation = auth.participation)
+                val fileUrl = completed.fileUrl ?: return ActionSyncOutcome.PermanentFailure
                 fileUrls.add(fileUrl)
             }
 
             // All files uploaded, submit with fileUrls
             api.submitAnswer(
                 gameId = auth.gameId,
+                participation = auth.participation,
                 request = PlayerSubmissionRequest(
                     baseId = action.baseId,
                     challengeId = challengeId,
@@ -592,16 +664,10 @@ class PlayerRepository @Inject constructor(
             )
             db.progressDao().updateStatus(auth.gameId, action.baseId, "submitted")
             db.progressDao().updateSubmissionStatus(auth.gameId, action.baseId, "pending")
-            return MediaSyncOutcome.Synced
+            return ActionSyncOutcome.Synced
         } catch (_: SecurityException) {
             markNeedsReselect(action.id, "Media permission lost. Please reselect files.")
-            return MediaSyncOutcome.NeedsReselect
-        } catch (_: IOException) {
-            return MediaSyncOutcome.Retry
-        } catch (_: HttpException) {
-            return MediaSyncOutcome.PermanentFailure
-        } catch (_: Exception) {
-            return MediaSyncOutcome.Retry
+            return ActionSyncOutcome.NeedsReselect
         }
     }
 
@@ -635,7 +701,11 @@ class PlayerRepository @Inject constructor(
     ): UploadSessionResponse {
         val existingId = action.uploadSessionId
         val existing = if (!existingId.isNullOrBlank()) {
-            runCatching { api.getUploadSession(auth.gameId, existingId) }.getOrNull()
+            try {
+                api.getUploadSession(auth.gameId, existingId, auth.participation)
+            } catch (err: HttpException) {
+                if (err.code() == 404) null else throw err
+            }
         } else {
             null
         }
@@ -652,6 +722,7 @@ class PlayerRepository @Inject constructor(
 
         val created = api.createUploadSession(
             gameId = auth.gameId,
+            participation = auth.participation,
             request = UploadSessionInitRequest(
                 originalFileName = action.mediaFileName,
                 contentType = contentType,
@@ -677,6 +748,7 @@ class PlayerRepository @Inject constructor(
     ) {
         api.submitAnswer(
             gameId = auth.gameId,
+            participation = auth.participation,
             request = PlayerSubmissionRequest(
                 baseId = action.baseId,
                 challengeId = challengeId,
@@ -744,66 +816,65 @@ class PlayerRepository @Inject constructor(
         return null
     }
 
-    suspend fun trySyncPendingActions(auth: AuthType.Player) {
-        if (!syncMutex.tryLock()) return
-        try {
-            val pending = prioritizedPendingActions(pendingActions())
-            for (action in pending) {
-                if (action.type == ACTION_TYPE_MEDIA_SUBMISSION) {
-                    if (action.requiresReselect) continue
-                    when (syncMediaSubmission(auth, action)) {
-                        MediaSyncOutcome.Synced -> markSynced(action.id)
-                        MediaSyncOutcome.PermanentFailure -> markPermanentlyFailed(
-                            action.id, "Submission permanently failed"
-                        )
-                        MediaSyncOutcome.NeedsReselect -> continue
-                        MediaSyncOutcome.Retry -> {
-                            if (action.retryCount >= MAX_RETRIES) {
-                                markPermanentlyFailed(
-                                    action.id, "Submission failed after $MAX_RETRIES retries"
-                                )
-                            } else {
-                                incrementRetry(action.id)
-                                return
-                            }
-                        }
-                    }
-                } else {
-                    val synced = runCatching {
-                        when (action.type) {
-                            "check_in" -> api.checkIn(action.gameId, action.baseId, CheckInRequest(nfcToken = action.nfcToken))
-                            "submission" -> api.submitAnswer(
-                                gameId = action.gameId,
-                                request = PlayerSubmissionRequest(
-                                    baseId = action.baseId,
-                                    challengeId = action.challengeId ?: return@runCatching false,
-                                    answer = action.answer.orEmpty(),
-                                    fileUrl = null,
-                                    idempotencyKey = action.id,
-                                ),
-                            )
-                            else -> return@runCatching true
-                        }
-                        true
-                    }.getOrElse { false }
+    suspend fun trySyncPendingActions(auth: AuthType.Player): QueueSyncResult = try {
+        syncMutex.withLock { drain(auth, discardEpoch.get()) }
+    } catch (rejected: HttpException) {
+        if (rejected.code() != 401) throw rejected
+        val sent = rejected.response()?.raw()?.request?.tag(PlayerSessionGuard::class.java)?.player ?: auth
+        sessions?.markRejected(sent)
+        QueueSyncResult.CredentialsRejected
+    }
 
-                    if (synced) {
-                        markSynced(action.id)
+    private suspend fun drain(auth: AuthType.Player, epoch: Long): QueueSyncResult {
+        for (action in prioritizedPendingActions(pendingActions(auth))) {
+            if (discardEpoch.get() != epoch) return QueueSyncResult.AwaitingSession
+            val outcome = try {
+                replay(auth, action)
+            } catch (_: ParticipationChangedException) {
+                return QueueSyncResult.AwaitingSession
+            } catch (err: HttpException) {
+                if (err.code() == 401) throw err
+                if (action.type == ACTION_TYPE_MEDIA_SUBMISSION) ActionSyncOutcome.PermanentFailure else ActionSyncOutcome.Retry
+            } catch (err: CancellationException) {
+                throw err
+            } catch (_: Exception) {
+                ActionSyncOutcome.Retry
+            }
+            when (outcome) {
+                ActionSyncOutcome.Synced -> markSynced(action.id)
+                ActionSyncOutcome.NeedsReselect -> continue
+                ActionSyncOutcome.PermanentFailure -> markPermanentlyFailed(action.id, "Submission permanently failed")
+                ActionSyncOutcome.Retry -> {
+                    if (action.retryCount >= MAX_RETRIES) {
+                        markPermanentlyFailed(action.id, "Submission failed after $MAX_RETRIES retries")
                     } else {
-                        if (action.retryCount >= MAX_RETRIES) {
-                            markPermanentlyFailed(
-                                action.id, "Submission failed after $MAX_RETRIES retries"
-                            )
-                        } else {
-                            incrementRetry(action.id)
-                            return
-                        }
+                        incrementRetry(action.id)
+                        return QueueSyncResult.Retry
                     }
                 }
             }
-        } finally {
-            syncMutex.unlock()
         }
+        return QueueSyncResult.Finished
+    }
+
+    private suspend fun replay(auth: AuthType.Player, action: PendingActionEntity): ActionSyncOutcome {
+        when (action.type) {
+            ACTION_TYPE_MEDIA_SUBMISSION -> return syncMediaSubmission(auth, action)
+            "check_in" -> api.checkIn(auth.gameId, action.baseId, CheckInRequest(nfcToken = action.nfcToken), auth.participation)
+            "submission" -> api.submitAnswer(
+                gameId = auth.gameId,
+                participation = auth.participation,
+                request = PlayerSubmissionRequest(
+                    baseId = action.baseId,
+                    challengeId = action.challengeId ?: return ActionSyncOutcome.PermanentFailure,
+                    answer = action.answer.orEmpty(),
+                    fileUrl = null,
+                    idempotencyKey = action.id,
+                ),
+            )
+            else -> return ActionSyncOutcome.PermanentFailure
+        }
+        return ActionSyncOutcome.Synced
     }
 
     suspend fun cachedChallenge(auth: AuthType.Player, baseId: String): CheckInResponse.ChallengeInfo? {
@@ -864,57 +935,41 @@ class PlayerRepository @Inject constructor(
         return newEntries
     }
 
-    suspend fun pendingActions(): List<PendingActionEntity> =
-        db.pendingActionDao().pendingActions().filter { !it.permanentlyFailed }
-
-    suspend fun failedActions(): List<PendingActionEntity> = db.pendingActionDao().getFailedActions()
+    suspend fun pendingActions(auth: AuthType.Player): List<PendingActionEntity> =
+        db.pendingActionDao().pendingActions(auth.gameId, auth.teamId, auth.playerId)
 
     suspend fun hasPermanentlyFailedActions(auth: AuthType.Player): Boolean {
-        return db.pendingActionDao().getPermanentlyFailedCount(auth.gameId) > 0
+        return db.pendingActionDao().getPermanentlyFailedCount(auth.gameId, auth.teamId, auth.playerId) > 0
     }
 
-    suspend fun markPermanentlyFailed(actionId: String, reason: String) {
+    private suspend fun markPermanentlyFailed(actionId: String, reason: String) {
         db.pendingActionDao().markPermanentlyFailed(actionId, reason)
     }
 
-    suspend fun markSynced(actionId: String) {
-        val action = db.pendingActionDao().findById(actionId)
-        // Clean up single legacy media path
-        action?.mediaLocalPath?.let { localPath ->
-            runCatching { File(localPath).delete() }
+    private suspend fun markSynced(actionId: String) = queueMutex.withLock {
+        val dao = db.pendingActionDao()
+        val action = dao.findById(actionId) ?: return@withLock
+        if (action.mediaLocalPath == null && action.mediaSourceUri == null && action.mediaItemsJson == null) {
+            dao.deleteById(actionId)
+        } else {
+            dao.retireRow(actionId)
+            cleanup.finishJournal()
         }
-        // Clean up multi-media local paths
-        action?.mediaItemsJson?.let { json ->
-            runCatching {
-                val items = kotlinx.serialization.json.Json.decodeFromString(
-                    kotlinx.serialization.builtins.ListSerializer(PendingMediaItem.serializer()),
-                    json,
-                )
-                items.forEach { item ->
-                    item.localPath?.let { path -> runCatching { File(path).delete() } }
-                }
-            }
-        }
-        db.pendingActionDao().deleteById(actionId)
     }
 
-    suspend fun incrementRetry(actionId: String) = db.pendingActionDao().incrementRetryCount(actionId)
-    suspend fun markNeedsReselect(actionId: String, message: String) =
+    private suspend fun incrementRetry(actionId: String) = db.pendingActionDao().incrementRetryCount(actionId)
+    private suspend fun markNeedsReselect(actionId: String, message: String) =
         db.pendingActionDao().updateNeedsReselect(actionId, true, message)
 
-    /**
-     * Clear player-scoped caches.
-     *
-     * @param preserveOfflineQueue when true, leaves the pendingActionDao
-     *        contents intact so unsynced actions survive the clear. iOS
-     *        parity: [AppState.forceLogout] passes `clearOfflineQueue: false`
-     *        when the server kicks an operator/player mid-session, so that
-     *        offline work isn't silently lost. Voluntary logout still
-     *        clears everything (preserveOfflineQueue = false).
-     */
-    suspend fun clearAll(preserveOfflineQueue: Boolean = false) {
-        if (!preserveOfflineQueue) {
-            db.pendingActionDao().clearAll()
+    suspend fun clearAll(discardQueueFor: AuthType.Player? = null) {
+        discardQueueFor?.let { owner ->
+            discardEpoch.incrementAndGet()
+            syncMutex.withLock {
+                queueMutex.withLock {
+                    db.pendingActionDao().retireOwned(owner.gameId, owner.teamId, owner.playerId)
+                    cleanup.finishJournal()
+                }
+            }
         }
         db.progressDao().clearAll()
         db.challengeDao().clearAll()
@@ -930,8 +985,8 @@ class PlayerRepository @Inject constructor(
      * cap. Callers should call this before enqueueing a new action.
      * iOS parity: matching cap enforced in `OfflineQueue.enqueue*`.
      */
-    private suspend fun ensureQueueCapacity() {
-        if (db.pendingActionDao().pendingCount() >= MAX_PENDING_ACTIONS) {
+    private suspend fun ensureQueueCapacity(auth: AuthType.Player) {
+        if (db.pendingActionDao().pendingCount(auth.gameId, auth.teamId, auth.playerId) >= MAX_PENDING_ACTIONS) {
             throw OfflineQueueFullException()
         }
     }

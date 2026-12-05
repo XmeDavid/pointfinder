@@ -47,6 +47,7 @@ export function mergeProgress(progress: BaseProgress[], pending: PendingAction[]
         continue
       }
       pendingSync = true
+      if (a.type === 'submission' && a.submissionKind === 'base_quiz') continue
       status = mergeStatus(status, a.type === 'check_in' ? 'checked_in' : 'submitted')
     }
     // A snapshot cached before methods existed has neither field; it was a tag base.

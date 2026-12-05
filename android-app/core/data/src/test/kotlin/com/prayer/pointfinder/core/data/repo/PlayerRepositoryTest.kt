@@ -21,6 +21,7 @@ import com.prayer.pointfinder.core.model.PlayerSubmissionRequest
 import com.prayer.pointfinder.core.model.SubmissionResponse
 import com.prayer.pointfinder.core.model.SubmissionStatus
 import com.prayer.pointfinder.core.network.CompanionApi
+import com.prayer.pointfinder.core.network.participation
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -186,11 +187,11 @@ class PlayerRepositoryTest {
             checkedInAt = "2026-03-20T10:00:00Z",
             challenge = null,
         )
-        coEvery { api.checkIn("game-1", "base-1", any()) } returns checkInResponse
+        coEvery { api.checkIn("game-1", "base-1", any(), playerAuth.participation) } returns checkInResponse
 
         val result = repo.checkIn(playerAuth, "base-1", nfcToken = null, online = true)
 
-        coVerify { api.checkIn("game-1", "base-1", any()) }
+        coVerify { api.checkIn("game-1", "base-1", any(), playerAuth.participation) }
         assertFalse(result.queued)
         assertEquals("ci-1", result.response.checkInId)
     }
@@ -203,7 +204,7 @@ class PlayerRepositoryTest {
             checkedInAt = "2026-03-20T10:00:00Z",
             challenge = null,
         )
-        coEvery { api.checkIn("game-1", "base-1", any()) } returns checkInResponse
+        coEvery { api.checkIn("game-1", "base-1", any(), playerAuth.participation) } returns checkInResponse
 
         repo.checkIn(playerAuth, "base-1", nfcToken = null, online = true)
 
@@ -212,7 +213,7 @@ class PlayerRepositoryTest {
 
     @Test
     fun `checkIn offline queues pending action`() = runTest {
-        coEvery { pendingActionDao.hasPendingCheckIn("game-1", "base-1") } returns false
+        coEvery { pendingActionDao.hasPendingCheckIn("game-1", "team-1", "player-1", "base-1") } returns false
         val cached = listOf(
             CachedProgressEntity(
                 gameId = "game-1",
@@ -241,7 +242,7 @@ class PlayerRepositoryTest {
 
     @Test
     fun `checkIn offline does not duplicate if already queued`() = runTest {
-        coEvery { pendingActionDao.hasPendingCheckIn("game-1", "base-1") } returns true
+        coEvery { pendingActionDao.hasPendingCheckIn("game-1", "team-1", "player-1", "base-1") } returns true
         coEvery { progressDao.progressForGame("game-1") } returns emptyList()
 
         val result = repo.checkIn(playerAuth, "base-1", nfcToken = null, online = false)
@@ -252,8 +253,8 @@ class PlayerRepositoryTest {
 
     @Test
     fun `checkIn falls back to queue when API throws IOException`() = runTest {
-        coEvery { api.checkIn("game-1", "base-1", any()) } throws IOException("timeout")
-        coEvery { pendingActionDao.hasPendingCheckIn("game-1", "base-1") } returns false
+        coEvery { api.checkIn("game-1", "base-1", any(), playerAuth.participation) } throws IOException("timeout")
+        coEvery { pendingActionDao.hasPendingCheckIn("game-1", "team-1", "player-1", "base-1") } returns false
         coEvery { progressDao.progressForGame("game-1") } returns emptyList()
 
         val result = repo.checkIn(playerAuth, "base-1", nfcToken = null, online = true)
@@ -275,7 +276,7 @@ class PlayerRepositoryTest {
             status = SubmissionStatus.PENDING,
             submittedAt = "2026-03-20T10:00:00Z",
         )
-        coEvery { api.submitAnswer("game-1", any()) } returns submissionResponse
+        coEvery { api.submitAnswer("game-1", any(), playerAuth.participation) } returns submissionResponse
 
         val result = repo.submitText(playerAuth, "base-1", "challenge-1", "42", online = true)
 
@@ -284,7 +285,7 @@ class PlayerRepositoryTest {
         assertEquals(SubmissionStatus.PENDING, result.response.status)
 
         val requestSlot = slot<PlayerSubmissionRequest>()
-        coVerify { api.submitAnswer("game-1", capture(requestSlot)) }
+        coVerify { api.submitAnswer("game-1", capture(requestSlot), playerAuth.participation) }
         assertEquals("base-1", requestSlot.captured.baseId)
         assertEquals("challenge-1", requestSlot.captured.challengeId)
         assertEquals("42", requestSlot.captured.answer)
@@ -301,7 +302,7 @@ class PlayerRepositoryTest {
             status = SubmissionStatus.PENDING,
             submittedAt = "2026-03-20T10:00:00Z",
         )
-        coEvery { api.submitAnswer("game-1", any()) } returns submissionResponse
+        coEvery { api.submitAnswer("game-1", any(), playerAuth.participation) } returns submissionResponse
 
         repo.submitText(playerAuth, "base-1", "challenge-1", "42", online = true)
 
@@ -328,7 +329,7 @@ class PlayerRepositoryTest {
 
     @Test
     fun `submitText falls back to queue when API throws IOException`() = runTest {
-        coEvery { api.submitAnswer("game-1", any()) } throws IOException("network error")
+        coEvery { api.submitAnswer("game-1", any(), playerAuth.participation) } throws IOException("network error")
 
         val result = repo.submitText(playerAuth, "base-1", "challenge-1", "my answer", online = true)
 
@@ -336,25 +337,21 @@ class PlayerRepositoryTest {
         coVerify { pendingActionDao.upsert(any()) }
     }
 
-    // --- pendingCount ---
-
     @Test
-    fun `pendingCount delegates to DAO`() = runTest {
-        coEvery { pendingActionDao.pendingCount() } returns 5
-
-        val count = repo.pendingCount()
-
-        assertEquals(5, count)
-        coVerify { pendingActionDao.pendingCount() }
+    fun `a full active participation cannot grow its queue`() = runTest {
+        coEvery { pendingActionDao.pendingCount("game-1", "team-1", "player-1") } returns PlayerRepository.MAX_PENDING_ACTIONS
+        val result = runCatching { repo.submitText(playerAuth, "base", "c", "draft", online = false) }
+        assertTrue(result.exceptionOrNull() is OfflineQueueFullException)
+        coVerify(exactly = 0) { pendingActionDao.upsert(any()) }
     }
 
     // --- clearAll ---
 
     @Test
-    fun `clearAll clears all DAOs`() = runTest {
-        repo.clearAll()
+    fun `explicit logout clears only the departing participation and cached data`() = runTest {
+        repo.clearAll(discardQueueFor = playerAuth)
 
-        coVerify { pendingActionDao.clearAll() }
+        coVerify { pendingActionDao.retireOwned("game-1", "team-1", "player-1") }
         coVerify { progressDao.clearAll() }
         coVerify { challengeDao.clearAll() }
     }
@@ -377,7 +374,7 @@ class PlayerRepositoryTest {
             checkedInAt = "2026-03-20T10:00:00Z",
             challenge = challenge,
         )
-        coEvery { api.checkIn("game-1", "base-1", any()) } returns checkInResponse
+        coEvery { api.checkIn("game-1", "base-1", any(), playerAuth.participation) } returns checkInResponse
 
         repo.checkIn(playerAuth, "base-1", nfcToken = null, online = true)
 

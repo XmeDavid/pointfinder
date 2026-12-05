@@ -1,7 +1,7 @@
-import type { ApiError, CheckInResponse, EntityId, PlayerSnapshotResponse, SubmissionResponse } from '@pointfinder/api'
+import type { ApiError, CheckInResponse, EntityId, PlayerSnapshotResponse, QuizFinalize, QuizReceipt, SubmissionResponse } from '@pointfinder/api'
 import type { CheckInProof } from './proof'
 import { eligibleVisits } from './baseOrder'
-import { receiptFor, type ObservedSnapshot, type QueueReceipt } from './receipts'
+import { quizPayloadHash, receiptFor, type ObservedSnapshot, type QueueReceipt } from './receipts'
 
 /**
  * Offline action queue for the player.
@@ -34,6 +34,7 @@ export interface PendingActionBase {
   state: PendingActionState
   lastError?: string | null
   lastErrorCode?: string | null
+  lastErrorStatus?: number
   lastErrorDetails?: Record<string, string>
 }
 
@@ -46,8 +47,9 @@ export interface PendingCheckIn extends PendingActionBase {
   earlierVisits?: { id: string; baseId: string }[]
 }
 
-export interface PendingSubmission extends PendingActionBase {
+export interface LegacySubmission extends PendingActionBase {
   type: 'submission'
+  submissionKind?: undefined
   challengeId: EntityId
   answer: string
   /** Chosen option ids on a choice challenge; the server grades them when the action replays. */
@@ -55,6 +57,20 @@ export interface PendingSubmission extends PendingActionBase {
   fileUrls?: string[] | null
   media?: PendingMedia[]
 }
+
+export interface PendingQuiz extends PendingActionBase {
+  type: 'submission'
+  submissionKind: 'base_quiz'
+  playerId: EntityId
+  teamId: EntityId
+  challengeId: EntityId
+  quizAttempt: Omit<QuizFinalize, 'idempotencyKey' | 'challengeId'>
+}
+
+export type PendingSubmission = LegacySubmission | PendingQuiz
+export type QuizInput = Pick<PendingQuiz, 'id' | 'gameId' | 'baseId' | 'challengeId' | 'playerId' | 'teamId' | 'quizAttempt'>
+
+export class QuizFinalConflict extends Error {}
 
 /** The bytes live in app-owned storage; only recoverable metadata goes in the queue. */
 export interface PendingMedia {
@@ -97,7 +113,8 @@ export abstract class QueueStore {
 
 export interface QueueExecutor {
   checkIn(action: PendingCheckIn): Promise<CheckInResponse>
-  submit(action: PendingSubmission): Promise<SubmissionResponse>
+  submit(action: LegacySubmission): Promise<SubmissionResponse>
+  finalizeQuiz?(action: PendingQuiz): Promise<QuizReceipt>
 }
 
 export type SyncOutcome =
@@ -196,7 +213,7 @@ export class OfflineQueue {
     const { receipts } = await this.view(gameId)
     const snapshot = await fetchSnapshot()
     if (snapshot.game.id !== gameId) return snapshot
-    const captured = receipts.filter(row => row.playerId === owner && (row.type === 'check_in' || row.teamId === snapshot.team?.id) &&
+    const captured = receipts.filter(row => row.type !== 'base_quiz' && row.playerId === owner && (row.type === 'check_in' || row.teamId === snapshot.team?.id) &&
       (row.coveredAtVersion === undefined || row.coveredAtVersion > snapshot.stateVersion))
     for (const receipt of captured) {
       const previous = this.pendingCoverage.get(receipt.id)
@@ -283,13 +300,14 @@ export class OfflineQueue {
     selectedOptionIds?: string[] | null
     fileUrls?: string[] | null
     media?: PendingMedia[]
-  }, stageMedia = false): Promise<PendingSubmission> {
+  }, stageMedia = false): Promise<LegacySubmission> {
     const owner = this.options.owner?.()
     const existing = (await this.stored()).find((a) => a.id === input.id)
     this.requireSameOwner(owner)
     if (existing?.type === 'check_in') throw new Error('Action ID already belongs to a check-in')
+    if (existing?.submissionKind === 'base_quiz') throw new QuizFinalConflict('Action ID already belongs to a quiz final')
     if (existing && !(stageMedia && existing.lastErrorCode === 'MEDIA_RESELECT_REQUIRED')) return existing
-    const action: PendingSubmission = { type: 'submission', ...input, ...fresh(this.now()), ...(stageMedia ? { state: 'failed', lastErrorCode: 'MEDIA_STAGING', preparingUntil: this.now() + LEASE_MS } as const : {}), ...(owner ? { playerId: owner } : {}) }
+    const action: LegacySubmission = { type: 'submission', ...input, ...fresh(this.now()), ...(stageMedia ? { state: 'failed', lastErrorCode: 'MEDIA_STAGING', preparingUntil: this.now() + LEASE_MS } as const : {}), ...(owner ? { playerId: owner } : {}) }
     if (existing) {
       if (!await this.options.store.replace(existing, action)) throw new Error('Media draft changed')
       await this.options.onRemoved?.(existing).catch(() => {})
@@ -298,19 +316,38 @@ export class OfflineQueue {
     return action
   }
 
-  async finishMediaDraft(draft: PendingSubmission) {
+  async enqueueQuiz(input: QuizInput): Promise<void> {
+    const payloadHash = await quizPayloadHash(input)
+    const existing = async () => {
+      const row = (await this.options.store.records(input.gameId)).find(record => record.id === input.id)
+      if (!row) return false
+      const frozenHash = row.type === 'base_quiz' ? row.payloadHash :
+        row.state !== 'acknowledged' && row.type === 'submission' && row.submissionKind === 'base_quiz' ? await quizPayloadHash(row) : undefined
+      if (frozenHash !== payloadHash) throw new QuizFinalConflict('A different final was already saved on this device')
+      return true
+    }
+    const frozen = await existing()
+    this.requireSameOwner(input.playerId)
+    if (this.options.teamId && this.options.teamId() !== input.teamId) throw Object.assign(new Error('Player team changed'), { status: 401 })
+    if (frozen) return
+    try { await this.options.store.insert({ ...input, type: 'submission', submissionKind: 'base_quiz', ...fresh(this.now()) }) }
+    catch (error) { if (!await existing()) throw error }
+    this.emit()
+  }
+
+  async finishMediaDraft(draft: LegacySubmission) {
     const row = (await this.stored()).find(action => action.id === draft.id)
-    if (row?.type !== 'submission' || !['MEDIA_STAGING', 'MEDIA_RESELECT_REQUIRED'].includes(row.lastErrorCode ?? '') || row.media?.[0]?.id !== draft.media?.[0]?.id) throw new Error('Media draft changed')
+    if (row?.type !== 'submission' || row.submissionKind || !['MEDIA_STAGING', 'MEDIA_RESELECT_REQUIRED'].includes(row.lastErrorCode ?? '') || row.media?.[0]?.id !== draft.media?.[0]?.id) throw new Error('Media draft changed')
     const ready = { ...row, preparingUntil: undefined, state: 'pending' as const, lastErrorCode: null }
     if (!await this.options.store.replace(row, ready)) throw new Error('Media draft changed')
     this.emit()
     return ready
   }
 
-  async duringPreparation<T>(action: PendingAction, prepare: () => Promise<T>) {
+  async duringPreparation<T>(action: PendingCheckIn | LegacySubmission, prepare: () => Promise<T>) {
     const update = async (until: number) => {
       const row = (await this.options.store.list()).find(item => item.id === action.id && item.playerId === action.playerId)
-      if (!row || !isPreparing(row) || (row.type === 'submission' && action.type === 'submission' && row.media?.[0]?.id !== action.media?.[0]?.id)) return
+      if (!row || !isPreparing(row) || row.type !== action.type || (row.type === 'submission' && (row.submissionKind || action.type !== 'submission' || row.media?.[0]?.id !== action.media?.[0]?.id))) return
       if (await this.options.store.replace(row, preparationState({ ...row, preparingUntil: until }, this.now()))) this.emit()
     }
     let writing = Promise.resolve()
@@ -323,7 +360,7 @@ export class OfflineQueue {
   /** Put a failed action back in line, e.g. after the player fixed the cause. */
   async retry(id: string): Promise<void> {
     const a = (await this.stored()).find((x) => x.id === id)
-    if (!a || liveLease(a, this.now()) || isPreparing(a) || requiresRescan(a) || a.lastErrorCode === 'MEDIA_RESELECT_REQUIRED') return
+    if (!a || liveLease(a, this.now()) || isPreparing(a) || requiresRescan(a) || a.lastErrorCode === 'MEDIA_RESELECT_REQUIRED' || (a.type === 'submission' && a.submissionKind === 'base_quiz' && a.state === 'failed')) return
     await this.options.store.replace(a, { ...a, lease: undefined, state: 'pending', attempts: 0, nextAttemptAt: 0, lastError: null, lastErrorCode: null })
     this.emit()
   }
@@ -359,7 +396,7 @@ export class OfflineQueue {
   async updateMedia(id: string, media: PendingMedia[]): Promise<void> {
     const action = (await this.stored()).find((a) => a.id === id)
     const lease = this.activeLease
-    if (!action || action.type !== 'submission' || !lease || lease.id !== id || action.lease?.token !== lease.token ||
+    if (!action || action.type !== 'submission' || action.submissionKind || !lease || lease.id !== id || action.lease?.token !== lease.token ||
       !await this.options.store.replace(action, { ...action, media, lease: { token: lease.token, until: this.now() + LEASE_MS } })) throw new Error('Submission claim is no longer available')
     this.emit()
   }
@@ -406,11 +443,16 @@ export class OfflineQueue {
       this.retryTimers.delete(action.id)
       this.activeLease = { id: action.id, token }
       this.emit()
-      let response: CheckInResponse | SubmissionResponse | undefined
+      let response: CheckInResponse | SubmissionResponse | QuizReceipt | undefined
       let receipt: QueueReceipt | undefined
       let cls: Classification | undefined
       try {
         if (action.type === 'check_in') response = await this.options.executor.checkIn(action)
+        else if (action.submissionKind === 'base_quiz') {
+          this.requireSameOwner(action.playerId)
+          if (this.options.teamId && teamId !== action.teamId) throw Object.assign(new Error('Player team changed'), { status: 401 })
+          response = await this.options.executor.finalizeQuiz?.(action)
+        }
         else response = await this.options.executor.submit(action)
       } catch (e) {
         cls = classify(e, action.type === 'check_in' ? this.options.alreadyDoneCodes ?? DEFAULT_ALREADY_DONE : [])
@@ -420,8 +462,11 @@ export class OfflineQueue {
       const current = (await this.stored()).find(row => row.id === action.id && row.lease?.token === token)
       if (!current) continue
       if (!cls) {
-        try { receipt = receiptFor(current, response, teamId) }
-        catch (error) { cls = classify(error, []) }
+        try {
+          const verified = receiptFor(current, response, teamId)
+          if (verified.type === 'base_quiz' && current.type === 'submission' && current.submissionKind === 'base_quiz') verified.payloadHash = await quizPayloadHash(current)
+          receipt = verified
+        } catch (error) { cls = classify(error, []) }
       }
       if (cls?.kind === 'already_done') {
         const { id, gameId, baseId, playerId, createdAt, sequence } = action
@@ -465,6 +510,7 @@ export class OfflineQueue {
           attempts,
           lastError: cls.message,
           lastErrorCode: cls.code ?? null,
+          lastErrorStatus: cls.status,
           lastErrorDetails: cls.details,
         })) continue
         outcomes.push({ id: action.id, result: 'failed', error: cls.message, code: cls.code ?? null, details: cls.details })
@@ -550,7 +596,7 @@ export function backoffMs(attempts: number, capMs = 60_000): number {
 
 type Classification =
   | { kind: 'retry'; message: string; code?: string; details?: Record<string, string> }
-  | { kind: 'fail'; message: string; code?: string; details?: Record<string, string> }
+  | { kind: 'fail'; message: string; status?: number; code?: string; details?: Record<string, string> }
   | { kind: 'already_done' }
   | { kind: 'auth' }
 
@@ -563,7 +609,7 @@ function classify(error: unknown, alreadyDone: readonly string[]): Classificatio
   if (status === 401 || code === 'UNAUTHENTICATED') return { kind: 'auth' }
   if (e?.retryable === true) return { kind: 'retry', message, code }
   if (status === undefined) return { kind: 'retry', message, code }
-  return { kind: 'fail', message, code, details: e.fieldErrors }
+  return { kind: 'fail', message, status, code, details: e.fieldErrors }
 }
 
 /** In-memory store for tests and desktop development. */

@@ -3,10 +3,11 @@ import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, it, vi } from 'vitest'
-import { OfflineQueue, type PendingSubmission } from '@pointfinder/game-core'
+import { OfflineQueue, type LegacySubmission } from '@pointfinder/game-core'
 import { ApiError } from '@pointfinder/api'
 import { SqliteQueueStore } from './sqliteQueueStore'
 import { gameCache } from './gameCache'
+import { openQuizDraft } from '@/app/player/quizStorage'
 
 const handle = vi.hoisted(() => vi.fn())
 vi.mock('./db', () => ({ db: handle }))
@@ -24,6 +25,22 @@ function openDatabase() {
   })
   return sqlite
 }
+
+it('keeps one draft identity in SQLite, clears only its picks and refuses late writes after cleanup', async () => {
+  const sqlite = openDatabase()
+  try {
+    const key = 'quiz:slot'
+    const [first, twin] = await Promise.all([openQuizDraft(gameCache, key), openQuizDraft(gameCache, key)])
+    expect(twin.id).toBe(first.id)
+    const edited = { ...first, picks: { tree: ['oak'] } }
+    await gameCache.save(key, 0, edited, 'update')
+    await gameCache.clear(key, 'different-id')
+    expect((await gameCache.load(key))?.snapshot).toEqual(edited)
+    await gameCache.clear(key, first.id)
+    await expect(gameCache.save(key, 0, edited, 'update')).rejects.toThrow()
+    expect(await openQuizDraft(gameCache, key)).toEqual(first)
+  } finally { sqlite.close() }
+})
 
 it('keeps discarded dependencies out of the queue enumerated by an installed client', async () => {
   const sqlite = openDatabase()
@@ -50,6 +67,22 @@ it('returns and retains the newer native snapshot when a delayed response arrive
   } finally { sqlite.close() }
 })
 
+it('reopens frozen quiz answers, then replaces them with a durable score-free receipt', async () => {
+  const sqlite = openDatabase()
+  try {
+    const quizAttempt = { runId: 'run', revisionId: 'rev', expectedSlotVersion: 1, answers: [{ questionId: 'first', selectedOptionIds: ['oak'] }] }
+    const receipt = { runId: 'run', revisionId: 'rev', baseId: 'b', slotVersionUsed: 1, attemptId: 'attempt', outcome: 'failed', duplicate: false, completionSubmissionId: null }
+    const executor = { checkIn: vi.fn(), submit: vi.fn(), finalizeQuiz: vi.fn().mockResolvedValue(receipt) }
+    const open = () => new OfflineQueue({ store: new SqliteQueueStore(), executor, owner: () => 'alice', teamId: () => 't' })
+    await open().enqueueQuiz({ id: 'uuid', baseId: 'b', challengeId: 'host', gameId: 'g', teamId: 't', playerId: 'alice', quizAttempt })
+    expect(await open().list()).toMatchObject([{ id: 'uuid', quizAttempt }])
+    expect((await open().sync()).outcomes[0].result).toBe('synced')
+    const [row] = (await open().view('g')).receipts
+    expect(row).toMatchObject({ id: 'uuid', type: 'base_quiz', quizReceipt: receipt })
+    expect(row).not.toHaveProperty('quizAttempt')
+  } finally { sqlite.close() }
+})
+
 it('fences native queue claims, checkpoints and receipt finalization on the shipped SQLite schema', async () => {
   const sqlite = openDatabase()
   try {
@@ -59,7 +92,7 @@ it('fences native queue claims, checkpoints and receipt finalization on the ship
     const started = new Promise<void>(resolve => { start = resolve })
     const delay = new Promise<void>(resolve => { release = resolve })
     const first = new OfflineQueue({ store, now: () => now, executor: { checkIn: vi.fn(), submit: async () => { start(); await delay; throw ApiError.network(null) } } })
-    const accepted = vi.fn(async (action: PendingSubmission) => ({ id: 'server-id', baseId: action.baseId, challengeId: action.challengeId, answer: action.answer, teamId: 't', status: 'pending' as const, submittedAt: '2026-12-02T00:00:00Z' }))
+    const accepted = vi.fn(async (action: LegacySubmission) => ({ id: 'server-id', baseId: action.baseId, challengeId: action.challengeId, answer: action.answer, teamId: 't', status: 'pending' as const, submittedAt: '2026-12-02T00:00:00Z' }))
     const other = new OfflineQueue({ store: new SqliteQueueStore(), now: () => now, executor: { checkIn: vi.fn(), submit: accepted } })
     await first.enqueueSubmission(input)
     await first.enqueueSubmission({ ...input, id: 'a-later' })

@@ -76,3 +76,12 @@ describe('RichTextEditor', () => {
     expect(onCreateVariable).not.toHaveBeenCalled()
   })
 })
+
+it('mounts two independent quiz prompts without media, variable or heading controls', async () => {
+  render(<>{['First', 'Second'].map(prompt => <RichTextEditor key={prompt} restricted content="" placeholder={prompt} onChange={() => {}} />)}</>)
+  expect(await screen.findByRole('textbox', { name: 'First' })).toBeInTheDocument()
+  expect(await screen.findByRole('textbox', { name: 'Second' })).toBeInTheDocument()
+  expect(screen.queryByTitle('Upload image')).not.toBeInTheDocument()
+  expect(screen.queryByTestId('insert-variable-btn')).not.toBeInTheDocument()
+  expect(screen.queryByTitle('Heading 1')).not.toBeInTheDocument()
+})

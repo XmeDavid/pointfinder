@@ -27,7 +27,7 @@ export interface DraftRecord<T = unknown> {
   updatedAt: number
 }
 
-export type DraftEntity = 'base' | 'challenge' | 'document'
+export type DraftEntity = 'base' | 'challenge' | 'document' | 'quiz'
 
 export function draftKey(accountId: string | null | undefined, gameId: string, entity: DraftEntity, entityId: string): string {
   return `draft:${accountId || 'anonymous'}:${gameId}:${entity}:${entityId}`
@@ -42,7 +42,8 @@ interface DraftStoreState {
 export function hasSetupDraft(state: DraftStoreState, accountId: string | undefined, gameId: string): boolean {
   const base = draftKey(accountId, gameId, 'base', '')
   const challenge = draftKey(accountId, gameId, 'challenge', '')
-  return Object.entries(state.records).some(([key, record]) => record != null && (key.startsWith(base) || key.startsWith(challenge)))
+  const quiz = draftKey(accountId, gameId, 'quiz', '')
+  return Object.entries(state.records).some(([key, record]) => record != null && (key.startsWith(base) || key.startsWith(challenge) || key.startsWith(quiz)))
 }
 
 interface DraftStoreActions {
@@ -55,6 +56,21 @@ interface DraftStoreActions {
 }
 
 const STORAGE_PREFIX = 'pf.'
+export function dirtyQuizKeys(state: DraftStoreState, account: string | undefined, gameId: string) {
+  const prefix = draftKey(account, gameId, 'quiz', '')
+  return Object.keys(state.records).filter(key => state.records[key] && key.startsWith(prefix)).sort().join('|')
+}
+
+export function quizDraftIndex(account: string | undefined, gameId: string, dirty: string) {
+  const prefix = STORAGE_PREFIX + draftKey(account, gameId, 'quiz', '')
+  return {
+    queryKey: ['quiz-draft-index', account ?? null, gameId, dirty],
+    queryFn: async () => {
+      await flushDraftWrites()
+      return (await kv.keys(prefix)).map(key => key.slice(prefix.length).split(':')[0])
+    },
+  }
+}
 const pendingWrites = new Map<string, Promise<void>>()
 const hydrations = new Map<string, Promise<DraftRecord | null>>()
 let generation = 0

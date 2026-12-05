@@ -179,12 +179,12 @@ export function RescueDialog({
             title={t('command.rescue.action.manualCheckIn')}
             description={t('command.rescue.action.manualCheckInDesc')}
           />
-          <ActionCard
+          {!challenges.some(host => host.id === base?.fixedChallengeId && host.quizRef) && <ActionCard
             selected={action === 'completed'}
             onClick={() => setAction('completed')}
             title={t('command.rescue.action.markCompleted')}
             description={t('command.rescue.action.markCompletedDesc')}
-          />
+          />}
           {baseHidden && (
             <ActionCard
               selected={action === 'unlock'}

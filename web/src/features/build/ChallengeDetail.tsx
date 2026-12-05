@@ -713,7 +713,7 @@ export function ChallengeDetail({ challengeId, gameId }: ChallengeDetailProps) {
       <section className="flex items-center justify-between gap-3 border-t border-border pt-3 mt-3">
         <div className="contents">
           <label htmlFor="challenge-points" className="text-sm">
-            {t('build.editor.points')}
+            {t(challenge.quizRef ? 'build.quiz.gamePoints' : 'build.editor.points')}
           </label>
           <Input
             type="number"

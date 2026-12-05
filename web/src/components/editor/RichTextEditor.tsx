@@ -118,6 +118,7 @@ function useSyncRef<T>(ref: React.MutableRefObject<T> | undefined, value: T) {
 }
 
 interface RichTextEditorProps {
+  restricted?: boolean;
   content: string;
   onChange: (html: string) => void;
   placeholder?: string;
@@ -167,6 +168,7 @@ function ToolbarButton({
 }
 
 export function RichTextEditor({
+  restricted = false,
   content,
   onChange,
   placeholder,
@@ -221,12 +223,9 @@ export function RichTextEditor({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit,
-      TiptapImage.configure({ inline: false, allowBase64: true }),
+      restricted ? StarterKit.configure({ heading: false, blockquote: false, code: false, codeBlock: false, horizontalRule: false, strike: false, link: false }) : StarterKit,
       Placeholder.configure({ placeholder: placeholder ?? "" }),
-      AudioExtension,
-      FileEmbedExtension,
-      ...variableExtensions,
+      ...(restricted ? [] : [TiptapImage.configure({ inline: false, allowBase64: true }), AudioExtension, FileEmbedExtension, ...variableExtensions]),
     ],
     content,
     onUpdate: ({ editor: e }) => {
@@ -239,6 +238,7 @@ export function RichTextEditor({
     },
     editorProps: {
       attributes: {
+        ...(restricted ? { role: 'textbox', 'aria-label': placeholder ?? '' } : {}),
         class:
           "prose prose-sm dark:prose-invert max-w-none focus:outline-none min-h-[150px] px-3 py-2",
       },
@@ -409,7 +409,7 @@ export function RichTextEditor({
         >
           <Italic className="h-4 w-4" />
         </ToolbarButton>
-
+        {!restricted && <>
         <div className="mx-1 h-5 w-px bg-border" />
 
         <ToolbarButton
@@ -439,6 +439,7 @@ export function RichTextEditor({
         >
           <Heading3 className="h-4 w-4" />
         </ToolbarButton>
+        </>}
 
         <div className="mx-1 h-5 w-px bg-border" />
 
@@ -456,6 +457,7 @@ export function RichTextEditor({
         >
           <ListOrdered className="h-4 w-4" />
         </ToolbarButton>
+        {!restricted && <>
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
           active={editor.isActive("blockquote")}
@@ -502,7 +504,7 @@ export function RichTextEditor({
             <Braces className="h-4 w-4" data-testid="insert-variable-btn" />
           </ToolbarButton>
         )}
-
+        </>}
         <div className="mx-1 h-5 w-px bg-border" />
 
         <ToolbarButton

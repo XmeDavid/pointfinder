@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.*;
@@ -45,11 +46,11 @@ public class QuizResults {
                 quiz.quizId(),game.getQuizRunId(),base,gameId,cursor,cursor,size+1);
         return new Page<>(rows.stream().limit(size).toList(),rows.size()>size ? rows.get(size-1).teamId():null);
     }
-    @Transactional(readOnly=true)
+    @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
     public Detail detail(UUID gameId, UUID team, UUID base, UUID cursor, int limit) {
         Game game = access.getAccessibleGame(gameId);
         var quiz = catalog.current(gameId,base);
-        one(game,quiz,team);
+        var status = one(game,quiz,team);
         int size = size(limit);
         var rows = db.query("""
                 select * from base_quiz_attempts where run_id=? and team_id=? and quiz_id=? and (cast(? as uuid) is null or id>?) order by id limit ?
@@ -60,7 +61,7 @@ public class QuizResults {
         var actions = db.query("select * from base_quiz_actions where run_id=? and team_id=? and quiz_id=? order by created_at desc,id desc limit 100",
                 (row,index)->new Audit(row.getObject("id",UUID.class),row.getString("kind"),row.getObject("attempt_id",UUID.class),
                         row.getString("actor_name"),row.getString("reason"),row.getTimestamp("created_at").toInstant()),game.getQuizRunId(),team,quiz.quizId());
-        return new Detail(rows.stream().limit(size).toList(),rows.size()>size ? rows.get(size-1).attemptId():null,quiz,actions);
+        return new Detail(rows.stream().limit(size).toList(),rows.size()>size ? rows.get(size-1).attemptId():null,quiz,actions,status.runId(),status.slotVersion());
     }
     private static int size(int limit) { QuizGrading.require(limit>=1 && limit<=100,"Limit must be 1–100"); return limit; }
 }
