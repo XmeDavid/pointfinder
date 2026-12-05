@@ -157,8 +157,12 @@ struct CreateGameView: View {
             }
             onCreated(game)
             dismiss()
+        } catch let refusal as GameBackupError {
+            errorMessage = locale.t(refusal.rawValue)
+        } catch APIError.authExpired {
+            errorMessage = locale.t("apiError.authExpired")
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = importMode ? locale.t("import.failed") : error.localizedDescription
         }
 
         isCreating = false
