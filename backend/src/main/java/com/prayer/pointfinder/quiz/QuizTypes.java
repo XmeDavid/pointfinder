@@ -18,6 +18,7 @@ public final class QuizTypes {
     public record Config(@NotNull UUID challengeId, @JsonDeserialize(using=QuizMarkDeserializer.class) int minPassMarks, List<Question> questions) {}
     public record Portable(String hostBaseTempId, @JsonDeserialize(using=QuizMarkDeserializer.class) int minPassMarks, List<Question> questions) {}
     public record Definition(UUID quizId, UUID baseId, UUID challengeId, UUID revisionId, int minPassMarks, List<Question> questions) {}
+    public record OperatorDefinition(@com.fasterxml.jackson.annotation.JsonUnwrapped Definition definition, boolean editsLocked) {}
     public record PlayerQuestion(UUID id, String promptHtml, Image image, AnswerType kind, List<PlayerChoiceOptionResponse> options) {}
     public record TeamState(long slotVersion, String state, int attemptsRemaining) {}
     public record PlayerView(UUID quizId, UUID baseId, UUID challengeId, UUID revisionId, UUID runId, List<PlayerQuestion> questions, TeamState team) {}
@@ -39,5 +40,5 @@ public final class QuizTypes {
                           boolean receivedAsDuplicate, List<Graded> questions) {}
     public record Audit(UUID actionId, String kind, UUID attemptId, String actorName, String reason, Instant createdAt) {}
     public record Page<T>(List<T> items, UUID nextCursor) {}
-    public record Detail(List<Attempt> items, UUID nextCursor, Definition definition, List<Audit> actions) {}
+    public record Detail(List<Attempt> items, UUID nextCursor, Definition definition, List<Audit> actions, UUID runId, long slotVersion) {}
 }

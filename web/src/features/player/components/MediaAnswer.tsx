@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Camera, Image as ImageIcon, X } from 'lucide-react'
 import { Alert, Button, Label, Textarea } from '@/components'
@@ -7,18 +7,27 @@ import { pickMedia } from '@/platform/media'
 export const MAX_MEDIA = 5
 
 export interface MediaAnswerProps {
+  initialNote?: string
   busy: boolean
   onSubmit: (files: File[], note: string) => void
 }
 
+function ImagePreview({ file }: { file: File }) {
+  const preview = useCallback((node: HTMLImageElement | null) => {
+    if (!node) return
+    const url = URL.createObjectURL(file)
+    node.src = url
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+  return <img ref={preview} alt="" className="h-full w-full object-cover" />
+}
+
 /** Camera, library, up to five items, an optional note. Mirrors the old SolveView. */
-export function MediaAnswer({ busy, onSubmit }: MediaAnswerProps) {
+export function MediaAnswer({ busy, onSubmit, initialNote = '' }: MediaAnswerProps) {
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
   const [files, setFiles] = useState<File[]>([])
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState(initialNote)
   const [error, setError] = useState<string | null>(null)
-  const previews = useMemo(() => files.map((f) => ({ file: f, url: f.type.startsWith('image/') ? URL.createObjectURL(f) : null })), [files])
-  useEffect(() => () => previews.forEach((p) => p.url && URL.revokeObjectURL(p.url)), [previews])
 
   async function pick(source: 'camera' | 'library') {
     setError(null)
@@ -46,9 +55,9 @@ export function MediaAnswer({ busy, onSubmit }: MediaAnswerProps) {
       {error && <Alert variant="warning" role="alert">{error}</Alert>}
       {files.length > 0 && (
         <ul className="grid grid-cols-3 gap-2" aria-label={t('solve.photo')}>
-          {previews.map(({ file, url }, i) => (
+          {files.map((file, i) => (
             <li key={`${file.name}-${i}`} className="relative aspect-square overflow-hidden rounded-lg border border-border bg-muted">
-              {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center px-1 text-center text-xs text-muted-foreground">{file.name}</span>}
+              {file.type.startsWith('image/') ? <ImagePreview file={file} /> : <span className="grid h-full place-items-center px-1 text-center text-xs text-muted-foreground">{file.name}</span>}
               <button type="button" className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-background/90 text-foreground shadow" aria-label={`${t('solve.remove')} ${file.name}`} onClick={() => setFiles((c) => c.filter((_, j) => j !== i))}>
                 <X className="h-4 w-4" aria-hidden />
               </button>

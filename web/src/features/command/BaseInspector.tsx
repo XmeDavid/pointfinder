@@ -18,6 +18,7 @@ import { relativeTime } from '@/lib/utils/dates'
 import { useWorkspaceStore } from '@/stores/workspace'
 import type { BaseStatus } from '@/types'
 import { RescueDialog } from './RescueDialog'
+import { QuizReceipts } from '../quizzes/QuizReceipts'
 
 const statusSortOrder: Record<BaseStatus, number> = {
   submitted: 0,
@@ -27,7 +28,7 @@ const statusSortOrder: Record<BaseStatus, number> = {
   not_visited: 4,
 }
 
-export function BaseInspector({ gameId }: { gameId: string }) {
+export function BaseInspector({ gameId, disconnected }: { gameId: string; disconnected?: boolean }) {
   const inspectedBaseId = useWorkspaceStore((s) => s.inspectedBaseId)
   const inspectBase = useWorkspaceStore((s) => s.inspectBase)
   const setMode = useWorkspaceStore((s) => s.setMode)
@@ -129,6 +130,7 @@ export function BaseInspector({ gameId }: { gameId: string }) {
           }
         >
           <div className="space-y-4">
+            {challenges.some(host => host.id === base.fixedChallengeId && host.quizRef) && <QuizReceipts key={base.id} gameId={gameId} baseId={base.id} disconnected={disconnected} />}
             <section>
               <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Challenges at this base

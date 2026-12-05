@@ -37,6 +37,8 @@ export interface OperatorCheckInRequest {
  * challenge's configured `points` when null.
  */
 export interface MarkCompletedRequest {
+  quizRunId?: string;
+  expectedQuizSlotVersion?: number;
   challengeId: string;
   reason?: string;
   pointsOverride?: number;

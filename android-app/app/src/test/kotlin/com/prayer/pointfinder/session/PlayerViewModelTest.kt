@@ -124,7 +124,7 @@ class PlayerViewModelTest {
         assertNull(state.selectedBase)
         assertNull(state.gameStatus)
         assertNull(state.solveError)
-        assertFalse(state.authExpired)
+        assertNull(state.expiredPlayer)
         assertFalse(state.realtimeConnected)
     }
 
@@ -163,7 +163,7 @@ class PlayerViewModelTest {
         assertEquals("base-1", state.progress[0].baseId)
         assertEquals("base-2", state.progress[1].baseId)
         assertEquals(GameStatus.LIVE, state.gameStatus)
-        assertFalse(state.authExpired)
+        assertNull(state.expiredPlayer)
         assertNull(state.solveError)
     }
 

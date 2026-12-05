@@ -29,6 +29,11 @@ public class QuizCatalog {
     private final GameEventBroadcaster events;
     @Value("${app.quizzes.authoring-enabled:false}") private boolean enabled;
 
+    public boolean authoringEnabled(UUID gameId) {
+        access.ensureCurrentUserCanAccessGame(gameId);
+        return enabled;
+    }
+
     public static class Precondition extends RuntimeException {}
     public Game lock(UUID gameId) {
         return games.findByIdForUpdate(gameId).orElseThrow(QuizCatalog::missing);
@@ -91,9 +96,9 @@ public class QuizCatalog {
     }
     Definition current(UUID gameId, UUID baseId) { return find(gameId,baseId).orElseThrow(QuizCatalog::missing); }
     @Transactional(readOnly=true)
-    public Definition operatorRead(UUID gameId, UUID baseId) {
-        access.ensureCurrentUserCanAccessGame(gameId);
-        return current(gameId,baseId);
+    public OperatorDefinition operatorRead(UUID gameId, UUID baseId) {
+        Game game = access.getAccessibleGame(gameId);
+        return new OperatorDefinition(current(gameId,baseId), editsLocked(game,baseId));
     }
     @Transactional
     public Write<Definition> save(UUID gameId, UUID baseId, Config config, String match, String noneMatch) {
@@ -136,9 +141,11 @@ public class QuizCatalog {
     }
     static String etag(Definition definition) { return "\"" + definition.revisionId() + "\""; }
     private void editable(Game game, UUID baseId) {
-        if (game.getStatus()!=GameStatus.setup || exists("select 1 from check_ins where base_id=? and not archived",baseId)
+        if (editsLocked(game,baseId)) throw conflict(ErrorCode.QUIZ_CLOSED);
+    }
+    private boolean editsLocked(Game game, UUID baseId) {
+        return game.getStatus()!=GameStatus.setup || exists("select 1 from check_ins where base_id=? and not archived",baseId)
                 || exists("select 1 from submissions where base_id=? and not archived",baseId)
-                || exists("select 1 from base_quiz_runs r join base_quizzes q on r.quiz_id=q.id where r.run_id=? and q.base_id=?",game.getQuizRunId(),baseId))
-            throw conflict(ErrorCode.QUIZ_CLOSED);
+                || exists("select 1 from base_quiz_runs r join base_quizzes q on r.quiz_id=q.id where r.run_id=? and q.base_id=?",game.getQuizRunId(),baseId);
     }
 }

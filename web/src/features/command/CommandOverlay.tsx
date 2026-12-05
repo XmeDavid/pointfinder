@@ -49,8 +49,8 @@ export function CommandOverlay({ gameId }: { gameId: string }) {
           <Leaderboard gameId={gameId} />
         </>
       )}
-      {inspectedTeamId && <TeamInspector gameId={gameId} />}
-      {inspectedBaseId && <BaseInspector gameId={gameId} />}
+      {inspectedTeamId && <TeamInspector gameId={gameId} disconnected={!!connectionError} />}
+      {inspectedBaseId && <BaseInspector gameId={gameId} disconnected={!!connectionError} />}
       {notificationSenderOpen && <NotificationSender gameId={gameId} />}
     </>
   )

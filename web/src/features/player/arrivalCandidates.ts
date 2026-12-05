@@ -1,5 +1,5 @@
 import type { Base, BaseProgress } from '@pointfinder/api'
-import { DEFAULT_CHECK_IN_RADIUS_M, baseRoute, missingPreviousBase, type ArrivalCandidate, type PendingAction } from '@pointfinder/game-core'
+import { DEFAULT_CHECK_IN_RADIUS_M, baseRoute, routeVisit, type ArrivalCandidate, type PendingAction } from '@pointfinder/game-core'
 
 export type ArrivalBaseRow = Pick<Base, 'id' | 'lat' | 'lng' | 'hidden' | 'checkInMethod' | 'checkInRadiusM'>
 
@@ -7,7 +7,7 @@ export interface CandidateInput {
   bases: ArrivalBaseRow[]
   progress: BaseProgress[]
   pending: PendingAction[]
-  game: { enforceBaseOrder?: boolean; nextRequiredBaseNumber?: number | null } | undefined
+  game: Parameters<typeof baseRoute>[0]
 }
 
 /**
@@ -26,10 +26,11 @@ export function buildCandidates({ bases, progress, pending, game }: CandidateInp
     const row = byBase.get(b.id)
     if (row?.checkedInAt || (row && row.status !== 'not_visited')) continue
     // null means the route allows this base now; a number or undefined means it does not.
-    if (missingPreviousBase(route, row) !== null) continue
+    const { missing, prerequisiteCheckInIds } = routeVisit(game, progress, pending, b.id, route)
+    if (missing !== null) continue
     if (!Number.isFinite(b.lat) || !Number.isFinite(b.lng)) continue
     const radiusM = typeof b.checkInRadiusM === 'number' && b.checkInRadiusM > 0 ? b.checkInRadiusM : DEFAULT_CHECK_IN_RADIUS_M
-    candidates.push({ baseId: b.id, lat: b.lat, lng: b.lng, radiusM, hidden: b.hidden === true })
+    candidates.push({ baseId: b.id, lat: b.lat, lng: b.lng, radiusM, hidden: b.hidden === true, ...(prerequisiteCheckInIds.length ? { prerequisiteCheckInIds } : {}) })
   }
   return candidates
 }

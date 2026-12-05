@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { QueryClient } from '@tanstack/react-query'
 import type { PlayerSnapshotResponse } from '@pointfinder/api'
 import { server } from '@/test/msw/server'
-import { memoryPlatform } from '@/features/player/test/renderPlayer'
+import { memoryPlatform, playerAuth } from '@/features/player/test/renderPlayer'
 import { createServices, type AppServices } from './client'
 import { useLocationStore } from './locationStore'
 import { clearArrivalNotices, getArrivalNotices } from './arrivalNotices'
@@ -14,8 +14,8 @@ const HIDDEN = { id: 'h1', gameId: 'g1', lat: 41.09, lng: -8.87, nfcLinked: fals
 const PROGRESS = { baseId: 'b1', challengeTitle: 'The old mill', lat: 40.09, lng: -8.87, nfcLinked: false, status: 'not_visited', checkedInAt: null, challengeId: 'c1', submissionStatus: null, checkInMethod: 'LOCATION', checkInRadiusM: 20 }
 
 function seed(queries: QueryClient, bases: unknown[], progress: unknown[]) {
-  queries.setQueryData(['gameData', 'g1'], { gameStatus: 'live', unlockTrigger: 'CHECK_IN', bases, challenges: [], assignments: [], progress })
-  queries.setQueryData(['snapshot', 'g1'], { stateVersion: 1, game: { id: 'g1', name: 'Serra', status: 'live' }, team: { id: 'team1', name: 'Falcons', memberCount: 2 }, progress, submissions: [], uploadSessions: [] })
+  queries.setQueryData(['gameData', 'g1', 'p1'], { gameStatus: 'live', unlockTrigger: 'CHECK_IN', bases, challenges: [], assignments: [], progress })
+  queries.setQueryData(['snapshot', 'g1', 'p1'], { stateVersion: 1, game: { id: 'g1', name: 'Serra', status: 'live' }, team: { id: 'team1', name: 'Falcons', memberCount: 2 }, progress, submissions: [], uploadSessions: [] })
 }
 
 let services: AppServices
@@ -35,6 +35,24 @@ afterEach(() => {
 })
 
 describe('startArrivalDetector', () => {
+  it('holds a location arrival behind a backed-off visit in the same stage', async () => {
+    services = await createServices(await memoryPlatform(playerAuth, [{ type: 'check_in', id: 'prior', baseId: 'start', gameId: 'g1', proof: { type: 'nfc', token: 'start' }, state: 'pending', createdAt: '', attempts: 1, nextAttemptAt: Date.now() + 55_000 }]))
+    const progress = [{ ...PROGRESS, baseId: 'start', sequenceNumber: 1, stageId: 'blue' }, { ...PROGRESS, sequenceNumber: 2, stageId: 'blue' }]
+    seed(queries, [BASE], progress)
+    const key = ['snapshot', 'g1', 'p1']
+    const snapshot = queries.getQueryData<PlayerSnapshotResponse>(key)!
+    queries.setQueryData(key, { ...snapshot, game: { ...snapshot.game, routes: [{ stageId: 'blue', enforceBaseOrder: true, nextRequiredBaseNumber: 1 }] } })
+    const posted = vi.fn()
+    server.use(http.post('/api/player/games/g1/bases/b1/check-in', () => { posted(); return HttpResponse.error() }))
+    const off = startArrivalDetector(services, queries)
+    try {
+      useLocationStore.setState({ fix: { lat: BASE.lat, lng: BASE.lng, accuracy: 2, capturedAt: Date.now() } })
+      await vi.waitFor(async () => expect(await services.queue.list()).toContainEqual(expect.objectContaining({ baseId: 'b1', prerequisiteCheckInIds: ['prior'], state: 'pending' })))
+      await services.queue.sync()
+      expect(posted).not.toHaveBeenCalled()
+    } finally { off() }
+  })
+
   it('skips a discovered hidden base without a progress row until an authoritative reset', async () => {
     const posted: string[] = []
     server.use(http.post('/api/player/games/:gameId/bases/:baseId/check-in', ({ params }) => {
@@ -50,8 +68,8 @@ describe('startArrivalDetector', () => {
       locate()
       await vi.waitFor(() => expect(posted).toEqual([HIDDEN.id, 'new']))
       off()
-      const reset = { ...queries.getQueryData<PlayerSnapshotResponse>(['snapshot', 'g1'])!, stateVersion: 2 }
-      queries.setQueryData(['snapshot', 'g1'], await services.queue.readSnapshot('g1', 'p1', async () => reset))
+      const reset = { ...queries.getQueryData<PlayerSnapshotResponse>(['snapshot', 'g1', 'p1'])!, stateVersion: 2 }
+      queries.setQueryData(['snapshot', 'g1', 'p1'], await services.queue.readSnapshot('g1', 'p1', async () => reset))
       off = startArrivalDetector(services, queries)
       locate()
       await vi.waitFor(() => expect(posted).toEqual([HIDDEN.id, 'new', HIDDEN.id, 'new']))
