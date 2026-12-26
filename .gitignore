@@ -77,7 +77,8 @@ web/test-results/
 web/playwright-report/
 
 # Local design iterations, render evidence and export scratch files
-/artifacts/
+/artifacts/*
+!/artifacts/mascot-3d/
 /output/
 /PLANS
 *.blend1

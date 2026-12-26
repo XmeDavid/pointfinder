@@ -1,0 +1,9 @@
+# Keep the editable source. Rendered images, frame sequences and scenes stay local.
+/*
+!/.gitignore
+!/README.md
+!/*.sh
+!/scripts/
+/scripts/*
+!/scripts/*.py
+!/textures/
