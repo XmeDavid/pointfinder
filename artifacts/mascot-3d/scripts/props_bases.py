@@ -138,7 +138,7 @@ def plaque(stage, tap=False, color=GREEN):
 # Product status colours (design-system/tokens.json) with the icon that each state uses in the app.
 STATES = {
     'locked': dict(color='#9ca3af', icon='locked'),      # dataColor.statusNotVisited
-    'open': dict(color='#f7f8f5', icon='scan'),          # an outlined badge in the app: surface.canvas with status.unknown
+    'open': dict(color='#e9eae5', icon='scan'),          # an outlined badge in the app: surface.canvas with status.unknown
     'checked in': dict(color='#2563c5', icon='scan'),    # status.checkedIn
     'completed': dict(color='#16733a', icon='done'),     # status.completed
 }

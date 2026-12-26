@@ -4,7 +4,7 @@
     ground(stage)                 # anywhere in the scene function
 
 Stage.render then takes a second, small picture: everything lit from straight above by one big lamp, visible only through the
-shadow it throws, and lays that under the cut-out. The studio lights throw long hard shadows, which look wrong on a flat page.
+shadow it throws, and lays that under the cut-out. The shadow of the sun falls to one side, which looks wrong on a flat page.
 """
 import pathlib
 import bpy

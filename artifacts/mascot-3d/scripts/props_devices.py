@@ -11,7 +11,7 @@ def display(name, file, w, h, r, front, into, glow, at=(0, 0)):
     mp = next(n for n in m.n if n.type == 'MAPPING')
     mp.inputs['Location'].default_value = (.5, .5, 0)
     mp.inputs['Scale'].default_value = (1 / iw, 1, 1 / ih)
-    # A lit panel: the picture is its light, under black glass that still catches the studio.
+    # A lit panel: the picture is its light, under black glass that still catches the sky.
     for l in list(m.b.inputs['Base Color'].links):
         m.l.remove(l)
     m.b.inputs['Base Color'].default_value = (.012, .012, .012, 1)

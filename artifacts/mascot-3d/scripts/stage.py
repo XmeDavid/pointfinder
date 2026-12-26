@@ -1,4 +1,4 @@
-"""Stage a scene: characters from the model files, props, a set, a camera and the studio lights.
+"""Stage a scene: characters from the model files, props, a set, a camera and daylight.
 
 blender -b --factory-startup --python-exit-code 1 -P scripts/stage.py -- OUTPUT SCENE [width] [samples] [frames] [quality]
 
@@ -16,7 +16,7 @@ sys.path.insert(0, str(HERE))
 import kit
 from actor import Actor
 from poses import POSES
-from light import studio_lights, use_cycles
+from light import outdoors, use_cycles
 
 
 class Stage:
@@ -52,7 +52,7 @@ class Stage:
     def camera(self, look=(0, 0, 5.35), tall=12.1, yaw=0., pitch=2.1, aspect=1., distance=28.):
         """`tall` is the height of the picture in character units; one character is 10.9 tall.
 
-        Yaw walks the camera to the right of the scene, pitch lifts it (degrees). The lights follow the camera.
+        Yaw walks the camera to the right of the scene, pitch lifts it (degrees). The sun follows the camera.
         """
         for o in [o for o in self.scene.collection.objects if o.type in ('CAMERA', 'LIGHT')]:
             bpy.data.objects.remove(o)
@@ -68,8 +68,7 @@ class Stage:
         cam.data.clip_end = 400
         r = self.scene.render
         r.resolution_x, r.resolution_y = self.width, round(self.width / aspect)
-        size = max(1., tall * max(aspect, 1.) / 12.1)
-        studio_lights(self.scene, Vector((look.x, look.y, 0)), a, size)
+        outdoors(self.scene, a)
 
     def render(self, out):
         out = pathlib.Path(out).resolve()

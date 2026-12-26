@@ -30,5 +30,8 @@ COPY nginx/access-format.conf /etc/nginx/access-format.conf
 COPY web/security-headers.conf /etc/nginx/security-headers.conf
 COPY web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /repo/web/dist /usr/share/nginx/html
+# The release checks this file to see that the new website is the one answering
+ARG REVISION=unknown
+RUN echo "$REVISION" > /usr/share/nginx/html/version.txt
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

@@ -242,10 +242,7 @@ def neckline(P):
 
 def collar(P):
     d, h = torso(P), neckline(P) + 0.035
-    # Fine ribbing that fades out before the seam
-    a = np.arctan2(P[0], -P[1])
-    rib = 0.002 * np.cos(a * 82) * step(-0.065, -0.02, h)
-    return smax(length(np.maximum(np.abs(d + 0.020) - 0.018, 0), np.maximum(np.abs(h) - 0.052, 0)) - 0.030 + rib, d - 0.024, 0.02)
+    return smax(length(np.maximum(np.abs(d + 0.020) - 0.018, 0), np.maximum(np.abs(h) - 0.052, 0)) - 0.030, d - 0.024, 0.02)
 
 
 # ------------------------------------------------------------------ arms and hands

@@ -1,4 +1,5 @@
-"""The studio: Cycles on the graphics card when there is one, and the warm key, cool fill and orange rims."""
+"""Cycles on the graphics card when there is one, and the light of an open place: one sun and the sky."""
+import math
 import bpy
 from mathutils import Matrix, Vector
 
@@ -22,47 +23,44 @@ def use_cycles(sc, samples):
     sc.render.image_settings.color_mode = 'RGBA'
 
 
-# Name, position, target, size, power, colour
-LIGHTS = [
-    ('Key', (8, -13, 16), (0, 0, 6.5), 7, 2630, (1.0, 0.965, 0.92)),
-    ('Fill', (-13, -14, 7), (0, 0, 5), 10, 930, (0.86, 0.94, 1.0)),
-    ('Bounce', (0, -9, -5), (0, 0, 5), 10, 200, (1.0, 0.62, 0.36)),
-    ('Rim left', (-10, 9, 9), (0, 0, 6), 4, 3100, (1.0, 0.55, 0.22)),
-    ('Rim right', (11, 10, 9), (0, 0, 6), 5, 1500, (0.95, 0.97, 1.0)),
-    ('Skylight', (-3, 1, 16), (0, 0, 6), 7, 550, (.80, .91, 1.)),
-]
+# One light in the sky, and the sky itself. Nothing shines from behind: a second light there draws a bright line around the
+# characters, which only happens in a studio. At dusk lanterns, windows and fires in the set add their own.
+# lamp: where it stands for a camera at -y, power, colour, width in degrees. sky: overhead, horizon, ground, power.
+MOODS = dict(
+    day=dict(lamp=((11, -10, 14), 2.5, (1., .96, .90), 14), sky=((.74, .87, 1.), (1., .97, .92), (.62, .60, .42), .72)),
+    dusk=dict(lamp=((9, -12, 16), 1.5, (.55, .70, 1.), 20), sky=((.16, .28, .72), (.34, .42, .72), (.10, .12, .18), .58)),
+)
 
 
-def studio_lights(sc, center=Vector(), yaw=0., size=1.):
-    """Place the lights around a point, turned with the camera. size grows the rig for wide scenes at equal exposure."""
-    m = Matrix.Translation(center) @ Matrix.Rotation(yaw, 4, 'Z') @ Matrix.Scale(size, 4)
-    for name, at, look, disk, power, color in LIGHTS:
-        l = bpy.data.lights.new(name, 'AREA')
-        l.shape, l.size, l.energy, l.color = 'DISK', disk * size, power * size * size, color
-        o = bpy.data.objects.new(name, l)
-        sc.collection.objects.link(o)
-        o.location = m @ Vector(at)
-        o.rotation_euler = (m @ Vector(look) - o.location).to_track_quat('-Z', 'Y').to_euler()
-    w = bpy.data.worlds.new('Studio')
-    sc.world = w
+def outdoors(sc, yaw=0., mood='day'):
+    """Light the scene like an open place. yaw turns the sun with the camera. Calling it again replaces the light."""
+    for o in [o for o in sc.collection.objects if o.name.split('.')[0] == 'Sun']:
+        bpy.data.objects.remove(o)
+    at, power, color, width = MOODS[mood]['lamp']
+    l = bpy.data.lights.new('Sun', 'SUN')
+    l.energy, l.color, l.angle = power, color, math.radians(width)
+    o = bpy.data.objects.new('Sun', l)
+    sc.collection.objects.link(o)
+    o.rotation_euler = (Matrix.Rotation(yaw, 4, 'Z') @ -Vector(at)).to_track_quat('-Z', 'Y').to_euler()
+
+    up, side, down, power = MOODS[mood]['sky']
+    w = sc.world = bpy.data.worlds.new('Sky')
     w.use_nodes = True
-    w.node_tree.nodes['Background'].inputs[0].default_value = (0.86, 0.78, 0.70, 1)
-    w.node_tree.nodes['Background'].inputs[1].default_value = 0.24
-
-
-# Power and colour of each light at dusk: a low blue sky, a last warm edge from behind. Lanterns and fires do the rest.
-DUSK = {'Key': (.20, (.62, .74, 1.)), 'Fill': (.42, (.50, .64, 1.)), 'Bounce': (.35, (1., .52, .26)),
-        'Rim left': (.62, (1., .46, .20)), 'Rim right': (.55, (.52, .62, 1.)), 'Skylight': (.55, (.46, .58, 1.))}
+    n, link = w.node_tree.nodes, w.node_tree.links.new
+    back = n['Background']                               # ground.py turns this one off for the shadow
+    geo, axes, height, ramp = (n.new('ShaderNode' + t) for t in ('NewGeometry', 'SeparateXYZ', 'MapRange', 'ValToRGB'))
+    height.inputs['From Min'].default_value, height.inputs['From Max'].default_value = 1, -1    # Incoming points back at the viewer
+    link(geo.outputs['Incoming'], axes.inputs[0])
+    link(axes.outputs['Z'], height.inputs['Value'])
+    link(height.outputs[0], ramp.inputs[0])
+    link(ramp.outputs[0], back.inputs[0])
+    r = ramp.color_ramp
+    r.elements[0].position, r.elements[0].color = .42, (*down, 1)
+    r.elements[1].position, r.elements[1].color = 1, (*up, 1)
+    r.elements.new(.56).color = (*side, 1)
+    back.inputs[1].default_value = power
 
 
 def mood(sc, name='day'):
-    """Turn the lights that are already placed to dusk. Call it after stage.camera. 'day' leaves the studio as it is."""
-    if name == 'day':
-        return
-    for ob in sc.collection.objects:
-        key = ob.name.split('.')[0]
-        if ob.type == 'LIGHT' and key in DUSK:
-            k, color = DUSK[key]
-            ob.data.energy, ob.data.color = ob.data.energy * k, color
-    back = sc.world.node_tree.nodes['Background'].inputs
-    back[0].default_value, back[1].default_value = (.36, .46, .78, 1), .22
+    """Change the hour: 'day' or 'dusk'. Call it after stage.camera."""
+    outdoors(sc, sc.camera.rotation_euler.z, name)
