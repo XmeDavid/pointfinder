@@ -28,6 +28,15 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @Query(value = "SELECT * FROM users WHERE id = :id FOR NO KEY UPDATE", nativeQuery = true)
     Optional<User> findByIdForBlock(@Param("id") UUID id);
 
+    /** The account of a person at the login service. Read the row under {@link #findByIdForBlock} afterwards. */
+    @Query("SELECT u.id FROM User u WHERE u.authIssuer = :issuer AND u.authSubject = :subject")
+    Optional<UUID> findIdByAuthIdentity(@Param("issuer") String issuer, @Param("subject") String subject);
+
+    /** Ends every access token of the account, without writing back any other column. */
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE User u SET u.tokenVersion = u.tokenVersion + 1 WHERE u.id = :id")
+    void bumpTokenVersion(@Param("id") UUID id);
+
     /**
      * Locks the account row (same lock as a block) and reports its state as committed now:
      * "blocked", "claimed" (verified or no longer a participant) or "parked". An invite

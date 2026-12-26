@@ -256,7 +256,7 @@ public class PlayerAccountService {
 
     private static PlayerAccountResponse toResponse(User user) {
         if (user == null) return PlayerAccountResponse.guest();
-        return new PlayerAccountResponse(true, user.getEmail(), user.getName(), Boolean.TRUE.equals(user.getEmailVerified()));
+        return new PlayerAccountResponse(true, user.contactEmail(), user.getName(), Boolean.TRUE.equals(user.getEmailVerified()));
     }
 
     private static void requireCredentials(PlayerAccountLinkRequest request) {
@@ -279,7 +279,7 @@ public class PlayerAccountService {
             throw new BadRequestException("Too many login attempts. Please try again later.");
         }
         User user = userRepository.findByEmailIgnoreCase(email).orElse(null);
-        if (user == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
+        if (user == null || user.getPasswordHash() == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
             loginAttemptService.recordFailure(email);
             // 400, not 401: the caller may hold a valid player token, and clients treat a 401 as a revoked session.
             throw new BadRequestException("Invalid credentials", ErrorCode.INVALID_CREDENTIALS);

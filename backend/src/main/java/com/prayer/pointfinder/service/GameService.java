@@ -110,7 +110,7 @@ public class GameService {
         return game.getOperators().stream()
                 .map(user -> UserResponse.builder()
                         .id(user.getId())
-                        .email(user.getEmail())
+                        .email(user.contactEmail())
                         .name(user.getName())
                         .role(user.getRole().name())
                         .createdAt(user.getCreatedAt())

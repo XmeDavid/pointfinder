@@ -39,7 +39,7 @@ public class AdminService {
             return new AdminUserResponse(
                     u.getId(),
                     u.getName(),
-                    u.getEmail(),
+                    u.contactEmail(),
                     u.getRole().name(),
                     sub != null ? sub.getTier().name() : IndividualTier.free.name(),
                     sub != null ? sub.getStatus().name() : SubscriptionStatus.active.name(),
@@ -62,7 +62,7 @@ public class AdminService {
         return new AdminUserDetailResponse(
                 user.getId(),
                 user.getName(),
-                user.getEmail(),
+                user.contactEmail(),
                 user.getRole().name(),
                 sub != null ? sub.getTier().name() : IndividualTier.free.name(),
                 sub != null ? sub.getStatus().name() : SubscriptionStatus.active.name(),
@@ -110,7 +110,7 @@ public class AdminService {
                         m.getId(),
                         m.getUser().getId(),
                         m.getUser().getName(),
-                        m.getUser().getEmail(),
+                        m.getUser().contactEmail(),
                         m.getPermissions(),
                         m.getJoinedAt()
                 ))

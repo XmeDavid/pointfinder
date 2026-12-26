@@ -68,6 +68,11 @@ public class JwtTokenProvider {
     }
 
     public String generateAccessToken(UUID userId, String email, String role, int tokenVersion, Instant sessionDeadline) {
+        return generateAccessToken(userId, email, role, tokenVersion, sessionDeadline, null);
+    }
+
+    /** {@code sid} names the sign-in at the login service, so another session can be opened from the same one. */
+    public String generateAccessToken(UUID userId, String email, String role, int tokenVersion, Instant sessionDeadline, UUID oidcSessionId) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + accessTokenExpirationMs);
         if (sessionDeadline != null && sessionDeadline.isBefore(expiry.toInstant())) {
@@ -82,6 +87,7 @@ public class JwtTokenProvider {
                 .claim("role", role)
                 .claim("type", "user")
                 .claim("tv", tokenVersion)
+                .claim("sid", oidcSessionId == null ? null : oidcSessionId.toString())
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(key)
@@ -147,6 +153,12 @@ public class JwtTokenProvider {
     public boolean isCurrentFor(String token, com.prayer.pointfinder.entity.User user) {
         int current = user.getTokenVersion() != null ? user.getTokenVersion() : 0;
         return !user.isBlocked() && getTokenVersion(token) >= current;
+    }
+
+    /** The sign-in at the login service behind this access token, or null for a password session. */
+    public UUID getOidcSessionId(String token) {
+        String sid = getClaims(token).get("sid", String.class);
+        return sid == null ? null : UUID.fromString(sid);
     }
 
     public Claims getClaims(String token) {

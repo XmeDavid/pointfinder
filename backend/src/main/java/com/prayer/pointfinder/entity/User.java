@@ -26,8 +26,20 @@ public class User {
     @Column(nullable = false)
     private String name;
 
-    @Column(name = "password_hash", nullable = false)
+    /** Null for an account that only ever signed in through the login service. */
+    @Column(name = "password_hash")
     private String passwordHash;
+
+    /** Who this is at the login service, together with {@link #authSubject}. Null while not connected. */
+    @Column(name = "auth_issuer")
+    private String authIssuer;
+
+    @Column(name = "auth_subject")
+    private String authSubject;
+
+    /** The address the login service last reported. See {@link #contactEmail()}. */
+    @Column(name = "login_email")
+    private String loginEmail;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, columnDefinition = "user_role")
@@ -75,6 +87,19 @@ public class User {
 
     @Column(name = "blocked_reason", length = 500)
     private String blockedReason;
+
+    /**
+     * The address to show and to write to. {@link #email} is only unique bookkeeping once the
+     * login service owns the address: it lags behind while another account still holds it.
+     */
+    public String contactEmail() {
+        return loginEmail != null ? loginEmail : email;
+    }
+
+    /** Another account still holds the address this person signs in with. */
+    public boolean hasOlderAccount() {
+        return loginEmail != null && !loginEmail.equalsIgnoreCase(email);
+    }
 
     public boolean isBlocked() {
         return blockedAt != null;

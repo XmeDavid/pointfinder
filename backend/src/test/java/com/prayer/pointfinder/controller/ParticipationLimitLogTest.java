@@ -27,7 +27,7 @@ class ParticipationLimitLogTest {
         String device = "fixture-private-device";
         var http = new MockHttpServletRequest();
         var limiter = mock(PlayerJoinRateLimiter.class);
-        var account = new AccountController(null, null, null, limiter, null, null);
+        var account = new AccountController(null, null, null, limiter, null, null, null, null);
         var explore = new ExploreController(null, limiter, null);
         assertThatThrownBy(() -> {
             switch (operation) {

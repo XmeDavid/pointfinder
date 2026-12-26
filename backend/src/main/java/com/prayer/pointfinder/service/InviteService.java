@@ -34,6 +34,7 @@ public class InviteService {
     private final EmailService emailService;
     private final GameAccessService gameAccessService;
     private final QuotaService quotaService;
+    private final OrgInviteService orgInviteService;
 
     @Transactional(readOnly = true)
     public List<InviteResponse> getGlobalInvites() {
@@ -54,7 +55,7 @@ public class InviteService {
     @Transactional(readOnly = true)
     public List<InviteResponse> getMyInvites() {
         User currentUser = SecurityUtils.getCurrentUser();
-        return inviteRepository.findByEmailAndStatusAndGameIdIsNotNull(currentUser.getEmail(), InviteStatus.pending)
+        return inviteRepository.findByEmailAndStatusAndGameIdIsNotNull(currentUser.contactEmail(), InviteStatus.pending)
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -76,7 +77,8 @@ public class InviteService {
             if (invite.getStatus() != InviteStatus.pending) {
                 throw new BadRequestException("Invite has already been used or expired");
             }
-            return InviteTokenResponse.forOperator(invite.getEmail());
+            return InviteTokenResponse.forOperator(invite.getEmail(), invite.getInvitedBy() == null ? null : invite.getInvitedBy().getName(),
+                    invite.getGame() == null ? null : invite.getGame().getName());
         }
 
         OrgInvite orgInvite = orgInviteRepository.findByToken(token)
@@ -88,7 +90,8 @@ public class InviteService {
         return InviteTokenResponse.forOrg(
                 orgInvite.getEmail(),
                 orgInvite.getOrganization().getId(),
-                orgInvite.getOrganization().getName());
+                orgInvite.getOrganization().getName(),
+                orgInvite.getInvitedBy() == null ? null : orgInvite.getInvitedBy().getName());
     }
 
     @Transactional(timeout = 10)
@@ -152,7 +155,7 @@ public class InviteService {
         OperatorInvite invite = inviteRepository.findById(inviteId)
                 .orElseThrow(() -> new ResourceNotFoundException("Invite", inviteId));
 
-        if (!invite.getEmail().equalsIgnoreCase(currentUser.getEmail())) {
+        if (!invite.getEmail().equalsIgnoreCase(currentUser.contactEmail())) {
             throw new BadRequestException("This invitation is not for you.");
         }
 
@@ -174,6 +177,51 @@ public class InviteService {
 
         // Add user to the game's operators
         invite.getGame().grantOperator(currentUser);
+    }
+
+    /** The invitation was sent to another address than the one this person proved. */
+    public static class InviteNotForYouException extends BadRequestException {
+        public InviteNotForYouException() {
+            super("This invitation is not for you.");
+        }
+    }
+
+    /**
+     * Redeems the invitation behind a mailed link for somebody who just proved their address at the
+     * login service, new account or not. Takes part in the caller's transaction, so a refusal
+     * leaves nothing behind.
+     *
+     * @return the game the invitation was for, or null
+     */
+    @Transactional(timeout = 10)
+    public UUID acceptByToken(String token, User user) {
+        OperatorInvite invite = inviteRepository.findByToken(token).orElse(null);
+        if (invite == null) {
+            OrgInvite orgInvite = orgInviteRepository.findByToken(token)
+                    .orElseThrow(() -> new BadRequestException("Invalid invite token"));
+            if (!orgInvite.getEmail().equalsIgnoreCase(user.contactEmail())) throw new InviteNotForYouException();
+            orgInviteService.acceptInviteByToken(token, user);
+            promoteInvited(user);
+            return null;
+        }
+        if (!invite.getEmail().equalsIgnoreCase(user.contactEmail())) throw new InviteNotForYouException();
+        if (invite.getStatus() != InviteStatus.pending) {
+            throw new BadRequestException("Invite has already been used or expired");
+        }
+        Game game = invite.getGame();
+        if (game != null && !game.hasImplicitCreatorSlot(user.getId())) quotaService.enforceOperatorsPerGameLimit(game);
+        invite.setStatus(InviteStatus.accepted);
+        inviteRepository.save(invite);
+        promoteInvited(user);
+        if (game == null) return null;
+        game.grantOperator(user);
+        return game.getId();
+    }
+
+    private static void promoteInvited(User user) {
+        if (user.getRole() != UserRole.participant) return;
+        user.setRole(UserRole.operator);
+        user.setTokenVersion(user.getTokenVersion() + 1);
     }
 
     @Transactional(timeout = 10)

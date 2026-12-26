@@ -33,6 +33,7 @@ public class PlayerAccountController {
 
     private final PlayerAccountService playerAccountService;
     private final PlayerJoinRateLimiter playerJoinRateLimiter;
+    private final com.prayer.pointfinder.oidc.OidcProperties oidc;
 
     @GetMapping
     public ResponseEntity<PlayerAccountResponse> account() {
@@ -45,9 +46,13 @@ public class PlayerAccountController {
             @RequestHeader(value = "X-Forwarded-Host", required = false) String forwardedHost,
             HttpServletRequest httpRequest) {
         Player player = SecurityUtils.getCurrentPlayer();
-        // Same bucket as join: a player token must not be able to spray signups or password guesses.
+        boolean signedIn = request.getAccountAccessToken() != null && !request.getAccountAccessToken().isBlank();
+        if (!signedIn) oidc.requirePasswordLogin();
+        // A player token must not be able to spray signups or password guesses. A signed-in account
+        // guesses nothing, and a whole event may save its progress from one address, as when joining.
         String ip = RateLimitClientAddress.fromRequest(httpRequest);
-        if (!playerJoinRateLimiter.tryAcquire(ip, player.getId().toString())) {
+        String key = player.getId().toString();
+        if (!(signedIn ? playerJoinRateLimiter.tryJoin(ip, key) : playerJoinRateLimiter.tryAcquire(ip, key))) {
             log.warn("[ACCOUNT] operation=link result=rateLimited ip={} playerId={}", ip, player.getId());
             throw new RateLimitExceededException("Too many attempts. Please try again shortly.");
         }

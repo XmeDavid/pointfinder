@@ -35,4 +35,8 @@ public class RefreshToken {
     @Setter(AccessLevel.NONE)
     @Column(name = "session_started_at", nullable = false, updatable = false)
     private Instant sessionStartedAt;
+
+    /** The sign-in at the login service this session came from; null for a password session. */
+    @Column(name = "oidc_session_id")
+    private UUID oidcSessionId;
 }

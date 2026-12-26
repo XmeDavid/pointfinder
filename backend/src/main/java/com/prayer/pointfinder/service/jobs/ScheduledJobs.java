@@ -43,6 +43,7 @@ public class ScheduledJobs {
     public static final String PURGE_REFRESH_TOKENS = "auth.purgeRefreshTokens";
     public static final String PURGE_PASSWORD_RESET_TOKENS = "auth.purgePasswordResetTokens";
     public static final String PURGE_EMAIL_CHANGE_TOKENS = "auth.purgeEmailChangeTokens";
+    public static final String PURGE_OIDC = "auth.purgeOidc";
     public static final String EXPIRE_UPLOAD_SESSIONS = "uploads.expireStaleSessions";
     public static final String DETECT_NEEDS_ATTENTION_UPLOADS = "uploads.detectNeedsAttention";
     public static final String DETECT_STALLED_UPLOADS = "uploads.detectStalled";
@@ -60,6 +61,7 @@ public class ScheduledJobs {
     private final OperatorPresenceMaintenance presenceMaintenance;
     private final RealtimeOutboxRepository outboxRepository;
     private final HaProperties haProperties;
+    private final com.prayer.pointfinder.oidc.OidcSignIn oidcSignIn;
 
     @Scheduled(fixedRate = 60000)
     public void expirePracticeGames() {
@@ -89,6 +91,11 @@ public class ScheduledJobs {
     @Scheduled(fixedRate = 3600000)
     public void purgeExpiredEmailChangeTokens() {
         coordinator.run(PURGE_EMAIL_CHANGE_TOKENS, Duration.ofMinutes(5), gameSchedulerService::purgeExpiredEmailChangeTokens);
+    }
+
+    @Scheduled(fixedRate = 3600000)
+    public void purgeOidcLeftovers() {
+        coordinator.run(PURGE_OIDC, Duration.ofMinutes(5), oidcSignIn::purge);
     }
 
     @Scheduled(fixedRate = 900000)

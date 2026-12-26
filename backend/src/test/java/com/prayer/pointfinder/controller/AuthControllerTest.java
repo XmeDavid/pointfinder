@@ -43,7 +43,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(AuthController.class)
 @AutoConfigureMockMvc(addFilters = false)
-@Import({GlobalExceptionHandler.class, com.prayer.pointfinder.security.RefreshTokenCookies.class})
+@Import({GlobalExceptionHandler.class, com.prayer.pointfinder.security.RefreshTokenCookies.class,
+        com.prayer.pointfinder.security.CookieOrigin.class, com.prayer.pointfinder.service.EmailLinks.class})
 class AuthControllerTest {
 
     @Autowired
@@ -54,6 +55,12 @@ class AuthControllerTest {
 
     @MockitoBean
     private AuthService authService;
+
+    @MockitoBean
+    private com.prayer.pointfinder.oidc.OidcProperties oidc;
+
+    @MockitoBean
+    private com.prayer.pointfinder.oidc.OidcSessions oidcSessions;
 
     @MockitoBean
     private InviteService inviteService;
@@ -685,7 +692,7 @@ class AuthControllerTest {
     @Test
     void getPendingInviteReturns200WithEmail() throws Exception {
         when(inviteService.getInviteByToken("pending-token"))
-                .thenReturn(InviteTokenResponse.forOperator("invited@test.com"));
+                .thenReturn(InviteTokenResponse.forOperator("invited@test.com", null, null));
 
         mockMvc.perform(get("/api/auth/invite/pending-token"))
                 .andExpect(status().isOk())

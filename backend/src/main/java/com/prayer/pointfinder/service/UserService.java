@@ -37,6 +37,7 @@ public class UserService {
     private final GameRepository gameRepository;
     private final EmailChangeTokenRepository emailChangeTokenRepository;
     private final EmailService emailService;
+    private final com.prayer.pointfinder.oidc.OidcProperties oidc;
 
     @Transactional(readOnly = true)
     public List<UserResponse> getAllUsers() {
@@ -90,6 +91,11 @@ public class UserService {
         User user = SecurityUtils.getCurrentUser();
         String message = null;
 
+        if (oidc.enabled() && user.getAuthSubject() != null) {
+            // The next check would overwrite it anyway: people change both at the login service.
+            throw new BadRequestException("Name and address are managed at the login page", ErrorCode.PROFILE_MANAGED_BY_LOGIN);
+        }
+
         if (request.getName() != null) {
             user.setName(request.getName().trim());
         }
@@ -122,7 +128,7 @@ public class UserService {
     private UserResponse toResponse(User user) {
         return UserResponse.builder()
                 .id(user.getId())
-                .email(user.getEmail())
+                .email(user.contactEmail())
                 .name(user.getName())
                 .role(user.getRole().name())
                 .createdAt(user.getCreatedAt())

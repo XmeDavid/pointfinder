@@ -37,6 +37,8 @@ class UpdateProfileTest {
     @Mock private EmailChangeTokenRepository emailChangeTokenRepository;
     @Mock private EmailService emailService;
 
+    @org.mockito.Spy private com.prayer.pointfinder.oidc.OidcProperties oidc = com.prayer.pointfinder.oidc.OidcProperties.DISABLED;
+
     @InjectMocks private UserService userService;
 
     private User testUser;

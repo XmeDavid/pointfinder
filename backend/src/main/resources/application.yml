@@ -76,6 +76,15 @@ app:
     refresh-token-expiration-ms: 604800000   # 7 days
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+  # Sign-in through the shared login service. All three or none: half a configuration stops the
+  # start. Without them PointFinder keeps its own passwords.
+  oidc:
+    issuer: ${OIDC_ISSUER:}
+    client-id: ${OIDC_CLIENT_ID:}
+    client-secret: ${OIDC_CLIENT_SECRET:}
+    # Keeps password sign-in and password sessions working next to the login service, for the
+    # installed apps that know nothing else. Turn it off once those are gone.
+    legacy-password-login-enabled: ${OIDC_LEGACY_PASSWORD_LOGIN_ENABLED:false}
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   frontend-allowed-origins: ${FRONTEND_ALLOWED_ORIGINS:https://pointfinder.pt,https://pointfinder.ch}
   mail:

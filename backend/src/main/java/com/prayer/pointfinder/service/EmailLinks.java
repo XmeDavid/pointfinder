@@ -1,5 +1,6 @@
 package com.prayer.pointfinder.service;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -10,7 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 
 @Component
-class EmailLinks {
+public class EmailLinks {
     private final URI defaultOrigin;
     private final List<URI> allowedOrigins;
 
@@ -21,10 +22,30 @@ class EmailLinks {
                 .map(EmailLinks::parseOrigin).toList();
     }
 
-    String link(String requestHost, String route, Object... values) {
+    /**
+     * The website the request came through, never the raw header: an address PointFinder does not
+     * own answers with the default origin.
+     */
+    public String origin(String requestHost) {
         String authority = requestHost == null ? "" : requestHost.trim();
-        URI origin = allowedOrigins.stream().filter(candidate -> matchesAuthority(candidate, authority))
-                .findFirst().orElse(defaultOrigin);
+        return allowedOrigins.stream().filter(candidate -> matchesAuthority(candidate, authority))
+                .findFirst().orElse(defaultOrigin).toString();
+    }
+
+    /** Same, for the website this request was sent to, through the proxy or directly. */
+    public String origin(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-Host");
+        return origin(forwarded != null ? forwarded : request.getHeader("Host"));
+    }
+
+    /** Whether a browser {@code Origin} header names one of PointFinder's own websites. */
+    public boolean isOwnOrigin(String origin) {
+        return defaultOrigin.toString().equalsIgnoreCase(origin)
+                || allowedOrigins.stream().anyMatch(own -> own.toString().equalsIgnoreCase(origin));
+    }
+
+    String link(String requestHost, String route, Object... values) {
+        String origin = origin(requestHost);
         return UriComponentsBuilder.fromUriString(origin + route).encode().buildAndExpand(values).toUriString();
     }
 

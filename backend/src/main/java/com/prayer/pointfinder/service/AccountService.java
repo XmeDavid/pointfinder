@@ -28,7 +28,7 @@ public class AccountService {
         List<AccountMeResponse.Participation> participations = playerRepository.findByUserIdOrderByCreatedAtDesc(user.getId()).stream()
                 .map(AccountService::toParticipation)
                 .toList();
-        return new AccountMeResponse(user.getId(), user.getEmail(), user.getName(), user.getRole().name(),
+        return new AccountMeResponse(user.getId(), user.contactEmail(), user.getName(), user.getRole().name(),
                 Boolean.TRUE.equals(user.getEmailVerified()), participations);
     }
 
