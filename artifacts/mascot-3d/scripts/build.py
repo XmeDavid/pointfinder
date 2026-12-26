@@ -84,7 +84,7 @@ def make_materials():
     belt.bump(belt.noise(24, 3), 0.12, 0.02)
     brass = Mat('Buckle', '#9c7248', 0.40, Metallic=0.35)
     pbuckle = Mat('PackBuckle', '#77683f', 0.45, Metallic=0.15)
-    # Satin black, with only the reflection of the actual studio lights.
+    # Satin black, with only the reflection of the actual light.
     eye = Mat('Eye', '#0e0d0d', .42, Specular_IOR_Level=.22)
     thread = lambda n, c: Mat(n, c, 0.8)
     return dict(nubuck=nubuck, welt=welt, lace=lace, flax=welt_thread, skin=skin, hair=hair, cap=cap, shirt=shirt, navy=navy, olive=olive, strap=strap, leather=leather, sole=sole, dark=dark, belt=belt,
@@ -227,8 +227,9 @@ def part(name, fn, lo, hi, vox, mat, weights, mirror=None, fit=None):
 
 
 # ------------------------------------------------------------------ stitches and small hardware
-def stitches(name, fn, curves, mat, weights, dash=0.062, gap=0.042, r=0.0095, mirror=None, lift=0.004):
-    out = []
+def stitches(name, fn, curves, mat, weights, dash=0.062, gap=0.042, r=0.0095, mirror=None, lift=None):
+    """Threads sunk into the cloth. Lying on top of it, a seam that runs along the outline turns that into a dashed line."""
+    out, lift = [], -.45 * r if lift is None else lift
     for c in curves:
         p, _ = snap(fn, c, lift)
         s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])

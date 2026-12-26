@@ -33,7 +33,11 @@ background. Quality multiplies the detail of sculpted props: use .6 with 16 samp
 units tall, z is up, faces look along -y and their own left is +x.
 
 `ground(stage)` from `ground.py` lays a soft contact shadow under a cut-out that stands on a page instead of in a set.
-`light.mood(scene, 'dusk')`, after the camera, turns the studio to evening.
+
+Everything stands outdoors: one sun from the front right of the camera, and the sky. Never add a light behind the
+characters; it draws a bright line around them that only a studio makes. `light.mood(scene, 'dusk')`, after the camera,
+turns it to moonlight, and the lanterns, windows and fires of the set do the rest. Threads are sunk into the cloth for the
+same reason: on top of it they turn an outline into a dashed line.
 
 | Source | What it holds |
 | --- | --- |
@@ -44,8 +48,8 @@ units tall, z is up, faces look along -y and their own left is +x.
 | `actor.py`, `poses.py` | Posing: `turn`, `aim`, `reach`, `leg`, `fingers`, `eyes`, and the performances |
 | `props*.py` | Phones, tablet, laptop, posts, tags, pins, maps, cards, flags and gear, and how a hand holds them |
 | `world*.py` | Forest trail, camp, old town, summit, wide forest layers and map tiles, by day and at dusk |
-| `light.py`, `stage.py`, `ground.py`, `site_batch.py` | Studio, camera, shadow and rendering |
-| `site_board.py`, `site_scenes.py` | The front page of the website |
+| `light.py`, `stage.py`, `ground.py`, `site_batch.py` | Sun and sky, camera, shadow and rendering |
+| `site_board.py`, `site_scenes.py`, `site_web.py` | The front page of the website |
 | `moments*.py` | The small pictures in `web/public/scenes` |
 | `trail.py`, `butterfly.py`, `studio.py` | The short film with the butterfly |
 
@@ -56,6 +60,7 @@ prints where each stop lands in the picture; copy those numbers into `web/src/fe
 The small pictures: `./run.sh 1200 48 1 arrived offline` renders them, `./near.sh OUT.png arrived:VIEW` checks hands and
 feet up close, and `scripts/moments_sheet.py` puts them on paper and forest (`sheet`) and writes the webp files (`web`).
 Keep its `calm()` for any cut-out with a shadow: lowering the quality of the transparency instead leaves visible rings.
+`scripts/site_web.py CUTOUTS web/public/landing` writes the webp files of the front page.
 
 ## The characters
 

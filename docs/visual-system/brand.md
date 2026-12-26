@@ -62,6 +62,10 @@ personality comes from posture and timing. No scouting uniforms, scarves or
 badges. New pictures are staged there, never drawn or generated separately. The
 mark on caps, shirts and signs is the canonical one.
 
+They are outdoors, so the light is too: one sun and the sky by day, moonlight
+with the lanterns, windows and fires of the scene at night. No lights from
+behind, which outline the characters like a studio portrait.
+
 ## Color and accessibility
 
 The master retains its selected forest green, `#174A32`, as an artwork color.

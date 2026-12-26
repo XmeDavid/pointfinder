@@ -17,7 +17,7 @@ FRAMES = int(args[6]) if len(args) > 6 else 1
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from actor import Actor
 from poses import POSES
-from light import studio_lights, use_cycles
+from light import outdoors, use_cycles
 rig = bpy.data.objects['Mascot Rig']
 me = Actor(rig)
 if POSE == "discovery":
@@ -55,7 +55,7 @@ cam.data.clip_end = 200
 sc.render.resolution_x = sc.render.resolution_y = PX
 
 
-studio_lights(sc)
+outdoors(sc)
 
 
 def bake_motion():

@@ -50,8 +50,7 @@ def spots(stage):
 
 def board(stage, dusk=False):
     c = stage.set
-    if dusk:
-        world.house = lambda *a, **k: house(*a, **{**k, 'lit': True})
+    world.house = (lambda *a, **k: house(*a, **{**k, 'lit': True})) if dusk else house
     tiles = {n: put(world.tile(stage, n), cell(*q)) for n, q in STOPS.items()}
     on(tiles['camp'], tent(.155, into=c), .82, -1.62, 10)
     on(tiles['summit'], cairn(1.25, 3, into=c), 1.15, -1.25, -10)
