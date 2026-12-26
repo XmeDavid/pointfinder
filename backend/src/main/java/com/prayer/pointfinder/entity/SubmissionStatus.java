@@ -4,5 +4,10 @@ public enum SubmissionStatus {
     pending,
     approved,
     rejected,
-    correct
+    correct;
+
+    /** Approved by a person or graded correct: the base counts as completed. */
+    public boolean isCompletion() {
+        return this == approved || this == correct;
+    }
 }

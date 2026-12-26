@@ -13,6 +13,8 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        # Load the bases, tags or operators of a whole list in one query instead of one per row.
+        default_batch_fetch_size: 50
 
   # NOTE: spring.datasource.url, username, and password are NOT defined here.
   # They MUST be provided via environment variables (SPRING_DATASOURCE_URL,
@@ -49,6 +51,10 @@ spring:
           auth: true
           starttls:
             enable: true
+          # Java's mail client waits forever by default; a silent mail server must not hold a thread.
+          connectiontimeout: 5000
+          timeout: 10000
+          writetimeout: 10000
 
 server:
   forward-headers-strategy: none

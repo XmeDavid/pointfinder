@@ -370,7 +370,7 @@ class StageServiceTest {
                 .transitionType(TransitionType.trigger).triggerBaseId(baseId).isActive(false).build();
         when(stageRepository.findByGameIdAndTransitionTypeAndTriggerBaseIdAndIsActiveFalse(gameId, TransitionType.trigger, baseId))
                 .thenReturn(List.of(waiting));
-        when(stageRepository.activateIfTriggeredBy(waiting.getId(), baseId)).thenReturn(1);
+        when(stageRepository.activateIfTriggeredBy(eq(waiting.getId()), eq(baseId), any())).thenReturn(1);
 
         stageService.activateTriggeredStages(gameId, baseId);
 
@@ -385,7 +385,7 @@ class StageServiceTest {
                 .transitionType(TransitionType.trigger).triggerBaseId(baseId).isActive(false).build();
         when(stageRepository.findByGameIdAndTransitionTypeAndTriggerBaseIdAndIsActiveFalse(gameId, TransitionType.trigger, baseId))
                 .thenReturn(List.of(waiting));
-        when(stageRepository.activateIfTriggeredBy(waiting.getId(), baseId)).thenReturn(0);
+        when(stageRepository.activateIfTriggeredBy(eq(waiting.getId()), eq(baseId), any())).thenReturn(0);
 
         stageService.activateTriggeredStages(gameId, baseId);
 

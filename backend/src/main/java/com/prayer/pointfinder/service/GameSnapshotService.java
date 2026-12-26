@@ -27,7 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
@@ -163,22 +165,17 @@ public class GameSnapshotService {
         List<LeaderboardEntry> leaderboard = monitoringService.computeLeaderboard(gameId);
 
         List<Team> teams = teamRepository.findByGameId(gameId);
+        Map<UUID, Long> scores = leaderboard.stream()
+                .collect(Collectors.toMap(LeaderboardEntry::teamId, LeaderboardEntry::points));
+        Map<UUID, Long> members = playerRepository.countMembersByGameId(gameId).stream()
+                .collect(Collectors.toMap(row -> (UUID) row[0], row -> (Long) row[1]));
         List<OperatorSnapshotResponse.TeamInfo> teamInfos = teams.stream()
-                .map(team -> {
-                    long score = leaderboard.stream()
-                            .filter(entry -> entry.teamId().equals(team.getId()))
-                            .mapToLong(LeaderboardEntry::points)
-                            .findFirst()
-                            .orElse(0L);
-                    long memberCount = playerRepository.countByTeamId(team.getId());
-                    return new OperatorSnapshotResponse.TeamInfo(
-                            team.getId(),
-                            team.getName(),
-                            team.getColor(),
-                            score,
-                            (int) memberCount
-                    );
-                })
+                .map(team -> new OperatorSnapshotResponse.TeamInfo(
+                        team.getId(),
+                        team.getName(),
+                        team.getColor(),
+                        scores.getOrDefault(team.getId(), 0L),
+                        members.getOrDefault(team.getId(), 0L).intValue()))
                 .toList();
 
         long pendingReviews = submissionRepository.countByGameIdAndStatus(gameId, SubmissionStatus.pending);

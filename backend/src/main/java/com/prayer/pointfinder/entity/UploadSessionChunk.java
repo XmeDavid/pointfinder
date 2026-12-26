@@ -37,6 +37,7 @@ public class UploadSessionChunk {
     @Setter
     @NoArgsConstructor
     @AllArgsConstructor
+    @EqualsAndHashCode
     public static class UploadSessionChunkId implements Serializable {
         private UUID sessionId;
         private int chunkIndex;

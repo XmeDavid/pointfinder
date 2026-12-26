@@ -1,15 +1,15 @@
 plugins {
     java
-    id("org.springframework.boot") version "3.4.13"
+    id("org.springframework.boot") version "3.5.16"
     id("io.spring.dependency-management") version "1.1.7"
 }
 
 group = "com.prayer"
 version = "0.0.1-SNAPSHOT"
 
-extra["jackson-bom.version"] = "2.18.11"
+extra["jackson-bom.version"] = "2.21.10"
 extra["netty.version"] = "4.1.141.Final"
-extra["postgresql.version"] = "42.7.12"
+extra["postgresql.version"] = "42.7.15"
 extra["tomcat.version"] = "10.1.62"
 
 java {
@@ -61,7 +61,7 @@ dependencies {
     implementation("software.amazon.awssdk:s3:2.59.16")
 
     // HTML sanitization
-    implementation("com.googlecode.owasp-java-html-sanitizer:owasp-java-html-sanitizer:20240325.1")
+    implementation("com.googlecode.owasp-java-html-sanitizer:owasp-java-html-sanitizer:20260101.1")
 
     // Lombok
     compileOnly("org.projectlombok:lombok")

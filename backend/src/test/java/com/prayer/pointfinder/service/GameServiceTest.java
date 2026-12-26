@@ -140,7 +140,8 @@ class GameServiceTest {
                         teamRepository, assignmentRepository, teamVariableService, stageRepository,
                         quotaService),
                 quotaService, progressRepository, organizationService,
-                xpService, submissionRepository, teamRepository, playerRepository, lifecycleEventRepository, baseOrderService
+                xpService, submissionRepository, teamRepository, playerRepository, lifecycleEventRepository, baseOrderService,
+                new GameListSummaryService(baseRepository, challengeRepository, teamRepository, submissionRepository)
         );
 
         // Default stub: exportGame calls this to build the tags section

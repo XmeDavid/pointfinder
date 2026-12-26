@@ -174,14 +174,10 @@ public class MonitoringService {
                         Collectors.toMap(ci -> ci.getBase().getId(), ci -> ci)
                 ));
 
-        Map<UUID, Map<UUID, Submission>> submissionsByTeamBase = submissions.stream()
+        Map<UUID, Map<UUID, List<Submission>>> submissionsByTeamBase = submissions.stream()
                 .collect(Collectors.groupingBy(
                         s -> s.getTeam().getId(),
-                        Collectors.toMap(
-                                s -> s.getBase().getId(),
-                                s -> s,
-                                (a, b) -> a.getSubmittedAt().isAfter(b.getSubmittedAt()) ? a : b
-                        )
+                        Collectors.groupingBy(s -> s.getBase().getId())
                 ));
 
         List<TeamBaseProgressResponse> result = new ArrayList<>();
@@ -189,12 +185,12 @@ public class MonitoringService {
         for (Team team : teams) {
             UUID teamId = team.getId();
             Map<UUID, CheckIn> teamCheckIns = checkInsByTeamBase.getOrDefault(teamId, Map.of());
-            Map<UUID, Submission> teamSubs = submissionsByTeamBase.getOrDefault(teamId, Map.of());
+            Map<UUID, List<Submission>> teamSubs = submissionsByTeamBase.getOrDefault(teamId, Map.of());
 
             for (Base base : bases) {
                 UUID baseId = base.getId();
                 CheckIn ci = teamCheckIns.get(baseId);
-                Submission sub = teamSubs.get(baseId);
+                Submission sub = BaseStatus.decidingSubmission(teamSubs.getOrDefault(baseId, List.of())).orElse(null);
 
                 Challenge challenge = AssignmentResolver.resolve(base, teamId, sortedAssignments);
 

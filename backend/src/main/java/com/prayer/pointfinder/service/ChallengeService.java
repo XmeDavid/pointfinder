@@ -216,11 +216,12 @@ public class ChallengeService {
         challenge.setPoints(request.getPoints());
         challenge.setLocationBound(request.getLocationBound() != null ? request.getLocationBound() : false);
         challenge.setRequirePresenceToSubmit(request.getRequirePresenceToSubmit() != null ? request.getRequirePresenceToSubmit() : false);
-        challenge.setOperatorNotes(normalizeOperatorNotes(request.getOperatorNotes()));
-
-        // Always write through tags — null clears all tags
-        Set<GameTag> resolvedTags = resolveTagIds(request.getTagIds(), gameId);
-        challenge.setTags(resolvedTags);
+        if (request.isOperatorNotesSent()) {
+            challenge.setOperatorNotes(normalizeOperatorNotes(request.getOperatorNotes()));
+        }
+        if (request.isTagIdsSent()) {
+            challenge.setTags(resolveTagIds(request.getTagIds(), gameId));
+        }
 
         // Enforce: answerType=none → requirePresenceToSubmit must be false
         if (challenge.getAnswerType() == AnswerType.none) {

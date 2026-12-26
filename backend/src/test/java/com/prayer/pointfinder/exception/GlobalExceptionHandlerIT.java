@@ -255,6 +255,37 @@ class GlobalExceptionHandlerIT {
                 .andExpect(jsonPath("$.message").value("Internal server error"));
     }
 
+    // ── Requests Spring itself refuses ───────────────────────────────────────
+
+    @Test
+    void unknownAddressReturns404() throws Exception {
+        mockMvc.perform(get("/test-exceptions/no-such-address"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.message").value("Not Found"));
+    }
+
+    @Test
+    void wrongMethodReturns405() throws Exception {
+        mockMvc.perform(delete("/test-exceptions/not-found"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.status").value(405));
+    }
+
+    @Test
+    void idThatIsNotAUuidReturns400() throws Exception {
+        mockMvc.perform(get("/test-exceptions/by-id/not-a-uuid").param("name", "x"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid value in the request address"));
+    }
+
+    @Test
+    void missingParameterReturns400() throws Exception {
+        mockMvc.perform(get("/test-exceptions/by-id/" + java.util.UUID.randomUUID()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
     // ── MethodArgumentNotValidException ─────────────────────────────────────
 
     @Test

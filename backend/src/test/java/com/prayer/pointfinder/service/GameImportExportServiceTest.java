@@ -136,6 +136,8 @@ class GameImportExportServiceTest {
                 .uniformAssignment(true)
                 .enforceBaseOrder(true)
                 .tileSource("osm-classic")
+                .broadcastEnabled(true)
+                .broadcastCode("LIVE42")
                 .status(GameStatus.setup)
                 .createdBy(authenticatedUser)
                 .build();
@@ -153,6 +155,8 @@ class GameImportExportServiceTest {
         assertTrue(result.getGame().getUniformAssignment());
         assertTrue(result.getGame().getEnforceBaseOrder());
         assertEquals("osm-classic", result.getGame().getTileSource());
+        assertTrue(result.getGame().getBroadcastEnabled());
+        assertNull(result.getGame().getBroadcastCode(), "an exported file must not let others watch the live game");
     }
 
     @Test
@@ -455,6 +459,22 @@ class GameImportExportServiceTest {
         assertEquals("custom-tile", saved.getTileSource());
         assertEquals(GameStatus.setup, saved.getStatus());
         assertEquals(authenticatedUser, saved.getCreatedBy());
+    }
+
+    @Test
+    void importGame_withBroadcastGivesTheCopyItsOwnCode() {
+        stubImportSaves(UUID.randomUUID());
+        GameImportRequest request = buildMinimalRequest();
+        request.getGameData().getGame().setBroadcastEnabled(true);
+        request.getGameData().getGame().setBroadcastCode("OLDONE");
+
+        service.importGame(request);
+
+        ArgumentCaptor<Game> captor = ArgumentCaptor.forClass(Game.class);
+        verify(gameRepository).save(captor.capture());
+        assertTrue(captor.getValue().getBroadcastEnabled());
+        assertNotNull(captor.getValue().getBroadcastCode());
+        assertNotEquals("OLDONE", captor.getValue().getBroadcastCode());
     }
 
     @Test

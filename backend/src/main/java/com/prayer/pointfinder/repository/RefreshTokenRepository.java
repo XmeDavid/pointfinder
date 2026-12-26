@@ -19,9 +19,13 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
 
     Optional<RefreshToken> findByToken(String token);
 
-    long countByUserId(UUID userId);
+    /** The user's tokens that stay valid past the given moment, longest unused first. */
+    @Query("SELECT rt.id FROM RefreshToken rt WHERE rt.user.id = :userId AND rt.expiresAt > :after ORDER BY rt.createdAt ASC")
+    List<UUID> findIdsExpiringAfter(@Param("userId") UUID userId, @Param("after") Instant after);
 
-    List<RefreshToken> findByUserIdOrderByCreatedAtAsc(UUID userId);
+    @Modifying
+    @Query("DELETE FROM RefreshToken rt WHERE rt.id IN :ids")
+    void deleteByIds(@Param("ids") List<UUID> ids);
 
     @Modifying
     @Query("DELETE FROM RefreshToken rt WHERE rt.user.id = :userId")

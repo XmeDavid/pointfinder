@@ -18,6 +18,9 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class SubmissionReviewTransitionsTest extends IntegrationTestBase {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.prayer.pointfinder.repository.XpAwardRepository awardRepository;
+
     // ── Common setup helper ──────────────────────────────────────────
 
     /**
@@ -267,4 +270,65 @@ class SubmissionReviewTransitionsTest extends IntegrationTestBase {
 
     private record TestContext(UUID gameId, UUID teamId, UUID submissionId,
                                User operator, HttpHeaders opHeaders) {}
+
+    /** Points already followed the review; experience used to stay with a team whose approval was taken back. */
+    @Test
+    void takingAnApprovalBackTakesItsExperienceBackOnce() {
+        TestContext ctx = setupLiveGameWithPendingSubmission("XPB");
+        long before = experience(ctx);
+
+        review(ctx.gameId, ctx.submissionId, ctx.opHeaders, ReviewStatus.approved, 100);
+        long approved = experience(ctx);
+        assertTrue(approved > before, "a completed base earns experience");
+
+        review(ctx.gameId, ctx.submissionId, ctx.opHeaders, ReviewStatus.rejected, null);
+        assertEquals(before, experience(ctx));
+        review(ctx.gameId, ctx.submissionId, ctx.opHeaders, ReviewStatus.rejected, null);
+        assertEquals(before, experience(ctx));
+
+        review(ctx.gameId, ctx.submissionId, ctx.opHeaders, ReviewStatus.approved, 100);
+        assertEquals(approved, experience(ctx), "approving again pays exactly once");
+    }
+
+    @Test
+    void rejectingASecondAnswerKeepsTheExperienceOfTheCompletedBase() {
+        TestContext ctx = setupLiveGameWithPendingSubmission("XPK");
+        review(ctx.gameId, ctx.submissionId, ctx.opHeaders, ReviewStatus.approved, 100);
+        long approved = experience(ctx);
+        Submission first = submissionRepository.findById(ctx.submissionId).orElseThrow();
+        Submission second = submissionRepository.save(Submission.builder().team(first.getTeam()).base(first.getBase())
+                .challenge(first.getChallenge()).answer("late").status(SubmissionStatus.pending)
+                .submittedAt(java.time.Instant.now()).build());
+
+        review(ctx.gameId, second.getId(), ctx.opHeaders, ReviewStatus.rejected, null);
+
+        assertEquals(approved, experience(ctx));
+    }
+
+    private long experience(TestContext ctx) {
+        return playerRepository.findByTeamGameId(ctx.gameId).stream()
+                .mapToLong(p -> awardRepository.totalForPlayer(p.getId())).sum();
+    }
+
+    /** If the list ever hits its limit, the answers still waiting for a review are the ones that must remain. */
+    @Test
+    void aFullSubmissionListKeepsTheAnswersWaitingForReview() {
+        TestContext ctx = setupLiveGameWithPendingSubmission("CAP");
+        Submission waiting = submissionRepository.findById(ctx.submissionId).orElseThrow();
+        for (int i = 1; i <= 3; i++) {
+            submissionRepository.save(Submission.builder().team(waiting.getTeam()).base(waiting.getBase())
+                    .challenge(waiting.getChallenge()).answer("newer " + i).status(SubmissionStatus.rejected)
+                    .submittedAt(waiting.getSubmittedAt().plusSeconds(i)).build());
+        }
+
+        var limited = submissionRepository.findPendingFirstByGameId(ctx.gameId, org.springframework.data.domain.PageRequest.of(0, 2));
+
+        assertEquals(java.util.List.of(ctx.submissionId, limited.get(1).getId()), limited.stream().map(Submission::getId).toList());
+        assertEquals("newer 3", limited.get(1).getAnswer());
+
+        ResponseEntity<SubmissionResponse[]> listed = restTemplate.exchange("/api/games/" + ctx.gameId + "/submissions",
+                HttpMethod.GET, new HttpEntity<>(ctx.opHeaders), SubmissionResponse[].class);
+        assertEquals(java.util.List.of("newer 3", "newer 2", "newer 1", "my answer"),
+                java.util.Arrays.stream(listed.getBody()).map(SubmissionResponse::answer).toList(), "newest first, as before");
+    }
 }

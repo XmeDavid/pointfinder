@@ -48,7 +48,7 @@ class ParticipationLimitLogTest {
                 }
             }
         }).isInstanceOf(RateLimitExceededException.class);
-        verify(limiter).tryAcquire(http.getRemoteAddr(), device);
+        verify(limiter).tryJoin(http.getRemoteAddr(), device);
         assertThat(output.getAll()).contains("operation=" + operation, "result=rateLimited").doesNotContain(device);
     }
 }

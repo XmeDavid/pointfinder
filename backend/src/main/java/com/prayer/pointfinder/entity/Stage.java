@@ -57,6 +57,10 @@ public class Stage {
     @Column(name="quiz_opened_run")
     private UUID quizOpenedRun;
 
+    /** When the event opened this stage; null while closed and for a stage open from the start. */
+    @Column(name = "opened_at")
+    private OffsetDateTime openedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

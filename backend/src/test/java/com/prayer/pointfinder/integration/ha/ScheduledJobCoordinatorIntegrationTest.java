@@ -307,4 +307,22 @@ class ScheduledJobCoordinatorIntegrationTest extends IntegrationTestBase {
             Thread.currentThread().interrupt();
         }
     }
+
+    @Test
+    void aStageWhoseTimePassesDuringSetupOpensOnlyOnceTheGameIsLive() {
+        User operator = createOperator("stages-setup-" + UUID.randomUUID() + "@ha.test", "password123");
+        Game game = createGame(operator, "Setup stages", GameStatus.setup);
+        UUID stageId = stageRepository.save(com.prayer.pointfinder.entity.Stage.builder()
+                .game(game).name("Due").orderIndex(1)
+                .transitionType(com.prayer.pointfinder.entity.TransitionType.scheduled)
+                .scheduledAt(java.time.OffsetDateTime.now().minusMinutes(1)).isActive(false).build()).getId();
+
+        gameSchedulerService.activateScheduledStages();
+        assertFalse(stageRepository.findById(stageId).orElseThrow().getIsActive());
+
+        game.setStatus(GameStatus.live);
+        gameRepository.save(game);
+        gameSchedulerService.activateScheduledStages();
+        assertTrue(stageRepository.findById(stageId).orElseThrow().getIsActive());
+    }
 }

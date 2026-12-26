@@ -436,8 +436,12 @@ public class ChunkedUploadService {
     }
 
     private void ensureGameIsLive(Player player) {
-        if (player.getTeam().getGame().getStatus() != GameStatus.live) {
-            throw new BadRequestException("Game is not active yet");
+        GameStatus status = player.getTeam().getGame().getStatus();
+        if (status == GameStatus.ended) {
+            throw new BadRequestException("Game has ended", ErrorCode.GAME_ENDED);
+        }
+        if (status != GameStatus.live) {
+            throw new BadRequestException("Game is not active yet", ErrorCode.GAME_NOT_ACTIVE);
         }
     }
 

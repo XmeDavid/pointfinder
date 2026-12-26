@@ -216,7 +216,20 @@ class PlayerJoinServiceTest {
         BadRequestException ex = assertThrows(BadRequestException.class, () -> playerJoinService.joinTeam(request));
 
         assertEquals("Game has ended", ex.getMessage());
+        assertEquals(com.prayer.pointfinder.exception.ErrorCode.GAME_ENDED, ex.getErrorCode());
         verify(playerRepository, never()).save(any(Player.class));
     }
 
+    @Test
+    void joinWithACodeNoTeamHasSaysSoWithACodeTheAppsCanTranslate() {
+        PlayerJoinRequest request = new PlayerJoinRequest();
+        request.setJoinCode("NOTATEAM");
+        request.setDisplayName("Scout");
+        request.setDeviceId("device");
+        when(teamRepository.findByJoinCode("NOTATEAM")).thenReturn(Optional.empty());
+
+        BadRequestException ex = assertThrows(BadRequestException.class, () -> playerJoinService.joinTeam(request));
+
+        assertEquals(com.prayer.pointfinder.exception.ErrorCode.INVALID_JOIN_CODE, ex.getErrorCode());
+    }
 }

@@ -39,6 +39,8 @@ import java.util.UUID;
 public class AuthService {
 
     static final int MAX_CONCURRENT_REFRESH_TOKENS = 5;
+    /** How long a renewed session's previous refresh token still works. */
+    static final Duration ROTATION_GRACE = Duration.ofSeconds(30);
     static final Duration ABSOLUTE_SESSION_LIFETIME = Duration.ofDays(30);
 
     private static final int MAX_ACTIVE_RESET_TOKENS = 3;
@@ -245,12 +247,12 @@ public class AuthService {
             throw new BadRequestException("Session expired. Please log in again.");
         }
 
-        // Grace period: keep old token valid for 30 seconds instead of deleting
+        // Grace period: keep the old token valid a little longer instead of deleting it
         // immediately. This handles the race condition where a page refresh kills
         // the browser before the new token response is processed — the client
         // retries with the old token on reload and it still works.
         ensureNotBlocked(storedToken.getUser());
-        storedToken.setExpiresAt(earlier(storedToken.getExpiresAt(), earlier(now.plusSeconds(30), deadline)));
+        storedToken.setExpiresAt(earlier(storedToken.getExpiresAt(), earlier(now.plus(ROTATION_GRACE), deadline)));
         refreshTokenRepository.save(storedToken);
 
         return generateAuthResponse(storedToken.getUser(), sessionStart);
@@ -576,15 +578,17 @@ public class AuthService {
                 .build();
     }
 
+    /**
+     * Signs out the devices that were idle longest once an account has more
+     * than {@value #MAX_CONCURRENT_REFRESH_TOKENS} live sessions. A renewed
+     * session leaves its previous token behind for the grace period; those do
+     * not count, or one busy device would sign out all the others.
+     */
     private void enforceTokenLimit(UUID userId) {
-        long tokenCount = refreshTokenRepository.countByUserId(userId);
-        if (tokenCount > MAX_CONCURRENT_REFRESH_TOKENS) {
-            List<RefreshToken> tokens = refreshTokenRepository.findByUserIdOrderByCreatedAtAsc(userId);
-            // Delete the oldest tokens to bring count within limit
-            long toDelete = tokenCount - MAX_CONCURRENT_REFRESH_TOKENS;
-            for (int i = 0; i < toDelete && i < tokens.size(); i++) {
-                refreshTokenRepository.delete(tokens.get(i));
-            }
+        List<UUID> live = refreshTokenRepository.findIdsExpiringAfter(userId, Instant.now().plus(ROTATION_GRACE));
+        if (live.size() > MAX_CONCURRENT_REFRESH_TOKENS) {
+            // By id, not by entity: two sign-ins at once may both pick the same oldest session.
+            refreshTokenRepository.deleteByIds(live.subList(0, live.size() - MAX_CONCURRENT_REFRESH_TOKENS));
         }
     }
 }

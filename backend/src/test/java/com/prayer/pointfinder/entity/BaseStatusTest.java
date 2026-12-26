@@ -2,7 +2,13 @@ package com.prayer.pointfinder.entity;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BaseStatusTest {
 
@@ -54,5 +60,42 @@ class BaseStatusTest {
         assertEquals(BaseStatus.completed, BaseStatus.fromSubmissionStatus(SubmissionStatus.approved));
         assertEquals(BaseStatus.completed, BaseStatus.fromSubmissionStatus(SubmissionStatus.correct));
         assertEquals(BaseStatus.rejected, BaseStatus.fromSubmissionStatus(SubmissionStatus.rejected));
+    }
+
+    private static Submission answer(Challenge challenge, SubmissionStatus status, int minute) {
+        return Submission.builder().challenge(challenge).status(status)
+                .submittedAt(Instant.parse("2026-05-01T10:00:00Z").plusSeconds(minute * 60L)).build();
+    }
+
+    private static Challenge challenge() {
+        return Challenge.builder().id(UUID.randomUUID()).build();
+    }
+
+    @Test
+    void aLateAnswerDoesNotUndoACompletedChallenge() {
+        Challenge riddle = challenge();
+        Submission approved = answer(riddle, SubmissionStatus.approved, 1);
+        Submission late = answer(riddle, SubmissionStatus.pending, 2);
+        Submission lateRejected = answer(riddle, SubmissionStatus.rejected, 3);
+
+        assertSame(approved, BaseStatus.decidingSubmission(List.of(lateRejected, approved, late)).orElseThrow());
+    }
+
+    @Test
+    void theNewestAnswerDecidesWhileTheChallengeIsNotCompleted() {
+        Challenge riddle = challenge();
+        Submission rejected = answer(riddle, SubmissionStatus.rejected, 1);
+        Submission retry = answer(riddle, SubmissionStatus.pending, 2);
+
+        assertSame(retry, BaseStatus.decidingSubmission(List.of(retry, rejected)).orElseThrow());
+        assertTrue(BaseStatus.decidingSubmission(List.of()).isEmpty());
+    }
+
+    @Test
+    void aCompletionOfAnEarlierChallengeDoesNotCompleteTheOneAnsweredNow() {
+        Submission old = answer(challenge(), SubmissionStatus.correct, 1);
+        Submission current = answer(challenge(), SubmissionStatus.pending, 2);
+
+        assertSame(current, BaseStatus.decidingSubmission(List.of(old, current)).orElseThrow());
     }
 }

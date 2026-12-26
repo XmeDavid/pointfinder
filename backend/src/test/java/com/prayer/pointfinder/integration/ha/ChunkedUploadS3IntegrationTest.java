@@ -45,6 +45,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.MinIOContainer;
 import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
@@ -81,6 +82,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * the same repositories and bucket, driven inside its own transactions, as
  * a second process would be. No local upload volume is shared.
  */
+@Testcontainers
 class ChunkedUploadS3IntegrationTest extends IntegrationTestBase {
 
     private static final String BUCKET = "pointfinder-ha-test";

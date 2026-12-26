@@ -45,6 +45,9 @@ public class CreateBaseRequest {
     @Size(max = 20, message = "A base can have at most 20 tags")
     private List<UUID> tagIds;
 
+    /** Stage the base belongs to. Null means players see it from the start. */
+    private UUID stageId;
+
     /**
      * {@code NFC}, {@code QR}, or {@code LOCATION}, case-insensitive. Null
      * means "use the game default", which is what the operator sees as the

@@ -2,6 +2,7 @@ package com.prayer.pointfinder.security;
 
 import com.prayer.pointfinder.exception.ForbiddenException;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.http.server.ServletServerHttpRequest;
@@ -33,6 +34,7 @@ import java.util.regex.Pattern;
  * that prefix. A socket zone may be discarded for keying, never for granting
  * proxy trust. An unresolved identity must never become a limiter key.
  */
+@Slf4j
 public final class RateLimitClientAddress implements HandshakeInterceptor {
     private static final String ATTRIBUTE = RateLimitClientAddress.class.getName();
     private static final String FORWARDED_FOR = "X-Forwarded-For";
@@ -41,7 +43,12 @@ public final class RateLimitClientAddress implements HandshakeInterceptor {
     private static final Pattern SCOPED_IPV6 = Pattern.compile("(" + IPV6.pattern() + ")%[a-zA-Z0-9_.-]+");
 
     public static String fromRequest(HttpServletRequest request) {
-        return resolve(request).orElseThrow(() -> new ForbiddenException("You are not authorized to perform this action"));
+        return resolve(request).orElseThrow(() -> {
+            // Every visitor of a server behind an unlisted private-network proxy ends up here.
+            log.warn("Refused {}: peer {} reported no usable client address. If clients reach this server over a private network, "
+                    + "set app.ha.rate-limit.trusted-proxies to the proxy's address", request.getRequestURI(), request.getRemoteAddr());
+            return new ForbiddenException("You are not authorized to perform this action");
+        });
     }
 
     private record ClientKey(String value) {}

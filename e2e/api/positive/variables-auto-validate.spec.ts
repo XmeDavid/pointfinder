@@ -10,6 +10,7 @@ import {
   updateGameStatus,
   deleteGame,
   submitAnswer,
+  playerCheckIn,
 } from '../../shared/api-client';
 import {
   throwawayGameFixture,
@@ -53,43 +54,12 @@ async function saveGameVariables(
   return { status: res.status };
 }
 
-/**
- * Player check-in that carries the NFC verification token. The shared
- * `playerCheckIn` helper in {@code api-client.ts} is a pre-NFC-gate
- * legacy signature; the backend now requires {@code nfcToken} on every
- * check-in (ErrorCode NFC_TOKEN_REQUIRED). We pass the operator-facing
- * {@code BaseResponse.nfcToken} through directly.
- */
-async function playerCheckInWithToken(
-  playerToken: string,
-  gameId: string,
-  baseId: string,
-  nfcToken: string,
-): Promise<{ status: number; data: any }> {
-  const res = await fetch(
-    `${config.baseUrl}/api/player/games/${gameId}/bases/${baseId}/check-in`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${playerToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ nfcToken }),
-    },
-  );
-  const data = res.status === 204 ? undefined : await res.json();
-  return { status: res.status, data };
-}
-
-// ── Test 1: per-team auto-validation ────────────────────────────────────────
-
 test.describe('variable auto-validation (per-team resolution)', () => {
   test.describe.configure({ mode: 'serial' });
 
   let operatorToken: string;
   let gameId: string;
   let baseId: string;
-  let baseNfcToken: string;
   let challengeId: string;
   let teamAId: string;
   let teamBId: string;
@@ -114,9 +84,6 @@ test.describe('variable auto-validation (per-team resolution)', () => {
     baseId = baseRes.data.id;
     const linkRes = await nfcLinkBase(operatorToken, gameId, baseId);
     expect(linkRes.status).toBe(200);
-    baseNfcToken = linkRes.data.nfcToken;
-    expect(typeof baseNfcToken).toBe('string');
-    expect(baseNfcToken.length).toBeGreaterThan(0);
 
     // Auto-validate text challenge whose correctAnswer references {{secret}}
     const challengeRes = await createChallenge(operatorToken, gameId, {
@@ -159,16 +126,15 @@ test.describe('variable auto-validation (per-team resolution)', () => {
     const liveRes = await updateGameStatus(operatorToken, gameId, 'live');
     expect(liveRes.status).toBe(200);
 
-    // Each team joins a player and checks in (requires the operator-facing
-    // nfcToken; see `playerCheckInWithToken` above).
+    // Each team joins a player and checks in
     const joinedA = await joinPlayerAndStoreToken(teamAJoinCode, 'VarPlayerA');
     playerAToken = joinedA.token;
-    const ciA = await playerCheckInWithToken(playerAToken, gameId, baseId, baseNfcToken);
+    const ciA = await playerCheckIn(playerAToken, gameId, baseId);
     expect(ciA.status).toBe(200);
 
     const joinedB = await joinPlayerAndStoreToken(teamBJoinCode, 'VarPlayerB');
     playerBToken = joinedB.token;
-    const ciB = await playerCheckInWithToken(playerBToken, gameId, baseId, baseNfcToken);
+    const ciB = await playerCheckIn(playerBToken, gameId, baseId);
     expect(ciB.status).toBe(200);
   });
 

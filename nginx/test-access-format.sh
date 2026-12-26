@@ -13,7 +13,7 @@ for config in web/nginx.conf nginx/nginx.conf nginx/nginx.local.conf; do
     docker run --rm --network none --add-host backend:127.0.0.1 --add-host grafana:127.0.0.1 \
         --add-host pointfinder-backend-v4djml:127.0.0.1 \
         -v "$root/$config:$destination:ro" -v "$root/nginx/access-format.conf:/etc/nginx/access-format.conf:ro" \
-        -v "$root/nginx/security-headers.conf:/etc/nginx/security-headers.conf:ro" \
+        -v "$root/${config%%/*}/security-headers.conf:/etc/nginx/security-headers.conf:ro" \
         -v "$fixture:/etc/nginx/certs:ro" -v "$fixture:/etc/letsencrypt/live/pointfinder.pt:ro" \
         -v "$fixture/access.log:/var/log/nginx/access.log" --entrypoint sh "${NGINX_IMAGE:-nginx:1.27-alpine}" -ec '
             nginx -T >/dev/null

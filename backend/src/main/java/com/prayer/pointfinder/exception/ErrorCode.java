@@ -112,6 +112,10 @@ public enum ErrorCode {
     PLAYER_ALREADY_LINKED,
     /** The account never joined the requested game. */
     NO_PARTICIPATION_FOUND,
+    /** No team has this join code. */
+    INVALID_JOIN_CODE,
+    /** The game is not live yet, so players cannot act in it. */
+    GAME_NOT_ACTIVE,
     /** The game has ended: results are frozen, nothing may be reviewed, completed or rescued. */
     GAME_ENDED,
     /** Too many join attempts for this IP or device in the current window. */

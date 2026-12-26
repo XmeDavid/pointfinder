@@ -53,6 +53,10 @@ services:
       APP_UPLOADS_CHUNK_SESSION_TTL_SECONDS: 172800
       APP_UPLOADS_MAX_ACTIVE_SESSIONS_PER_PLAYER: 3
       APP_UPLOADS_MAX_ACTIVE_BYTES_PER_GAME: 17179869184
+      # Everyone reaches this stack from a private address. Naming nginx as the
+      # only trusted hop makes the address it reports count as the client;
+      # without it, joining a team is refused (403).
+      APP_HA_RATE_LIMIT_TRUSTED_PROXIES: 172.31.249.10/32
     volumes:
       - ./data/local-e2e/uploads:/uploads
       - ./data/local-e2e/secrets/AuthKey_LOCAL_E2E.p8:/app/config/apns-key.p8:ro
@@ -106,6 +110,15 @@ services:
       frontend:
         condition: service_healthy
     command: "/bin/sh -c 'nginx -g \"daemon off;\"'"
+    networks:
+      default:
+        ipv4_address: 172.31.249.10
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.31.249.0/24
 
 volumes:
   frontend_dist_local_e2e:

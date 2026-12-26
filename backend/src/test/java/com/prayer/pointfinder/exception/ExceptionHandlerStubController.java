@@ -51,6 +51,10 @@ public class ExceptionHandlerStubController {
         throw new ResourceNotFoundException("Game", java.util.UUID.randomUUID());
     }
 
+    @GetMapping("/by-id/{id}")
+    public void byId(@PathVariable java.util.UUID id, @RequestParam String name) {
+    }
+
     @GetMapping("/bad-request")
     public void badRequest() {
         throw new BadRequestException("Invalid input value");

@@ -11,14 +11,21 @@ import com.prayer.pointfinder.entity.Challenge;
 import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.entity.GameStatus;
 import com.prayer.pointfinder.entity.Player;
+import com.prayer.pointfinder.entity.Stage;
+import com.prayer.pointfinder.entity.Submission;
+import com.prayer.pointfinder.entity.SubmissionStatus;
 import com.prayer.pointfinder.entity.Team;
+import com.prayer.pointfinder.entity.UnlockTrigger;
 import com.prayer.pointfinder.entity.User;
+import com.prayer.pointfinder.repository.StageRepository;
 import com.prayer.pointfinder.service.PlayerService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -35,6 +42,9 @@ class PlayerGeofenceDataTest extends IntegrationTestBase {
 
     @Autowired
     private PlayerService playerService;
+
+    @Autowired
+    private StageRepository stageRepository;
 
     private Base base(Game game, String name, CheckInMethod method, boolean hidden, Integer radiusM) {
         Base b = createBase(game, name);
@@ -129,5 +139,71 @@ class PlayerGeofenceDataTest extends IntegrationTestBase {
                 .findFirst().orElseThrow().checkInRadiusM());
         assertEquals(80, progress.stream().filter(p -> p.baseId().equals(overrides.getId()))
                 .findFirst().orElseThrow().checkInRadiusM());
+    }
+
+    /** The detector checks in by itself, so a ring for a closed stage would claim a base the team cannot open yet. */
+    @Test
+    void geofencesOfAClosedStageWaitUntilTheStageOpens() {
+        User operator = createOperator("geofence-stage@test.com", "password");
+        Game game = createGame(operator, "Geofence Stage", GameStatus.live);
+        Player player = createPlayer(createTeam(game, "Foxes", "GEO003"), "Scout", "device-geofence3");
+        Stage later = stageRepository.save(Stage.builder().game(game).name("Later").orderIndex(1).isActive(false).build());
+        Base ring = base(game, "Night Clearing", CheckInMethod.LOCATION, true, 30);
+        ring.setStageId(later.getId());
+        baseRepository.save(ring);
+
+        assertFalse(sends(game, player, ring));
+
+        later.setIsActive(true);
+        stageRepository.save(later);
+
+        assertTrue(sends(game, player, ring));
+    }
+
+    /** Progress and the base list used to disagree: an unlocked base had a progress row and no base. */
+    @Test
+    void aHiddenBaseTheTeamUnlockedIsInTheBaseListAndStaysAfterALateAnswer() {
+        User operator = createOperator("unlocked@test.com", "password");
+        Game game = createGame(operator, "Unlocked Game", GameStatus.live);
+        game.setUnlockTrigger(UnlockTrigger.COMPLETED);
+        game = gameRepository.save(game);
+        Team team = createTeam(game, "Herons", "GEO004");
+        Player player = createPlayer(team, "Scout", "device-unlocked");
+        Base start = base(game, "Start", CheckInMethod.NFC, false, null);
+        Base secret = base(game, "Secret Tag", CheckInMethod.NFC, true, null);
+        Challenge inside = createChallenge(game, "Inside", AnswerType.text, 5);
+        secret.setFixedChallenge(inside);
+        baseRepository.save(secret);
+        Challenge riddle = createChallenge(game, "Riddle", AnswerType.text, 10);
+        riddle.setLocationBound(true);
+        riddle.setUnlocksBases(new HashSet<>(Set.of(secret)));
+        riddle = challengeRepository.save(riddle);
+        start.setFixedChallenge(riddle);
+        baseRepository.save(start);
+        checkInRepository.save(CheckIn.builder().game(game).team(team).base(start).player(player)
+                .checkedInAt(Instant.now()).sourceSurface("player_app").build());
+
+        assertFalse(sends(game, player, secret), "locked until the riddle is completed");
+
+        submissionRepository.save(answer(team, start, riddle, SubmissionStatus.approved, Instant.now().minusSeconds(60)));
+        PlayerBaseResponse unlocked = playerService.getGameData(game.getId(), player).bases().stream()
+                .filter(b -> b.id().equals(secret.getId())).findFirst().orElseThrow();
+        assertEquals(inside.getId(), unlocked.fixedChallengeId());
+
+        submissionRepository.save(answer(team, start, riddle, SubmissionStatus.pending, Instant.now()));
+        GameDataResponse data = playerService.getGameData(game.getId(), player);
+        assertTrue(data.bases().stream().anyMatch(b -> b.id().equals(secret.getId())),
+                "a teammate's queued answer must not hide the base again");
+        assertEquals("completed", data.progress().stream().filter(p -> p.baseId().equals(start.getId()))
+                .findFirst().orElseThrow().status());
+    }
+
+    private static Submission answer(Team team, Base base, Challenge challenge, SubmissionStatus status, Instant at) {
+        return Submission.builder().team(team).base(base).challenge(challenge).answer("a").status(status)
+                .submittedAt(at).build();
+    }
+
+    private boolean sends(Game game, Player player, Base base) {
+        return playerService.getGameData(game.getId(), player).bases().stream().anyMatch(b -> b.id().equals(base.getId()));
     }
 }

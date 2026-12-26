@@ -23,6 +23,9 @@ public interface ChallengeRepository extends JpaRepository<Challenge, UUID> {
 
     long countByGameId(UUID gameId);
 
+    @Query("SELECT c.game.id AS gameId, COUNT(c) AS total FROM Challenge c WHERE c.game.id IN :gameIds GROUP BY c.game.id")
+    List<GameCount> countByGameIds(@Param("gameIds") List<UUID> gameIds);
+
     Optional<Challenge> findByGameIdAndIdempotencyKey(UUID gameId, UUID idempotencyKey);
 
     @Query("SELECT c FROM Challenge c WHERE c.game.id = :gameId AND c.unlocksBases IS NOT EMPTY")

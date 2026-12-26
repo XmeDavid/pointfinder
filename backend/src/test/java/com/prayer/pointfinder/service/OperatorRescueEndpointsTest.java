@@ -617,4 +617,71 @@ class OperatorRescueEndpointsTest extends IntegrationTestBase {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(player, null, java.util.List.of()));
     }
+
+    // ==================================================================
+    //  Rescue again after the first rescue stopped counting
+    // ==================================================================
+
+    private SubmissionResponse markCompleted(TestContext ctx) {
+        authenticateAsOperator(ctx.operator);
+        MarkCompletedRequest request = new MarkCompletedRequest();
+        request.setChallengeId(ctx.challenge.getId());
+        return submissionService.markCompletedByOperator(ctx.game.getId(), ctx.team.getId(), ctx.base.getId(), request);
+    }
+
+    private void checkInAsPlayer(TestContext ctx) {
+        authenticateAsPlayer(ctx.player);
+        playerService.checkIn(ctx.game.getId(), ctx.base.getId(), ctx.player, checkInRequestFor(ctx.base));
+    }
+
+    private String playerStatus(TestContext ctx) {
+        return playerService.getProgress(ctx.game.getId(), ctx.player).stream()
+                .filter(p -> p.baseId().equals(ctx.base.getId())).findFirst().orElseThrow().status();
+    }
+
+    @Test
+    void markCompletedWorksAgainAfterProgressWasErased() {
+        TestContext ctx = createLiveGameWithPlayer("mc-reset");
+        checkInAsPlayer(ctx);
+        SubmissionResponse rehearsal = markCompleted(ctx);
+        gameService.updateStatus(ctx.game.getId(), "setup", true);
+        gameService.updateStatus(ctx.game.getId(), "live", false);
+        checkInAsPlayer(ctx);
+
+        SubmissionResponse event = markCompleted(ctx);
+
+        assertNotEquals(rehearsal.id(), event.id(), "the erased rehearsal must not answer for the event");
+        assertEquals("completed", playerStatus(ctx));
+    }
+
+    @Test
+    void markCompletedApprovesAgainARescueThatWasRejected() {
+        TestContext ctx = createLiveGameWithPlayer("mc-reject");
+        checkInAsPlayer(ctx);
+        SubmissionResponse first = markCompleted(ctx);
+        com.prayer.pointfinder.dto.request.ReviewSubmissionRequest reject = new com.prayer.pointfinder.dto.request.ReviewSubmissionRequest();
+        reject.setStatus(com.prayer.pointfinder.dto.request.ReviewStatus.rejected);
+        submissionService.reviewSubmission(ctx.game.getId(), first.id(), reject);
+        assertEquals("rejected", playerStatus(ctx));
+
+        SubmissionResponse again = markCompleted(ctx);
+
+        assertEquals("approved", again.status());
+        assertEquals("completed", playerStatus(ctx));
+        assertEquals(1, submissionRepository.findByTeamId(ctx.team.getId()).size());
+    }
+
+    @Test
+    void markCompletedLeavesAnAutomaticallyCorrectAnswerAlone() {
+        TestContext ctx = createLiveGameWithPlayer("mc-correct");
+        checkInAsPlayer(ctx);
+        submissionRepository.save(Submission.builder().team(ctx.team).challenge(ctx.challenge).base(ctx.base)
+                .answer("right").status(SubmissionStatus.correct).submittedAt(java.time.Instant.now())
+                .points(ctx.challenge.getPoints()).idempotencyKey(UUID.randomUUID()).build());
+
+        ConflictException ex = assertThrows(ConflictException.class, () -> markCompleted(ctx));
+
+        assertEquals(ErrorCode.MARK_COMPLETED_ALREADY_COMPLETED, ex.getErrorCode());
+        assertEquals(1, submissionRepository.findByTeamId(ctx.team.getId()).size());
+    }
 }

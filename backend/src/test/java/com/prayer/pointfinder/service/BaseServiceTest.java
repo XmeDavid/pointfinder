@@ -6,6 +6,7 @@ import com.prayer.pointfinder.dto.response.BaseResponse;
 import com.prayer.pointfinder.entity.Base;
 import com.prayer.pointfinder.entity.Challenge;
 import com.prayer.pointfinder.entity.Game;
+import com.prayer.pointfinder.entity.GameTag;
 import com.prayer.pointfinder.exception.BadRequestException;
 import com.prayer.pointfinder.exception.ErrorCode;
 import com.prayer.pointfinder.repository.BaseRepository;
@@ -275,6 +276,42 @@ class BaseServiceTest {
     // ── Tags (game-scoped tag IDs) ─────────────────────────────────
 
     @Test
+    void createBasePutsItInTheRequestedStage() {
+        UUID stageId = UUID.randomUUID();
+        when(stageRepository.existsByIdAndGameId(stageId, gameId)).thenReturn(true);
+        when(baseRepository.save(any(Base.class))).thenAnswer(invocation -> {
+            Base saved = invocation.getArgument(0);
+            saved.setId(UUID.randomUUID());
+            return saved;
+        });
+
+        BaseResponse response = baseService.createBase(gameId, createRequestInStage(stageId));
+
+        assertEquals(stageId, response.stageId());
+    }
+
+    @Test
+    void createBaseRefusesAStageOfAnotherGame() {
+        UUID foreignStageId = UUID.randomUUID();
+        when(stageRepository.existsByIdAndGameId(foreignStageId, gameId)).thenReturn(false);
+
+        BadRequestException refused = assertThrows(BadRequestException.class,
+                () -> baseService.createBase(gameId, createRequestInStage(foreignStageId)));
+
+        assertEquals(ErrorCode.STAGE_GAME_MISMATCH, refused.getErrorCode());
+        verify(baseRepository, never()).save(any(Base.class));
+    }
+
+    private CreateBaseRequest createRequestInStage(UUID stageId) {
+        CreateBaseRequest request = new CreateBaseRequest();
+        request.setName("Bridge");
+        request.setLat(47.3769);
+        request.setLng(8.5417);
+        request.setStageId(stageId);
+        return request;
+    }
+
+    @Test
     void createBaseWithTagIdsLinksTagsToBase() {
         UUID tagId1 = UUID.randomUUID();
         UUID tagId2 = UUID.randomUUID();
@@ -336,6 +373,23 @@ class BaseServiceTest {
 
         assertNotNull(response.tagIds());
         assertTrue(response.tagIds().contains(tagId));
+    }
+
+    @Test
+    void updateBaseKeepsStageAndTagsTheClientDidNotSend() {
+        UUID stageId = UUID.randomUUID();
+        GameTag tag = GameTag.builder().id(UUID.randomUUID()).game(game).label("North").build();
+        Base base = Base.builder().id(UUID.randomUUID()).game(game).name("Gate").stageId(stageId)
+                .tags(new java.util.HashSet<>(List.of(tag))).build();
+        when(baseRepository.findById(base.getId())).thenReturn(java.util.Optional.of(base));
+        when(baseRepository.save(any(Base.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(stageRepository.existsByIdAndGameId(stageId, gameId)).thenReturn(true);
+
+        BaseResponse response = baseService.updateBase(gameId, base.getId(), baseUpdateRequest("Renamed", false, null));
+
+        assertEquals("Renamed", response.name());
+        assertEquals(stageId, response.stageId());
+        assertEquals(List.of(tag.getId()), response.tagIds());
     }
 
     @Test

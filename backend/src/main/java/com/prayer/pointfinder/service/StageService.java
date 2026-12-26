@@ -14,6 +14,7 @@ import com.prayer.pointfinder.exception.ErrorCode;
 import com.prayer.pointfinder.exception.ResourceNotFoundException;
 import com.prayer.pointfinder.repository.BaseRepository;
 import com.prayer.pointfinder.repository.StageRepository;
+import com.prayer.pointfinder.security.SecurityUtils;
 import com.prayer.pointfinder.websocket.GameEventBroadcaster;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -160,7 +162,10 @@ public class StageService {
         log.info("[OP] operation=deleteStage gameId={} stageId={} name={}",
                 gameId, stageId, stage.getName());
 
+        boolean openFromStart = Boolean.TRUE.equals(stage.getIsActive()) && stage.getOpenedAt() == null;
         stageRepository.delete(stage);
+        entityManager.flush();
+        if (openFromStart) openFirstStageIfAllClosed(gameId);
 
         entityManager.flush();
         entityManager.clear();
@@ -187,31 +192,41 @@ public class StageService {
     }
 
     /**
-     * Activates a stage and broadcasts a stage_unlock event to all players.
-     * Called by operator manual activation or by the scheduler for time-based transitions.
+     * An operator opens a stage for every team. This is how a manual stage
+     * opens, and it also opens a scheduled or trigger stage ahead of time.
+     * Opening a stage that is already open changes nothing for players, but a
+     * stage a quiz opened then stays open if that quiz result is taken back.
      */
     @Transactional(timeout = 10)
-    public void activateStage(UUID gameId, UUID stageId) {
-        entityManager.find(Game.class,gameId,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+    public StageResponse activateStage(UUID gameId, UUID stageId) {
+        Game game = gameAccessService.getAccessibleGameForEdit(gameId);
         Stage stage = findStageOrThrow(stageId);
         ensureStageBelongsToGame(stage, gameId);
+        if (game.getStatus() == GameStatus.ended) {
+            throw new BadRequestException("The game has ended", ErrorCode.GAME_ENDED);
+        }
+        if (game.getStatus() != GameStatus.live) {
+            throw new BadRequestException("Stages can only be opened while the game is live");
+        }
 
-        if (stage.getQuizOpenedRun()!=null) stage.setQuizOpenedRun(null);
+        stage.setQuizOpenedRun(null);
         if (Boolean.TRUE.equals(stage.getIsActive())) {
-            return; // already active — idempotent
+            return toResponse(stage);
         }
 
         stage.setIsActive(true);
+        stage.setOpenedAt(OffsetDateTime.now());
         stageRepository.save(stage);
 
-        log.info("[OP] operation=activateStage gameId={} stageId={} name={}",
-                gameId, stageId, stage.getName());
+        log.info("[OP] operation=activateStage gameId={} stageId={} name={} operatorId={}",
+                gameId, stageId, stage.getName(), SecurityUtils.getCurrentUser().getId());
 
         entityManager.flush();
         entityManager.clear();
 
         broadcaster.broadcastStageUnlock(gameId, stageId);
         broadcaster.broadcastGameConfig(gameId, "stages", "activated");
+        return toResponse(findStageOrThrow(stageId));
     }
 
     /**
@@ -257,7 +272,7 @@ public class StageService {
             List<Stage> waiting = stageRepository.findByGameIdAndTransitionTypeAndTriggerBaseIdAndIsActiveFalse(
                     gameId, TransitionType.trigger, baseId);
             for (Stage stage : waiting) {
-                if (stageRepository.activateIfTriggeredBy(stage.getId(), baseId) == 0) {
+                if (stageRepository.activateIfTriggeredBy(stage.getId(), baseId, OffsetDateTime.now()) == 0) {
                     continue; // opened by a concurrent completion, or re-pointed by an operator meanwhile
                 }
                 log.info("[OP] operation=activateTriggeredStage gameId={} stageId={} name={} triggerBaseId={}",
@@ -269,6 +284,13 @@ public class StageService {
     }
 
     // ── Helpers ──────────────────────────────────────────────────────
+
+    /** Deleting the stage the event starts with hands that role to the next one, or no base would be reachable. */
+    private void openFirstStageIfAllClosed(UUID gameId) {
+        List<Stage> remaining = stageRepository.findByGameIdOrderByOrderIndexAsc(gameId);
+        if (remaining.isEmpty() || remaining.stream().anyMatch(s -> Boolean.TRUE.equals(s.getIsActive()))) return;
+        remaining.getFirst().setIsActive(true);
+    }
 
     public StageResponse toResponse(Stage stage) {
         UUID gameId = stage.getGame().getId();
