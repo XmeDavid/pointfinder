@@ -1,4 +1,4 @@
-import { AuthSession, HttpClient, createApi, type AuthState, type OperatorAuthResponse, type PointFinderApi, type StoredAuth, type TokenStore } from '@pointfinder/api'
+import { ApiError, AuthSession, HttpClient, createApi, type AuthState, type OidcExchangeResponse, type OperatorAuthResponse, type PointFinderApi, type StoredAuth, type TokenStore } from '@pointfinder/api'
 import type { KeyValueStore } from '@/platform/contracts'
 
 const KEY = 'account'
@@ -40,7 +40,10 @@ export interface AccountServices {
   signIn: (email: string, password: string) => Promise<OperatorAuthResponse>
   /** Create a participant account and keep it signed in. */
   register: (email: string, name: string, password: string, deviceId: string) => Promise<OperatorAuthResponse>
-  signOut: () => Promise<void>
+  /** The session behind the one-time code of a sign-in at the login service. The caller decides which store keeps it. */
+  exchange: (handoff: string, verifier: string) => Promise<OidcExchangeResponse>
+  /** Signs out here. A sign-in from the login service also has to end there, at the address this answers with. */
+  signOut: () => Promise<{ logoutUrl: string | null; reached: boolean }>
   /** The current access token, refreshed if needed; null when signed out. */
   accessToken: () => Promise<string | null>
 }
@@ -73,10 +76,18 @@ export function createAccountServices(options: { baseUrl: string; fetch: typeof 
       await session.setOperator(res)
       return res
     },
+    exchange: (handoff, verifier) => anonymousApi.auth.oidcExchange({ handoff, verifier }),
     signOut: async () => {
       const auth = session.current
-      if (auth.kind === 'operator') await anonymousApi.auth.logout(auth.refreshToken).catch(() => {})
+      let result = { logoutUrl: null as string | null, reached: true }
+      if (auth.kind === 'operator') {
+        result = await anonymousApi.auth.logout(auth.refreshToken).then(
+          (answer) => ({ logoutUrl: answer?.logoutUrl ?? null, reached: true }),
+          (error) => ({ logoutUrl: null, reached: error instanceof ApiError && error.status !== 0 }),
+        )
+      }
       await session.logout()
+      return result
     },
     accessToken: () => session.getToken().catch(() => null),
   }

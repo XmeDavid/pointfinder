@@ -9,6 +9,7 @@ import type {
   Challenge,
   CheckInRequest,
   CheckInResponse,
+  ConnectOlderAccountRequest,
   CreateAssignmentRequest,
   CreateGameRequest,
   CreateTagRequest,
@@ -21,8 +22,11 @@ import type {
   InviteResponse,
   LeaderboardEntry,
   LocationUpdateRequest,
+  LogoutResponse,
   MarkCompletedRequest,
   NotificationResponse,
+  OidcExchangeRequest,
+  OidcExchangeResponse,
   OperatorAuthResponse,
   OperatorLoginRequest,
   OperatorNotificationSettings,
@@ -95,7 +99,10 @@ export function createApi(http: HttpClient) {
     participantRegister: (body: ParticipantRegisterRequest) => http.post<OperatorAuthResponse>('/api/auth/participant/register', body, { anonymous: true }),
     operatorLogin: (body: OperatorLoginRequest) => http.post<OperatorAuthResponse>('/api/auth/login', body, { anonymous: true }),
     refresh: (refreshToken: string) => http.post<OperatorAuthResponse>('/api/auth/refresh', { refreshToken }, { anonymous: true }),
-    logout: (refreshToken: string) => http.post<void>('/api/auth/logout', { refreshToken }, { anonymous: true }),
+    /** Answers with an address only when the sign-in came from the login service: it has to end there too. */
+    logout: (refreshToken: string) => http.post<LogoutResponse | undefined>('/api/auth/logout', { refreshToken }, { anonymous: true }),
+    /** Trade the one-time code of a finished sign-in for its session. */
+    oidcExchange: (body: OidcExchangeRequest) => http.post<OidcExchangeResponse>('/api/auth/oidc/exchange', body, { anonymous: true }),
     me: () => http.get<UserResponse>('/api/users/me'),
   }
 
@@ -201,6 +208,8 @@ export function createApi(http: HttpClient) {
     join: (body: AccountJoinRequest) => http.post<PlayerAuthResponse>('/api/account/join', body),
     recover: (gameId: EntityId, deviceId: string, guestToken?: string) => http.post<PlayerAuthResponse>(`/api/account/participations/${encodeURIComponent(gameId)}/recover`, { deviceId, guestToken }),
     resendVerification: () => http.post<{ message: string }>('/api/account/resend-verification'),
+    /** Answers with a session of the older account, which takes over what this one played. */
+    connectOlder: (body: ConnectOlderAccountRequest) => http.post<OperatorAuthResponse>('/api/account/link-legacy', body),
     /** Participants only; participations stay behind as guests. */
     delete: () => http.delete('/api/account'),
     /** PF-03: level, XP and placements. Private to the account. */

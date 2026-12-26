@@ -63,7 +63,8 @@ function EditableRow({ field, value, note, saving, onSave }: EditableRowProps) {
   )
 }
 
-export function GeneralTab() {
+/** `managed`: the login service owns the name and the address, so they are only shown here. */
+export function GeneralTab({ managed = false }: { managed?: boolean }) {
   const { t, i18n } = useTranslation()
   const toast = useToast()
   const user = useAuthStore((s) => s.user)
@@ -93,8 +94,17 @@ export function GeneralTab() {
   if (!user) return null
   return (
     <PageSection title={t('profile.account')}>
-      <EditableRow field="name" value={user.name} saving={updateProfile.isPending} onSave={save('name', 'profile.nameUpdated')} />
-      <EditableRow field="email" value={user.email} note={t('profile.emailVerificationNote')} saving={updateProfile.isPending} onSave={save('email', 'profile.emailVerificationSent')} />
+      {managed ? (
+        <>
+          <PageRow label={t('profile.name')}>{user.name}</PageRow>
+          <PageRow label={t('profile.email')}>{user.email}</PageRow>
+        </>
+      ) : (
+        <>
+          <EditableRow field="name" value={user.name} saving={updateProfile.isPending} onSave={save('name', 'profile.nameUpdated')} />
+          <EditableRow field="email" value={user.email} note={t('profile.emailVerificationNote')} saving={updateProfile.isPending} onSave={save('email', 'profile.emailVerificationSent')} />
+        </>
+      )}
       <PageRow label={t('profile.role')}>{t(`profile.roles.${user.role}`)}</PageRow>
       <PageRow label={t('profile.memberSince')}>
         {user.createdAt ? new Date(user.createdAt).toLocaleDateString(i18n.language, { dateStyle: 'long' }) : '—'}

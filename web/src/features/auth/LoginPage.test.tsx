@@ -38,7 +38,7 @@ function mount() {
 }
 async function signIn() {
   const user = userEvent.setup()
-  await user.type(screen.getByTestId('login-email'), 'test@example.com')
+  await user.type(await screen.findByTestId('login-email'), 'test@example.com')
   await user.type(screen.getByTestId('login-password'), 'secret-password')
   await user.click(screen.getByTestId('login-submit'))
 }

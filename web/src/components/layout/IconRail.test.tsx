@@ -6,6 +6,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { IconRail } from "./IconRail";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
 import { useWorkspaceStore } from "@/stores/workspace";
+
+// Signing out reaches the account store too; these tests never do.
+vi.mock('@/app/player/services', () => ({ useServices: () => ({ account: { session: { current: { kind: 'none' } } } }) }))
 const platform = vi.hoisted(() => ({ native: false }));
 vi.mock('@/platform/runtime', () => ({ isNative: () => platform.native, isNativeEntry: () => platform.native }));
 

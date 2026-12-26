@@ -4,8 +4,8 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { User, LogOut, Check, Globe, GraduationCap, House, Shield } from 'lucide-react'
 import { useAuthStore } from '@/lib/auth/store'
+import { useSignOut } from '@/lib/auth/useSignOut'
 import { initialsOf } from '@/lib/utils/initials'
-import { isNativeEntry } from '@/platform/runtime'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -22,7 +22,7 @@ export function UserAvatarMenu({ className, showDashboard = false }: { className
   const navigate = useNavigate()
   const { t, i18n } = useTranslation()
   const user = useAuthStore((s) => s.user)
-  const logout = useAuthStore((s) => s.logout)
+  const { signOutOrganizer } = useSignOut()
 
   const initials = initialsOf(user?.name ?? '') || '?'
 
@@ -88,10 +88,7 @@ export function UserAvatarMenu({ className, showDashboard = false }: { className
         <div className="h-px bg-border my-1" />
 
         <DropdownMenuItem
-          onClick={() => {
-            logout()
-            navigate(isNativeEntry() ? '/' : '/login')
-          }}
+          onClick={() => void signOutOrganizer()}
           className="min-h-11 gap-2 text-destructive"
           data-testid="menu-logout"
         >

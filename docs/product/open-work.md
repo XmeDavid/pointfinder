@@ -126,6 +126,8 @@ For implementation, Codex owns UX/UI iteration; scoped backend contracts can go 
 
 Status: Implemented; backend, component and browser/native-artifact smoke tests pass. Physical-device session checks remain OW-15.
 
+With the shared login service configured, both entries end in the same account. Remaining before it is switched on in production: installed-phone checks of the return into the app (OW-15), and an owner decision on how long PointFinder passwords stay available for installed apps from before it.
+
 ### OW-02
 
 **Answer checking as one coherent editor.** Accepted answers sit directly under the automatic-checking switch, before player instructions, and hide without being discarded when checking is off. Chips support in-place editing, keyboard/pointer suggestions for existing team-variable keys, and English/Portuguese/German labels. Pending input commits on blur, Save or editor exit; an earlier autosave cannot replace a chip being edited. Discard/use-latest clears pending chip input too. Unknown-variable warnings, rich-editor variable creation and per-team previews remain.
@@ -321,7 +323,7 @@ Keep the existing PF IDs in the [roadmap](roadmap.md): **PF-04** solo participat
 
 ### OW-15
 
-**Real-phone release journeys.** Expired account/player sessions, claim/conflict/recovery, secure storage, per-device push, force-stop/offline media replay, camera/gallery/video/denials, NFC/QR cold start, location/dwell/hidden bases, share/save, safe areas, keyboard and accessibility. Browser simulations and successful builds do not establish hardware parity. Include genuine WebSocket update assertions and required-presence journeys missing from current browser/native-shell E2E fixtures. Verify that needs-attention upload counts lead to useful operator recovery actions. Exact groups are in the [release checklist](../store-submission/release-checklist.md).
+**Real-phone release journeys.** Expired account/player sessions, claim/conflict/recovery, the way to the login service and back into the app on iOS and Android, secure storage, per-device push, force-stop/offline media replay, camera/gallery/video/denials, NFC/QR cold start, location/dwell/hidden bases, share/save, safe areas, keyboard and accessibility. Browser simulations and successful builds do not establish hardware parity. Include genuine WebSocket update assertions and required-presence journeys missing from current browser/native-shell E2E fixtures. Verify that needs-attention upload counts lead to useful operator recovery actions. Exact groups are in the [release checklist](../store-submission/release-checklist.md).
 
 Status: Verify.
 

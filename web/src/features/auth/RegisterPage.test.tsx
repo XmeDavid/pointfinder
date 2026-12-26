@@ -63,7 +63,7 @@ describe('RegisterPage', () => {
   it('asks for an email first and confirms the link was sent', async () => {
     const user = userEvent.setup()
     mount('/register')
-    await user.type(screen.getByLabelText(/Email/), 'new@example.com')
+    await user.type(await screen.findByLabelText(/Email/), 'new@example.com')
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await screen.findByText(/check your inbox/i)).toBeInTheDocument()
     expect(screen.getByTestId('location')).toHaveTextContent('/register')

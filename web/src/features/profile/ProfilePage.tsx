@@ -7,10 +7,12 @@ import { PageTabs } from '@/components/layout/PageTabs'
 import { Select } from '@/components/ui/select'
 import { ExplorerProfile } from '@/features/user-home/ExplorerProfile'
 import { usePerson } from '@/hooks/usePerson'
+import { useSignInMode } from '@/lib/auth/oidc'
 import { useAuthStore } from '@/lib/auth/store'
 import { BillingTab } from './BillingTab'
 import { DangerZoneTab, DeletePlayerAccount } from './DangerZoneTab'
 import { GeneralTab } from './GeneralTab'
+import { SignInSection } from './SignInSection'
 import { SecurityTab } from './SecurityTab'
 
 const TABS = ['general', 'security', 'billing', 'danger-zone'] as const
@@ -44,7 +46,8 @@ export function ProfilePage() {
   const account = useAccountSession()
   const { name } = usePerson()
   const playsOnly = account.kind === 'operator' && (!user || user.id !== account.userId)
-  const tabs: readonly Tab[] = playsOnly ? TABS.filter((tab) => tab === 'general' || tab === 'danger-zone') : TABS
+  const managed = useSignInMode().mode === 'oidc'
+  const tabs: readonly Tab[] = TABS.filter((tab) => (tab === 'security' ? !playsOnly && !managed : tab !== 'billing' || !playsOnly))
   const requested = searchParams.get('tab') as Tab
   const active = tabs.includes(requested) ? requested : 'general'
   const fromPlay = searchParams.get('from') === 'play'
@@ -72,7 +75,8 @@ export function ProfilePage() {
         {active === 'general' && (
           <>
             <ExplorerProfile />
-            {!playsOnly && <GeneralTab />}
+            {!playsOnly && <GeneralTab managed={managed} />}
+            {managed && <SignInSection />}
             <LanguageSection />
           </>
         )}

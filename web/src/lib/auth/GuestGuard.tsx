@@ -1,5 +1,6 @@
 import { useAuth } from '@/app/player/services';
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
+import { knownSignInConfig } from "@/lib/auth/oidc";
 import { useAuthStore } from "@/lib/auth/store";
 
 /**
@@ -14,9 +15,13 @@ export function GuestGuard({ children, allowParticipant = false }: { children: R
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const role = useAuthStore((s) => s.user?.role);
   const hasHydrated = useAuthStore((s) => s.hasHydrated);
+  const { pathname, search } = useLocation();
+  // With the login service, a guest in a game can become an organizer without leaving it, so an
+  // invitation and a failed sign-in still have to show themselves.
+  const playerMayStay = knownSignInConfig()?.enabled && (pathname.startsWith("/register/") || new URLSearchParams(search).has("authError"));
 
   // Wait for Zustand to rehydrate from localStorage before deciding
-  if (player.kind === "player" && !isAuthenticated) return <Navigate to="/" replace />;
+  if (player.kind === "player" && !isAuthenticated && !playerMayStay) return <Navigate to="/" replace />;
 
   if (!hasHydrated) {
     return (

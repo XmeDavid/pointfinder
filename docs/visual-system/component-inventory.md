@@ -84,6 +84,25 @@ refused while the offline queue is non-empty. Test ids: `join-signed-in`,
 `settings-resend-verification`, `settings-save-progress`, `settings-unlink`,
 `settings-sign-out`, `settings-delete-account`, `player-unverified-notice`,
 `player-account-<id>` (operator roster badge), `reset-participant-hint`.
+With the login service, `SsoButton` (`account-sso`, `account-sso-continue`)
+takes the place of the credentials form.
+
+Component: SignInGate / SsoEntry / SsoButton / InvitePage / OidcCompletePage / NativeCallbackPage / SignedOutPage / ConnectAccountPage / SignInSection
+Status: canonical
+Location: `web/src/features/auth/`, `web/src/features/profile/SignInSection.tsx`
+Modes: Auth (`/login`, `/register`, `/register/:token`, `/auth/oidc-complete`, `/auth/native-callback`, `/signed-out`, `/connect-account`), Account Home (`/profile`)
+States: finding out which sign-in applies, offline with retry, opening the
+login page, failed or repeated within half a minute (button instead of a
+redirect), waiting for the browser (installed app), invitation preview /
+wrong address / used up / no room, signing out, signed out, signed out while
+unreachable, signed out with a guest game still running, older account wrong
+password / connected / skipped.
+Notes: Only shown when the backend has the login service; otherwise the
+password pages stay. All pages use `EntryFrame`. Test ids: `sso-retry`,
+`sso-continue`, `invite-preview`, `invite-accept`, `sign-in-again`,
+`back-to-game`, `connect-email`, `connect-password`, `connect-submit`,
+`connect-skip`, `open-app`, `profile-manage-sign-in`,
+`profile-connect-older`, `profile-sign-out`.
 
 Component: BrandMark / BrandLockup / BrandTile
 Status: canonical

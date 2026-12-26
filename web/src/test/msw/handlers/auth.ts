@@ -1,6 +1,9 @@
 import { http, HttpResponse } from 'msw'
 
 export const authHandlers = [
+  // Without the login service every page keeps its password form; tests turn it on themselves.
+  http.get('/api/auth/oidc/config', () => HttpResponse.json({ enabled: false, passwordLogin: true, accountUrl: null })),
+
   http.post('/api/auth/login', async ({ request }) => {
     const body = (await request.json()) as Record<string, unknown>
     const email = body.email as string | undefined

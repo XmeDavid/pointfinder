@@ -53,6 +53,7 @@
                 
                 <data android:pathPrefix="/tag/" />
                 <data android:pathPrefix="/dashboard" />
+                <data android:pathPrefix="/auth/native-callback" />
                 
             </intent-filter>
             <intent-filter android:autoVerify="true" >
@@ -67,6 +68,7 @@
                 
                 <data android:pathPrefix="/tag/" />
                 <data android:pathPrefix="/dashboard" />
+                <data android:pathPrefix="/auth/native-callback" />
                 
             </intent-filter>
             <!-- DEEP LINK PLUGIN. AUTO-GENERATED. DO NOT REMOVE. -->

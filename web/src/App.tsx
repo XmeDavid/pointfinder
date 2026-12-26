@@ -17,6 +17,8 @@ import { useAuthStore } from "@/lib/auth/store";
 import { ErrorBoundary, AppErrorFallback } from "@/components/feedback/ErrorBoundary";
 import { Toaster } from "@/components/ui/toast";
 import { AuthGuard } from "@/lib/auth/AuthGuard";
+import { signInConfigQuery, useSignInMode } from "@/lib/auth/oidc";
+import { SignInGate } from "@/features/auth/SignInGate";
 import { GuestGuard } from "@/lib/auth/GuestGuard";
 import { AppFrame } from "@/components/layout/AppFrame";
 import { IconRail } from "@/components/layout/IconRail";
@@ -66,6 +68,22 @@ const ResetPasswordPage = lazy(() =>
   import("@/features/auth/ResetPasswordPage").then((m) => ({
     default: m.ResetPasswordPage,
   })),
+);
+
+const OidcCompletePage = lazy(() =>
+  import("@/features/auth/OidcCompletePage").then((m) => ({ default: m.OidcCompletePage })),
+);
+
+const NativeCallbackPage = lazy(() =>
+  import("@/features/auth/NativeCallbackPage").then((m) => ({ default: m.NativeCallbackPage })),
+);
+
+const SignedOutPage = lazy(() =>
+  import("@/features/auth/SignedOutPage").then((m) => ({ default: m.SignedOutPage })),
+);
+
+const ConnectAccountPage = lazy(() =>
+  import("@/features/auth/ConnectAccountPage").then((m) => ({ default: m.ConnectAccountPage })),
 );
 
 const FaqPage = lazy(() =>
@@ -207,9 +225,19 @@ useAuthStore.subscribe((state, prevState) => {
   }
 });
 
+// Asked once per start, so sign-in, sign-out and the profile know which sign-in this server offers.
+void queryClient.prefetchQuery(signInConfigQuery());
+
 // Successful mutations feed the tutorial engine, so a step can say "the base
 // save succeeded after this step started". Lives for the life of the module.
 subscribeMutationLog(queryClient, (key, at) => useTourStore.getState().recordSuccess(key, at));
+
+/** Once passwords are gone there is none to reset, and an old link leads to the sign-in. */
+function PasswordOnly({ children }: { children: React.ReactNode }) {
+  const { passwordLogin } = useSignInMode();
+  if (passwordLogin) return <>{children}</>;
+  return <SignInGate password={children}><Navigate to="/login" replace /></SignInGate>;
+}
 
 function DashboardGate({children, allowGuest = false}: {children: React.ReactNode; allowGuest?: boolean}) {
   const player = useAuth();
@@ -259,7 +287,7 @@ const router = createBrowserRouter([{ errorElement: <AppErrorFallback />, elemen
     element: (
       <GuestGuard>
         <Suspense fallback={<PageSpinner />}>
-          <ForgotPasswordPage />
+          <PasswordOnly><ForgotPasswordPage /></PasswordOnly>
         </Suspense>
       </GuestGuard>
     ),
@@ -269,11 +297,18 @@ const router = createBrowserRouter([{ errorElement: <AppErrorFallback />, elemen
     element: (
       <GuestGuard>
         <Suspense fallback={<PageSpinner />}>
-          <ResetPasswordPage />
+          <PasswordOnly><ResetPasswordPage /></PasswordOnly>
         </Suspense>
       </GuestGuard>
     ),
   },
+  // ── The login service: back from it, out of it, and what an older account needs ──
+  ...[
+    { path: "/auth/oidc-complete", page: <OidcCompletePage /> },
+    { path: "/auth/native-callback", page: <NativeCallbackPage /> },
+    { path: "/signed-out", page: <SignedOutPage /> },
+    { path: "/connect-account", page: <ConnectAccountPage /> },
+  ].map(({ path, page }) => ({ path, element: <Suspense fallback={<PageSpinner />}>{page}</Suspense> })),
   {
     path: "/faq",
     element: (

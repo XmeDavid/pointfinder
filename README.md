@@ -194,6 +194,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs backend, web (lint/unit, sharde
 | `MAIL_PASSWORD` | Resend API key | — |
 | `FRONTEND_URL` | Default origin for email links when no configured frontend matches | `http://localhost:5173` |
 | `FRONTEND_ALLOWED_ORIGINS` | Comma-separated public origins selectable for email links; use HTTPS in production | `https://pointfinder.pt,https://pointfinder.ch` |
+| `OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | Sign-in through the shared login service, set together or not at all; each site in `FRONTEND_ALLOWED_ORIGINS` needs its `/api/auth/oidc/callback` and `/signed-out` registered there | — (PointFinder passwords) |
+| `OIDC_LEGACY_PASSWORD_LOGIN_ENABLED` | Keep PointFinder passwords working next to the login service, for installed apps that know nothing else | `false` |
 | `APNS_ENABLED` | Enable Apple push notifications | `false` |
 | `APNS_KEY_PATH` / `APNS_KEY_ID` / `APNS_TEAM_ID` | APNs credentials | — |
 | `FCM_ENABLED` | Enable Firebase push notifications | `false` |
