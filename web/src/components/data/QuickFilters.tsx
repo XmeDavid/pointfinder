@@ -57,7 +57,7 @@ export function QuickFilters({ groups, className }: QuickFiltersProps) {
           type="button"
           onClick={clearAll}
           data-testid="quick-filters-clear"
-          className="min-h-6 text-xs text-primary hover:underline cursor-pointer"
+          className="min-h-11 md:min-h-8 text-xs text-primary hover:underline cursor-pointer"
         >
           {t('build.filters.clear')}
         </button>
@@ -75,7 +75,7 @@ function FilterRow({ group, allLabel }: { group: QuickFilterGroup; allLabel: str
       role={single ? 'radiogroup' : 'group'}
       aria-labelledby={labelId}
     >
-      <span id={labelId} className="text-[11px] uppercase tracking-wider text-muted-foreground mr-0.5">{group.label}</span>
+      <span id={labelId} className="mr-0.5 text-xs text-muted-foreground">{group.label}</span>
       {single && (
         <Chip
           pressed={group.value.length === 0}
@@ -136,7 +136,7 @@ function Chip({ pressed, radio = false, onClick, testId, label, color }: ChipPro
       data-testid={testId}
       style={style}
       className={cn(
-        'inline-flex max-w-full min-h-6 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium transition-colors cursor-pointer',
+        'inline-flex max-w-full min-h-11 md:min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors cursor-pointer',
         !color && (pressed
           ? 'bg-primary/10 text-primary border-primary/30'
           : 'bg-transparent text-muted-foreground border-border hover:text-foreground'),

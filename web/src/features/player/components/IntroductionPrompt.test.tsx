@@ -25,7 +25,7 @@ describe('IntroductionPrompt', () => {
   it('offers contextual guidance once after joining', async () => {
     mount()
     await waitFor(() => expect(prompt()).toBeInTheDocument())
-    expect(screen.getByText('Your field guide')).toBeInTheDocument()
+    expect(screen.getByText('First time here?')).toBeInTheDocument()
     const open = screen.getByTestId('player-intro-prompt-open')
     fireEvent.click(open)
     expect(onStart).toHaveBeenCalledOnce()

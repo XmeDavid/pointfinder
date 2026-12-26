@@ -36,6 +36,18 @@ function isJavaWhitespace(character: string) {
     (/\p{Z}/u.test(character) && !/[\u00a0\u2007\u202f]/u.test(character))
 }
 
+/**
+ * The one submission that speaks for the team at a base, as the backend picks it
+ * (`BaseStatus.decidingSubmission`): the newest names the challenge, and for that
+ * challenge a completion outranks anything sent after it.
+ */
+export function decidingSubmission<S extends PlayerSnapshotSubmissionSummary>(submissions: S[], baseId: string): S | undefined {
+  const newestFirst = submissions.filter(s => s.baseId === baseId).sort((a, b) => compareInstants(b.submittedAt, a.submittedAt))
+  return newestFirst.find(s => s.challengeId === newestFirst[0].challengeId && isCompletion(s.status)) ?? newestFirst[0]
+}
+
+export const isCompletion = (status?: string | null): boolean => status === 'approved' || status === 'correct'
+
 export function compareInstants(left?: string | null, right?: string | null): number {
   if (!timestamp(left)) return timestamp(right) ? -1 : 0
   if (!timestamp(right)) return 1
@@ -113,10 +125,11 @@ export function overlayReceipts(snapshot: ObservedSnapshot, receipts: QueueRecei
       }) }
     } else if (receipt.type === 'submission') {
       const submission = receipt.submission
-      const newer = result.submissions.some(other => other.baseId === submission.baseId && compareInstants(other.submittedAt, submission.submittedAt) > 0)
+      const submissions = [submission, ...result.submissions]
+      const decides = decidingSubmission(submissions, receipt.baseId) === submission
       result = {
-        ...result, submissions: [submission, ...result.submissions],
-        progress: newer ? result.progress : result.progress.map(base => base.baseId !== receipt.baseId || (base.challengeId && base.challengeId !== submission.challengeId) ? base : {
+        ...result, submissions,
+        progress: !decides ? result.progress : result.progress.map(base => base.baseId !== receipt.baseId || (base.challengeId && base.challengeId !== submission.challengeId) ? base : {
           ...base, status: statusFromSubmission(submission.status), submissionStatus: submission.status,
         }),
       }

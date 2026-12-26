@@ -30,7 +30,7 @@ test("a guest can return to Play and keep their participation without an account
     await expect(
       page.getByRole("button", { name: /The lighthouse trail/ }),
     ).toBeVisible();
-    await expect(page.locator(".ex-mobile-nav")).not.toContainText("Organize");
+    await expect(page.locator('[data-testid="phone-nav"]')).not.toContainText("Organize");
     await expect(
       page.getByRole("button", { name: "Save your progress" }).first(),
     ).toBeVisible();

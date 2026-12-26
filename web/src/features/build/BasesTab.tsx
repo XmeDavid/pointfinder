@@ -14,13 +14,15 @@ import { SearchInput } from '@/components/data/SearchInput'
 import { QuickFilters } from '@/components/data/QuickFilters'
 import { useStages } from '@/hooks/queries/useStages'
 import { useTags } from '@/hooks/queries/useTags'
-import { Spinner } from '@/components/feedback/Spinner'
 import { BaseDetail } from './BaseDetail'
 import type { Base, Assignment } from '@/types'
-import { BaseStatusDot } from './BaseStatusDot'
+import { ContentList, ContentRow } from './ContentList'
+import { SetupPin } from './SetupPin'
+import { needsTag } from './readinessSteps'
 import { anyRouteEnforced, baseRouteGroups } from './baseRoutes'
 
 interface BasesTabProps {
+  newAction?: ReactNode
   autoLinkAction?: ReactNode
   autoLinkFeedback?: ReactNode
   gameId: string
@@ -50,47 +52,32 @@ function getBaseSubtitle(
   })
 }
 
-interface BaseListItemProps {
+function BaseRow({ base, selected, onSelect, assignments, numbered }: {
   base: Base
-  isSelected: boolean
+  selected: boolean
   onSelect: () => void
-  subtitle: string
+  assignments: Assignment[]
   numbered: boolean
-}
-
-function BaseListItem({
-  base,
-  isSelected,
-  onSelect,
-  subtitle,
-  numbered,
-}: BaseListItemProps) {
+}) {
+  const { t } = useTranslation()
+  const challenges = getBaseSubtitle(base, assignments, t) || t(base.fixedChallengeId ? 'build.assignments.pickerPinned' : 'build.assignments.unassigned')
   return (
-    <button
-      onClick={onSelect}
+    <ContentRow
       data-testid={`base-item-${base.id}`}
-      className={`w-full text-left px-3 py-2.5 rounded-md cursor-pointer transition-colors ${
-        isSelected
-          ? 'bg-primary/10 border border-primary/30'
-          : 'hover:bg-muted border border-transparent'
-      }`}
-    >
-      <div className="flex items-center gap-2">
-        {numbered && <BaseSequenceBadge sequenceNumber={base.sequenceNumber} />}
-        <BaseStatusDot base={base} />
-        <span className="text-sm font-medium text-foreground truncate">
-          {base.name}
-        </span>
-      </div>
-      <div className="mt-0.5 ml-4 text-xs text-muted-foreground">
-        {subtitle}
-      </div>
-    </button>
+      selected={selected}
+      onSelect={onSelect}
+      lead={<SetupPin base={base} />}
+      title={base.name}
+      trailing={numbered && <BaseSequenceBadge sequenceNumber={base.sequenceNumber} />}
+      missing={needsTag(base) ? t('build.list.noTag') : undefined}
+      meta={[challenges, base.hidden && t('build.editor.hidden')].filter(Boolean).join(' · ')}
+    />
   )
 }
 
 export function BasesTab({
   gameId,
+  newAction,
   autoLinkAction,
   autoLinkFeedback,
 }: BasesTabProps) {
@@ -212,18 +199,31 @@ export function BasesTab({
     )
   }
 
+  const row = (base: Base, numbered: boolean) => (
+    <BaseRow
+      key={base.id}
+      base={base}
+      selected={selectedBaseId === base.id}
+      onSelect={() => selectBase(base.id)}
+      assignments={assignments}
+      numbered={numbered}
+    />
+  )
+
   return (
     <ListDetailLayout
+      heading={bases.length > 0 ? t('build.stage.bases', { count: bases.length }) : t('build.drawer.bases')}
+      action={newAction}
       selected={!!selectedBaseId}
       onBack={() => selectBase(null)}
+      backLabel={t('build.panel.back', { section: t('build.drawer.bases') })}
       list={
         <>
-          <div className="flex flex-wrap gap-2 border-b border-border p-2">
+          <div className="flex shrink-0 flex-wrap gap-2 px-3 pt-3 empty:hidden">
             {routeEnforced && (
               <Button
                 variant="outline"
-                size="sm"
-                className="min-h-9 flex-1"
+                className="min-h-11 flex-1"
                 data-testid="arrange-route-btn"
                 disabled={!canArrange}
                 onClick={() => {
@@ -236,8 +236,7 @@ export function BasesTab({
             )}
             <Button
               variant="outline"
-              size="sm"
-              className="min-h-9 flex-1"
+              className="min-h-11 flex-1"
               data-testid="assignment-grid-btn"
               disabled={isLoading || isError || bases.length === 0}
               onClick={() => {
@@ -255,8 +254,7 @@ export function BasesTab({
             )}
           </div>
           {autoLinkFeedback}
-          {/* Search */}
-          <div className="p-2 border-b border-border">
+          <div className="shrink-0 border-b border-border p-3">
             <SearchInput
               value={search}
               onChange={setSearch}
@@ -286,83 +284,35 @@ export function BasesTab({
             />
           </div>
 
-          {/* List */}
-          <div
-            className="flex-1 overflow-y-auto p-1.5 space-y-0.5"
+          <ContentList
             data-testid="base-list"
+            loading={isLoading}
+            failed={isError}
+            onRetry={() => void refetch()}
+            empty={filteredBases.length === 0 && t(bases.length === 0 ? 'build.noBasesYet' : filtersActive ? 'bases.noResults' : 'build.searchBasesEmpty')}
+            emptyHint={bases.length === 0 ? t('build.list.basesHint') : undefined}
           >
-            {isLoading && <Spinner />}
-            {!isLoading && isError && (
-              <div className="px-3 py-6 text-xs text-destructive text-center space-y-2">
-                <p>{t('common.error')}</p>
-                <button
-                  onClick={() => refetch()}
-                  className="text-xs text-primary hover:underline cursor-pointer"
-                >
-                  {t('common.retry')}
-                </button>
-              </div>
-            )}
-            {!isLoading &&
-              !isError &&
-              !grouped &&
-              filteredBases.map((base) => (
-                <BaseListItem
-                  key={base.id}
-                  base={base}
-                  isSelected={selectedBaseId === base.id}
-                  onSelect={() => selectBase(base.id)}
-                  subtitle={getBaseSubtitle(base, assignments, t)}
-                  numbered={routeEnforced}
-                />
-              ))}
-            {!isLoading &&
-              !isError &&
-              grouped &&
-              routes.map((route) => {
-                const visible = route.bases.filter((b) => filteredBases.includes(b))
-                if (visible.length === 0) return null
-                return (
-                  <section key={route.key} aria-labelledby={`base-route-${route.key}`} data-testid={`base-route-group-${route.key}`}>
-                    <h4 id={`base-route-${route.key}`} className="flex items-center justify-between gap-2 px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      <span className="min-w-0 truncate">{route.name ?? t('baseOrder.noStageRoute')}</span>
-                      <span className="shrink-0 font-normal normal-case tracking-normal">
-                        {t(route.enforced ? 'baseOrder.inOrder' : 'baseOrder.anyOrder')}
-                      </span>
-                    </h4>
-                    {visible.map((base) => (
-                      <BaseListItem
-                        key={base.id}
-                        base={base}
-                        isSelected={selectedBaseId === base.id}
-                        onSelect={() => selectBase(base.id)}
-                        subtitle={getBaseSubtitle(base, assignments, t)}
-                        numbered={route.enforced}
-                      />
-                    ))}
-                  </section>
-                )
-              })}
-            {!isLoading && !isError && filteredBases.length === 0 && (
-              <div className="px-3 py-6 text-xs text-muted-foreground text-center">
-                {bases.length === 0
-                  ? t('build.noBasesYet')
-                  : filtersActive
-                    ? t('bases.noResults')
-                    : t('build.searchBasesEmpty')}
-              </div>
-            )}
-          </div>
+            {!grouped && filteredBases.map((base) => row(base, routeEnforced))}
+            {grouped && routes.map((route) => {
+              const visible = route.bases.filter((b) => filteredBases.includes(b))
+              if (visible.length === 0) return null
+              return (
+                <section key={route.key} aria-labelledby={`base-route-${route.key}`} data-testid={`base-route-group-${route.key}`}>
+                  <h3 id={`base-route-${route.key}`} className="flex items-baseline justify-between gap-2 px-2.5 pb-1 pt-4 text-sm font-semibold text-foreground">
+                    <span className="min-w-0 truncate">{route.name ?? t('baseOrder.noStageRoute')}</span>
+                    <span className="shrink-0 text-xs font-normal text-muted-foreground">
+                      {t(route.enforced ? 'baseOrder.inOrder' : 'baseOrder.anyOrder')}
+                    </span>
+                  </h3>
+                  {visible.map((base) => row(base, route.enforced))}
+                </section>
+              )
+            })}
+          </ContentList>
         </>
       }
     >
-      {selectedBaseId ? (
-        <BaseDetail baseId={selectedBaseId} gameId={gameId} />
-      ) : (
-        <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
-          {t('build.selectBasePrompt')}
-        </div>
-      )}
+      {selectedBaseId && <BaseDetail baseId={selectedBaseId} gameId={gameId} />}
     </ListDetailLayout>
   )
 }

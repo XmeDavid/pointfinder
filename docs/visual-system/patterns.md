@@ -105,8 +105,9 @@ Used while a game is live.
 
 Structure:
 
-- Stats strip: teams, pending, progress, elapsed, location visibility, notify.
-- Activity feed: filtered, exportable where useful, inline review shortcuts if safe.
+- What needs attention first: answers waiting, uploads in trouble, teams to check.
+- Activity below it: filtered, exportable where useful, inline review shortcuts if safe.
+- Stats bar: teams, waiting, progress, time, and the actions beside them.
 - Leaderboard: operator-only, compact, location staleness aware.
 - Inspectors: base/team contextual detail.
 - Realtime connection warning.
@@ -253,12 +254,31 @@ testing remains required for OS/WebView integration.
 
 The mobile bar divides its available width evenly among dashboard, modes, native
 NFC, and profile. Language selection lives inside the profile menu, which opens
-outside the scrolling rail and clamps to the viewport safe area. Setup readiness
-and the content-panel action share a stacked layout on phones so they cannot
-overlap. Drawer actions wrap separately from its scrollable tab row. Bases,
-challenges, teams, and stages use `ListDetailLayout` to show one pane at a time on
-phones and preserve the split view on desktop. Include a setup-game fixture with
-the native NFC button; a browser-only live-game fixture misses these states.
+outside the scrolling rail and clamps to the viewport safe area. Include a
+setup-game fixture with the native NFC button; a browser-only live-game fixture
+misses these states.
+
+### Building beside the map
+
+The map is never covered while a game is built, except by a phone sheet, which can
+be lowered to look at it. Everything stands in one column on the left:
+
+- Closed: what is left before going live, and one button into the content. A game
+  without bases starts with the first-base card instead. The next step after it is
+  the readiness trail.
+- Open: one docked `SlideDrawer` with the sections as tabs. `ListDetailLayout`
+  shows the list, then the chosen item in the same place with a named way back.
+  Game settings use the same panel, one at a time.
+- Choosing a base on the map opens it in the panel. Choosing it in the panel moves
+  the map, so the base stands in the part nothing covers (`showOnMap`; anything
+  that covers the map carries `data-map-cover`).
+- The challenge editor and the table of who gets what ask for more width with
+  `data-panel="editor"` or `data-panel="table"`.
+
+Editors are one column of `EditorSection` groups, the most important question first.
+What most games never need sits in a `FoldedSection`, which says what it holds and
+opens by itself once it is used. The save state stays in the footer. Deleting is the
+last thing on the page, away from the save button.
 
 ## Guided Tutorial
 
@@ -329,4 +349,4 @@ uses the canonical dialog focus trap in a body portal, keeps the code black on
 white in both themes, and saves a PNG through the platform share/download adapter.
 NFC writing stays in the selected base editor on capable native clients; browser
 clients explain the capability limit inline instead of sending the operator to
-search another page. Route and Link challenges share a wrapping action row. Auto-link stays with challenge linking.
+search another page. The table of who gets what opens from the bases list, and auto-linking stays inside it.

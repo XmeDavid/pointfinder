@@ -3,6 +3,9 @@ export type ActivityEventType =
   | 'submission'
   | 'approval'
   | 'rejection'
+  | 'operator_override'
+  | 'team_join'
+  | 'team_switch'
 
 export interface ActivityEvent {
   id: string

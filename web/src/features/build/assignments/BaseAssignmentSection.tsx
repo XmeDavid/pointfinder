@@ -13,6 +13,7 @@ import {
 } from '../drafts/pendingCreation'
 import { Select } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
+import { EditorSection } from '../EditorParts'
 import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
 import { useSetAssignments } from '@/hooks/mutations/useAssignmentMutations'
 import { getApiErrorMessage } from '@/lib/api/errors'
@@ -208,43 +209,24 @@ export function BaseAssignmentSection({
   )
 
   return (
-    <section
-      className="border-t border-border pt-4 mt-4"
+    <EditorSection
       data-testid="base-assignment-section"
-    >
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-          {t('build.editor.challengeHere')}
-        </h3>
-        {teams.length > 0 && linkedCount > 0 && mode !== 'teams' && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={switchToTeams}
-            data-testid="base-assign-per-team-btn"
-            className="h-auto min-h-8 text-xs"
-          >
-            {t('build.assignments.switchToTeams')}
-          </Button>
-        )}
-        {mode === 'teams' && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={switchToAll}
-            data-testid="base-assign-all-teams-btn"
-            className="h-auto min-h-8 text-xs"
-          >
+      title={t('build.editor.challengeHere')}
+      action={
+        mode === 'teams' ? (
+          <Button type="button" variant="ghost" size="sm" onClick={switchToAll} data-testid="base-assign-all-teams-btn" className="-mr-3 min-h-11 text-xs">
             {t('build.assignments.switchToAll')}
           </Button>
-        )}
-      </div>
-
+        ) : teams.length > 0 && linkedCount > 0 && (
+          <Button type="button" variant="ghost" size="sm" onClick={switchToTeams} data-testid="base-assign-per-team-btn" className="-mr-3 min-h-11 text-xs">
+            {t('build.assignments.switchToTeams')}
+          </Button>
+        )
+      }
+    >
       {error && (
         <p
-          className="mb-2 text-xs text-destructive"
+          className="text-xs text-destructive"
           role="alert"
           data-testid="assignment-error"
         >
@@ -253,10 +235,10 @@ export function BaseAssignmentSection({
       )}
 
       {mode === 'none' && !choosingExisting ? (
-        <div className="flex flex-col items-start gap-1">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
-            variant="outline"
+            className="min-h-11"
             disabled={creating}
             onClick={() => void createEmptyChallenge()}
             data-testid="create-empty-challenge-btn"
@@ -271,9 +253,8 @@ export function BaseAssignmentSection({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
               disabled={creating}
-              className="px-0 text-xs"
+              className="min-h-11"
               onClick={() => setChoosingExisting(true)}
             >
               {t('build.editor.chooseExistingChallenge')}
@@ -289,7 +270,7 @@ export function BaseAssignmentSection({
               disabled={setAssignments.isPending || challenges.length === 0}
               aria-label={t('build.assignments.allTeams')}
               data-testid="link-challenge-btn"
-              className="h-9"
+              className="h-11 min-w-0 text-base md:text-sm"
             >
               {challengeOptions(ALL_TEAMS, allChallengeId)}
             </Select>
@@ -300,7 +281,7 @@ export function BaseAssignmentSection({
                 size="sm"
                 onClick={() => void openChallenge(allChallengeId)}
                 data-testid="open-linked-challenge-btn"
-                className="h-9 shrink-0"
+                className="h-11 shrink-0"
               >
                 {t('common.edit')}
               </Button>
@@ -320,7 +301,7 @@ export function BaseAssignmentSection({
             const current = cellChallenge(assignments, baseId, team.id)
             return (
               <li key={team.id} className="flex items-center gap-2">
-                <span className="flex w-28 shrink-0 items-center gap-1.5 truncate text-xs font-medium text-foreground">
+                <span className="flex w-28 shrink-0 items-center gap-1.5 truncate text-sm font-medium text-foreground">
                   <span
                     className="inline-block h-2 w-2 shrink-0 rounded-full"
                     style={{ backgroundColor: team.color }}
@@ -334,7 +315,7 @@ export function BaseAssignmentSection({
                   disabled={setAssignments.isPending}
                   aria-label={team.name}
                   data-testid={`base-team-challenge-${team.id}`}
-                  className="h-9"
+                  className="h-11 min-w-0 text-base md:text-sm"
                 >
                   {challengeOptions(team.id, current)}
                 </Select>
@@ -344,7 +325,7 @@ export function BaseAssignmentSection({
                     variant="ghost"
                     size="sm"
                     onClick={() => void openChallenge(current)}
-                    className="h-9 shrink-0 text-xs"
+                    className="h-11 shrink-0"
                   >
                     {t('common.edit')}
                   </Button>
@@ -367,6 +348,6 @@ export function BaseAssignmentSection({
         confirmLabel={t('build.assignments.confirmAllAction')}
         variant="default"
       />
-    </section>
+    </EditorSection>
   )
 }

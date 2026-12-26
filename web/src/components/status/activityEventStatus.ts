@@ -9,6 +9,9 @@ export const activityEventLabelKey: Record<ActivityEventStatus, string> = {
   submission: 'status.activity.submission',
   approval: 'status.activity.approval',
   rejection: 'status.activity.rejection',
+  operator_override: 'status.activity.operator_override',
+  team_join: 'status.activity.team_join',
+  team_switch: 'status.activity.team_switch',
 }
 
 export const activityEventTone: Record<ActivityEventStatus, StatusBadgeTone> = {
@@ -16,6 +19,9 @@ export const activityEventTone: Record<ActivityEventStatus, StatusBadgeTone> = {
   submission: 'warning',
   approval: 'success',
   rejection: 'destructive',
+  operator_override: 'muted',
+  team_join: 'muted',
+  team_switch: 'muted',
 }
 
 export const activityEventBorderClass: Record<ActivityEventStatus, string> = {
@@ -23,4 +29,7 @@ export const activityEventBorderClass: Record<ActivityEventStatus, string> = {
   submission: 'border-l-warning',
   approval: 'border-l-success',
   rejection: 'border-l-destructive',
+  operator_override: 'border-l-muted-foreground',
+  team_join: 'border-l-muted-foreground',
+  team_switch: 'border-l-muted-foreground',
 }

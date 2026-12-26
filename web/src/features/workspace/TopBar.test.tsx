@@ -128,25 +128,25 @@ describe('TopBar', () => {
     expect(screen.getByText('Stage B')).toBeDefined()
   })
 
-  it('moves live stages to a full-width second row on phones', () => {
+  it('gives stages a row of their own until they fit beside the name', () => {
     const stages = [
       makeStage({ id: 's1', name: 'Stage A', orderIndex: 0, isActive: true }),
       makeStage({ id: 's2', name: 'Stage B', orderIndex: 1 }),
     ]
     render(<TopBar game={makeGame({ status: 'live' })} stages={stages} />)
-    expect(screen.getByTestId('stage-strip')).toHaveClass('max-md:basis-full', 'max-md:w-full')
+    expect(screen.getByTestId('stage-strip')).toHaveClass('max-md:w-full')
+    expect(screen.getByTestId('stage-strip').parentElement).toHaveClass('max-xl:basis-full')
   })
 
   it('shows divider only when stages are present', () => {
     const { container: noStages } = render(<TopBar game={makeGame()} stages={[]} />)
-    // No divider (w-px h-5 bg-border)
-    expect(noStages.querySelector('.bg-border.h-5')).toBeNull()
+    expect(noStages.querySelector('[class*="border-l"]')).toBeNull()
 
     const stages = [
       makeStage({ id: 's1', name: 'A', orderIndex: 0 }),
       makeStage({ id: 's2', name: 'B', orderIndex: 1 }),
     ]
     const { container: withStages } = render(<TopBar game={makeGame()} stages={stages} />)
-    expect(withStages.querySelector('.bg-border.h-5')).not.toBeNull()
+    expect(withStages.querySelector('[class*="border-l"]')).not.toBeNull()
   })
 })

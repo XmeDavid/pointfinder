@@ -70,12 +70,12 @@ export function AdminPublications() {
         <EmptyState density="compact" title={t('admin.publications.empty')} />
       )}
       {rows.length > 0 && (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
           {rows.map((p) => (
-            <li key={p.gameId} className="flex flex-col gap-3 rounded-lg border border-border px-4 py-3 md:flex-row md:items-center" data-testid={`admin-publication-${p.gameId}`}>
+            <li key={p.gameId} className="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center" data-testid={`admin-publication-${p.gameId}`}>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="min-w-0 truncate text-sm font-medium text-foreground">{p.title || p.gameName}</p>
+                  <p className="min-w-0 break-words font-medium text-foreground">{p.title || p.gameName}</p>
                   <GameStatusBadge status={p.gameStatus} />
                   <StatusBadge size="sm" tone={p.listed ? 'success' : 'muted'} label={t(p.listed ? 'admin.publications.listed' : 'admin.publications.draft')} />
                   {p.moderationHold && (
@@ -120,9 +120,9 @@ export function AdminPublications() {
                 )}
                 {p.listed && (
                   <Button
-                    variant="destructive"
+                    variant="outline"
                     size="sm"
-                    className="min-h-11"
+                    className="min-h-11 text-destructive hover:text-destructive"
                     disabled={busyId === p.gameId}
                     onClick={() => setRemoving(p)}
                     data-testid={`admin-remove-${p.gameId}`}

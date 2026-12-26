@@ -1,17 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { ExternalLink, FileText } from 'lucide-react'
-import { StatusBadge, type StatusBadgeTone } from '@/components/status'
+import { StatusBadge } from '@/components/status'
 import { EmptyState } from '@/components/feedback/EmptyState'
 import { formatCents, formatClubDate } from '@/lib/clubBilling'
 import type { OrgInvoice } from '@/types/billing'
-
-const STATUS_TONES: Record<OrgInvoice['status'], StatusBadgeTone> = {
-  paid: 'success',
-  open: 'warning',
-  draft: 'muted',
-  void: 'muted',
-  uncollectible: 'destructive',
-}
+import { invoiceTone } from './standing'
 
 interface Props {
   invoices: OrgInvoice[]
@@ -31,24 +24,17 @@ export function OrgInvoiceList({ invoices, testId = 'org-invoices' }: Props) {
     return <EmptyState density="compact" title={t('club.invoices.empty')} />
   }
 
+  const link = 'grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground'
   return (
-    <ul className="space-y-2" data-testid={testId}>
+    <ul className="divide-y divide-border" data-testid={testId}>
       {invoices.map((invoice) => {
         const paid = formatClubDate(invoice.paidAt, i18n.language)
         const due = formatClubDate(invoice.dueAt, i18n.language)
         return (
-          <li
-            key={invoice.id}
-            data-testid={`${testId}-row`}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border px-4 py-3"
-          >
-            <StatusBadge
-              tone={STATUS_TONES[invoice.status] ?? 'muted'}
-              label={t(`billing.invoiceStatus.${invoice.status}`, invoice.status)}
-            />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-foreground">{invoice.description}</p>
-              <p className="text-xs text-muted-foreground">
+          <li key={invoice.id} data-testid={`${testId}-row`} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
+            <div className="min-w-0 grow basis-56">
+              <p className="break-words font-medium">{invoice.description}</p>
+              <p className="text-sm text-muted-foreground">
                 {paid
                   ? t('club.invoices.paidOn', { date: paid })
                   : due
@@ -58,33 +44,20 @@ export function OrgInvoiceList({ invoices, testId = 'org-invoices' }: Props) {
                 {t('club.invoices.term', { count: invoice.termMonths })}
               </p>
             </div>
-            <span className="shrink-0 text-sm font-medium text-foreground">
-              {formatCents(invoice.amountCents, invoice.currency, i18n.language)}
-            </span>
-            {invoice.hostedInvoiceUrl && (
-              <a
-                href={invoice.hostedInvoiceUrl}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={t('club.invoices.openHosted')}
-                title={t('club.invoices.openHosted')}
-                className="shrink-0 text-muted-foreground hover:text-foreground"
-              >
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              </a>
-            )}
-            {invoice.invoicePdf && (
-              <a
-                href={invoice.invoicePdf}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={t('club.invoices.openPdf')}
-                title={t('club.invoices.openPdf')}
-                className="shrink-0 text-muted-foreground hover:text-foreground"
-              >
-                <FileText className="h-4 w-4" aria-hidden="true" />
-              </a>
-            )}
+            <span className="font-medium tabular-nums">{formatCents(invoice.amountCents, invoice.currency, i18n.language)}</span>
+            <StatusBadge tone={invoiceTone[invoice.status] ?? 'muted'} label={t(`billing.invoiceStatus.${invoice.status}`, invoice.status)} />
+            <div className="-mr-3 ml-auto flex sm:ml-0">
+              {invoice.hostedInvoiceUrl && (
+                <a href={invoice.hostedInvoiceUrl} target="_blank" rel="noreferrer" aria-label={t('club.invoices.openHosted')} title={t('club.invoices.openHosted')} className={link}>
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                </a>
+              )}
+              {invoice.invoicePdf && (
+                <a href={invoice.invoicePdf} target="_blank" rel="noreferrer" aria-label={t('club.invoices.openPdf')} title={t('club.invoices.openPdf')} className={link}>
+                  <FileText className="h-4 w-4" aria-hidden="true" />
+                </a>
+              )}
+            </div>
           </li>
         )
       })}

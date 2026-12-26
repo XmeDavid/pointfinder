@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { SaveStatusIndicator } from '@/components/status'
+import { LoadingState } from '@/components/feedback/LoadingState'
 import { LazyRichTextEditor } from '@/components/editor/LazyRichTextEditor'
 import { RichContent } from '@/features/player/components/RichContent'
 import { draftKey } from '@/features/build/drafts/draftStore'
@@ -86,7 +87,7 @@ export function ResourceViewer({
   const editing = isDocument && (mode === 'edit' || draft.isDirty)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [opening, setOpening] = useState(false)
-  const fields = draft.fields ?? server
+  const fields = draft.fields
 
   async function saveAndRead() {
     if (!online) return
@@ -154,7 +155,9 @@ export function ResourceViewer({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto" data-testid="resource-viewer-body">
-          {isDocument && editing && fields ? (
+          {editing && !fields ? (
+            <LoadingState label={t('common.loading')} />
+          ) : editing && fields ? (
             <div className="p-4">
               <LazyRichTextEditor
                 key={`doc-${resource.id}-${draft.generation}`}

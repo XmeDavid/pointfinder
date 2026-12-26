@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectSection } from './drawerSections'
+import { chooseSection, expectSection } from './drawerSections'
 
 /**
  * Smoke coverage for the September feature slices on the browser build and the
@@ -68,9 +68,11 @@ async function operatorFixture(page: Page, status: 'setup' | 'live' = 'setup') {
   return state
 }
 
-/** Build's shortcuts open the content panel straight at a section (OW-36). */
+/** One button opens the content panel; its tabs, or the chooser on a phone, lead to a section. */
 async function openContent(page: Page, section: 'bases' | 'documents') {
-  await page.getByTestId(`build-shortcut-${section}`).click()
+  await page.getByTestId('open-content-panel').click()
+  await expect(page.getByTestId('slide-drawer')).toBeVisible()
+  await chooseSection(page, section)
   await expectSection(page, section === 'bases' ? 'Bases' : 'Documents', section)
 }
 

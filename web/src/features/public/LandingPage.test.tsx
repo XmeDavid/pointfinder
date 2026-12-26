@@ -88,49 +88,74 @@ describe('LandingPage', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Mach jeden Ort zum Abenteuer.'))
   })
 
-  it('switches the theme with the same preference the app uses', () => {
+  it('switches the theme with the same preference the app uses', async () => {
     mount()
     const [toggle] = screen.getAllByTestId('landing-theme-toggle')
     expect(toggle).toHaveAccessibleName('Switch to the dark theme')
     fireEvent.click(toggle)
     expect(document.documentElement).toHaveClass('dark')
     expect(window.localStorage.getItem('pointfinder-theme')).toBe('dark')
-    expect(toggle).toHaveAccessibleName('Switch to the light theme')
+    await waitFor(() => expect(toggle).toHaveAccessibleName('Switch to the light theme'))
     fireEvent.click(toggle)
     expect(document.documentElement).not.toHaveClass('dark')
     expect(window.localStorage.getItem('pointfinder-theme')).toBe('light')
   })
 
-  it('keeps the page readable when artwork and screenshots fail to load', () => {
+  it('keeps the page readable when pictures fail to load', () => {
     mount()
-    const hero = screen.getByRole('img', { name: /Three explorers on a forest trail/ })
-    fireEvent.error(hero)
-    expect(screen.queryByRole('img', { name: /Three explorers on a forest trail/ })).not.toBeInTheDocument()
-    const shot = screen.getByRole('img', { name: /Monitor workspace/ })
-    fireEvent.error(shot)
-    expect(screen.queryByRole('img', { name: /Monitor workspace/ })).not.toBeInTheDocument()
-    for (const image of screen.getAllByRole('img').filter(image => image.getAttribute('src')?.startsWith('/landing/'))) fireEvent.error(image)
-    expect(screen.queryByTestId('landing-artwork-fallback')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Build your game' })).toBeVisible()
-    // The section's own copy and the map attribution never depended on the pictures.
-    expect(screen.getByRole('heading', { name: 'Out in the field. Always in the loop.' })).toBeVisible()
+    fireEvent.error(screen.getByRole('img', { name: /A board made of map tiles/ }))
+    // The little game is played by looking at the board, so it leaves with it.
+    expect(screen.queryByTestId('landing-board-card')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Old town' })).not.toBeInTheDocument()
+    for (const image of document.querySelectorAll('img[src^="/landing/"]')) fireEvent.error(image)
+    expect(document.querySelector('img[src^="/landing/"]')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1 })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Place your bases' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: /Out in the field\.\s+Always in the loop\./ })).toBeVisible()
     expect(screen.getByRole('link', { name: 'OpenStreetMap' })).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright')
     expect(screen.getByRole('link', { name: 'CARTO' })).toHaveAttribute('href', 'https://carto.com/attributions')
   })
 
-  it('shows the three steps and the organizer workspace with real, layered artwork', () => {
+  it('tells how a game works, what it needs and what an organizer sees', () => {
     mount()
-    expect(screen.getByRole('heading', { name: 'Build your game' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Explore together' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Make every stop count' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: /kneeling over a map/ })).toHaveAttribute('src', '/landing/illustrated/step-plan-mascot-v2.webp')
-    expect(screen.getByRole('img', { name: /Two explorers walking/ })).toHaveAttribute('src', '/landing/illustrated/step-explore-mascot-v2.webp')
-    expect(screen.getByRole('img', { name: /NFC plate on a wooden checkpoint post/ })).toHaveAttribute('src', '/landing/illustrated/step-checkin-mascot-v2.webp')
-    expect(screen.getByRole('img', { name: /guide with a backpack/ })).toHaveAttribute('src', '/landing/illustrated/guide-pointing-mascot-v2.webp')
-    expect(screen.getByRole('img', { name: /Monitor workspace/ })).toHaveAttribute('src', '/landing/illustrated/workspace-preview.webp')
-    expect(screen.getByRole('img', { name: /Three explorers on a forest trail/ })).toHaveAttribute('src', '/landing/illustrated/hero.webp')
+    for (const name of ['Place your bases', 'Leave something to find', 'Send your teams out', 'Pack light', 'Answers come to you', 'Help a stuck team', 'Your next adventure starts here.']) {
+      expect(screen.getByRole('heading', { name })).toBeInTheDocument()
+    }
+    expect(screen.getByRole('img', { name: /live workspace/ })).toHaveAttribute('src', '/landing/workspace.webp')
     expect(screen.getByText(/Costa de Lavos, Portugal/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Your next adventure starts here.' })).toBeInTheDocument()
+    for (const link of screen.getAllByRole('link', { name: 'Join a game' })) expect(link).toHaveAttribute('href', '/join')
+  })
+
+  describe('the board', () => {
+    const card = () => screen.getByTestId('landing-board-card')
+    const answer = (name: string) => fireEvent.click(within(card()).getByRole('button', { name }))
+
+    it('is a game from the first base to the last', () => {
+      mount()
+      expect(card()).toHaveTextContent('Base 1 of 4')
+      answer('Five')
+      expect(within(card()).getByRole('status')).toHaveTextContent('Not that one.')
+      expect(within(card()).getByRole('button', { name: 'Five' })).toBeDisabled()
+      answer('Six')
+      expect(within(card()).getByRole('status')).toHaveTextContent('Next stop: Quiet wood.')
+      expect(screen.getByRole('button', { name: 'Old town, solved' })).toBeDisabled()
+      answer('A pond')
+      answer('Two')
+      answer('A stack of stones')
+      expect(within(card()).getByRole('heading', { name: 'All four bases found' })).toBeVisible()
+      expect(within(card()).getByRole('link', { name: 'Make your own game' })).toHaveAttribute('href', '/register')
+      answer('Play again')
+      expect(card()).toHaveTextContent('Base 1 of 4')
+      expect(screen.getByRole('button', { name: 'Old town' })).toBeEnabled()
+    })
+
+    it('lets the visitor pick any base, and comes back to the ones left', () => {
+      mount()
+      fireEvent.click(screen.getByRole('button', { name: 'Summit' }))
+      expect(within(card()).getByRole('heading', { name: 'Summit' })).toBeVisible()
+      answer('A stack of stones')
+      expect(within(card()).getByRole('heading', { name: 'Old town' })).toBeVisible()
+    })
   })
 
   it('starts monthly with a yearly savings offer and switches billing periods explicitly', () => {

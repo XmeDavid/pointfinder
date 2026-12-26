@@ -88,7 +88,7 @@ test('the welcome card starts the guided first game and the coach marks follow t
   await page.getByTestId('game-save-btn').click()
   await expect(page).toHaveURL(/\/game\/g1$/)
   await expect(page.getByTestId('map-wrapper')).toBeVisible({ timeout: 15_000 })
-  await expect(page.getByTestId('tour-bubble-title')).toHaveText('Your readiness checklist')
+  await expect(page.getByTestId('tour-bubble-title')).toHaveText('What is left to do')
 
   // 4 — Got it advances to the map step
   await page.getByTestId('tour-next').click()

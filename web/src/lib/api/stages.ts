@@ -34,7 +34,13 @@ export const stagesApi = {
     await apiClient.delete(`/games/${gameId}/stages/${stageId}`)
   },
 
-  reorder: async (gameId: string, order: string[]): Promise<void> => {
-    await apiClient.patch(`/games/${gameId}/stages/reorder`, { order })
+  /** Opens the stage for every team while the game is live. */
+  activate: async (gameId: string, stageId: string): Promise<Stage> => {
+    const { data } = await apiClient.post(`/games/${gameId}/stages/${stageId}/activate`)
+    return data
+  },
+
+  reorder: async (gameId: string, ids: string[]): Promise<void> => {
+    await apiClient.patch(`/games/${gameId}/stages/reorder`, { ids })
   },
 }

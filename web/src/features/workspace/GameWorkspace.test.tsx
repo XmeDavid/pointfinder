@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createElement, type ReactNode } from 'react'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { GameWorkspace } from './GameWorkspace'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { server } from '@/test/msw/server'
@@ -39,6 +39,9 @@ vi.mock('react-map-gl/maplibre', () => ({
     <div data-testid="marker">{children}</div>
   ),
   NavigationControl: () => null,
+  Source: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+  Layer: () => null,
+  useMap: () => ({ current: undefined }),
 }))
 
 // Mock motion/react to avoid animation complexity in tests
@@ -124,19 +127,43 @@ describe('GameWorkspace', () => {
     })
   })
 
-  it('shows "Open Content Panel" button in build mode', async () => {
+  it.each([['setup', 'build'], ['live', 'command'], ['ended', 'results']] as const)('opens a game in %s on %s', async (status, mode) => {
+    server.use(http.get('/api/games/:gameId', () => HttpResponse.json(createMockGame({ id: 'test-id', status }))))
+    const { unmount } = renderWorkspace()
+    await screen.findByTestId('map-container')
+    expect(useWorkspaceStore.getState().mode).toBe(mode)
+    // Going back to the builder stays the organizer's choice.
+    act(() => useWorkspaceStore.getState().setMode('build'))
+    expect(useWorkspaceStore.getState().mode).toBe('build')
+    act(() => useWorkspaceStore.getState().setMode(mode))
+    unmount()
+    expect(useWorkspaceStore.getState().mode).toBe('build')
+  })
+
+  it('keeps a mode the organizer picks while the game is still loading', async () => {
+    server.use(http.get('/api/games/:gameId', async () => {
+      await delay(50)
+      return HttpResponse.json(createMockGame({ id: 'test-id', status: 'live' }))
+    }))
+    renderWorkspace()
+    act(() => useWorkspaceStore.getState().setMode('build'))
+    await screen.findByTestId('map-container')
+    expect(useWorkspaceStore.getState().mode).toBe('build')
+  })
+
+  it('offers one way into the content in build mode', async () => {
     // default mode is 'build', drawer is closed
     renderWorkspace()
 
     await waitFor(() => {
       expect(screen.getByTestId('open-content-panel')).toBeInTheDocument()
       expect(screen.getByTestId('open-content-panel')).toHaveTextContent(
-        'Open Content Panel',
+        'Bases, challenges and teams',
       )
     })
   })
 
-  it('hides "Open Content Panel" when drawer is open', async () => {
+  it('hides the content button when drawer is open', async () => {
     useWorkspaceStore.getState().openDrawer()
 
     renderWorkspace()
@@ -148,7 +175,7 @@ describe('GameWorkspace', () => {
     expect(screen.queryByTestId('open-content-panel')).not.toBeInTheDocument()
   })
 
-  it('does not show "Open Content Panel" in command mode', async () => {
+  it('does not show the content button in command mode', async () => {
     useWorkspaceStore.getState().setMode('command')
 
     renderWorkspace()
@@ -203,6 +230,28 @@ describe('GameWorkspace', () => {
       expect(useWorkspaceStore.getState().drawerOpen).toBe(true)
     })
     expect(screen.queryByTestId('map-action-menu')).not.toBeInTheDocument()
+  })
+
+  it('places a new base in the stage selected on the map', async () => {
+    const user = userEvent.setup()
+    const requestBodies: Record<string, unknown>[] = []
+    server.use(
+      http.post('/api/games/:gameId/bases', async ({ request }) => {
+        requestBodies.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json(createMockBase({ id: 'placed-base' }), { status: 201 })
+      }),
+    )
+
+    renderWorkspace()
+    const map = await screen.findByTestId('map-container')
+    await screen.findByText('Stage 2')
+    act(() => useWorkspaceStore.getState().selectStage('stage-2'))
+
+    await user.click(map)
+    await user.click(screen.getByRole('menuitem', { name: 'Place base here' }))
+
+    await waitFor(() => expect(requestBodies).toHaveLength(1))
+    expect(requestBodies[0].stageId).toBe('stage-2')
   })
 
   it('does not offer base placement after setup has ended', async () => {

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { INPUT_SETTLE_MS, TourHost } from './TourHost'
 import { useTourStore } from './store'
@@ -147,6 +147,32 @@ describe('TourHost', () => {
     expect(await screen.findByTestId('tour-pill')).toHaveTextContent('Tutorial')
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2')
     expect(screen.queryByTestId('tour-bubble')).not.toBeInTheDocument()
+  })
+
+  it('waits for a save to finish before moving on, so the next step prepares last', async () => {
+    let finish = () => {}
+    const opened = vi.fn()
+    function Save() {
+      const save = useMutation({ mutationFn: () => new Promise<void>((resolve) => { finish = resolve }) })
+      return <button type="button" onClick={() => save.mutate(undefined, { onSuccess: opened })}>Save</button>
+    }
+    const user = userEvent.setup()
+    render(
+      <Harness path="/game/game-1">
+        <input data-testid="probe-name" defaultValue="" />
+        <Save />
+        <TourHost />
+      </Harness>,
+    )
+    act(() => useTourStore.getState().start('first-game', { gameId: 'game-1' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.type(screen.getByTestId('probe-name'), 'Mill')
+    await new Promise((resolve) => setTimeout(resolve, INPUT_SETTLE_MS + 100))
+    expect(prepare).not.toHaveBeenCalled()
+
+    act(() => finish())
+    await waitFor(() => expect(prepare).toHaveBeenCalledTimes(1))
+    expect(opened.mock.invocationCallOrder[0]).toBeLessThan(prepare.mock.invocationCallOrder[0])
   })
 
   it('runs prepare when the step starts and again when the pill resumes', async () => {

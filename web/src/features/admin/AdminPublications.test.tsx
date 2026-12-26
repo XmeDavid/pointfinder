@@ -94,6 +94,6 @@ describe('AdminPanel', () => {
   it('offers a way back to the games (root TODO)', () => {
     server.use(http.get('/api/admin/users', () => HttpResponse.json({ content: [], totalElements: 0 })))
     renderWithClient(<AdminPanel />)
-    expect(screen.getByRole('link', { name: 'Back to games' })).toHaveAttribute('href', '/dashboard?view=organize')
+    expect(screen.getByRole('link', { name: 'Your games' })).toHaveAttribute('href', '/dashboard?view=organize')
   })
 })

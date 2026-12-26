@@ -1,7 +1,6 @@
 {
   "common": {
     "appName": "PointFinder",
-    "missionControl": "PointFinder",
     "save": "Speichern",
     "cancel": "Abbrechen",
     "create": "Erstellen",
@@ -36,7 +35,6 @@
     "allTypes": "Alle Typen",
     "allBases": "Alle Posten",
     "noSubmissions": "Noch keine Einreichungen",
-    "totalSubmissions": "Einreichungen gesamt",
     "pendingInvitations": "Ausstehende Einladungen",
     "inviteOperator": "Operator einladen",
     "unknown": "Unbekannt",
@@ -57,7 +55,7 @@
     "unknownError": "Unbekannter Fehler",
     "retry": "Erneut versuchen",
     "confirm": {
-      "deleteBaseTitle": "Diese Basis löschen?",
+      "deleteBaseTitle": "Diese Station löschen?",
       "deleteBaseDescription": "Diese Aktion kann nicht rückgängig gemacht werden.",
       "deleteBaseCascade_one": "Dadurch wird auch {{count}} verknüpfte Challenge-Zuweisung entfernt.",
       "deleteBaseCascade_other": "Dadurch werden auch {{count}} verknüpfte Challenge-Zuweisungen entfernt.",
@@ -65,10 +63,10 @@
       "deleteChallengeDescription": "Diese Aktion kann nicht rückgängig gemacht werden.",
       "deleteChallengeCascade_one": "Dadurch wird auch {{count}} Zuweisung entfernt.",
       "deleteChallengeCascade_other": "Dadurch werden auch {{count}} Zuweisungen entfernt.",
-      "deleteStageTitle": "Diese Phase löschen?",
-      "deleteStageDescription": "Basen in dieser Phase werden aus ihr entfernt. Diese Aktion kann nicht rückgängig gemacht werden.",
-      "deleteStageCascade_one": "Diese Phase enthält {{count}} Basis.",
-      "deleteStageCascade_other": "Diese Phase enthält {{count}} Basen.",
+      "deleteStageTitle": "Diese Etappe löschen?",
+      "deleteStageDescription": "Stationen in dieser Etappe werden aus ihr entfernt. Diese Aktion kann nicht rückgängig gemacht werden.",
+      "deleteStageCascade_one": "Diese Etappe enthält {{count}} Station.",
+      "deleteStageCascade_other": "Diese Etappe enthält {{count}} Stationen.",
       "deleteTeamTitle": "Dieses Team löschen?",
       "deleteTeamDescription": "Alle Spieler und Zuweisungen dieses Teams sind betroffen. Diese Aktion kann nicht rückgängig gemacht werden.",
       "deleteTeamMembers_one": "Dieses Team hat {{count}} Mitglied.",
@@ -82,61 +80,70 @@
       "editing": "{{value}} wird bearbeitet",
       "remove": "{{value}} entfernen",
       "suggestions": "Teamwerte"
-    }
+    },
+    "clearSearch": "Suche löschen",
+    "searchPlaceholder": "Suchen..."
   },
   "auth": {
     "signIn": "Anmelden",
-    "signingIn": "Anmeldung...",
-    "signInDescription": "Melden Sie sich an, um Ihre PointFinder-Spiele zu verwalten",
+    "signingIn": "Anmeldung läuft…",
+    "signInDescription": "Für alle, die Spiele erstellen und leiten.",
     "email": "E-Mail",
     "password": "Passwort",
-    "enterPassword": "Passwort eingeben",
     "invalidCredentials": "Ungültige E-Mail oder ungültiges Passwort",
-    "tooManyAttempts": "Zu viele Anmeldeversuche. Bitte warten Sie einen Moment und versuchen Sie es erneut.",
-    "serverError": "Serverfehler. Bitte versuchen Sie es später erneut.",
-    "joinTitle": "PointFinder beitreten",
-    "joinDescription": "Sie wurden eingeladen, als Spiel-Operator mitzumachen. Erstellen Sie Ihr Konto, um zu starten.",
+    "tooManyAttempts": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal.",
+    "serverError": "Bei uns ist etwas schiefgelaufen. Versuch es gleich noch einmal.",
+    "joinDescription": "Letzter Schritt: ein Name und ein Passwort, dann kannst du Spiele erstellen.",
     "fullName": "Name",
-    "yourName": "Ihr Name",
     "confirmPassword": "Passwort bestätigen",
     "createAccount": "Konto erstellen",
-    "creatingAccount": "Konto wird erstellt...",
+    "creatingAccount": "Konto wird erstellt…",
     "passwordsNoMatch": "Passwörter stimmen nicht überein",
-    "nameRequired": "Bitte geben Sie Ihren Namen ein",
+    "nameRequired": "Gib deinen Namen ein",
     "passwordTooShort": "Das Passwort muss mindestens 8 Zeichen lang sein",
-    "registrationFailed": "Registrierung fehlgeschlagen. Die Einladung ist möglicherweise abgelaufen.",
+    "registrationFailed": "Dein Konto konnte nicht erstellt werden. Die Einladung ist vielleicht abgelaufen.",
     "forgotPassword": "Passwort vergessen?",
-    "forgotPasswordTitle": "Passwort vergessen",
-    "forgotPasswordDescription": "Geben Sie Ihre E-Mail-Adresse ein und wir senden Ihnen einen Link zum Zurücksetzen.",
-    "forgotPasswordSuccess": "Falls ein Konto mit dieser E-Mail existiert, haben wir einen Link zum Zurücksetzen gesendet. Bitte prüfen Sie Ihren Posteingang.",
-    "forgotPasswordError": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+    "forgotPasswordTitle": "Passwort vergessen?",
+    "forgotPasswordDescription": "Gib deine E-Mail-Adresse ein, dann schicken wir dir einen Link für ein neues.",
+    "forgotPasswordSuccess": "Wenn es zu dieser Adresse ein Konto gibt, ist ein Link für ein neues Passwort unterwegs.",
+    "forgotPasswordError": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
     "sendResetLink": "Link senden",
-    "backToSignIn": "Zurück zur Anmeldung",
-    "resetPassword": "Passwort zurücksetzen",
-    "resetPasswordDescription": "Geben Sie unten Ihr neues Passwort ein.",
+    "resetPassword": "Neues Passwort speichern",
+    "resetPasswordDescription": "Es gilt ab der nächsten Anmeldung.",
     "newPassword": "Neues Passwort",
-    "resettingPassword": "Wird zurückgesetzt...",
-    "resetPasswordSuccess": "Ihr Passwort wurde erfolgreich zurückgesetzt. Sie können sich jetzt mit Ihrem neuen Passwort anmelden.",
-    "resetPasswordError": "Passwort konnte nicht zurückgesetzt werden. Der Link ist möglicherweise ungültig oder abgelaufen.",
-    "registerDescription": "Geben Sie Ihre E-Mail-Adresse ein, um loszulegen.",
-    "registrationEmailSent": "Wir haben Ihnen eine E-Mail mit einem Link zur Fortsetzung Ihrer Registrierung gesendet. Bitte überprüfen Sie Ihren Posteingang.",
+    "resettingPassword": "Wird gespeichert…",
+    "resetPasswordSuccess": "Du kannst dich jetzt mit dem neuen anmelden.",
+    "resetPasswordError": "Das Passwort konnte nicht geändert werden. Der Link ist vielleicht abgelaufen.",
+    "registerDescription": "Für alle, die Spiele erstellen und leiten. Zum Mitspielen reicht ein Teamcode.",
+    "registrationEmailSent": "Öffne den Link in unserer E-Mail, um dein Konto fertigzustellen.",
     "sendRegistrationLink": "Weiter",
-    "registrationRequestFailed": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
-    "emailPlaceholder": "email@beispiel.com",
-    "resetPasswordParticipant": "Fertig. Öffne die PointFinder-App auf deinem Handy und melde dich mit dem neuen Passwort an."
+    "registrationRequestFailed": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
+    "resetPasswordParticipant": "Fertig. Öffne die PointFinder-App auf deinem Handy und melde dich mit dem neuen Passwort an.",
+    "offline": "Keine Verbindung. Prüfe dein Internet und versuch es noch einmal.",
+    "newHere": "Neu hier?",
+    "playing": "Spielst du mit?",
+    "haveTeamCode": "Ich habe einen Teamcode",
+    "haveAccount": "Schon ein Konto?",
+    "createYourAccount": "Erstelle dein Konto",
+    "passwordHint": "Mindestens 8 Zeichen, ein Großbuchstabe und eine Ziffer.",
+    "rememberedIt": "Wieder eingefallen?",
+    "checkInbox": "Schau in dein Postfach",
+    "nothingArrived": "Nach ein paar Minuten nichts da? Schau im Spam-Ordner nach oder prüfe die Adresse.",
+    "otherAddress": "Andere Adresse verwenden",
+    "chooseNewPassword": "Wähle ein neues Passwort",
+    "passwordChanged": "Passwort geändert",
+    "linkExpired": "Link funktioniert nicht?",
+    "getNewLink": "Neuen Link senden"
   },
   "nav": {
     "games": "Spiele",
     "admin": "Admin",
     "operators": "Operatoren",
-    "overview": "Übersicht",
-    "basesAndChallenges": "Stationen & Challenges",
     "bases": "Stationen",
     "challenges": "Challenges",
     "assignments": "Zuweisungen",
     "teams": "Teams",
     "notifications": "Benachrichtigungen",
-    "gameSetup": "Spiel-Setup",
     "monitor": "Monitor",
     "dashboard": "Dashboard",
     "map": "Karte",
@@ -147,32 +154,26 @@
     "results": "Ergebnisse"
   },
   "admin": {
-    "title": "Admin-Panel",
+    "title": "Admin",
     "users": "Benutzer",
-    "organizations": "Organisationen",
+    "organizations": "Vereine",
     "searchUsers": "Nach Name oder E-Mail suchen...",
     "searchOrgs": "Nach Name suchen...",
     "noUsers": "Keine Benutzer gefunden",
-    "noOrgs": "Keine Organisationen gefunden",
-    "userDetail": "Benutzer-Details",
-    "orgDetail": "Organisations-Details",
+    "noOrgs": "Keine Vereine gefunden",
     "subscription": "Abonnement",
-    "overrides": "Überschreibungen",
-    "quotaOverrides": "Quota-Überschreibungen (JSON)",
+    "overrides": "Plan anpassen",
     "adminNote": "Admin-Notiz",
-    "saveOverrides": "Überschreibungen speichern",
-    "overridesSaved": "Überschreibungen gespeichert",
+    "saveOverrides": "Änderungen speichern",
+    "overridesSaved": "Änderungen gespeichert",
     "games": "Spiele",
     "noGames": "Keine Spiele",
     "storage": "Speicher",
-    "enterGame": "Spiel betreten",
     "tier": "Plan",
     "status": "Status",
-    "member": "Mitglied",
-    "members": "Mitglieder",
-    "stripeCustomerId": "Stripe-Kunden-ID",
+    "stripeCustomerId": "Stripe-Kunde",
     "gracePeriodEnd": "Ende der Nachfrist",
-    "joined": "Beigetreten",
+    "joined": "Dabei seit",
     "billingCycle": "Abrechnungszeitraum",
     "periodEnd": "Ende des Zeitraums",
     "previousPage": "Zurück",
@@ -181,41 +182,39 @@
     "club": {
       "newAction": "Neuer Verein",
       "newTitle": "Neuer Verein",
-      "newDesc": "Einen Verein anlegen, nachdem der Vertrag steht. Die Vereinsverwaltung tritt sofort bei oder wird zur Registrierung eingeladen.",
+      "newDesc": "Lege einen Verein an, wenn der Vertrag steht. Wer ihn verwaltet, tritt sofort bei oder wird zur Registrierung eingeladen.",
       "name": "Vereinsname",
       "adminEmail": "E-Mail der Vereinsverwaltung",
       "adminEmailHint": "Eine Adresse mit vorhandenem Konto tritt dem Verein sofort bei. Jede andere erhält eine Registrierungseinladung.",
       "termEnd": "Bezahlt bis",
-      "termEndHint": "Leer lassen, damit die erste bezahlte Rechnung die Laufzeit setzt.",
+      "termEndHint": "Leer lassen, dann setzt die erste bezahlte Rechnung das Datum.",
       "note": "Interne Notiz",
       "createAction": "Verein anlegen",
       "created": "{{name}} angelegt",
       "adminAttached": "{{email}} hatte bereits ein Konto und verwaltet den Verein jetzt.",
       "adminInvited": "Eine Registrierungseinladung ging an {{email}}. Mit der Annahme wird daraus die Eigentümerschaft.",
       "openClub": "Verein öffnen",
-      "dealTitle": "Der Vertrag",
-      "advancedJson": "Erweitert: das resultierende JSON",
-      "advancedJsonHint": "Was die Limits oben als Quota-Overrides senden. Nur lesbar."
+      "dealTitle": "Der Vertrag"
     },
     "limits": {
       "title": "Limits",
-      "newClubHint": "Mit dem Standardvertrag für Vereine vorbelegt. Ändern Sie, was dieser Vertrag anders vorsieht.",
-      "hint": "„Tarifvorgabe“ überlässt das Limit dem Tarif. „Unbegrenzt“ hebt es auf.",
+      "newClubHint": "Mit dem Standardvertrag für Vereine vorbelegt. Ändere, was dieser Vertrag anders vorsieht.",
+      "hint": "„Planvorgabe“ überlässt das Limit dem Plan. „Unbegrenzt“ hebt es auf.",
       "members": "Mitglieder",
       "liveGames": "Live-Spiele",
       "playersPerGame": "Spieler pro Spiel",
-      "basesPerGame": "Basen pro Spiel",
-      "operatorsPerGame": "Operatoren pro Spiel",
+      "basesPerGame": "Stationen pro Spiel",
+      "operatorsPerGame": "Organisatoren pro Spiel",
       "fileSize": "Maximale Dateigrösse",
       "storage": "Ressourcenspeicher",
       "locationCheckIn": "Standort-Check-in",
       "gigabytes": "GB",
       "upTo": "Bis zu",
       "unlimited": "Unbegrenzt",
-      "tierDefault": "Tarifvorgabe",
+      "tierDefault": "Planvorgabe",
       "on": "An",
       "off": "Aus",
-      "invalid": "Geben Sie eine Zahl über null ein.",
+      "invalid": "Gib eine Zahl über null ein.",
       "modeFor": "Limit für {{limit}}",
       "activeGames": "Aktive Spiele"
     },
@@ -233,7 +232,6 @@
       "confirm": "Sendet {{amount}}, fällig in {{days}} Tagen, kauft {{months}} Monate Laufzeit.",
       "sendAction": "Stellen und senden"
     },
-    "backToGames": "Zurück zu den Spielen",
     "publications": {
       "tab": "Veröffentlichungen",
       "intro": "Gelistete Spiele erscheinen in Entdecken. Hebe Spiele hervor oder entferne eine Listung, die nicht öffentlich sein soll; die Organisation behält das Spiel und den Entwurf der Zusammenfassung.",
@@ -281,14 +279,21 @@
       "badge": "Gesperrt"
     },
     "realtime": {
-      "tab": "Echtzeit",
-      "intro": "Echtzeit-Ereignisse, die ein Server vor ihrem Ablauf nicht zustellen konnte. Spieler und Operatoren haben mit dem nächsten Snapshot aufgeholt, daher muss nichts erneut gesendet werden; ein stetiger Strom deutet auf ein Server- oder Netzwerkproblem hin.",
-      "empty": "Keine fehlgeschlagenen Echtzeit-Ereignisse.",
+      "tab": "Live-Updates",
+      "intro": "Live-Updates, die ein Server nicht rechtzeitig zustellen konnte. Spieler und Organisatoren haben beim nächsten Aktualisieren aufgeholt, es muss nichts erneut gesendet werden; ein stetiger Strom deutet auf ein Server- oder Netzwerkproblem hin.",
+      "empty": "Alle Live-Updates sind angekommen.",
       "loadError": "Fehlgeschlagene Echtzeit-Ereignisse konnten nicht geladen werden.",
       "total_one": "{{count}} fehlgeschlagenes Ereignis gespeichert",
       "total_other": "{{count}} fehlgeschlagene Ereignisse gespeichert",
       "meta": "Server {{instance}}, Spiel {{game}}, {{attempts}} Versuche, {{when}}"
-    }
+    },
+    "listError": "Das konnte nicht geladen werden.",
+    "about": "Übersicht",
+    "address": "Adresse",
+    "memberCount_one": "{{count}} Mitglied",
+    "memberCount_other": "{{count}} Mitglieder",
+    "noMembers": "Noch keine Mitglieder",
+    "joinedOn": "Dabei seit {{date}}"
   },
   "game": {
     "export": "Spiel exportieren",
@@ -307,28 +312,7 @@
     "selectedFile": "Ausgewählte Datei"
   },
   "games": {
-    "description": "Verwalten Sie Ihre PointFinder-Spiele und Events",
-    "newGame": "Neues Spiel",
-    "createGame": "Spiel erstellen",
-    "noGames": "Noch keine Spiele. Erstellen Sie Ihr erstes!",
-    "createTitle": "Neues Spiel erstellen",
-    "createDescription": "Richten Sie die Grundlagen ein. Stationen, Challenges und Teams können Sie danach konfigurieren.",
-    "gameName": "Spielname",
-    "gameNamePlaceholder": "PointFinder Sommer-Challenge 2026",
-    "gameDescriptionPlaceholder": "Beschreiben Sie, worum es in diesem Spiel geht...",
-    "startDate": "Startdatum",
-    "endDate": "Enddatum",
-    "dateFormatPlaceholder": "tt/mm/jjjj HH:mm",
-    "dateFormatHint": "Format tt/mm/jjjj HH:mm verwenden (24-Stunden-Format)",
-    "invalidDateFormat": "Ungültiges Datumsformat. Verwenden Sie tt/mm/jjjj HH:mm (24-Stunden-Format).",
-    "creating": "Wird erstellt...",
-    "backToGames": "Zurück zu Spielen",
-    "operator_one": "{{count}} Operator",
-    "operator_other": "{{count}} Operatoren",
-    "searchPlaceholder": "Spiele suchen...",
-    "myGames": "Meine Spiele",
-    "allGames": "Alle Spiele",
-    "noMatchingGames": "Keine Spiele entsprechen den Filtern."
+    "newGame": "Neues Spiel"
   },
   "status": {
     "setup": "Setup",
@@ -337,7 +321,7 @@
     "baseProgress": {
       "not_visited": "Nicht besucht",
       "checked_in": "Eingecheckt",
-      "submitted": "Eingereicht",
+      "submitted": "Antwort gesendet",
       "completed": "Abgeschlossen",
       "rejected": "Abgelehnt"
     },
@@ -351,9 +335,12 @@
     "syncAria": "Verbindungsstatus: {{label}}",
     "activity": {
       "check_in": "Check-in",
-      "submission": "Einreichung",
+      "submission": "Antwort",
       "approval": "Freigabe",
-      "rejection": "Ablehnung"
+      "rejection": "Ablehnung",
+      "operator_override": "Eingriff der Leitung",
+      "team_join": "Beigetreten",
+      "team_switch": "Team gewechselt"
     },
     "activityAria": "Aktivitätsereignis: {{label}}",
     "locationSignal": {
@@ -383,7 +370,11 @@
       "linked": "NFC verknüpft",
       "missing": "NFC fehlt"
     },
-    "nfcAria": "NFC-Status: {{label}}"
+    "nfcAria": "NFC-Status: {{label}}",
+    "stage": {
+      "open": "Offen",
+      "closed": "Geschlossen"
+    }
   },
   "lifecycle": {
     "goLive": "Live schalten",
@@ -391,28 +382,27 @@
     "goLiveConfirmDescription": "Das Spiel wird für alle {{teams}} Teams sichtbar. {{bases}} Stationen und {{challenges}} Challenges sind bereit. Bist du sicher?",
     "endGame": "Spiel beenden",
     "endGameConfirmTitle": "Spiel beenden?",
-    "endGameConfirmDescription": "Das Spiel wird für alle {{teams}} Teams beendet. Spieler können keine Stationen mehr scannen oder Antworten einreichen.",
+    "endGameConfirmDescription": "Das Spiel endet für alle {{teams}} Teams. Spieler können nicht mehr an Stationen einchecken oder Antworten senden.",
     "revert": {
       "sectionTitle": "Spielstatus",
-      "currentStatus": "Aktueller Status:",
-      "toLive": "Zurück auf live",
-      "toLiveHint": "Das Spiel läuft weiter. Der gesamte Fortschritt bleibt erhalten.",
-      "toSetup": "Zurück in die Einrichtung",
+      "toLive": "Spiel fortsetzen",
+      "toLiveHint": "Teams können weiterspielen. Der ganze Fortschritt bleibt.",
+      "toSetup": "Zurück zur Vorbereitung",
       "toSetupHint": "Das Spiel zum Bearbeiten in die Einrichtung zurücksetzen.",
-      "confirmToLive": "Zurück auf live?",
-      "confirmToSetup": "Zurück in die Einrichtung?",
+      "confirmToLive": "Spiel fortsetzen?",
+      "confirmToSetup": "Zurück zur Vorbereitung?",
       "progressQuestion": "Was soll mit dem Fortschritt der Spieler passieren?",
       "keep": "Fortschritt behalten",
-      "keepHint": "Einreichungen, Check-ins und Punkte bleiben unverändert.",
+      "keepHint": "Antworten, Check-ins und Punkte bleiben unverändert.",
       "erase": "Fortschritt löschen",
-      "eraseHint": "Einreichungen, Check-ins und Ereignisse werden aus dem Spiel archiviert. Nichts verschwindet – das Auditprotokoll behält jede Zeile.",
+      "eraseHint": "Antworten, Check-ins und Ereignisse werden aus dem Spiel archiviert. Nichts geht verloren: Das Auditprotokoll behält jeden Eintrag.",
       "resumeHint": "Das Spiel läuft weiter. Der gesamte Fortschritt bleibt erhalten.",
       "confirm": "Bestätigen",
       "reverting": "Wird zurückgesetzt…"
     },
-    "endFreezes": "Das Beenden friert die Ergebnisse ein. Noch nicht geprüfte Einreichungen bleiben ungeprüft und können danach nicht mehr bewertet werden.",
-    "endPendingReviews_one": "{{count}} Einreichung wartet noch auf Prüfung.",
-    "endPendingReviews_other": "{{count}} Einreichungen warten noch auf Prüfung.",
+    "endFreezes": "Das Beenden friert die Ergebnisse ein. Noch nicht geprüfte Antworten bleiben ungeprüft und können danach nicht mehr bewertet werden.",
+    "endPendingReviews_one": "{{count}} Antwort wartet noch auf Prüfung.",
+    "endPendingReviews_other": "{{count}} Antworten warten noch auf Prüfung.",
     "endNoPending": "Nichts wartet auf Prüfung.",
     "endSummaryFailed": "Ausstehende Prüfungen konnten nicht geladen werden. Du kannst das Spiel trotzdem beenden."
   },
@@ -447,15 +437,17 @@
     "challengeVariables": "Challenge-Variablen",
     "challengeVariablesDescription": "Variablen spezifisch für diese Challenge, einzigartig pro Team. Verwende {{variableName}} im Inhalt, Abschlussinhalt oder korrekten Antworten.",
     "saveFirstToAddChallengeVariables": "Speichere die Challenge zuerst, um challenge-spezifische Variablen hinzuzufügen.",
-    "addVariable": "Variable hinzufügen",
+    "addVariable": "Hinzufügen",
     "variableKeyPlaceholder": "z.B. naechsteKoordinaten",
-    "variableKeyHint": "Muss mit einem Buchstaben beginnen, nur Buchstaben, Ziffern und Unterstriche",
-    "duplicateKey": "Variablenname existiert bereits",
+    "variableKeyHint": "Beginne mit einem Buchstaben. Nutze nur Buchstaben, Ziffern und _.",
+    "duplicateKey": "Diesen Namen gibt es schon.",
     "valuePlaceholder": "Wert für dieses Team...",
     "previewAsTeam": "Vorschau als Team",
     "selectTeamPreview": "Team für Vorschau auswählen...",
-    "noTeams": "Erstelle zuerst Teams, um Variablen zu definieren",
-    "teamsFilledCount": "{{filled}}/{{total}} Teams"
+    "noTeams": "Lege zuerst ein Team an, dann bekommt jedes seinen Wert.",
+    "teamsFilledCount": "{{filled}}/{{total}} Teams",
+    "save": "Werte speichern",
+    "remove": "{{name}} entfernen"
   },
   "gameOperators": {
     "title": "Spiel-Operatoren",
@@ -673,8 +665,7 @@
     "manualCheckInReasonLabel": "Grund (optional)",
     "manualCheckInReasonPlaceholder": "z. B. NFC-Fehler, GPS-Problem, Geräteproblem",
     "hasAccount": "Konto",
-    "identity": "Team",
-    "name": "Name",
+    "name": "Teamname",
     "color": "Farbe",
     "joinCode": "Beitrittscode",
     "copyJoinCode": "Beitrittscode kopieren",
@@ -687,13 +678,15 @@
     "maxPlayersInvalid": "Gib eine ganze Zahl von 1 bis 500 ein oder lass das Feld für kein Limit leer.",
     "overLimit": "Dieses Team hat schon {{count}} Spieler. Neue Spieler werden abgelehnt, bis es weniger als {{max}} sind.",
     "full": "Voll",
-    "journeyPreview": "Routenvorschau",
+    "journeyPreview": "Was dieses Team spielt",
     "noJourney": "Noch keine Zuweisungen",
     "ungrouped": "Ohne Etappe",
-    "variables": "Teamvariablen",
+    "variables": "Werte je Team",
     "saveChanges": "Änderungen speichern",
     "saveError": "Das Team konnte nicht gespeichert werden. Deine Änderungen sind noch da; versuche es erneut.",
-    "deleteTeam": "Team löschen"
+    "deleteTeam": "Team löschen",
+    "copied": "Kopiert",
+    "joinCodeHint": "Spielende tippen oder scannen ihn, um ins Team zu kommen."
   },
   "notifications": {
     "description": "Nachrichten an Teams im Feld senden",
@@ -738,7 +731,7 @@
       "answers": "Antworten und Bewertungsschlüssel",
       "grade": "{{earned}} von {{total}} Bewertungspunkten",
       "revisionMismatch": "Die ursprüngliche Fragenversion ist nicht verfügbar. Der Bewertungsschlüssel wird nicht angezeigt.",
-      "audit": "Protokollierte Aktionen der Spielleitung",
+      "audit": "Aktionen der Spielleitung",
       "more": "Weitere Versuche laden"
     },
     "liveDashboard": "Live-Dashboard",
@@ -756,15 +749,20 @@
     "viewingTeam": "Ansicht: {{team}}",
     "notVisited": "Nicht besucht",
     "checkedIn": "Eingecheckt",
-    "submitted": "Eingereicht",
+    "submitted": "Antwort gesendet",
     "completed": "Abgeschlossen",
     "noChallenge": "Keine Challenge zugewiesen",
     "latestPingBy": "Letzter Ping: {{player}}",
-    "loadError": "Kartendaten konnten nicht geladen werden. Einige Informationen fehlen möglicherweise."
+    "loadError": "Kartendaten konnten nicht geladen werden. Einige Informationen fehlen möglicherweise.",
+    "ready": "Bereit",
+    "teamsDone": "{{done}} von {{total}} Teams fertig",
+    "waiting_one": "{{count}} Antwort wartet",
+    "waiting_other": "{{count}} Antworten warten",
+    "playersTogether_one": "{{count}} Person: {{teams}}. Heranzoomen",
+    "playersTogether_other": "{{count}} Personen nah beieinander: {{teams}}. Heranzoomen"
   },
   "leaderboard": {
     "description": "Team-Ranking nach Punkten",
-    "noScores": "Noch keine Punktstände. Das Spiel hat gerade erst begonnen!",
     "challengesCompleted": "{{count}} Challenges abgeschlossen",
     "fullRankings": "Vollständige Rangliste",
     "done": "erledigt"
@@ -818,18 +816,16 @@
     "noNotes": "Keine Notizen",
     "altVideo": "Einreichungsvideo",
     "altImage": "Einreichungsbild",
-    "altFile": "Einreichungsdatei {{index}}",
-    "photoSubmission": "Fotoeinreichung",
-    "photoSubmissionCount": "Fotoeinreichung ({{current}}/{{total}})",
+    "altFile": "Antwortdatei {{index}}",
     "feedbackLabel": "Feedback (optional)",
     "feedbackPlaceholder": "Optionales Feedback für das Team...",
     "reject": "Ablehnen",
-    "approve": "Freigeben",
+    "approve": "Genehmigen",
     "review": "Prüfen",
     "statusApproved": "Freigegeben",
     "statusCorrect": "Korrekt",
     "actions": "Aktionen",
-    "override": "Überschreiben",
+    "override": "Entscheidung ändern",
     "correctAnswer": "Richtige Antwort",
     "feedbackSent": "Feedback: {{feedback}}",
     "pointsLabelWithExpected": "Punkte ({{points}})",
@@ -844,15 +840,14 @@
     "reviewerHintLabel": "Hinweis für Prüfer",
     "viewFullscreen": "Vollbild anzeigen",
     "openReview": "Einreichung prüfen: {{team}} — {{challenge}}",
-    "expectedRaw": "Erwartet (roh)",
+    "expectedRaw": "Erwartet, vor den Variablen",
     "expectedAnswer": "Erwartete Antwort",
-    "textAnswer": "Textantwort",
     "choiceAnswer": "Gewählte Optionen",
     "chosen": "Gewählt",
     "correctOption": "Richtig",
     "choiceGraded": "Automatisch bewertet: alles oder nichts, ein Versuch pro Team.",
     "optionRemoved": "Eine hier gewählte Option wurde nach dieser Antwort entfernt.",
-    "submittedAs": "Abgegeben als: {{answer}}"
+    "submittedAs": "Gesendet als: {{answer}}"
   },
   "teamDetail": {
     "backToLeaderboard": "Zurück zur Rangliste",
@@ -908,14 +903,15 @@
     "noBreakdown": "Noch keine Teamdetails",
     "unstaged": "Ohne Etappe",
     "approvalRate": "Annahmequote",
-    "pendingReviews": "Ausstehende Prüfungen",
     "noStatistics": "Noch keine Statistiken",
     "noStatisticsHint": "Es gibt noch keine Challenges oder Stationen für die Auswertung.",
     "byChallenge": "Nach Challenge",
     "byBase": "Nach Station",
     "avgPoints": "Ø Punkte",
     "teamsCheckedIn": "Eingecheckte Teams",
-    "challengesAttempted": "Versuchte Challenges"
+    "challengesAttempted": "Versuchte Challenges",
+    "soFar": "Ergebnisse bisher",
+    "export": "Exportieren"
   },
   "settings": {
     "title": "Einstellungen",
@@ -930,7 +926,7 @@
     "currentStatus": "Aktueller Status",
     "changeStateTo": "Status ändern zu",
     "revertToSetup": "Auf Setup zurücksetzen",
-    "revertToSetupDesc": "Spiel zurück in den Setup-Modus versetzen. Basen, Challenges, Teams und Zuweisungen bleiben wie sie sind.",
+    "revertToSetupDesc": "Spiel zurück in den Setup-Modus versetzen. Stationen, Challenges, Teams und Zuweisungen bleiben wie sie sind.",
     "revertToLive": "Auf Live zurücksetzen",
     "revertToLiveDesc": "Spiel wieder öffnen, damit Teams weiterspielen können. Der gesamte Fortschritt bleibt erhalten.",
     "progressQuestion": "Was soll mit dem Team-Fortschritt passieren?",
@@ -975,7 +971,7 @@
   },
   "landing": {
     "nav": {
-      "operatorLogin": "Login",
+      "operatorLogin": "Anmelden",
       "getStarted": "Loslegen",
       "howItWorks": "So funktioniert es",
       "forOrganizers": "Für Organisatoren",
@@ -986,67 +982,84 @@
       "language": "Sprache",
       "themeToDark": "Zum dunklen Design wechseln",
       "themeToLight": "Zum hellen Design wechseln",
-      "skipToContent": "Zum Inhalt springen"
+      "skipToContent": "Zum Inhalt springen",
+      "join": "Spiel beitreten"
     },
     "hero": {
       "title": "Mach jeden Ort zum Abenteuer.",
-      "tagline": "Erstelle Outdoor-Spiele. Erkundet gemeinsam. Macht jeden Halt zum Erlebnis.",
-      "secondaryCta": "So funktioniert es",
-      "note": "Gemacht für echtes Spielen draußen",
-      "sceneAlt": "Drei Entdecker auf einem Waldpfad: zwei lesen eine Karte und zeigen nach vorn, einer scannt einen QR-Code an einem Holzpfosten, grüne Kartenpins markieren die Route."
+      "tagline": "Setze Stationen auf eine Karte, verstecke an jeder eine Aufgabe und schick deine Teams auf die Suche.",
+      "secondaryCta": "So funktioniert es"
     },
     "steps": {
-      "title": "Ein bisschen Planung. Ganz viel Abenteuer.",
-      "planTitle": "Baue dein Spiel",
-      "planBody": "Setze Posten und füge in Minuten Aufgaben auf einer Karte hinzu.",
-      "planAlt": "Das PointFinder-Maskottchen im cremefarbenen T-Shirt und mit grüner Kappe kniet über einer Karte und setzt einen grünen Pin.",
-      "exploreTitle": "Erkundet gemeinsam",
-      "exploreBody": "Geht raus, folgt der Karte und löst Aufgaben als Team.",
-      "exploreAlt": "Zwei Entdecker in PointFinder-T-Shirts gehen mit einem Handy durch den Wald, ein Kartenpin liegt vor ihnen.",
-      "checkInTitle": "Macht jeden Halt zum Erlebnis",
-      "checkInBody": "Scannt Posten, schaltet Aufgaben frei und schafft bleibende Erinnerungen.",
-      "checkInAlt": "Das PointFinder-Maskottchen hält sein Handy an die NFC-Plakette eines Holzpfostens, eine neue Aufgabenkarte erscheint."
+      "title": "Ein bisschen Planung.\nGanz viel Abenteuer.",
+      "place": {
+        "title": "Setze deine Stationen",
+        "body": "Tippe auf die Karte, wo etwas passieren soll: am Brunnen, an der Brücke, bei der großen Eiche hinter der Schule. Gib jeder Station eine Frage, ein Fotomotiv oder etwas zum gemeinsamen Machen.",
+        "alt": "Der Wegführer kniet über einer Papierkarte und setzt einen grünen Pin darauf."
+      },
+      "leave": {
+        "title": "Hinterlasse etwas zum Finden",
+        "body": "Klebe einen NFC-Tag oder einen QR-Code an, den du aus dem Spiel druckst. Oder lass gar nichts da und nutze den Standort des Handys zum Einchecken.",
+        "alt": "Ein Holzpfosten an einem alten Stadttor mit einem leuchtenden Tag, der Wegführer hält ein Handy daran."
+      },
+      "send": {
+        "title": "Schick deine Teams los",
+        "body": "Sie treten mit einem Code bei, wählen eine Station auf der Karte und laufen los. An jedem Halt checken sie ein, öffnen die Aufgabe und lösen sie zusammen.",
+        "alt": "Drei Freunde gehen auf einem Waldweg zur nächsten Station, einer zeigt nach vorn."
+      }
     },
     "organizers": {
-      "title": "Draußen im Gelände. Immer im Bild.",
-      "body": "Setze Posten, verknüpfe Aufgaben und verfolge deine Teams aus einem Arbeitsbereich.",
-      "guideAlt": "Das PointFinder-Maskottchen mit Rucksack und cremefarbenem T-Shirt zeigt auf den Arbeitsbereich.",
-      "screenshotAlt": "Der PointFinder-Modus Überwachen: eine Live-Karte von Costa de Lavos mit vier nummerierten Posten, Team-Statistiken, einem Live-Aktivitätsfeed und einer Rangliste.",
-      "caption": "Der Live-Modus Überwachen mit einem fiktiven Spiel in Costa de Lavos, Portugal.",
+      "title": "Draußen im Gelände.\nImmer im Bild.",
+      "body": "Sieh, wo jedes Team ist und was es schickt, am Laptop im Lager oder auf dem Handy in der Tasche.",
+      "screenshotAlt": "Der Live-Arbeitsbereich von PointFinder: eine Karte von Costa de Lavos mit benannten Stationen, Teampositionen und Antworten, die auf Prüfung warten.",
+      "caption": "Der Live-Arbeitsbereich mit einem erfundenen Spiel in Costa de Lavos, Portugal.",
       "attribution": "Kartendaten © {{osm}}-Mitwirkende, © {{carto}}",
-      "imageUnavailable": "Screenshot nicht verfügbar"
+      "review": {
+        "title": "Antworten kommen zu dir",
+        "body": "Fotos und Texte treffen ein, sobald Teams sie senden. Nimm sie an oder schick sie mit einer Notiz zurück."
+      },
+      "rescue": {
+        "title": "Hilf einem Team weiter",
+        "body": "Der Tag ist weg? Checke das Team selbst ein, und im Protokoll steht, dass du es warst."
+      },
+      "screen": {
+        "title": "Ein Bildschirm für alle anderen",
+        "body": "Teile einen öffentlichen Link, damit alle, die nicht mitlaufen, das Spiel verfolgen können."
+      }
     },
     "cta": {
       "title": "Dein nächstes Abenteuer beginnt hier.",
-      "getApp": "Spielst du heute? Hol dir die App",
-      "ios": "iOS",
-      "android": "Android"
+      "ios": "App Store",
+      "android": "Google Play",
+      "sceneAlt": "Der Wegführer und zwei Freunde in der Dämmerung am Lagerfeuer, hinter ihnen ein Zelt und Laternen.",
+      "playingTitle": "Spielst du heute?",
+      "playingBody": "Hol dir die App oder tritt gleich hier mit dem Code deines Teams bei."
     },
     "pricing": {
       "label": "Preise",
       "title": "Einfach für Einzelpersonen, flexibel für Vereine.",
-      "description": "Kostenlos starten, bei Bedarf persönlich upgraden oder mit uns über ein Vereinspaket für viele Operatoren sprechen.",
+      "description": "Starte kostenlos, wechsle den Tarif, wenn du mehr brauchst, oder frag uns nach einem Tarif für den ganzen Verein.",
       "personal": "Persönlich",
       "monthly": "Persönlich monatlich",
-      "monthlyDesc": "Für einen Operator, der Spiele nach Bedarf erstellt und leitet.",
+      "monthlyDesc": "Für einen Organisator, der Spiele erstellt und leitet.",
       "yearly": "Persönlich jährlich",
       "yearlyDesc": "Der gleiche persönliche Zugriff, einmal pro Jahr bezahlt.",
       "monthlyToggle": "Monatlich",
       "yearlyToggle": "Jährlich",
       "clubs": "Vereinsangebot",
-      "clubsDesc": "Für Vereine, Regionen und Organisationen mit mehreren Operatoren.",
+      "clubsDesc": "Für Vereine, Regionen und Schulen mit mehreren Organisatoren.",
       "custom": "Individuell",
       "perMonth": "/ Monat",
       "perYear": "/ Jahr",
-      "yearlySavings": "Spart €17.88 gegenüber monatlich",
+      "yearlySavings": "Spare 17,88 € gegenüber monatlich",
       "yearlyOfferSavings": "Mit jährlicher Zahlung 17,88 € pro Jahr sparen",
       "clubsSavings": "Günstiger im Paket",
       "personalFeatureGames": "PointFinder-Spiele erstellen und durchführen",
-      "personalFeatureOperator": "Persönliches Operator-Konto",
-      "personalFeatureUploads": "Karten, Check-ins per NFC, QR und Standort, Einreichungen und Live-Monitoring",
-      "yearlyFeatureSavings": "Entspricht €2.50 pro Monat",
+      "personalFeatureOperator": "Dein eigenes Organisatorenkonto",
+      "personalFeatureUploads": "Karten, Check-ins per NFC, QR und Standort, Fotoantworten und Live-Ansicht",
+      "yearlyFeatureSavings": "Entspricht 2,50 € pro Monat",
       "yearlyFeatureEquivalent": "Einmal zahlen und etwa 37% sparen",
-      "clubFeatureBundle": "Alle Operatoren des Vereins in einem gemeinsamen Arbeitsbereich",
+      "clubFeatureBundle": "Alle Organisatoren des Vereins in einem gemeinsamen Bereich",
       "clubFeatureVolume": "Auf euren Verein zugeschnittene Limits für Spiele, Mitglieder und Speicher",
       "clubFeatureNoJuggling": "Eine Rechnung für den Verein, von uns eingerichtet und gestellt",
       "startPersonal": "Monatlich starten",
@@ -1055,7 +1068,7 @@
       "free": "Kostenlos",
       "freeDesc": "Zum Ausprobieren von PointFinder oder für ein kleines erstes Spiel.",
       "freeFeatureGame": "Erstes Spiel erstellen",
-      "freeFeatureBases": "Kleines Set an Stationen und Teams",
+      "freeFeatureBases": "Eine kleine Auswahl an Stationen und Teams",
       "freeFeatureSolo": "Check-ins per NFC und QR-Code",
       "startFree": "Kostenlos starten",
       "billingCycle": "Abrechnungszeitraum"
@@ -1063,8 +1076,72 @@
     "footer": {
       "tagline": "Gemeinsam mehr entdecken.",
       "privacyPolicy": "Datenschutzerklärung",
-      "operatorLogin": "Operator-Login",
-      "copyright": "© {{year}} PointFinder. Alle Rechte vorbehalten."
+      "operatorLogin": "Anmelden",
+      "copyright": "© {{year}} PointFinder. Alle Rechte vorbehalten.",
+      "navigation": "Mehr über PointFinder"
+    },
+    "board": {
+      "alt": "Ein Spielbrett aus Kartenteilen. Eine kleine Altstadt mit sechs roten Dächern, ein Wald mit einem Teich zwischen den Bäumen, ein Lager mit zwei Zelten und einem Feuer und ein verschneiter Berg mit aufgestapelten Steinen an seinem Fuß.",
+      "bases": "Stationen auf dem Spielbrett",
+      "solvedBase": "{{base}}, gelöst",
+      "progress": "Station {{n}} von {{total}}",
+      "wrong": "Das ist es nicht. Schau noch einmal auf die Karte.",
+      "right": "Richtig. Nächster Halt: {{base}}.",
+      "finishedTitle": "Alle vier Stationen gefunden",
+      "finishedBody": "Das ist die ganze Idee. Deine Stationen können überall sein, wo man zu Fuß hinkommt.",
+      "makeYours": "Eigenes Spiel erstellen",
+      "again": "Noch einmal spielen",
+      "town": {
+        "name": "Altstadt",
+        "question": "Wie viele rote Dächer zählst du?",
+        "answers": [
+          "Fünf",
+          "Sechs",
+          "Sieben"
+        ]
+      },
+      "forest": {
+        "name": "Stiller Wald",
+        "question": "Was versteckt sich zwischen den Bäumen?",
+        "answers": [
+          "Ein Teich",
+          "Eine Höhle",
+          "Ein Brunnen"
+        ]
+      },
+      "camp": {
+        "name": "Lager",
+        "question": "Wie viele Zelte stehen da?",
+        "answers": [
+          "Eins",
+          "Zwei",
+          "Drei"
+        ]
+      },
+      "summit": {
+        "name": "Gipfel",
+        "question": "Was zeigt Wanderern den Weg?",
+        "answers": [
+          "Eine Fahne",
+          "Ein Wegweiser",
+          "Gestapelte Steine"
+        ]
+      }
+    },
+    "kit": {
+      "title": "Leichtes Gepäck",
+      "phone": {
+        "title": "Ein Handy pro Team",
+        "body": "iPhone oder Android. Alle treten mit einem Code bei, ganz ohne Konto."
+      },
+      "tags": {
+        "title": "Tags oder Papier",
+        "body": "NFC-Sticker, gedruckte QR-Codes oder einfach die Orte selbst."
+      },
+      "map": {
+        "title": "Es geht auch ohne Netz",
+        "body": "Antworten warten auf dem Handy und senden sich selbst, sobald wieder Verbindung da ist."
+      }
     }
   },
   "layout": {
@@ -1079,71 +1156,94 @@
     "reviewDesc": "Geteilte Ansicht für Einreichungen"
   },
   "live": {
-    "description": "Geben Sie einen 6-stelligen Code ein, um ein Spiel live zu verfolgen",
-    "viewGame": "Spiel ansehen",
-    "notFound": "Übertragung nicht gefunden",
-    "notFoundDescription": "Dieser Übertragungscode ist ungültig oder die Übertragung wurde deaktiviert.",
-    "backToEntry": "Zurück zur Codeeingabe",
-    "codeInputPlaceholder": "ABC123"
+    "description": "Zeig Karte und Punktestand auf einem großen Bildschirm. Die Spielleitung findet den Code in den Spieleinstellungen.",
+    "viewGame": "Ansehen",
+    "notFound": "Diesen Live-Code gibt es nicht. Prüfe ihn oder frag die Spielleitung, ob die Live-Seite noch an ist.",
+    "entryTitle": "Ein Spiel live verfolgen",
+    "codeLabel": "Live-Code",
+    "offline": "Keine Verbindung",
+    "offlineHint": "Diese Seite versucht es weiter und öffnet das Spiel von selbst.",
+    "live": "Live",
+    "reconnecting": "Verbindet neu",
+    "standings": "Punktestand",
+    "finalStandings": "Endstand",
+    "noTeams": "Die Teams erscheinen hier, sobald sie angelegt sind.",
+    "basesDone": "{{done}} von {{total}} Stationen",
+    "baseTeams": "{{done}} von {{total}} Teams fertig",
+    "baseLegend": "An jeder Station: fertige Teams von {{total}}",
+    "startingSoon": "Gleich geht es los",
+    "startingBody": "Karte und Punktestand erscheinen hier, sobald das Spiel startet.",
+    "gameOver": "Spiel beendet",
+    "winner": "Gewonnen",
+    "tie": "Gemeinsam auf Platz eins",
+    "thanks": "Danke fürs Mitspielen"
   },
   "faq": {
     "label": "FAQ",
-    "title": "Häufig gestellte Fragen",
-    "subtitle": "Alles, was Sie über die Einrichtung und Durchführung von Spielen mit PointFinder wissen müssen.",
-    "backToHome": "Startseite",
+    "title": "Fragen und Antworten",
+    "subtitle": "Für alle, die ein Spiel planen: im Lager, in der Schule, im Verein, in der Firma, im Ort oder mit Freunden.",
     "categories": {
       "gettingStarted": "Erste Schritte",
-      "gameSetup": "Spiel-Einrichtung",
-      "playing": "Spielen",
-      "operator": "Operator & Monitoring",
-      "platform": "Plattform"
+      "gameSetup": "Ein Spiel erstellen",
+      "playing": "Mitspielen",
+      "operator": "Live leiten",
+      "platform": "Handys, Karten und Sprachen"
     },
     "gettingStarted": {
       "whatIsQ": "Was ist PointFinder?",
-      "whatIsA": "PointFinder ist eine NFC-basierte Abenteuer-Spielplattform für Pfadfinder- und Jugendorganisationen. Organisatoren platzieren physische NFC-Tags an Outdoor-Standorten (Stationen), erstellen Challenges für Teams und überwachen alles in Echtzeit über ein Web-Dashboard.",
+      "whatIsA": "Damit wird ein echter Ort zum Spiel. Du setzt Stationen auf eine Karte und gibst jeder eine Aufgabe. Teams gehen hin, checken mit dem Handy ein und antworten, während du alles live verfolgst.",
       "firstGameQ": "Wie erstelle ich mein erstes Spiel?",
-      "firstGameA": "Registrieren Sie sich als Operator und erstellen Sie ein neues Spiel im Dashboard. Fügen Sie Stationen mit GPS-Koordinaten hinzu, schreiben Sie Challenges (Foto, Text oder Quiz), organisieren Sie Spieler in Teams und starten Sie das Spiel. Die Plattform führt Sie durch jeden Schritt mit einer Bereitschafts-Checkliste.",
-      "equipmentQ": "Welche Ausrüstung brauche ich?",
-      "equipmentA": "Sie benötigen nur NFC-Tags (günstige Aufkleber oder Karten) und Smartphones. Platzieren Sie NFC-Tags an jeder Station und die Teams nutzen die iOS- oder Android-App zum Scannen. Das Web-Admin-Panel läuft in jedem Browser."
+      "firstGameA": "Erstelle ein Konto, beginne ein neues Spiel und setze deine Stationen auf die Karte. Dann schreibst du die Aufgaben und legst die Teams an. Eine Liste zeigt, was vor dem Start noch fehlt.",
+      "equipmentQ": "Was brauche ich?",
+      "equipmentA": "Einen Computer oder ein Tablet zum Erstellen und mindestens ein Handy pro Team. An die Stationen kommen günstige NFC-Sticker oder gedruckte QR-Codes. Mit einem bezahlten Plan reicht der Standort des Handys, dann musst du nichts anbringen.",
+      "whoQ": "Für wen ist es?",
+      "whoA": "Für jede Gruppe, die gern draußen ist: Lager, Schulen, Vereine, Firmen, Orte, Familien und Freunde. Es geht im Wald, in der Stadt und in einem Gebäude.",
+      "costQ": "Was kostet es?",
+      "costA": "Mitspielen ist immer kostenlos. Ein kleines erstes Spiel zu erstellen auch; größere Spiele und Check-in per Standort brauchen einen bezahlten Plan. Die Preise stehen auf der Startseite."
     },
     "gameSetup": {
-      "basesQ": "Was sind Stationen?",
-      "basesA": "Stationen sind physische Orte, an denen NFC-Tags platziert werden. Jede Station wird mit GPS-Koordinaten kartiert und auf der interaktiven Karte angezeigt. Teams besuchen die Stationen im Feld und scannen den NFC-Tag, um einzuchecken und ihre Challenge zu erhalten.",
-      "challengesQ": "Was sind Challenges?",
-      "challengesA": "Challenges werden an jeder Station gestellt. Sie können eine Textantwort (mit optionaler Auto-Validierung), eine Foto-Einreichung zur manuellen Prüfung oder ein Quiz erfordern. Jede Challenge hat einen Punktwert, der zur Teamwertung beiträgt.",
-      "assignmentQ": "Wie funktioniert die Challenge-Zuweisung?",
-      "assignmentA": "Sie können Challenges auf zwei Arten zuweisen: Einheitliche Zuweisung gibt jedem Team die gleiche Challenge pro Station, während zufällige Zuweisung jedem Team eine andere Challenge pro Station gibt. Sie können auch bestimmte Challenges an bestimmte Stationen fixieren.",
-      "variablesQ": "Was sind Team-Variablen?",
-      "variablesA": "Team-Variablen sind benutzerdefinierte Platzhalter im Challenge-Text, die für jedes Team durch einzigartige Werte ersetzt werden. Zum Beispiel könnte eine Challenge sagen \"Gehe zu {{nextCoordinates}}\", wobei jedes Team andere Koordinaten erhält."
+      "basesQ": "Was ist eine Station?",
+      "basesA": "Ein Ort, den die Teams erreichen müssen: ein Baum, eine Statue, ein Klassenzimmer. Du bestimmst, wie sie dort einchecken: NFC-Tag antippen, QR-Code scannen oder nah genug sein.",
+      "challengesQ": "Was kann eine Aufgabe sein?",
+      "challengesA": "Eine geschriebene Antwort, ein Foto oder Video, eine Auswahl, ein Quiz oder einfach das Ankommen. Jede zählt so viele Punkte, wie du ihr gibst.",
+      "assignmentQ": "Bekommen alle Teams dieselben Aufgaben?",
+      "assignmentA": "Du entscheidest. Gib allen dieselbe, verbinde eine Aufgabe fest mit einer Station oder mische sie, damit Teams an einer Station nicht abschreiben können.",
+      "variablesQ": "Kann jedes Team einen eigenen Hinweis bekommen?",
+      "variablesA": "Ja, mit Team-Variablen. Setze einen Platzhalter in den Aufgabentext und gib jedem Team einen anderen Wert, etwa eine andere Zahl, einen Namen oder eine Richtung."
     },
     "playing": {
-      "joinQ": "Wie treten Teams einem Spiel bei?",
-      "joinA": "Spieler laden die PointFinder-App (iOS oder Android) herunter, geben den Spielcode des Organisators ein und treten ihrem Team bei. Dann können sie die Karte mit Stationsstandorten sehen und mit der Erkundung beginnen.",
-      "nfcScanQ": "Wie funktioniert das NFC-Scannen?",
-      "nfcScanA": "Wenn ein Team an einer Station ankommt, hält es das Handy an den NFC-Tag. Die App liest den Tag, verifiziert die Station, checkt das Team ein und zeigt die Challenge. Es funktioniert mit jedem NFC-fähigen Smartphone.",
-      "afterScanQ": "Was passiert nach dem Scannen?",
-      "afterScanA": "Nach dem Scannen sieht das Team seine Challenge und reicht eine Antwort ein — entweder Text oder Foto. Textantworten können automatisch validiert werden, während Foto-Einreichungen zur manuellen Prüfung an Operatoren gehen.",
-      "offlineQ": "Funktioniert es offline?",
-      "offlineA": "Ja. Kernfunktionen wie NFC-Scannen und Challenge-Anzeige funktionieren ohne Internetverbindung. Einreichungen werden lokal gespeichert und automatisch synchronisiert, wenn die Verbindung wiederhergestellt wird."
+      "joinQ": "Wie kommen Teams ins Spiel?",
+      "joinA": "Jedes Team hat seinen eigenen Code. Die Spielenden scannen oder tippen ihn, geben ihren Namen an und sind dabei. Zum Mitspielen braucht niemand ein Konto.",
+      "offlineQ": "Und wenn es kein Netz gibt?",
+      "offlineA": "Spielt einfach weiter. Check-ins und Antworten warten auf dem Handy und gehen raus, sobald wieder Netz da ist. Öffnet das Spiel einmal mit Verbindung, bevor ihr losgeht.",
+      "checkInQ": "Was passiert an einer Station?",
+      "checkInA": "Das Team checkt ein und die Aufgabe öffnet sich. Es antwortet am Handy und geht dann weiter zur nächsten Station.",
+      "scoresQ": "Sehen die Spielenden den Punktestand?",
+      "scoresA": "Nicht auf dem Handy. Der Punktestand gehört der Spielleitung. Sie kann ihn auf einem großen Bildschirm zeigen oder für den Schluss aufheben.",
+      "lostPhoneQ": "Ein Handy ist kaputt. Ist der Fortschritt weg?",
+      "lostPhoneA": "Was gesendet wurde, gehört dem Team und bleibt. Weiter geht es auf einem anderen Handy mit einem Rückkehrcode der Spielleitung oder per Anmeldung, wenn das Spiel in einem Konto gespeichert ist."
     },
     "operator": {
-      "monitorQ": "Wie überwache ich ein laufendes Spiel?",
-      "monitorA": "Das Web-Admin bietet ein Echtzeit-Dashboard mit einer Live-Karte der Team-Positionen, einer Rangliste mit sofortigen Punkteaktualisierungen, einem Aktivitätsfeed aller Spielereignisse und einer Einreichungs-Warteschlange.",
-      "reviewQ": "Wie funktioniert die Einreichungsprüfung?",
-      "reviewA": "Wenn Teams Fotos einreichen, erscheinen diese in der Prüfungswarteschlange des Operators. Operatoren können jede Einreichung mit optionalem Feedback genehmigen oder ablehnen. Genehmigte Einreichungen vergeben Punkte; abgelehnte benachrichtigen das Team, es erneut zu versuchen.",
-      "broadcastQ": "Kann ich das Spiel öffentlich übertragen?",
-      "broadcastA": "Ja. Aktivieren Sie den Übertragungsmodus in den Spieleinstellungen, um einen öffentlichen Link zu generieren. Zuschauer können die Live-Rangliste, Karte und den Aktivitätsfeed ohne Anmeldung verfolgen — perfekt für die Projektion bei Veranstaltungen.",
-      "multipleQ": "Können mehrere Personen ein Spiel verwalten?",
-      "multipleA": "Ja. Der Spielbesitzer kann andere Operatoren per E-Mail einladen. Eingeladene Operatoren erhalten vollen Zugriff auf Dashboard, Einreichungsprüfung und Monitoring-Tools."
+      "monitorQ": "Was sehe ich während des Spiels?",
+      "monitorA": "Eine Karte mit Teams und Stationen, die Antworten, die auf dich warten, was gerade passiert ist, und den Punktestand.",
+      "reviewQ": "Wer prüft die Antworten?",
+      "reviewA": "Du, oder PointFinder, wenn du die richtige Lösung vorher angegeben hast. Du kannst eine Antwort annehmen oder mit einer Notiz zurückgeben, dann versucht es das Team noch einmal.",
+      "broadcastQ": "Können andere zuschauen?",
+      "broadcastA": "Ja. Schalte die Live-Seite in den Spieleinstellungen ein und öffne den Code auf einem Beamer oder Handy. Sie zeigt Karte und Punktestand, ganz ohne Anmeldung.",
+      "multipleQ": "Können wir zusammen organisieren?",
+      "multipleA": "Ja. Lade die anderen per E-Mail in dein Spiel ein. Sie können mitbauen und während des Spiels Antworten prüfen."
     },
     "platform": {
-      "supportedQ": "Welche Plattformen werden unterstützt?",
-      "supportedA": "PointFinder bietet native Apps für iOS und Android (für Spieler und Operatoren im Feld) sowie ein vollständiges Web-Admin-Dashboard (für Spielerstellung, Verwaltung und Live-Monitoring).",
-      "mapsQ": "Welche Kartenoptionen gibt es?",
-      "mapsA": "Sie können pro Spiel zwischen mehreren Kartenanbietern wählen: OpenStreetMap, OpenStreetMap Classic, CartoDB Voyager, CartoDB Positron und SwissTopo (inklusive Satellitenansicht). Die Kartenwahl gilt plattformübergreifend.",
-      "languagesQ": "Welche Sprachen werden unterstützt?",
-      "languagesA": "PointFinder ist auf Englisch, Portugiesisch und Deutsch verfügbar. Die App erkennt die Gerätesprache automatisch und passt sich entsprechend an."
-    }
+      "supportedQ": "Welche Handys gehen?",
+      "supportedA": "iPhones und Android-Handys mit der PointFinder-App. Für NFC-Tags muss das Handy sie lesen können; QR-Codes gehen mit jeder Kamera. Spiele erstellst du im Browser.",
+      "mapsQ": "Welche Karten gibt es?",
+      "mapsA": "Straßenkarten für die ganze Welt, detailliert oder zurückhaltend, und die offiziellen Schweizer Karten mit Luftbild. Du wählst eine pro Spiel.",
+      "languagesQ": "Welche Sprachen kann es?",
+      "languagesA": "Englisch, Portugiesisch und Deutsch. Alle wählen ihre eigene. Deine Aufgaben bleiben in der Sprache, in der du sie schreibst."
+    },
+    "back": "Zurück",
+    "stillAsking": "Noch etwas?",
+    "stillAskingBody": "Schreib uns, ein Mensch antwortet."
   },
   "errors": {
     "invalidUrl": "Ungültige URL",
@@ -1156,9 +1256,9 @@
     "tryAgain": "Erneut versuchen",
     "liveUpdatesRetrying": "Live-Updates vorübergehend nicht verfügbar. Erneuter Versuch…",
     "MARK_COMPLETED_REQUIRES_CHECKIN": "Das Team muss zuerst einchecken. Tippe auf Manuelles Einchecken, bevor du abschließt.",
-    "MARK_COMPLETED_ALREADY_COMPLETED": "Die Basis ist für dieses Team bereits abgeschlossen.",
-    "MANUAL_CHECKIN_ALREADY_CHECKED_IN": "Das Team ist an dieser Basis bereits eingecheckt.",
-    "UNLOCK_OVERRIDE_ALREADY_EXISTS": "Dieses Team hat bereits eine Überschreibung für die Basis.",
+    "MARK_COMPLETED_ALREADY_COMPLETED": "Die Station ist für dieses Team bereits abgeschlossen.",
+    "MANUAL_CHECKIN_ALREADY_CHECKED_IN": "Das Team ist an dieser Station bereits eingecheckt.",
+    "UNLOCK_OVERRIDE_ALREADY_EXISTS": "Dieses Team hat bereits eine Überschreibung für die Station.",
     "UNLOCK_OVERRIDE_NOT_FOUND": "Keine Überschreibung zum Entfernen vorhanden.",
     "TAG_LABEL_DUPLICATE": "Ein Tag mit diesem Namen existiert bereits in diesem Spiel.",
     "TAG_CAP_EXCEEDED": "Maximale Anzahl von 50 Tags pro Spiel erreicht.",
@@ -1181,10 +1281,10 @@
     "INVOICE_NO_BILLING_CONTACT": "Für diesen Verein gibt es keinen Rechnungskontakt.",
     "INVOICE_STRIPE_CALL_FAILED": "Stripe hat die Rechnung abgelehnt. Prüfen Sie Betrag und Rechnungsdaten.",
     "INVOICE_AMOUNT_INVALID": "Prüfen Sie Betrag, Zahlungsfrist und Laufzeit.",
-    "TAG_MODIFIED_CONCURRENTLY": "Ein anderer Operator hat diesen Tag gerade geändert. Lade neu und versuche es erneut.",
-    "STAGE_NOT_FOUND": "Diese Phase existiert nicht mehr.",
-    "STAGE_GAME_MISMATCH": "Diese Phase gehört zu einem anderen Spiel.",
-    "STAGE_TRIGGER_BASE_NOT_FOUND": "Die Station, die diese Phase auslöst, existiert nicht mehr.",
+    "TAG_MODIFIED_CONCURRENTLY": "Jemand anderes aus der Spielleitung hat diesen Tag gerade geändert. Lade neu und versuche es erneut.",
+    "STAGE_NOT_FOUND": "Diese Etappe existiert nicht mehr.",
+    "STAGE_GAME_MISMATCH": "Diese Etappe gehört zu einem anderen Spiel.",
+    "STAGE_TRIGGER_BASE_NOT_FOUND": "Die Station, die diese Etappe auslöst, existiert nicht mehr.",
     "INVALID_CURRENT_PASSWORD": "Das aktuelle Passwort ist nicht korrekt.",
     "INVALID_NEW_PASSWORD": "Das neue Passwort erfüllt die Anforderungen nicht.",
     "EMAIL_ALREADY_TAKEN": "Diese E-Mail-Adresse wird bereits verwendet.",
@@ -1215,7 +1315,7 @@
     "PUBLICATION_ADMISSION_CLOSED": "Dieses Spiel nimmt keine neuen Spieler auf.",
     "RATE_LIMITED": "Zu viele Versuche. Warte einen Moment und versuche es erneut.",
     "QUOTA_BASES_PER_GAME_EXCEEDED": "Dieses Spiel hat das Stationslimit deines Plans erreicht.",
-    "QUOTA_OPERATORS_PER_GAME_EXCEEDED": "Dieses Spiel hat das Operator-Limit deines Plans erreicht.",
+    "QUOTA_OPERATORS_PER_GAME_EXCEEDED": "Dieses Spiel hat die Höchstzahl an Organisatoren deines Plans erreicht.",
     "QUOTA_ORG_MEMBERS_EXCEEDED": "Deine Organisation hat das Mitgliederlimit ihres Plans erreicht.",
     "QUOTA_LIVE_GAMES_EXCEEDED": "Deine Organisation hat das Limit für Live-Spiele ihres Plans erreicht.",
     "QUOTA_FILE_SIZE_EXCEEDED": "Diese Datei ist größer, als dein Plan erlaubt.",
@@ -1244,7 +1344,7 @@
     "UPLOAD_MEDIA_ITEM_KEY_CONFLICT": "Ein anderer Upload verwendet diesen Element-Schlüssel bereits.",
     "CHOICE_OPTIONS_INVALID": "Prüfe die Optionen: mindestens zwei, jede mit Text, und die passende Zahl richtiger Optionen für den Aufgabentyp.",
     "CHOICE_SELECTION_INVALID": "Wähle eine gültige Option für diese Aufgabe.",
-    "QUIZ_ATTEMPT_REQUIRED": "Reiche die Antworten über das Quiz dieser Station ein.",
+    "QUIZ_ATTEMPT_REQUIRED": "Beantworte diese Station über ihr Quiz.",
     "QUIZ_SLOT_STALE": "Der Teamversuch hat sich geändert. Lade das Quiz erneut.",
     "QUIZ_REVISION_STALE": "Das Quiz hat sich geändert. Lade es vor dem Antworten erneut.",
     "QUIZ_RUN_STALE": "Dieser Versuch gehört zu einem früheren Spieldurchlauf.",
@@ -1255,7 +1355,9 @@
     "GUEST_RESUME_INVALID": "$t(playerApp.join.resumeUnavailable)",
     "REJOIN_CODE_INVALID_OR_EXPIRED": "$t(playerApp.join.rejoinExpired)",
     "ACCOUNT_BLOCKED": "Dieses Konto wurde von einer Administratorin oder einem Administrator gesperrt. Wende dich an den Support, wenn du das für einen Fehler hältst.",
-    "PUBLICATION_ON_HOLD": "Eine Administratorin oder ein Administrator hat dieses Spiel aus Entdecken entfernt. Es kann erst wieder gelistet werden, wenn sie oder er es erlaubt."
+    "PUBLICATION_ON_HOLD": "Eine Administratorin oder ein Administrator hat dieses Spiel aus Entdecken entfernt. Es kann erst wieder gelistet werden, wenn sie oder er es erlaubt.",
+    "INVALID_JOIN_CODE": "Dieser Code passt zu keinem Team.",
+    "GAME_NOT_ACTIVE": "Das Spiel läuft nicht."
   },
   "realtimeHealth": {
     "title": "Echtzeit-Status",
@@ -1314,7 +1416,7 @@
     "noTags": "Noch keine Tags. Erstellen Sie unten Ihren ersten Tag.",
     "labelPlaceholder": "Tag-Bezeichnung",
     "addNew": "+ Tag hinzufügen",
-    "deleteConfirm": "Möchten Sie diesen Tag wirklich löschen? Er wird von allen Basen und Aufgaben entfernt.",
+    "deleteConfirm": "Möchten Sie diesen Tag wirklich löschen? Er wird von allen Stationen und Aufgaben entfernt.",
     "duplicateLabelError": "Ein Tag mit dieser Bezeichnung existiert bereits.",
     "capExceeded": "Maximale Anzahl an Tags erreicht.",
     "deleteInUseError": "Dieser Tag wird noch verwendet und kann nicht gelöscht werden."
@@ -1327,8 +1429,8 @@
   },
   "workspace": {
     "personal": "Persönlich",
-    "createOrg": "Organisation erstellen",
-    "orgName": "Name der Organisation",
+    "createOrg": "Verein einrichten",
+    "orgName": "Vereinsname",
     "modes": {
       "build": "Bauen",
       "monitor": "Überwachen",
@@ -1343,26 +1445,29 @@
     "settings": "Einstellungen",
     "themeLight": "Zum hellen Modus wechseln",
     "themeDark": "Zum dunklen Modus wechseln",
-    "connectionIssue": "Verbindungsproblem: {{error}}"
+    "connectionIssue": "Verbindungsproblem: {{error}}",
+    "choose": "Arbeitsbereich wählen",
+    "allGames": "Spiele",
+    "panel": {
+      "seeMap": "Karte zeigen",
+      "raise": "Ganzes Panel zeigen"
+    }
   },
   "org": {
     "members": "Mitglieder",
-    "inviteEmail": "operator@beispiel.com",
+    "inviteEmail": "name@beispiel.com",
     "invite": "Einladen",
     "permissions": "Berechtigungen",
-    "editPermissions": "Berechtigungen bearbeiten",
-    "pendingInvites": "Ausstehende Einladungen",
+    "editPermissions": "Was {{name}} darf",
+    "pendingInvites": "Offene Einladungen",
     "inviteSent": "Einladung gesendet",
-    "invitedBy": "Eingeladen von",
     "revokeInvite": "Widerrufen",
-    "revoke": "Widerrufen",
-    "invitedToJoin": "Du wurdest eingeladen",
     "acceptInvite": "Annehmen",
     "clubTitle": "Vereine richten wir für dich ein",
-    "clubIntro": "Ein Vereins-Arbeitsbereich bündelt eure Operatoren, Spiele und Ressourcen an einem Ort. Wir richten ihn gemeinsam mit euch ein und stimmen Limits und Preis auf euren Verein ab.",
+    "clubIntro": "Ein Verein bündelt eure Organisatoren, Spiele und Ressourcen an einem Ort. Wir richten ihn mit euch ein und stimmen Limits und Preis auf euch ab.",
     "clubIncludesTitle": "Was ein Verein umfasst",
-    "clubIncludesMembers": "Alle Operatoren des Vereins in einem gemeinsamen Arbeitsbereich",
-    "clubIncludesResources": "Gemeinsame Basen, Aufgaben und eine Ressourcenbibliothek des Vereins",
+    "clubIncludesMembers": "Alle Organisatoren des Vereins in einem gemeinsamen Arbeitsbereich",
+    "clubIncludesResources": "Gemeinsame Stationen, Aufgaben und eine Ressourcenbibliothek des Vereins",
     "clubIncludesLimits": "Auf euren Verein zugeschnittene Limits für Spiele, Mitglieder und Speicher",
     "clubIncludesInvoice": "Eine Rechnung für den Verein, von uns eingerichtet und gestellt",
     "clubContact": "Sprich mit uns über einen Verein",
@@ -1381,7 +1486,7 @@
       "expired": "Abgelaufen"
     },
     "perm": {
-      "operate": "Spiele betreiben",
+      "operate": "Spiele leiten",
       "create": "Spiele erstellen",
       "delete": "Spiele löschen",
       "invite": "Mitglieder einladen",
@@ -1389,7 +1494,30 @@
       "billing": "Abrechnung verwalten",
       "resources": "Ressourcen verwalten"
     },
-    "declineInvite": "Ablehnen"
+    "declineInvite": "Ablehnen",
+    "games": "Spiele",
+    "inviteTitle": "Jemanden einladen",
+    "inviteHint": "Die Person bekommt eine E-Mail und ist im Verein, sobald sie annimmt.",
+    "inviteLabel": "E-Mail-Adresse",
+    "memberLimit_one": "Euer Verein hat sein Limit von {{count}} Mitglied erreicht.",
+    "memberLimit_other": "Euer Verein hat sein Limit von {{count}} Mitgliedern erreicht.",
+    "people": "Personen",
+    "peopleHint": "Wer im Verein ist und was jede Person darf.",
+    "membersError": "Die Mitglieder konnten nicht geladen werden.",
+    "allPermissions": "Darf alles",
+    "invitedByName": "Eingeladen von {{name}}",
+    "standing": "Mitgliedschaft",
+    "removeTitle": "{{name}} entfernen?",
+    "removeConfirm": "Die Person verliert den Zugriff auf die Spiele und Ressourcen von {{club}}. Du kannst sie wieder einladen.",
+    "membersIntro": "Wer mit {{club}} Spiele organisiert.",
+    "resourcesIntro": "Dokumente und Dateien für alle Spiele des Vereins.",
+    "chooseClub": "Welcher Verein?",
+    "chooseClubHint": "Dein persönlicher Arbeitsbereich ist offen. Wähle einen Verein, um seine Seite zu sehen.",
+    "noClub": "Diese Seite gehört zu einem Verein",
+    "noClubHint": "In einem Verein teilen sich mehrere Personen Spiele und Ressourcen.",
+    "editPermissionsHint": "Alle Mitglieder können Spiele leiten.",
+    "invitation": "{{name}} lädt dich zu {{club}} ein.",
+    "invitationPlain": "Du bist zu {{club}} eingeladen."
   },
   "resources": {
     "title": "Ressourcen",
@@ -1397,17 +1525,14 @@
     "newDocument": "Neues Dokument",
     "search": "Ressourcen suchen...",
     "noResources": "Noch keine Ressourcen",
-    "sharedWithPlayers": "Mit Spielern geteilt",
     "folders": "Ordner",
     "newFolder": "Neuer Ordner",
     "rename": "Umbenennen",
     "deleteConfirm": "Bist du sicher, dass du diese Ressource löschen möchtest?",
     "deleteFolderConfirm": "Bist du sicher, dass du diesen Ordner löschen möchtest?",
-    "storageUsed": "Speicher verwendet",
-    "attachFile": "Datei anhängen",
     "pickResource": "Ressource auswählen",
     "gameResources": "Spiel-Ressourcen",
-    "orgResources": "Organisations-Ressourcen",
+    "orgResources": "Vereinsressourcen",
     "untitledDocument": "Unbenanntes Dokument",
     "gameHelp": "Erstelle Dokumente oder lade Dateien für dieses Spiel hoch. Teile sie mit den Spielern, sobald sie bereit sind.",
     "shareWithPlayers": "Mit Spielern teilen",
@@ -1425,10 +1550,12 @@
     "deleteItem": "{{name}} löschen",
     "deleteFolder": "Ordner {{name}} löschen",
     "deleteTitle": "{{name}} löschen?",
-    "deleteFolderTitle": "Ordner {{name}} löschen?"
+    "deleteFolderTitle": "Ordner {{name}} löschen?",
+    "noMatch": "Nichts passt zu deiner Suche",
+    "noResourcesHint": "Lege Regeln, Karten oder Sicherheitshinweise einmal ab und nutze sie in jedem Spiel."
   },
   "billing": {
-    "title": "Abrechnung & Plan",
+    "title": "Abrechnung und Plan",
     "personal": "Persönlicher Arbeitsbereich",
     "currentPlan": "Aktueller Plan",
     "manageSub": "Abonnement verwalten",
@@ -1444,9 +1571,9 @@
     "included": "Enthalten",
     "notIncluded": "Nicht enthalten",
     "monthly": "Monatlich",
-    "successTitle": "Abonnement aktiviert!",
+    "successTitle": "Dein Abonnement ist aktiv",
     "successDesc": "Dein Abonnement ist jetzt aktiv.",
-    "goToDashboard": "Zum Dashboard",
+    "goToDashboard": "Zu deinen Spielen",
     "cancelledTitle": "Checkout abgebrochen",
     "cancelledDesc": "Es wurden keine Gebühren erhoben. Du kannst es jederzeit erneut versuchen.",
     "returnToBilling": "Zurück zur Abrechnung",
@@ -1456,14 +1583,14 @@
     "paymentFailed": "Zahlung fehlgeschlagen. Wir versuchen es automatisch erneut.",
     "gracePeriod": "Dein Abonnement wird bald eingefroren. Bitte aktualisiere deine Zahlungsmethode.",
     "resolve": "Klären",
-    "operatorsPerGame": "Operatoren pro Spiel",
-    "basesPerGame": "Basen pro Spiel",
+    "operatorsPerGame": "Organisatoren pro Spiel",
+    "basesPerGame": "Stationen pro Spiel",
     "playersPerGame": "Spieler pro Spiel",
     "maxFileSize": "Maximale Dateigrösse",
     "resourceStorage": "Ressourcenspeicher",
     "billingPeriod": "Abrechnungszeitraum",
     "renewsOn": "Erneuert am",
-    "history": "Rechnungsverlauf",
+    "history": "Rechnungen",
     "noInvoices": "Noch keine Rechnungen",
     "loadMore": "Mehr laden",
     "invoiceStatus": {
@@ -1472,7 +1599,7 @@
       "failed": "Fehlgeschlagen",
       "void": "Storniert",
       "draft": "Entwurf",
-      "uncollectible": "Uneinbringlich"
+      "uncollectible": "Nicht eingezogen"
     },
     "tax": "Steuer",
     "refunded": "Erstattet",
@@ -1481,63 +1608,75 @@
     "lineItemsLabel": "Positionen",
     "paymentMethodLabel": "Zahlungsmethode",
     "proPlan": "Pro",
-    "proDesc": "Unbegrenzte Spiele, mehr Operatoren pro Spiel, größere Uploads und Standort-Check-in.",
+    "proDesc": "Unbegrenzte Spiele, mehr Organisatoren pro Spiel, größere Uploads und Standort-Check-in.",
     "perMonth": "/ Monat",
     "perYear": "/ Jahr",
     "yearly": "Jährlich",
     "billingCycleLabel": "Abrechnungszeitraum",
     "yearlySavings": "Spare 17,88 € gegenüber monatlich",
     "yearlyOffer": "Spare 17,88 € pro Jahr mit jährlicher Abrechnung",
-    "clubIncludesMembers": "Alle Operatoren des Vereins in einem gemeinsamen Arbeitsbereich",
-    "clubIncludesResources": "Gemeinsame Basen, Aufgaben und eine Ressourcenbibliothek des Vereins",
+    "clubIncludesMembers": "Alle Organisatoren des Vereins in einem gemeinsamen Arbeitsbereich",
+    "clubIncludesResources": "Gemeinsame Stationen, Aufgaben und eine Ressourcenbibliothek des Vereins",
     "clubIncludesInvoice": "Eine Rechnung für den Verein, von uns eingerichtet und gestellt",
-    "clubContact": "Sprich mit uns über einen Verein"
+    "clubContact": "Sprich mit uns über einen Verein",
+    "invoice": "Rechnung",
+    "invoicesError": "Die Rechnungen konnten nicht geladen werden."
   },
   "profile": {
     "title": "Profil",
     "tabs": {
       "general": "Allgemein",
-      "security": "Sicherheit",
+      "security": "Passwort",
       "billing": "Abrechnung",
-      "dangerZone": "Gefahrenzone"
+      "dangerZone": "Konto löschen"
     },
     "name": "Name",
     "email": "E-Mail",
-    "role": "Rolle",
-    "memberSince": "Mitglied seit",
+    "role": "Du bist",
+    "memberSince": "Dabei seit",
     "save": "Speichern",
     "cancel": "Abbrechen",
-    "edit": "Bearbeiten",
-    "emailVerificationNote": "Eine Bestätigungs-E-Mail wird an die neue Adresse gesendet",
-    "emailVerificationSent": "Bestätigungs-E-Mail gesendet. Überprüfen Sie Ihren Posteingang.",
-    "emailConfirmed": "E-Mail-Adresse erfolgreich aktualisiert.",
-    "nameUpdated": "Name erfolgreich aktualisiert.",
+    "edit": "Ändern",
+    "emailVerificationNote": "Wir schicken eine Bestätigung an die neue Adresse. Bis du sie bestätigst, gilt die alte.",
+    "emailVerificationSent": "Sieh in deinem Posteingang nach und bestätige die neue Adresse.",
+    "emailConfirmed": "Deine neue E-Mail-Adresse ist bestätigt.",
+    "nameUpdated": "Name gespeichert.",
     "security": {
       "currentPassword": "Aktuelles Passwort",
       "newPassword": "Neues Passwort",
-      "confirmPassword": "Neues Passwort bestätigen",
+      "confirmPassword": "Neues Passwort wiederholen",
       "changePassword": "Passwort ändern",
-      "passwordChanged": "Passwort erfolgreich geändert. Andere Sitzungen wurden abgemeldet.",
-      "invalidCurrentPassword": "Aktuelles Passwort ist falsch",
-      "passwordMismatch": "Passwörter stimmen nicht überein"
+      "passwordChanged": "Passwort geändert. Deine anderen Geräte sind abgemeldet.",
+      "invalidCurrentPassword": "Das ist nicht dein aktuelles Passwort.",
+      "passwordMismatch": "Die beiden Passwörter sind verschieden.",
+      "hint": "Wenn du es änderst, wirst du auf deinen anderen Geräten abgemeldet.",
+      "length": "Mindestens 8 Zeichen, ein Großbuchstabe und eine Ziffer."
     },
     "dangerZone": {
       "title": "Konto löschen",
-      "warning": "Diese Aktion ist unwiderruflich. Alle Ihre Daten werden dauerhaft gelöscht.",
-      "confirmEmail": "Geben Sie Ihre E-Mail-Adresse zur Bestätigung ein",
+      "warning": "Dein Konto und alle Daten werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
+      "confirmEmail": "Gib zur Bestätigung deine E-Mail-Adresse ein",
       "deleteButton": "Mein Konto löschen",
-      "activeGamesBlock": "Konto kann nicht gelöscht werden, solange aktive Spiele vorhanden sind. Bitte beenden oder löschen Sie diese zuerst.",
-      "deleted": "Konto erfolgreich gelöscht."
-    }
+      "activeGamesBlock": "Du hast noch aktive Spiele. Beende oder lösche sie zuerst.",
+      "deleted": "Dein Konto ist gelöscht."
+    },
+    "account": "Dein Konto",
+    "editField": "{{field}} ändern",
+    "roles": {
+      "operator": "Organisator",
+      "admin": "Admin",
+      "participant": "Spieler"
+    },
+    "appLanguage": "Sprache der App"
   },
   "quota": {
-    "gameLimit": "Spiellimit erreicht. Upgrade deinen Plan.",
+    "gameLimit": "Du hast die Zahl aktiver Spiele in deinem Plan erreicht. Beende eines oder wähle einen größeren Plan.",
     "memberLimit": "Mitgliederlimit erreicht. Upgrade deinen Plan."
   },
   "command": {
     "rescue": {
       "title": "Rettung",
-      "fallbackBase": "Basis",
+      "fallbackBase": "Station",
       "teamLabel": "Team",
       "selectTeam": "Team auswählen...",
       "actionLabel": "Aktion",
@@ -1545,9 +1684,9 @@
         "manualCheckIn": "Manuelles Check-in",
         "manualCheckInDesc": "NFC-Scan für dieses Team umgehen",
         "markCompleted": "Als erledigt markieren",
-        "markCompletedDesc": "Punkte ohne Einreichung vergeben",
-        "unlockOverride": "Basis freischalten",
-        "unlockOverrideDesc": "Basis für dieses Team sichtbar machen"
+        "markCompletedDesc": "Punkte ohne Antwort vergeben",
+        "unlockOverride": "Station freischalten",
+        "unlockOverrideDesc": "Station für dieses Team sichtbar machen"
       },
       "challengeLabel": "Challenge",
       "selectChallenge": "Challenge auswählen...",
@@ -1558,30 +1697,49 @@
       "cancel": "Abbrechen",
       "sending": "Wird gesendet...",
       "confirm": "Bestätigen",
-      "selectBase": "Station auswählen..."
+      "selectBase": "Station auswählen...",
+      "hint": "Wenn unterwegs etwas schiefgeht. Es wird im Aktivitätsprotokoll festgehalten.",
+      "done": {
+        "checkIn": "Eingecheckt",
+        "unlock": "Freigeschaltet",
+        "completed": "Als geschafft markiert"
+      }
     },
     "feed": {
-      "allTeams": "Alle Teams"
+      "allTeams": "Alle Teams",
+      "title": "Live-Aktivität",
+      "filter": "Aktivität filtern",
+      "anyTime": "Jederzeit",
+      "empty": "Noch keine Aktivität. Ereignisse erscheinen hier, sobald die Teams spielen.",
+      "emptyFilter": "Keine Aktivität passt zu diesem Filter.",
+      "justNow": "gerade eben"
     },
     "notify": {
       "selectTeam": "Team auswählen...",
       "placeholder": "Nachricht eingeben...",
       "send": "Senden",
-      "sent": "Gesendet!"
+      "sent": "Gesendet!",
+      "title": "Nachricht an Teams",
+      "oneTeam": "Ein Team",
+      "recent": "Zuletzt"
     },
     "leaderboard": {
       "noLocation": "Keine Standortdaten",
       "lastSeenNow": "Zuletzt gesehen: gerade eben",
       "lastSeen_one": "Zuletzt gesehen vor 1 Min.",
-      "lastSeen_other": "Zuletzt gesehen vor {{count}} Min."
+      "lastSeen_other": "Zuletzt gesehen vor {{count}} Min.",
+      "title": "Rangliste",
+      "empty": "Noch keine Punkte",
+      "viewAs": "Karte für {{team}} zeigen",
+      "viewAll": "Alle Teams zeigen"
     },
     "stats": {
       "teams": "Teams",
       "pending": "Offen",
       "progress": "Fortschritt",
-      "elapsed": "Verstrichen",
+      "elapsed": "Zeit",
       "players": "Spieler",
-      "notify": "Benachrichtigen",
+      "notify": "Nachricht",
       "activity": "Aktivität",
       "results": "Ergebnisse",
       "label": "Live-Spielübersicht"
@@ -1593,66 +1751,178 @@
       "unlinked": "{{file}} ist angekommen, aber die Antwort wurde nicht gesendet (vor {{minutes}} Min.).",
       "unnamed": "Eine Datei",
       "hint": "Die Dateien sind auf dem Handy der Spielerin oder des Spielers sicher. Bitte das Team, PointFinder mit Verbindung zu öffnen; der Upload läuft von selbst weiter."
+    },
+    "attention": {
+      "title": "Braucht dich",
+      "clear": "Gerade braucht dich nichts.",
+      "oldest": "Älteste: {{age}}",
+      "atBase": "{{age}} bei {{base}}, noch keine Antwort",
+      "lastSeen": "Zuletzt gesehen vor {{age}}",
+      "more_one": "{{count}} weiteres Team",
+      "more_other": "{{count}} weitere Teams",
+      "less": "Weniger zeigen",
+      "toCheck_one": "{{count}} Team prüfen",
+      "toCheck_other": "{{count}} Teams prüfen"
+    },
+    "base": {
+      "arrived": "angekommen vor {{age}}",
+      "challenges": "Challenges hier",
+      "review_one": "Antwort prüfen",
+      "review_other": "{{count}} Antworten prüfen"
+    },
+    "team": {
+      "done_one": "{{count}} geschafft",
+      "done_other": "{{count}} geschafft",
+      "bases": "Stationen",
+      "underWay": "Läuft",
+      "view": "Karte zeigen",
+      "moreBases_one": "{{count}} weitere Station",
+      "moreBases_other": "{{count}} weitere Stationen"
     }
   },
   "review": {
-    "title": "Einreichungen",
+    "title": "Antworten",
     "filters": {
-      "pending": "Ausstehend",
+      "pending": "Offen",
       "all": "Alle",
       "approved": "Genehmigt",
       "rejected": "Abgelehnt"
     },
     "allTeams": "Alle Teams",
-    "emptyPending": "Alles erledigt! Keine ausstehenden Einreichungen.",
-    "emptyFilter": "Keine Einreichungen entsprechen diesem Filter.",
+    "emptyPending": "Nichts offen.",
+    "emptyFilter": "Keine Antworten passen zu diesem Filter.",
     "unknownTeam": "Unbekannt",
     "unknownChallenge": "Unbekannt",
-    "backToSubmissions": "Zurück zu Einreichungen",
-    "selectOnePrompt": "Wähle eine Einreichung aus der Liste zum Prüfen.",
-    "keyboardHintDesktop": "Mit ↑↓ navigieren, A zum Genehmigen, R zum Ablehnen.",
+    "backToSubmissions": "Alle Antworten",
+    "selectOnePrompt": "Wähle eine Antwort aus der Liste",
+    "keyboardHintDesktop": "Mit ↑↓ bewegen, A zum Genehmigen, R zum Ablehnen.",
     "kbd": {
       "approve": "Genehmigen",
       "reject": "Ablehnen",
       "navigate": "Navigieren",
       "skip": "Überspringen"
     },
-    "loading": "Einreichungen werden geladen...",
-    "loadError": "Einreichungen konnten nicht geladen werden.",
-    "retry": "Erneut versuchen"
+    "loadError": "Die Antworten konnten nicht geladen werden.",
+    "finish": {
+      "title": "Alle Antworten geprüft",
+      "hint": "Neue Antworten erscheinen hier, sobald ein Team eine schickt.",
+      "hintEnded": "Das Spiel ist vorbei. Die Ergebnisse sind bereit.",
+      "noneTitle": "Noch keine Antworten",
+      "noneHint": "Wenn ein Team eine Antwort schickt, wartet sie hier auf dich.",
+      "back": "Zurück zur Karte",
+      "results": "Ergebnisse ansehen"
+    },
+    "position": "{{current}} von {{total}} offen",
+    "points": "Punkte",
+    "notes": "Notizen der Organisation",
+    "resolvedFor": "Erwartet für {{team}}",
+    "missingVariable": "„{{key}}“ hat für dieses Team keinen Wert.",
+    "gone": "Diese Antwort gibt es nicht mehr.",
+    "fileError": "Diese Datei konnte nicht geladen werden.",
+    "photo": {
+      "zoomIn": "Vergrössern",
+      "zoomOut": "Verkleinern",
+      "previous": "Vorheriges Foto",
+      "next": "Nächstes Foto"
+    }
   },
   "dashboard": {
     "yourGames": "Deine Spiele",
-    "createYourFirst": "Erstelle dein erstes Spiel, um loszulegen.",
-    "loadFailed": "Spiele konnten nicht geladen werden: {{err}}",
+    "createYourFirst": "Setz ein paar Stationen auf die Karte, schreib zu jeder eine Challenge und lade die Teams ein.",
+    "loadFailed": "Deine Spiele konnten nicht geladen werden",
     "noMatches": "Keine Spiele entsprechen \"{{query}}\".",
     "importBtn": "Importieren",
     "searchPlaceholder": "Spiele suchen...",
-    "noGamesYet": "Noch keine Spiele"
+    "noGamesYet": "Noch keine Spiele",
+    "clubGames": "Vereinsspiele",
+    "endsAt": "Endet {{when}}",
+    "liveSince": "Seit {{when}}",
+    "plannedFor": "Geplant für {{when}}",
+    "todo": {
+      "bases": "Stationen anlegen",
+      "challenges": "Challenges schreiben",
+      "tags_one": "{{count}} Tag verknüpfen",
+      "tags_other": "{{count}} Tags verknüpfen",
+      "teams": "Teams anlegen",
+      "none": "Bereit für die letzte Prüfung"
+    },
+    "baseCount_one": "{{count}} Station",
+    "baseCount_other": "{{count}} Stationen",
+    "teamCount_one": "{{count}} Team",
+    "teamCount_other": "{{count}} Teams",
+    "answersWaiting_one": "Antwort wartet",
+    "answersWaiting_other": "Antworten warten",
+    "nothingWaiting": "Keine Antworten warten",
+    "liveNow": "Läuft jetzt",
+    "openGame": "Spiel öffnen",
+    "need": {
+      "answers_one": "{{count}} Antwort wartet auf dich.",
+      "answers_other": "{{count}} Antworten warten auf dich.",
+      "live_one": "{{count}} Spiel läuft. Gerade braucht dich nichts.",
+      "live_other": "{{count}} Spiele laufen. Gerade braucht dich nichts.",
+      "setup_one": "{{count}} Spiel ist noch in Vorbereitung.",
+      "setup_other": "{{count}} Spiele sind noch in Vorbereitung.",
+      "nothing": "Gerade braucht dich nichts.",
+      "running_one": "{{count}} Spiel läuft.",
+      "running_other": "{{count}} Spiele laufen."
+    },
+    "seePlan": "Plan ansehen",
+    "loadFailedHint": "Deine Spiele sind sicher. Prüfe deine Verbindung und versuche es erneut.",
+    "onYourOwn": "Oder leg selbst los:",
+    "clubNoGames": "{{club}} hat noch keine Spiele",
+    "showAllGames": "Alle Spiele anzeigen",
+    "clubPrompt": "Organisierst du mit anderen?",
+    "groups": {
+      "live": "Läuft",
+      "setup": "In Vorbereitung",
+      "ended": "Beendet"
+    },
+    "showEnded": "Alle {{count}} beendeten Spiele anzeigen",
+    "firstGameTitle": "Mach dein erstes Spiel",
+    "guided": "Zeig mir, wie",
+    "allYourGames": "Alle deine Spiele",
+    "libraryHint": "Alles, was du organisierst, an einem Ort.",
+    "openLibrary": "Deine Spiele öffnen",
+    "lead": {
+      "live": "Läuft jetzt",
+      "setup": "In Vorbereitung",
+      "ended": "Beendet"
+    },
+    "stillToDo": "Noch zu tun: {{list}}"
   },
   "import": {
     "title": "Spiel importieren",
-    "description": "Lade eine Spiel-Exportdatei hoch, um ein neues Spiel mit allen Basen, Challenges und Teams zu erstellen.",
-    "invalidStructure": "Ungültige Struktur der Exportdatei",
-    "unsupportedVersion": "Diese Version der Spielexportdatei wird nicht unterstützt.",
-    "denied": "Mit den aktuellen Berechtigungen oder Einstellungen kannst du dieses Spiel nicht importieren.",
-    "renameFailed": "Der Name des importierten Spiels konnte nicht geändert werden.",
-    "failed": "Import fehlgeschlagen. Bitte erneut versuchen.",
+    "description": "Wähle eine Datei, die du aus PointFinder exportiert hast. Du bekommst ein neues Spiel mit denselben Stationen, Challenges und Teams.",
+    "invalidStructure": "Das ist keine PointFinder-Spieldatei.",
+    "failed": "Das Spiel konnte nicht importiert werden. Versuche es erneut.",
     "importing": "Wird importiert...",
-    "importBtn": "Importieren"
+    "importBtn": "Importieren",
+    "chooseFile": "Spieldatei",
+    "counts": {
+      "bases_one": "{{count}} Station",
+      "bases_other": "{{count}} Stationen",
+      "challenges_one": "{{count}} Challenge",
+      "challenges_other": "{{count}} Challenges",
+      "teams_one": "{{count}} Team",
+      "teams_other": "{{count}} Teams",
+      "tags_one": "{{count}} Tag",
+      "tags_other": "{{count}} Tags",
+      "stages_one": "{{count}} Etappe",
+      "stages_other": "{{count}} Etappen"
+    }
   },
   "build": {
     "quiz": {
-      "capabilityError": "Verfügbarkeit der Quizbearbeitung konnte nicht geprüft werden",
+      "capabilityError": "Wir konnten nicht prüfen, ob Quizze verfügbar sind.",
       "tooLarge": "Das Quiz überschreitet 256 KiB. Bitte Fragen oder Antwortmöglichkeiten kürzen.",
-      "title": "Bewertetes Quiz",
+      "title": "Quiz mit Punkten",
       "add": "Bewertetes Quiz hinzufügen",
       "open": "Quiz ansehen",
-      "legacyNote": "Kompatibel: Diese Station hat eine feste Textaufgabe mit manueller Bewertung. Beim Speichern ersetzt ein Teamquiz die bisherige Antwort. Die Spielpunkte bleiben unverändert.",
-      "incompatible": "Eine feste Textaufgabe ohne automatische Prüfung oder Lösungsschlüssel ist erforderlich. Sie darf keiner anderen Station zugeordnet sein oder widersprüchliche Zuweisungen haben.",
-      "setupOnly": "Nach der Einrichtung kann die Quizdefinition nur noch gelesen werden.",
-      "disabled": "Die Quizbearbeitung ist nicht freigeschaltet.",
-      "gamePoints": "Spielpunkte bei bestandenem Quiz",
+      "legacyNote": "Teams beantworten gemeinsam ein paar Fragen, statt eine Antwort zu schreiben. Die Punkte dieser Station bleiben gleich.",
+      "incompatible": "Ein Quiz ersetzt eine geschriebene Antwort, die du prüfst. Es braucht eine feste Aufgabe für alle Teams, nur an dieser Station, ohne automatische Prüfung und ohne akzeptierte Antworten.",
+      "setupOnly": "Du kannst das Quiz hier lesen. Ändern geht nur, solange das Spiel eingerichtet wird.",
+      "disabled": "Quizze lassen sich hier zurzeit nicht bearbeiten.",
+      "gamePoints": "Punkte fürs Bestehen",
       "minPassMarks": "Mindestpunktzahl zum Bestehen",
       "questionWeight": "Bewertungspunkte für diese Frage",
       "maximum": "Maximal erreichbare Bewertungspunkte: {{count}}",
@@ -1672,24 +1942,25 @@
       "down": "Nach unten verschieben",
       "addQuestion": "Frage hinzufügen",
       "save": "Quiz speichern",
-      "revision": "Serverversion: {{revision}}",
+      "revision": "Gespeicherte Version: {{revision}}",
       "resolveDraft": "Ungespeichertes Quiz an der Station {{base}} prüfen",
-      "retainedProgress": "Dieses Quiz ist schreibgeschützt, weil für diese Station bereits Fortschritt in diesem Durchlauf vorliegt.",
-      "localDraft": "Ungespeicherten lokalen Quizentwurf ansehen",
-      "conflict": "Die Serverversion hat sich geändert. Vor dem erneuten Versuch die aktuelle Version prüfen.",
-      "compare": "Mit der aktuellen Serverversion vergleichen",
-      "detach": "Quiz von der Station lösen",
-      "detachWarning": "Quiz von dieser Station lösen und wieder normale Aufgabenantworten zulassen? Ungespeicherte Quizänderungen gehen verloren."
+      "retainedProgress": "Teams haben diese Station schon gespielt, deshalb lässt sich das Quiz nur lesen.",
+      "localDraft": "Dein ungespeichertes Quiz ansehen",
+      "conflict": "Jemand anderes hat dieses Quiz gespeichert. Sieh dir die Version an, bevor du es erneut versuchst.",
+      "compare": "Mit der gespeicherten Version vergleichen",
+      "detach": "Quiz entfernen",
+      "detachWarning": "Dieses Quiz entfernen und zur geschriebenen Antwort zurückkehren? Ungespeicherte Änderungen gehen verloren.",
+      "whyNot": "Lieber ein Quiz hier?"
     },
     "filters": {
       "label": "Schnellfilter",
-      "stage": "Phase",
+      "stage": "Etappe",
       "tags": "Tags",
       "all": "Alle",
-      "noStage": "Ohne Phase",
+      "noStage": "Ohne Etappe",
       "clear": "Filter zurücksetzen"
     },
-    "openContent": "Inhaltsbereich öffnen",
+    "openContent": "Stationen, Aufgaben und Teams",
     "mapLoading": "Karte wird geladen…",
     "mapUnavailable": "Die Karte konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
     "drawer": {
@@ -1702,51 +1973,51 @@
       "newChallenge": "Neue Aufgabe",
       "newTeam": "Neues Team",
       "newStage": "Neue Etappe",
-      "autoAssign": "Aufgaben automatisch verknüpfen",
-      "documents": "Dokumente"
+      "autoAssign": "Jeder leeren Station eine noch freie Aufgabe geben",
+      "documents": "Dokumente",
+      "autoAssignShort": "Leere Stationen füllen"
     },
     "mapActions": "Kartenaktionen",
     "placeBaseHere": "Station hier platzieren",
-    "searchBases": "Basen suchen...",
-    "searchBasesEmpty": "Keine Basen entsprechen der Suche",
-    "noBasesYet": "Noch keine Basen",
-    "selectBasePrompt": "Wähle eine Basis, um Details zu sehen",
-    "selectChallengePrompt": "Wähle eine Challenge, um Details zu sehen",
-    "selectTeamPrompt": "Wähle ein Team, um Details zu sehen",
-    "selectStagePrompt": "Wähle eine Phase, um Details zu sehen",
-    "baseNotFound": "Basis nicht gefunden",
-    "challengeNotFound": "Challenge nicht gefunden",
+    "searchBases": "Stationen suchen...",
+    "searchBasesEmpty": "Keine Stationen entsprechen der Suche",
+    "noBasesYet": "Noch keine Stationen",
+    "baseNotFound": "Station nicht gefunden",
+    "challengeNotFound": "Aufgabe nicht gefunden",
     "teamNotFound": "Team nicht gefunden",
-    "stageNotFound": "Phase nicht gefunden",
-    "searchChallenges": "Challenges suchen...",
-    "searchChallengesEmpty": "Keine Challenges entsprechen der Suche",
-    "noChallengesYet": "Noch keine Challenges",
+    "stageNotFound": "Etappe nicht gefunden",
+    "searchChallenges": "Aufgaben suchen...",
+    "searchChallengesEmpty": "Keine Aufgaben entsprechen der Suche",
+    "noChallengesYet": "Noch keine Aufgaben",
     "noTeamsYet": "Noch keine Teams",
-    "baseDescription": "Beschreibung der Basis...",
+    "baseDescription": "Was man über diesen Ort wissen sollte…",
     "correctAnswerPlaceholder": "Antwort eingeben und Enter drücken",
-    "operatorNotesPlaceholder": "Interne Notizen nur für Operatoren...",
-    "completionPlaceholder": "Was Teams nach Abschluss dieser Challenge sehen...",
-    "challengeContentPlaceholder": "Challenge-Inhalt...",
+    "operatorNotesPlaceholder": "Das sieht nur die Spielleitung, nie die Spielenden.",
+    "completionPlaceholder": "Ein Hinweis, eine Geschichte oder ein Lob, sobald es gelöst ist…",
+    "challengeContentPlaceholder": "Sag den Teams, was sie hier tun sollen…",
     "tagPlaceholder": "Tag-Name...",
-    "variableKeyPlaceholder": "Variablen-Schlüssel (z. B. teamCode)",
-    "variableValuePlaceholder": "Wert...",
+    "variableKeyPlaceholder": "Name, z. B. nextPlace",
+    "variableValuePlaceholder": "Wert für dieses Team",
     "stage": {
-      "createFailed": "Phase konnte nicht erstellt werden: {{err}}"
+      "createFailed": "Etappe konnte nicht erstellt werden: {{err}}",
+      "bases_one": "{{count}} Station",
+      "bases_other": "{{count}} Stationen",
+      "defaultName": "Etappe {{number}}"
     },
     "assignments": {
-      "phoneHint": "Tippe auf eine Basis, um zu wählen, was jedes Team dort erwartet.",
-      "baseHint": "Wähle die Challenge, die jedes Team hier trifft. Unter Alle Teams bekommen alle dieselbe.",
+      "phoneHint": "Tippe auf eine Station, um zu wählen, was jedes Team dort erwartet.",
+      "baseHint": "Wähle die Aufgabe, die jedes Team hier trifft. Unter Alle Teams bekommen alle dieselbe.",
       "perTeamCount": "Pro Team · {{set}} von {{total}} gesetzt",
-      "unassigned": "Noch keine Challenge",
-      "pickerSearch": "Challenges oder Tags suchen …",
-      "pickerNone": "Keine Challenge",
-      "pickerNoMatch": "Keine Challenge passt.",
+      "unassigned": "Noch keine Aufgabe",
+      "pickerSearch": "Aufgaben oder Tags suchen …",
+      "pickerNone": "Keine Aufgabe",
+      "pickerNoMatch": "Keine Aufgabe passt.",
       "pickerTaken": "Bereits vergeben",
       "pickerTakenAt": "Bei {{base}}",
       "pickerPoints_one": "{{count}} Pkt.",
       "pickerPoints_other": "{{count}} Pkt.",
       "pickerLocationBound": "Ortsgebunden",
-      "pickerPinned": "Angeheftet",
+      "pickerPinned": "Feste Aufgabe",
       "pickerAnswer": {
         "text": "Text",
         "file": "Datei",
@@ -1754,9 +2025,9 @@
         "single_choice": "Einfachauswahl",
         "multiple_choice": "Mehrfachauswahl"
       },
-      "open": "Aufgaben verknüpfen",
-      "title": "Aufgaben verknüpfen",
-      "hint": "Eine Challenge je Station. Alle Teams teilen sie, oder jedes Team bekommt seine eigene — das Raster hält je Team eine Challenge an genau einer Station.",
+      "open": "Wer bekommt was",
+      "title": "Wer bekommt welche Aufgabe",
+      "hint": "Eine Aufgabe pro Station. Alle Teams teilen sie sich, oder jedes Team bekommt eine eigene. Kein Team trifft zweimal auf dieselbe Aufgabe.",
       "close": "Fertig",
       "base": "Station",
       "allTeams": "Alle Teams",
@@ -1771,7 +2042,7 @@
       "assignToBase": "Einer Station zuordnen",
       "unassign": "Zuordnung aufheben",
       "noTeams": "Lege Teams an, um je Team zuzuordnen.",
-      "noChallenges": "Noch keine Challenges.",
+      "noChallenges": "Noch keine Aufgaben.",
       "noBases": "Noch keine Stationen.",
       "teamAt": "{{team}} an",
       "readOnly": "Zuordnungen lassen sich nicht mehr ändern: das Spiel ist beendet.",
@@ -1780,70 +2051,64 @@
       "occupiedTeams": "je Team",
       "alsoAllTeamsAt": "Auch an {{base}} für alle Teams.",
       "confirmReplaceTitle": "Ersetzen, was an {{base}} liegt?",
-      "confirmReplaceBody": "Die bisherigen Zuordnungen entfallen, und diese Challenge übernimmt die Station für alle Teams.",
+      "confirmReplaceBody": "Die bisherigen Zuordnungen entfallen, und diese Aufgabe übernimmt die Station für alle Teams.",
       "confirmMergeBody": "Die Wahl des ersten Teams gilt dann für alle; die Wahl der anderen Teams entfällt."
     },
     "unlocks": {
-      "title": "Deckt Stationen auf",
-      "hint": "Wenn ein Team diese Challenge hier abschließt, erscheinen diese versteckten Stationen auf seiner Karte.",
-      "needsPinAndLocation": "Um Stationen aufzudecken, fixiere diese Challenge an einer Station und mache sie ortsgebunden.",
-      "noHiddenBases": "Noch keine versteckten Stationen zum Aufdecken. Verstecke zuerst eine Station über ihre Sichtbarkeit.",
+      "title": "Deckt versteckte Stationen auf",
+      "hint": "Wenn ein Team diese Aufgabe hier abschließt, erscheinen diese versteckten Stationen auf seiner Karte.",
+      "needsPinAndLocation": "Um Stationen aufzudecken, hefte diese Aufgabe an eine Station und schalte „Teams müssen an der Station sein“ ein.",
+      "noHiddenBases": "Noch keine versteckten Stationen. Öffne eine Station und verstecke sie zuerst auf der Karte der Teams.",
       "claimedBy": "Wird bereits von „{{challenge}}“ aufgedeckt"
     },
     "baseSubtitle": {
-      "challenges_one": "1 Challenge",
-      "challenges_other": "{{count}} Challenges",
+      "challenges_one": "1 Aufgabe",
+      "challenges_other": "{{count}} Aufgaben",
       "allTeams": "{{challenges}} · Alle Teams",
       "teamSpecific": "{{challenges}} · {{count}} je Team"
     },
-    "unavailablePin": "Die festgelegte Aufgabe ist in diesem Spiel nicht verfügbar.",
+    "unavailablePin": "Die feste Aufgabe dieser Station gibt es in diesem Spiel nicht mehr.",
     "clearUnavailablePin": "Nicht verfügbare Zuordnung aufheben",
-    "fixedChallengeTitle": "Feste Challenge",
-    "fixedChallengeNote": "Verhindert zufällige Zuordnung",
+    "fixedChallengeNote": "Fest hier: Jedes Team bekommt genau diese.",
     "previewNeedsTeam": "Lege mindestens ein Team an, um die Vorschau zu sehen",
     "selectTriggerBase": "Station auswählen...",
     "stageTransition": {
-      "scheduled": "Geplant {{time}}",
-      "trigger": "Auslöser: {{base}}",
-      "manual": "Manuell"
+      "scheduled": "Öffnet um {{time}}",
+      "trigger": "Öffnet nach {{base}}",
+      "manual": "Du öffnest sie"
     },
     "unknownBase": "Unbekannte Station",
     "gameNotFound": "Spiel nicht gefunden",
     "compose": {
-      "title": "Eine spielbare Basis erstellen",
+      "title": "Eine spielbare Station erstellen",
       "intro": "Gib diesem Ort einen Namen und eine Aufgabe. Die Regeln kannst du danach verfeinern.",
-      "name": "Name der Basis",
+      "name": "Name der Station",
       "task": "Was sollen die Spieler hier tun?",
       "audience": "Jedes Team bekommt hier diese Aufgabe.",
       "rules": "Spieler reichen eine schriftliche Antwort zur Prüfung ein. Antworttyp, Teamregeln und Freischaltungen lassen sich im Editor ändern.",
       "cancel": "Abbrechen",
       "saving": "Wird gespeichert…",
-      "save": "Basis und Aufgabe speichern",
+      "save": "Station und Aufgabe speichern",
       "retry": "Erneut versuchen",
-      "partialFailure": "Die Basis ist gespeichert. Versuche erneut, die Aufgabe fertigzustellen, oder schließe das Fenster und bearbeite sie weiter.",
+      "partialFailure": "Die Station ist gespeichert. Versuche erneut, die Aufgabe fertigzustellen, oder schließe das Fenster und bearbeite sie weiter.",
       "failure": "Speichern fehlgeschlagen. Dein Text ist noch da.",
       "launching": "Spiel wird gestartet…",
       "goLive": "Spiel starten",
       "launchFailed": "Das Spiel konnte nicht starten. Prüfe die Verbindung und versuche es erneut.",
       "firstBase": "Platziere deine erste Station",
-      "firstBaseHint": "Zoome zum Spielort und tippe auf die Karte. Ergänze dort die Aufgabe; sie gilt zunächst für alle Teams."
+      "firstBaseHint": "Eine Station ist ein Ort, zu dem Teams laufen. Such die Gegend und tippe auf die Karte."
     },
     "rules": {
-      "scoring": "Punkte",
-      "notes": "Notizen für Veranstalter",
-      "discovery": "Entdecken und Standort",
-      "variables": "Unterschiedliche Antworten je Team",
-      "afterCompletion": "Nach Abschluss der Aufgabe"
+      "variables": "Je Team anders"
     },
     "editor": {
-      "identity": "Aufgabe",
       "title": "Titel",
-      "answerType": "Aufgabentyp",
+      "answerType": "Was Teams senden",
       "text": "Text",
       "file": "Datei",
       "none": "Keine",
       "autoValidate": "Antworten automatisch prüfen",
-      "content": "Anleitung für Spielende",
+      "content": "Was Spielende lesen",
       "edit": "Bearbeiten",
       "preview": "Vorschau",
       "editorMode": "Bearbeitungsmodus",
@@ -1851,21 +2116,20 @@
       "answerConfiguration": "Akzeptierte Antworten",
       "correctAnswers": "Richtige Antwort(en)",
       "noAnswers": "Noch keine Antworten festgelegt",
-      "unknownVariables": "Unbekannte Variablen:",
-      "answerHint": "Bei automatischer Prüfung werden passende Antworten direkt bestätigt. Du kannst Werte verwenden, die sich je nach Team unterscheiden.",
+      "unknownVariables": "Noch nicht angelegt:",
+      "answerHint": "Eine Antwort, die hier passt, wird sofort angenommen; alles andere kommt zu dir. Werte, die je Team anders sind, gehen auch.",
       "points": "Punkte",
-      "notes": "Notizen der Spielleitung",
-      "location": "Standortbedingungen",
-      "physicalPresence": "Anwesenheit vor Ort verlangen",
+      "notes": "Notizen für die Spielleitung",
+      "location": "Wo Teams sein müssen",
+      "physicalPresence": "Teams müssen an der Station sein",
       "variables": "Teamwerte für diese Aufgabe",
-      "afterCompletion": "Nach dem Abschluss",
+      "afterCompletion": "Was Teams danach sehen",
       "delete": "Aufgabe löschen",
       "tags": "Tags",
       "name": "Name",
-      "locationAndCheckIn": "Standort & Check-in",
-      "moveBaseHint": "Tippe auf die Karte, um diese Station zu verschieben.",
-      "preciseCoordinates": "Genaue Koordinaten",
-      "visibility": "Sichtbarkeit",
+      "moveBaseHint": "Tippe auf diese kleine Karte, um die Station zu verschieben.",
+      "preciseCoordinates": "Koordinaten eingeben",
+      "visibility": "Auf der Karte der Teams",
       "baseLocation": "Standort & Check-in · {{method}}",
       "baseVisibility": "Sichtbarkeit · {{visibility}}",
       "visible": "Sichtbar",
@@ -1874,15 +2138,27 @@
       "newBase": "Neue Station",
       "newChallenge": "Neue Aufgabe",
       "createBaseError": "Die Station konnte nicht erstellt werden. Wähle ihre Position, um es erneut zu versuchen.",
-      "createEmptyChallenge": "Leere Aufgabe erstellen",
-      "challengeHere": "Aufgabe",
-      "chooseExistingChallenge": "Vorhandene Aufgabe wählen",
-      "appearsAt": "Wo diese Aufgabe erscheint",
+      "createEmptyChallenge": "Aufgabe schreiben",
+      "challengeHere": "Was Teams hier tun",
+      "chooseExistingChallenge": "Vorhandene nehmen",
+      "appearsAt": "Wo Teams sie finden",
       "single_choice": "Einfachauswahl",
       "multiple_choice": "Mehrfachauswahl",
-      "saveBaseFirst": "Die Basis konnte nicht gespeichert werden. Behebe das Problem oder versuche es erneut, bevor du die Aufgabe öffnest.",
-      "baseInvalid": "Korrigiere die Basisdaten, bevor du die Aufgabe öffnest.",
-      "resumingChallenge": "Die begonnene Aufgabe wird fertiggestellt…"
+      "saveBaseFirst": "Die Station konnte nicht gespeichert werden. Behebe das Problem oder versuche es erneut, bevor du die Aufgabe öffnest.",
+      "baseInvalid": "Korrigiere die Stationsdaten, bevor du die Aufgabe öffnest.",
+      "resumingChallenge": "Die begonnene Aufgabe wird fertiggestellt…",
+      "checkInTitle": "Wie Teams einchecken",
+      "checkInHint": "Was zeigt, dass ein Team diese Station erreicht hat.",
+      "moveTitle": "Wo sie liegt",
+      "visibleHint": "Teams sehen diese Station von Anfang an, oder sobald ihre Etappe öffnet.",
+      "hiddenHint": "Teams sehen sie erst, wenn eine Aufgabe sie aufdeckt oder du sie freischaltest.",
+      "noTags": "Keine",
+      "nothingYet": "Noch nichts",
+      "shortDescription": "In einem Satz",
+      "physicalPresenceHint": "Die Aufgabe gehört dann zu einem Ort, gib ihr also eine Station.",
+      "presenceOn": "An der Station",
+      "presenceOff": "Egal wo",
+      "unknownConfirm": "Diese Teamwerte gibt es noch nicht: {{names}}\n\nTeams würden sie genau so sehen. Trotzdem speichern?"
     },
     "choice": {
       "options": "Optionen",
@@ -1906,27 +2182,105 @@
       }
     },
     "stageEditor": {
-      "identity": "Etappe",
       "transition": "Wann diese Etappe öffnet",
       "transitionType": {
         "scheduled": "Geplant",
-        "trigger": "Nach einer Basis",
+        "trigger": "Nach einer Station",
         "manual": "Manuell"
       },
       "scheduledAt": "Öffnet um",
-      "triggerBase": "Auslösende Basis (aus vorherigen Etappen)",
-      "noPreviousBases": "Keine Basen aus vorherigen Etappen verfügbar",
-      "manualHint": "Wird vom Operator aktiviert",
-      "bases": "Basen in dieser Etappe ({{count}})",
-      "noBases": "Noch keine Basen in dieser Etappe",
-      "addExisting": "Vorhandene Basis hinzufügen",
+      "triggerBase": "Öffnet für alle, sobald das erste Team fertig ist mit",
+      "noPreviousBases": "Keine Stationen aus vorherigen Etappen verfügbar",
+      "manualHint": "Diese Etappe bleibt geschlossen, bis du sie während des Spiels öffnest.",
+      "bases": "Stationen in dieser Etappe ({{count}})",
+      "noBases": "Noch keine Stationen in dieser Etappe",
+      "addExisting": "Vorhandene Station hinzufügen",
       "save": "Änderungen speichern",
       "saveError": "Die Etappe konnte nicht gespeichert werden. Deine Änderungen sind noch da; versuche es erneut.",
       "delete": "Etappe löschen",
-      "order": "Reihenfolge der Basen",
-      "enforceOrder": "Basen dieser Etappe der Reihe nach besuchen",
-      "enforceOrderHint": "Teams checken an den Basen dieser Etappe ab 1 ein. Andere Etappen behalten ihre eigene Einstellung."
-    }
+      "order": "Reihenfolge der Stationen",
+      "enforceOrder": "Stationen dieser Etappe der Reihe nach besuchen",
+      "enforceOrderHint": "Teams checken an den Stationen dieser Etappe ab 1 ein. Andere Etappen behalten ihre eigene Einstellung.",
+      "openNow": "Etappe öffnen",
+      "openTitle": "{{stage}} für alle Teams öffnen?",
+      "openDescription_zero": "Sie enthält noch keine Stationen. Du kannst die Etappe nicht wieder schließen, solange das Spiel läuft.",
+      "openDescription_one": "Ihre {{count}} Station erscheint sofort bei allen Teams. Du kannst die Etappe nicht wieder schließen, solange das Spiel läuft.",
+      "openDescription_other": "Ihre {{count}} Stationen erscheinen sofort bei allen Teams. Du kannst die Etappe nicht wieder schließen, solange das Spiel läuft.",
+      "openFailed": "Die Etappe konnte nicht geöffnet werden. Prüfe die Verbindung und versuche es erneut.",
+      "openFromStart": "Von Anfang an offen: Teams sehen diese Stationen, sobald das Spiel live geht."
+    },
+    "noStagesYet": "Noch keine Etappen",
+    "panel": {
+      "back": "Zurück zu {{section}}"
+    },
+    "place": {
+      "title": "Wohin kommt die Station?",
+      "hint": "Tippe auf die Karte oder lass uns den Ort finden.",
+      "useLocation": "Meinen Standort verwenden",
+      "locating": "Wir suchen dich…",
+      "paste": "Oder Koordinaten oder Kartenlink einfügen",
+      "find": "Finden",
+      "notUnderstood": "Darin konnten wir keinen Ort lesen. Versuch es zum Beispiel mit 38.7223, -9.1393.",
+      "shortLink": "Kurzlinks verbergen den Ort. Öffne den Link im Browser und kopiere die lange Adresse oder füge die Koordinaten ein.",
+      "denied": "PointFinder darf deinen Standort nicht verwenden. Erlaube es in den Geräteeinstellungen oder tippe auf die Karte.",
+      "unavailable": "Wir konnten dich nicht finden. Versuch es draußen noch einmal oder tippe auf die Karte.",
+      "confirmTitle": "Ist das der richtige Ort?",
+      "confirmHint": "Tippe auf die Karte, wenn sie woanders hin soll.",
+      "accuracy": "Dein Gerät kennt den Ort auf etwa {{count}} m genau. Tippe auf die Karte, um ihn zu verschieben.",
+      "confirm": "Station hier platzieren",
+      "newSpot": "Neue Station"
+    },
+    "list": {
+      "noTag": "Tag fehlt noch",
+      "noBase": "Noch an keiner Station",
+      "teams_one": "{{count}} Team",
+      "teams_other": "{{count}} Teams",
+      "stages_one": "{{count}} Etappe",
+      "stages_other": "{{count}} Etappen",
+      "joinCode": "Code",
+      "basesHint": "Eine Station ist ein Ort, zu dem Teams laufen. Tippe auf die Karte, um eine anzulegen.",
+      "challengesHint": "Eine Aufgabe ist das, was Teams an einer Station tun.",
+      "teamsHint": "Jedes Team bekommt einen Code. Damit kommen die Spielenden dazu.",
+      "stagesHint": "Etappen öffnen Gruppen von Stationen nacheinander. Die meisten Spiele brauchen keine."
+    },
+    "answerType": {
+      "text": "Text schreiben",
+      "file": "Foto oder Datei",
+      "none": "Nur einchecken",
+      "single_choice": "Eine auswählen",
+      "multiple_choice": "Mehrere auswählen"
+    },
+    "answerHint": {
+      "text": "Teams schreiben eine Antwort. Du prüfst sie, oder die App tut es.",
+      "file": "Teams schicken ein Foto, Video oder eine andere Datei, und du prüfst sie.",
+      "none": "Ankommen genügt. Es gibt nichts einzureichen.",
+      "single_choice": "Teams wählen eine Möglichkeit. Die App prüft sie.",
+      "multiple_choice": "Teams wählen alle passenden Möglichkeiten. Die App prüft sie."
+    },
+    "tagsPage": {
+      "intro": "Was vor dem Start an jede Station muss.",
+      "empty": "Noch keine Stationen",
+      "emptyHint": "Setze zuerst eine Station auf die Karte. Ihr Tag oder Code erscheint dann hier.",
+      "nfc": "NFC-Tags",
+      "linked": "{{done}} von {{count}} verknüpft",
+      "needsPhone": "Um einen Tag zu beschreiben, öffne dieses Spiel in der PointFinder-App und halte das Handy daran.",
+      "qr": "QR-Codes",
+      "qrHint": "Drucke sie aus und bring je einen an der Station an.",
+      "location": "Per Standort",
+      "locationHint": "Nichts mitzubringen. Teams checken ein, wenn sie nah genug sind.",
+      "within": "Innerhalb von {{meters}} m"
+    },
+    "tagCreate": "Erstellen",
+    "tagNew": "Neuer Tag",
+    "variableKeyRequired": "Gib zuerst einen Namen ein.",
+    "variableKeyInvalid": "Beginne mit einem Buchstaben. Nutze nur Buchstaben, Ziffern und _.",
+    "variableKeyDuplicate": "Diesen Namen gibt es schon.",
+    "createVariableTitle": "Neuer Teamwert",
+    "createVariableDescriptionChallenge": "Ein Name in dieser Aufgabe, mit einem eigenen Wert für jedes Team.",
+    "createVariableDescriptionGame": "Ein Name in allen Texten des Spiels, mit einem eigenen Wert für jedes Team.",
+    "variableKeyLabel": "Name",
+    "variableValuesLabel": "Was jedes Team sieht (kannst du später ausfüllen)",
+    "createVariableNoTeams": "Lege zuerst ein Team an, dann bekommt jedes seinen Wert."
   },
   "command2": {
     "empty": {
@@ -1950,11 +2304,15 @@
     "over": "Limit überschritten",
     "empty": "Für diesen Arbeitsbereich liegen keine Angaben zu den Limits vor.",
     "error": "Die Limits für diesen Arbeitsbereich konnten nicht geladen werden.",
-    "cycle": { "monthly": "Monatlich", "annual": "Jährlich", "lifetime": "Lebenslang" },
+    "cycle": {
+      "monthly": "Monatlich",
+      "annual": "Jährlich",
+      "lifetime": "Lebenslang"
+    },
     "used": "verbraucht",
     "of": "von",
-    "unlimited": "unbegrenzt",
-    "usageTitle": "Nutzung & Limits"
+    "unlimited": "Unbegrenzt",
+    "usageTitle": "Plan und Nutzung"
   },
   "invites": {
     "accept": "Annehmen",
@@ -1962,7 +2320,10 @@
     "declineConfirmTitle": "Einladung ablehnen?",
     "declineConfirmDescription": "Die Einladung wird entfernt und du kannst über diese nicht mehr am Spiel teilnehmen.",
     "declineFailed": "Einladung konnte nicht abgelehnt werden.",
-    "declined": "Einladung abgelehnt."
+    "declined": "Einladung abgelehnt.",
+    "invitation": "{{name}} lädt dich ein, {{game}} mitzuorganisieren.",
+    "invitationPlain": "Du bist eingeladen, {{game}} mitzuorganisieren.",
+    "aGame": "ein Spiel"
   },
   "playerApp": {
     "quiz": {
@@ -1971,16 +2332,16 @@
       "next": "Weiter",
       "review": "Antworten prüfen",
       "answered": "{{answered}} von {{total}} Fragen beantwortet",
-      "submitTeam": "Für das Team abgeben",
+      "submitTeam": "Für das Team senden",
       "savedHere": "Entwurf auf diesem Gerät gespeichert",
       "queued": "Deine Antworten warten auf diesem Gerät auf den Versand.",
-      "slotStale": "Dein Team hat bereits abgegeben.",
-      "staleRevision": "Das Quiz hat sich geändert. Antworten aus der früheren Version können nicht abgegeben werden.",
+      "slotStale": "Dein Team hat bereits geantwortet.",
+      "staleRevision": "Das Quiz hat sich geändert. Antworten aus der früheren Version können nicht gesendet werden.",
       "staleRun": "Diese Antworten gehören zu einem früheren Spiel und gelten nicht für diesen Durchlauf.",
-      "duplicateKept": "Dein Team hat bereits abgegeben. Deine Antworten wurden für die Spielleitung gespeichert.",
-      "localConflict": "Auf diesem Gerät wurden bereits andere Antworten abgegeben. Deine Änderungen wurden nicht gesendet.",
+      "duplicateKept": "Dein Team hat bereits geantwortet. Deine Antworten wurden für die Spielleitung gespeichert.",
+      "localConflict": "Von diesem Gerät wurden bereits andere Antworten gesendet. Deine Änderungen wurden nicht gesendet.",
       "cacheFailed": "Das Quiz konnte nicht für die Offline-Nutzung gespeichert werden. Bleib online, um es anzusehen.",
-      "oldContentUnavailable": "Die Fragen dieser Version sind auf diesem Gerät nicht mehr verfügbar. Deine abgegebenen Antworten wurden nicht geändert.",
+      "oldContentUnavailable": "Die Fragen dieser Version sind auf diesem Gerät nicht mehr verfügbar. Deine gesendeten Antworten wurden nicht geändert.",
       "passed": "Dein Team hat bestanden.",
       "failed": "Dein Team hat nicht bestanden.",
       "exhausted": "Keine Versuche mehr. Frag die Spielleitung nach einem weiteren Versuch.",
@@ -2008,33 +2369,31 @@
       "loading": "Lädt…"
     },
     "welcome": {
-      "title": "PointFinder",
+      "title": "Dein nächstes Abenteuer beginnt hier",
       "androidExpiredRecovery": "Deine Sitzung ist abgelaufen. Bitte die Spielleitung um einen Wiedereinstiegscode für deinen ursprünglichen Gastzugang. Wähle dann „Spiel beitreten“, um gespeicherte Beiträge zu senden. Ein Teamcode erstellt einen neuen Gastzugang und stellt diese Beiträge nicht wieder her.",
       "androidLegacyQueue": "Ältere Offline-Beiträge ohne bestätigte Zuordnung bleiben auf diesem Gerät. Sie können nicht automatisch gesendet werden. Lass die App installiert und bitte die Spielleitung um Hilfe.",
       "androidLeaveNotice": "Beim Verlassen werden deine ungesendeten Check-ins, Antworten und Mediendateien von diesem Gerät gelöscht. Bleibe im Spiel und synchronisiere zuerst, wenn du sie behalten möchtest.",
       "androidEraseNotice": "Dein Spielerkonto und ungesendete Beiträge einschließlich wartender Medien löschen? Wird die App dabei geschlossen, entfernt sie beim nächsten Öffnen die restlichen lokalen Beiträge. Dies lässt sich nicht rückgängig machen.",
-      "subtitle": "Erkunde, entdecke und löse Aufgaben mit deinem Team.",
+      "subtitle": "Finde die Stationen, löse die Aufgaben und bring dein Team ans Ziel.",
       "joinGame": "Einem Spiel beitreten",
-      "operatorLogin": "Anmelden"
+      "operatorLogin": "Anmelden",
+      "joinHint": "Mit einem Code von der Spielleitung",
+      "signInHint": "Um Spiele zu erstellen oder deine zu finden"
     },
     "join": {
       "title": "Tritt deinem Team bei",
-      "subtitle": "Scanne den QR-Code deines Leiters oder gib den Code ein.",
+      "subtitle": "Scanne den QR-Code der Spielleitung oder gib den Code ein. Du brauchst kein Konto.",
       "scanQr": "QR-Code scannen",
-      "enterCode": "Code stattdessen eingeben",
       "codeLabel": "Teamcode",
-      "nameTitle": "Wie sollen wir dich nennen?",
       "nameLabel": "Dein Name",
       "join": "Beitreten",
-      "invalidCode": "Dieser Code passt zu keinem Team.",
-      "gameNotActive": "Dieses Spiel hat noch nicht begonnen. Frag deinen Operator.",
+      "invalidCode": "Dieser Code passt zu keinem Team. Prüfe ihn Zeichen für Zeichen oder frag die Spielleitung.",
       "deviceInOtherTeam": "Dieses Telefon gehört in diesem Spiel bereits zu einem anderen Team.",
       "invalidQr": "Dieser QR-Code ist kein PointFinder-Beitrittscode.",
       "scanUnavailable": "QR-Scannen braucht die Telefon-App. Gib stattdessen den Code ein.",
       "openSettings": "Einstellungen öffnen",
-      "orEnterCode": "Oder den Code manuell eingeben",
       "cameraDisabled": "Kamerazugriff ist aus. Aktiviere ihn in den Einstellungen, um Codes zu scannen.",
-      "rejoinHint": "Gib den Teamcode ein, um beizutreten. Mit einem einmaligen Rückkehrcode von der Spielleitung erhältst du deinen Fortschritt zurück.",
+      "rejoinHint": "Du hast einen Rückkehrcode von der Spielleitung? Der funktioniert hier auch.",
       "signedInGuestCode": "Dieser Code stellt den Fortschritt eines Gastes wieder her. Nutze den Teamcode, um mit deinem Konto zu spielen, oder melde dich zuerst ab, um als Gast zurückzukehren. Der Code wurde nicht verwendet.",
       "savingGuestAccess": "Du bist beigetreten. Dein Gerät speichert deinen Gastzugang fertig, sobald du online spielst.",
       "retryLocalSave": "Du bist beigetreten, aber dein Gerät konnte deinen Zugang nicht speichern. Lass diesen Bildschirm geöffnet und versuche es erneut. Du brauchst keinen neuen Code.",
@@ -2042,7 +2401,7 @@
       "resumeUnavailable": "Dein gespeicherter Gastzugang gilt nicht mehr. Melde dich mit dem verknüpften Konto an oder bitte die Spielleitung um einen Rückkehrcode.",
       "startFresh": "Gespeicherten Zugang vergessen und neu beitreten",
       "unlinkSignIn": "Zum Trennen mit dem verknüpften Konto anmelden",
-      "issueCode": "Rückkehrcode ausstellen",
+      "issueCode": "Rückkehrcode geben",
       "issueFor": "Rückkehrcode für {{name}}",
       "shareCode": "Gib diesen Code der Person vertraulich weiter. Sie kann ihn anstelle des Teamcodes eingeben.",
       "expiresAt": "Einmalig gültig bis {{time}} Uhr.",
@@ -2050,15 +2409,25 @@
       "issueFailed": "Code konnte nicht ausgestellt werden. Prüfe, ob die Person noch als Gast spielt, und versuche es erneut.",
       "practiceFull": "Dieses Übungsspiel hat seine eine Person schon.",
       "signedInHint": "Dieses Handy holt dein Spiel zurück, wenn dieses Konto es bereits spielt.",
-      "teamFull": "Dieses Team ist voll. Frag die Organisation nach dem Code eines anderen Teams."
+      "teamFull": "Dieses Team ist voll. Frag die Organisation nach dem Code eines anderen Teams.",
+      "subtitleTyped": "Gib den Code der Spielleitung und deinen Namen ein. Du brauchst kein Konto.",
+      "scan": "Scannen",
+      "offline": "Keine Verbindung. Code und Name bleiben hier stehen, versuch es wieder, sobald du online bist.",
+      "gameOver": "Dieses Spiel ist vorbei. Frag die Spielleitung nach dem Code für das nächste.",
+      "notOpenYet": "Dieses Spiel ist noch nicht offen. Versuch es wieder, wenn die Spielleitung den Start gibt.",
+      "withAccount": "Mit Konto spielen",
+      "createOne": "Neu erstellen",
+      "playedBefore": "Schon mitgespielt?",
+      "organizing": "Leitest du ein Spiel?",
+      "organizerSignIn": "Zur Spielleitung"
     },
     "login": {
-      "title": "Operator-Anmeldung",
+      "title": "Anmeldung für Organisatoren",
       "email": "E-Mail",
       "password": "Passwort",
       "signIn": "Anmelden",
       "invalid": "Falsche E-Mail oder falsches Passwort.",
-      "participantOnly": "Dies ist ein Spielerkonto. Öffne die PointFinder-App zum Spielen; Veranstalter brauchen ein Veranstalterkonto."
+      "participantOnly": "Dies ist ein Spielerkonto. Zum Spielen trittst du mit deinem Teamcode bei. Zum Erstellen von Spielen brauchst du ein Konto für die Spielleitung mit einer anderen E-Mail."
     },
     "nfc": {
       "holdToRead": "Halte dein Telefon an den Tag",
@@ -2072,7 +2441,7 @@
       "timeout": "Kein Tag gefunden.",
       "invalid": "Dieser Tag enthält keine lesbaren Daten.",
       "wrongBase": "Das ist der Tag von {{name}}, nicht dieser Station.",
-      "needsRewrite": "Dieser Tag stammt aus einer älteren Version. Bitte einen Operator, ihn neu zu schreiben.",
+      "needsRewrite": "Dieser Tag stammt aus einer älteren Version. Bitte deinen Veranstalter, ihn neu zu schreiben.",
       "notWritable": "Dieser Tag ist schreibgeschützt.",
       "verifyMismatch": "Der Tag konnte nicht bestätigt werden. Versuch es erneut."
     },
@@ -2080,17 +2449,17 @@
       "title": "Einchecken",
       "tapTag": "Tippe auf den Tag an der Station",
       "scanning": "Suche den Tag…",
-      "success": "Du bist drin!",
       "alreadyCheckedIn": "Dein Team hat hier bereits eingecheckt.",
       "queuedOffline": "Gespeichert. Wird synchronisiert, sobald du wieder online bist.",
       "scanQr": "Code scannen",
       "wrongCode": "Dieser Code gehört zu einer anderen Station.",
       "imHere": "Ich bin hier",
-      "imHereHint": "Bleib eine Minute in der Nähe der Station, um das freizuschalten.",
+      "imHereHint": "Sie öffnet sich von selbst, wenn du ankommst. Der Knopf geht nach einer Minute in der Nähe.",
       "arrived": "Angekommen bei {{name}}",
       "found": "Du hast {{name}} gefunden",
       "foundUnknown": "Du hast eine Station gefunden",
-      "claimed": "Aus der Nähe eingecheckt. Dein Operator sieht das."
+      "claimed": "Aus der Nähe eingecheckt. Dein Veranstalter sieht das.",
+      "scanQrHint": "Richte die Kamera auf den Code"
     },
     "location": {
       "locating": "Suche deine Position…",
@@ -2111,13 +2480,21 @@
       "CHECK_IN_CLAIM_NOT_DWELLED": "Bleib noch etwas länger in der Nähe der Station und versuch es dann erneut.",
       "CHOICE_ALREADY_ANSWERED": "Dein Team hat diese Frage schon beantwortet.",
       "CHOICE_SELECTION_INVALID": "Wähle eine gültige Option für diese Frage.",
-      "QUIZ_ATTEMPT_REQUIRED": "Reiche die Antworten über das Quiz dieser Station ein.",
+      "QUIZ_ATTEMPT_REQUIRED": "Beantworte diese Station über ihr Quiz.",
       "QUIZ_SLOT_STALE": "Der Teamversuch hat sich geändert. Lade das Quiz erneut.",
       "QUIZ_REVISION_STALE": "Das Quiz hat sich geändert. Lade es vor dem Antworten erneut.",
       "QUIZ_RUN_STALE": "Dieser Versuch gehört zu einem früheren Spieldurchlauf.",
       "QUIZ_CLOSED": "Diese Aktion ist für das Quiz nicht mehr möglich.",
       "QUIZ_KEY_REUSED": "Diese Anfrage wurde bereits für eine andere Aktion verwendet.",
-      "ACCOUNT_BLOCKED": "Dieses Konto wurde von einer Administratorin oder einem Administrator gesperrt. Wende dich an den Support, wenn du das für einen Fehler hältst."
+      "ACCOUNT_BLOCKED": "Dieses Konto wurde von einer Administratorin oder einem Administrator gesperrt. Wende dich an den Support, wenn du das für einen Fehler hältst.",
+      "GAME_ENDED": "Das Spiel ist beendet.",
+      "GAME_NOT_ACTIVE": "Das Spiel läuft gerade nicht. Frag deinen Veranstalter.",
+      "RATE_LIMITED": "Zu viele Versuche auf einmal. Warte eine Minute und versuch es noch einmal.",
+      "QUOTA_PLAYERS_PER_GAME_EXCEEDED": "Dieses Spiel ist voll. Sag dem Organisator Bescheid.",
+      "QUOTA_FILE_SIZE_EXCEEDED": "Diese Datei ist zu groß für dieses Spiel. Schick eine kleinere.",
+      "UPLOAD_FILE_TOO_LARGE": "Diese Datei ist zu groß. Schick eine kleinere.",
+      "UPLOAD_GAME_CAPACITY": "In diesem Spiel ist kein Platz für weitere Dateien. Sag dem Organisator Bescheid.",
+      "UPLOAD_SESSION_EXPIRED": "Das Hochladen hat zu lange gedauert. Schick die Datei noch einmal."
     },
     "sync": {
       "pending_one": "{{count}} Aktion wartet auf Synchronisierung",
@@ -2141,33 +2518,30 @@
       "uploadDone": "Gesendet"
     },
     "status": {
-      "not_visited": "Nicht besucht",
+      "not_visited": "Noch nicht besucht",
       "checked_in": "Eingecheckt",
-      "submitted": "Eingereicht",
-      "completed": "Abgeschlossen",
-      "rejected": "Nochmal versuchen"
+      "submitted": "Beantwortet",
+      "completed": "Geschafft",
+      "rejected": "Nochmal versuchen",
+      "waiting": "auf diesem Telefon gespeichert"
     },
     "logbook": {
-      "progress": "{{done}} von {{total}} sichtbaren Stationen abgeschlossen",
       "locked": "Gesperrt",
       "lockedHint": "Hier ist etwas. Mach weiter, um es freizuschalten.",
-      "nextUp": "Als Nächstes",
-      "empty": "Noch keine Stationen. Frag deinen Operator.",
       "tapAny": "Tippe auf einen Stations-Tag",
-      "notLive": "Das Spiel läuft gerade nicht.",
-      "ended": "Dieses Spiel ist vorbei. Danke fürs Mitspielen!",
-      "leave": "Spiel verlassen",
-      "leaveConfirm": "Dieses Spiel verlassen? Mit dem Teamcode kannst du wieder beitreten."
+      "ended": "Dieses Spiel ist vorbei. Danke fürs Mitspielen.",
+      "title": "Euer Weg",
+      "doneOf": "{{done}} von {{total}}",
+      "ofTotal_one": "von {{count}} Station geschafft",
+      "ofTotal_other": "von {{count}} Stationen geschafft"
     },
     "base": {
       "checkedInAt": "Eingecheckt um {{time}}",
-      "tapToCheckIn": "Tippe auf den Tag an dieser Station",
       "wrongTag": "Dieser Tag gehört zu einer anderen Station.",
       "unknownTag": "Dieser Tag gehört nicht zu deinem Spiel.",
-      "noNfc": "Diese Station hat keinen Tag. Frag deinen Operator, wie du eincheckst.",
-      "queued": "Offline gespeichert. Wird synchronisiert, sobald du wieder Netz hast.",
-      "unlocked_one": "Du hast {{count}} neue Station freigeschaltet!",
-      "unlocked_other": "Du hast {{count}} neue Stationen freigeschaltet!"
+      "noNfc": "Diese Station hat noch keinen Tag. Frag deinen Veranstalter, wie du eincheckst.",
+      "unlocked_one": "Du hast {{count}} neue Station freigeschaltet",
+      "unlocked_other": "Du hast {{count}} neue Stationen freigeschaltet"
     },
     "challenge": {
       "answerLabel": "Deine Antwort",
@@ -2176,13 +2550,11 @@
       "sendPhoto": "Foto senden",
       "markDone": "Als erledigt markieren",
       "photoSoon": "Foto-Antworten kommen mit dem nächsten Update.",
-      "pending": "Gesendet. Wartet auf die Prüfung durch den Operator.",
       "correct": "Richtig!",
       "approved": "Angenommen!",
       "rejected": "Nicht angenommen. Versuch es nochmal.",
       "rejectedWith": "Nicht angenommen: {{reason}}",
-      "done": "Abgeschlossen",
-      "noChallenge": "Hier gibt es keine Aufgabe. Du bist eingecheckt."
+      "noChallenge": "Hier gibt es nichts zu lösen. Dein Besuch zählt."
     },
     "operator": {
       "games": "Deine Spiele",
@@ -2193,24 +2565,23 @@
     },
     "map": {
       "title": "Karte",
-      "list": "Liste",
       "legend": "Legende",
       "locate": "Meine Position anzeigen",
-      "locationOff": "Standort ist aus. Operatoren sehen dein Team nicht auf ihrer Karte.",
+      "locationOff": "Standort ist aus. Dein Veranstalter sieht nicht, wo dein Team ist.",
       "noBases": "Noch keine Stationen auf der Karte.",
       "open": "Öffnen",
-      "inbox": "Benachrichtigungen",
+      "inbox": "Nachrichten",
       "settings": "Einstellungen",
       "introPrompt": {
-        "title": "Dein Begleiter unterwegs",
-        "body": "Lerne die Bedienung direkt in deinem Spiel kennen.",
+        "title": "Neu hier?",
         "open": "Bedienung zeigen",
         "dismiss": "Jetzt nicht"
       },
       "documents": "Dokumente",
       "backToGames": "Zurück zu meinen Spielen",
       "hideLegend": "Legende ausblenden",
-      "tour": "Bedienung zeigen"
+      "tour": "Bedienung zeigen",
+      "menu": "Menü"
     },
     "settings": {
       "title": "Einstellungen",
@@ -2219,29 +2590,24 @@
       "themeSystem": "System",
       "themeLight": "Hell",
       "themeDark": "Dunkel",
-      "currentGame": "Aktuelles Spiel",
+      "currentGame": "Dieses Spiel",
       "game": "Spiel",
       "status": "Status",
       "yourTeam": "Dein Team",
       "team": "Team",
       "yourProfile": "Dein Profil",
-      "name": "Name",
-      "progress": "Fortschritt",
-      "totalBases": "Stationen gesamt",
-      "completed": "Abgeschlossen",
-      "checkedIn": "Eingecheckt",
-      "pendingReview": "Überprüfung ausstehend",
-      "device": "Gerät",
+      "name": "Dein Name",
+      "completed": "Geschaffte Stationen",
+      "device": "Für den Support",
       "deviceId": "Geräte-ID",
-      "pendingActions": "Ausstehende Aktionen",
-      "privacy": "Datenschutz",
-      "privacyPolicy": "Datenschutzerklärung anzeigen",
+      "pendingActions": "Wartet auf Senden",
+      "privacyPolicy": "Datenschutzerklärung",
       "leaveGame": "Spiel verlassen",
       "leaveGameTitle": "Spiel verlassen?",
       "leaveGameMessage": "Du wirst vom aktuellen Spiel getrennt. Du kannst mit dem gleichen Code wieder beitreten.",
-      "leaveGameUnsyncedTitle": "Nicht synchronisierte Aktionen",
-      "leaveGameUnsyncedMessage_one": "{{count}} nicht synchronisierte Aktion. Wenn du jetzt gehst, geht sie dauerhaft verloren. Fortfahren?",
-      "leaveGameUnsyncedMessage_other": "{{count}} nicht synchronisierte Aktionen. Wenn du jetzt gehst, gehen sie dauerhaft verloren. Fortfahren?",
+      "leaveGameUnsyncedTitle": "Ein Teil deiner Arbeit ist noch nicht gesendet",
+      "leaveGameUnsyncedMessage_one": "{{count}} Check-in oder Antwort ist nur auf diesem Telefon. Wenn du jetzt gehst, ist das für immer weg.",
+      "leaveGameUnsyncedMessage_other": "{{count}} Check-ins oder Antworten sind nur auf diesem Telefon. Wenn du jetzt gehst, sind sie für immer weg.",
       "deleteAccount": "Konto löschen",
       "deleteAccountTitle": "Konto löschen?",
       "deleteAccountMessage": "Dadurch werden deine Spielerkontodaten für PointFinder dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.",
@@ -2254,7 +2620,7 @@
       "notificationsBlocked": "In den Systemeinstellungen blockiert",
       "notificationsUnavailable": "Im Browser nicht verfügbar",
       "enableNotifications": "Benachrichtigungen aktivieren",
-      "notificationsHint": "Erhalte Nachrichten von deinem Operator, auch wenn die App geschlossen ist.",
+      "notificationsHint": "Erhalte Nachrichten von deinem Veranstalter, auch wenn die App geschlossen ist.",
       "help": "Hilfe",
       "howItWorks": "So funktioniert PointFinder",
       "account": "Konto",
@@ -2264,7 +2630,8 @@
       "emailUnverified": "E-Mail noch nicht bestätigt. Sieh in deinem Posteingang nach.",
       "manageAccount": "Mein Konto verwalten",
       "contentLanguage": "Sprache der Inhalte",
-      "contentLanguageUnknown": "Nicht angegeben"
+      "contentLanguageUnknown": "Nicht angegeben",
+      "app": "Dieses Telefon"
     },
     "account": {
       "title": "Fortschritt speichern",
@@ -2275,8 +2642,6 @@
       "name": "Dein Name",
       "password": "Passwort",
       "passwordHint": "Mindestens 8 Zeichen, ein Großbuchstabe und eine Ziffer.",
-      "submitCreate": "Erstellen und speichern",
-      "submitSignIn": "Anmelden und speichern",
       "linked": "Fortschritt gespeichert",
       "linkedHint": "Du kannst dieses Spiel jetzt auf jedem Handy fortsetzen mit",
       "emailTaken": "Zu dieser E-Mail gibt es schon ein Konto. Melde dich stattdessen an.",
@@ -2290,7 +2655,7 @@
       "switchBlocked_other": "Du hast {{count}} nicht synchronisierte Aktionen. Lass sie zuerst synchronisieren.",
       "back": "Zurück zu den Einstellungen",
       "emailConfirmedTitle": "E-Mail bestätigt",
-      "emailConfirmedBody": "Dein PointFinder-Konto ist bereit. Du kannst deine Spiele jetzt auf jedem Handy in der PointFinder-App fortsetzen.",
+      "emailConfirmedBody": "Dein Konto ist bereit. Melde dich auf einem beliebigen Handy an, und deine Spiele sind da.",
       "signedInAs": "Angemeldet als",
       "notYou": "Nicht du? Abmelden",
       "signOut": "Abmelden",
@@ -2312,30 +2677,30 @@
       "getBack": "Dieses Spiel zurückholen",
       "createAccountTitle": "Konto erstellen",
       "signInTitle": "Anmelden",
-      "continueAsGuest": "Als Gast fortfahren",
-      "orSignIn": "Schon ein Konto? Anmelden",
-      "orCreate": "Neu hier? Konto erstellen",
-      "joinAs": "Beitreten als"
+      "joinAs": "Beitreten als",
+      "joinSubtitle": "Mit einem Konto kommen deine Spiele auf jedes Handy mit.",
+      "ratherNot": "Lieber ohne?",
+      "justCode": "Nur mit Code beitreten"
     },
     "recover": {
       "title": "Dein Spiel zurückholen",
-      "subtitle": "Melde dich mit dem Konto an, unter dem du deinen Fortschritt gespeichert hast, und gib einen beliebigen Teamcode dieses Spiels ein.",
-      "codeLabel": "Teamcode",
-      "submit": "Mein Spiel zurückholen",
+      "subtitle": "Melde dich mit dem Konto an, unter dem du deinen Fortschritt gespeichert hast. Dort stehen deine Spiele.",
       "notFound": "Dieses Konto ist diesem Spiel nicht beigetreten.",
-      "link": "Fortschritt schon gespeichert? Hol dein Spiel zurück"
+      "noAccount": "Ohne Konto gespielt?",
+      "rejoinCode": "Rückkehrcode eingeben"
     },
     "inbox": {
-      "title": "Benachrichtigungen",
-      "empty": "Noch keine Benachrichtigungen",
-      "emptyHint": "Nachrichten von deinem Operator erscheinen hier.",
-      "loadFailed": "Benachrichtigungen konnten nicht geladen werden.",
-      "fromOperator": "Von deinem Operator",
-      "justNow": "Gerade eben"
+      "title": "Nachrichten",
+      "empty": "Noch keine Nachrichten",
+      "emptyHint": "Wenn dein Veranstalter euch schreibt, steht es hier.",
+      "loadFailed": "Nachrichten konnten nicht geladen werden.",
+      "justNow": "Gerade eben",
+      "toTeam": "An {{team}}",
+      "toAll": "An alle"
     },
     "documents": {
       "title": "Dokumente",
-      "subtitle": "Karten, Zeitpläne und Anleitungen von deinem Veranstalter.",
+      "subtitle": "Karten, Zeiten und Regeln von deinem Veranstalter.",
       "empty": "Noch keine Dokumente",
       "emptyHint": "Dateien, die dein Veranstalter teilt, erscheinen hier.",
       "loadFailed": "Dokumente konnten nicht geladen werden.",
@@ -2349,97 +2714,92 @@
       "notFound": "Dieses Dokument ist nicht mehr verfügbar."
     },
     "result": {
-      "correct": "Richtig!",
-      "approved": "Freigegeben!",
-      "rejected": "Abgelehnt",
-      "submitted": "Eingereicht",
+      "correct": "Richtig",
+      "approved": "Angenommen",
+      "rejected": "Versuch es noch einmal",
+      "submitted": "Antwort gesendet",
       "queued": "Offline gespeichert",
-      "correctMsg": "Super gemacht! Deine Antwort ist richtig.",
-      "approvedMsg": "Deine Einreichung wurde freigegeben.",
-      "rejectedMsg": "Deine Einreichung wurde abgelehnt. Prüfe das Feedback und versuche es erneut.",
-      "submittedMsg": "Deine Antwort wurde eingereicht und wartet auf Prüfung durch einen Operator.",
-      "queuedMsg": "Deine Antwort ist auf diesem Telefon gespeichert und wird gesendet, sobald du wieder online bist.",
-      "feedback": "Feedback: {{feedback}}",
-      "unlockedInformation": "Freigeschaltete Information",
+      "correctMsg": "Das ist die Antwort. Diese Station ist geschafft.",
+      "approvedMsg": "Dein Veranstalter hat Ja gesagt. Diese Station ist geschafft.",
+      "rejectedMsg": "Noch nicht ganz. Ändere deine Antwort und sende sie noch einmal.",
+      "submittedMsg": "Dein Veranstalter schaut sie sich an. Du kannst weitergehen.",
+      "sending": "Antwort wird gesendet",
+      "sendingMsg": "Sie ist auf diesem Telefon gespeichert. Lass die App offen, bis sie gesendet ist.",
+      "queuedMsg": "Deine Antwort ist auf diesem Telefon. Sie wird von selbst gesendet, sobald du wieder online bist.",
+      "feedback": "Von deinem Veranstalter",
+      "unlockedInformation": "Das hast du freigeschaltet",
       "backToMap": "Zurück zur Karte",
-      "incorrect": "Nicht richtig",
-      "incorrectFinalMsg": "Diese Frage erlaubte nur einen Versuch und ist für dein Team jetzt abgeschlossen."
+      "incorrect": "Diesmal nicht",
+      "incorrectFinalMsg": "Diese Frage hatte nur einen Versuch und ist für dein Team geschlossen.",
+      "visited": "Geschafft",
+      "visitedMsg": "Hier zu sein war die ganze Aufgabe."
     },
     "solve": {
       "submitPhoto": "Medien einreichen",
       "submitAnswer": "Antwort einreichen",
-      "photoInstructions": "Mache ein Foto, nimm ein Video auf oder wähle aus deiner Mediathek.",
-      "answerInstructions": "Gib unten deine Antwort ein und tippe auf Senden, wenn du bereit bist.",
-      "presenceInstructions": "Gib unten deine Antwort ein. Du musst sie an der Station bestätigen, um sie einzureichen.",
+      "photoInstructions": "Mach ein Foto oder wähle eins von deinem Telefon.",
+      "presenceInstructions": "Bereite deine Antwort hier vor. Du bestätigst sie an der Station.",
       "yourAnswer": "Deine Antwort",
       "typeAnswer": "Antwort hier eingeben...",
-      "confirmAtBase": "An Station bestätigen und einreichen",
-      "submitPhotoBtn": "Medien senden",
+      "confirmAtBase": "An der Station bestätigen und senden",
       "submitAnswerBtn": "Antwort senden",
-      "presenceHelp": "Kehre zu dieser Station zurück und tippe auf den Button, um deine Anwesenheit zu bestätigen und einzureichen.",
-      "photoHelp": "Deine Medien werden von einem Operator geprüft.",
-      "answerHelp": "Deine Antwort wird von einem Operator geprüft.",
-      "wrongBase": "Falsche Station! Du musst bei {{name}} sein, um einzureichen.",
-      "photo": "Medien",
-      "library": "Mediathek",
+      "presenceHelp": "Zum Senden musst du an der Station sein.",
+      "answerHelp": "Die Spielleitung prüft deine Antwort.",
+      "wrongBase": "Falsche Station. Geh zu {{name}}, um das zu senden.",
+      "photo": "Fotos und Videos",
+      "library": "Auswählen",
       "camera": "Kamera",
-      "notesOptional": "Notizen (optional)",
-      "addNote": "Notiz zur Einreichung hinzufügen...",
+      "notesOptional": "Notiz (optional)",
+      "addNote": "Möchtest du etwas dazu sagen?",
       "mediaSelected": "{{count}} von {{max}} ausgewählt",
-      "processingMedia": "Medien werden verarbeitet…",
-      "reselectMedia": "Deine Notiz wurde gespeichert. Öffne diese Basis und wähle die Dateien erneut aus, um deine Antwort zu speichern.",
+      "processingMedia": "Dateien werden vorbereitet…",
+      "reselectMedia": "Deine Notiz wurde gespeichert. Öffne diese Station und wähle die Dateien erneut aus, um deine Antwort zu speichern.",
       "mediaUnavailable": "Foto-Antworten sind in dieser Version noch nicht verfügbar.",
-      "gameNotLive": "Dieses Spiel ist derzeit nicht aktiv",
-      "gameNotLiveExplanation": "Einreichungen sind deaktiviert, da das Spiel beendet ist oder noch nicht aktiv ist. Kontaktiere deinen Operator für weitere Informationen.",
+      "gameNotLive": "Das Spiel läuft gerade nicht",
+      "gameNotLiveExplanation": "Du kannst dich umsehen, aber jetzt nicht einchecken oder Antworten senden.",
       "remove": "Entfernen"
     },
     "disclosure": {
       "title": "Bevor du startest",
-      "subtitle": "PointFinder benötigt einige Berechtigungen für dein Spielerlebnis.",
+      "subtitle": "PointFinder fragt danach, während du spielst. Du entscheidest jedes Mal.",
       "locationTitle": "Standort",
-      "locationDetail": "Zeigt dein Team auf der Live-Karte und schaltet Stationen frei, die sich beim Erreichen öffnen.",
+      "locationDetail": "Zeigt dich auf der Karte, zeigt deinem Veranstalter, wo dein Team ist, und öffnet Stationen, wenn du ankommst.",
       "notificationsTitle": "Benachrichtigungen",
-      "notificationsDetail": "Liefert Spiel-Updates und Nachrichten von deinem Operator.",
-      "cameraTitle": "Kamera & Fotos",
-      "cameraDetail": "QR-Codes scannen, um beizutreten und an Stationen einzuchecken, sowie Fotos für Challenges einreichen.",
-      "footer": "Du kannst diese Berechtigungen später in den Einstellungen ändern.",
+      "notificationsDetail": "Sagt dir Bescheid, wenn dein Veranstalter schreibt oder sich etwas ändert.",
+      "cameraTitle": "Kamera und Fotos",
+      "cameraDetail": "Scannt Codes zum Beitreten und Einchecken und macht Fotos für Aufgaben.",
+      "footer": "Du kannst das später in den Einstellungen deines Telefons ändern.",
       "continue": "Weiter"
     },
     "nfcWrite": {
       "title": "NFC-Tags",
       "tag": "NFC-Tag",
-      "instructions": "Schreibe die Stations-ID auf ein NFC-Tag, damit Spieler hier einchecken können.",
       "writeToTag": "Auf NFC-Tag schreiben",
       "writing": "Wird geschrieben...",
       "success": "Tag erfolgreich beschrieben und verknüpft!",
       "linked": "NFC verknüpft",
       "notLinked": "NFC nicht verknüpft",
       "tagNotWritable": "Tag ist nicht beschreibbar",
-      "allBases": "Alle Stationen",
-      "onlyUnlinked": "Nicht verknüpft",
-      "onlyLinked": "Verknüpft",
-      "noBases": "Dieses Spiel hat noch keine Stationen.",
-      "unavailable": "NFC-Tags schreiben braucht die Telefon-App.",
       "linkFailed": "Der Tag wurde beschrieben, konnte aber nicht als verknüpft markiert werden. Versuch es erneut, wenn du online bist."
     },
     "baseOrder": {
-      "next": "Als Nächstes: Basis {{number}}",
-      "complete": "An allen Basen eingecheckt",
-      "visitFirst": "Besuche zuerst Basis {{number}}",
-      "explanation": "Dein Team muss bei Basis {{number}} einchecken, bevor es hier einchecken kann.",
-      "showBase": "Basis {{number}} anzeigen",
-      "rescan": "Besuche die erforderliche Basis. Kehre dann zurück und scanne diesen Tag erneut.",
+      "next": "Als Nächstes: Station {{number}}",
+      "complete": "An allen Stationen eingecheckt",
+      "visitFirst": "Besuche zuerst Station {{number}}",
+      "explanation": "Dein Team muss bei Station {{number}} einchecken, bevor es hier einchecken kann.",
+      "showBase": "Station {{number}} anzeigen",
+      "rescan": "Besuche die erforderliche Station. Kehre dann zurück und scanne diesen Tag erneut.",
       "dependencyFailed": "Ein vorheriger Check-in konnte nicht synchronisiert werden. Behebe das Problem, kehre dann zurück und scanne diesen Tag erneut.",
-      "unknownRoute": "Verbinde dich mit dem Internet, um die Reihenfolge der Basen vor dem Check-in zu aktualisieren."
+      "unknownRoute": "Verbinde dich mit dem Internet, um die Reihenfolge der Stationen vor dem Check-in zu aktualisieren."
     },
     "tour": {
       "map": {
         "title": "Dein Spiel auf einen Blick",
-        "body": "Hier siehst du dein Spiel und dein Team. Der Fortschritt zählt nur aktuell sichtbare Basen; beim Erkunden können weitere erscheinen."
+        "body": "Hier siehst du dein Spiel und dein Team. Der Fortschritt zählt nur aktuell sichtbare Stationen; beim Erkunden können weitere erscheinen."
       },
       "base": {
-        "title": "Eine Basis erkunden",
-        "body": "Wähle einen Marker für den Status und öffne ihn für die Aufgabe. Nutze die angezeigte Check-in-Methode: Code, NFC-Tag oder Standort."
+        "title": "Eine Station erkunden",
+        "body": "Tippe auf einen Punkt, dann zeigt die Karte unten diese Station. Dort steht immer, was als Nächstes kommt."
       },
       "tools": {
         "title": "Alles für dieses Spiel",
@@ -2447,11 +2807,11 @@
       },
       "location": {
         "title": "Orientierung finden",
-        "body": "Diese Schaltfläche führt zu deinem Standort, falls verfügbar, oder zeigt alle sichtbaren Basen. Standortzugriff bleibt deine Entscheidung."
+        "body": "Diese Schaltfläche führt zu deinem Standort, falls verfügbar, oder zeigt alle sichtbaren Stationen. Standortzugriff bleibt deine Entscheidung."
       },
       "legend": {
         "title": "Die Karte lesen",
-        "body": "Die Farben zeigen neue, eingecheckte, eingereichte und abgeschlossene Basen. Die Legende blendet sich aus; bei Bedarf kannst du sie wieder öffnen."
+        "body": "Form und Farbe eines Punkts zeigen, ob eine Station neu, eingecheckt, beantwortet oder geschafft ist. Öffne die Legende, wann immer du sie brauchst."
       },
       "sync": {
         "title": "Unterwegs weitermachen",
@@ -2459,11 +2819,11 @@
       },
       "back": {
         "title": "Zurück, ohne auszusteigen",
-        "body": "Gehe zu Spielen zurück, um andere Spiele zu sehen, oder wechsle zu Organisieren. Deine Teilnahme und gespeicherten Aktionen bleiben erhalten; du verlässt das Spiel dadurch nicht."
+        "body": "Im Menü bringt dich Zurück zu meinen Spielen zu deinen anderen Spielen. Du bleibst in diesem Spiel, und gespeicherte Aktionen bleiben auch."
       },
       "logbook": {
         "title": "Dein Weg auf einen Blick",
-        "body": "Sieh die aktuell sichtbaren Stationen, erledigte Aufgaben deines Teams und ausstehende Bewertungen."
+        "body": "Tippe auf den Namen des Spiels, um alle Stationen zu sehen: was geschafft ist und was noch auf den Veranstalter wartet."
       },
       "documents": {
         "title": "Alles für dein Spiel",
@@ -2484,64 +2844,112 @@
       "instructionsMultiple": "Wähle alle zutreffenden Antworten.",
       "oneAttempt": "Dein Team hat einen Versuch. Prüfe deine Auswahl vor dem Senden.",
       "noOptions": "Diese Frage hat noch keine Optionen. Frag die Organisation."
+    },
+    "next": {
+      "here": "Du bist hier",
+      "retry": "Noch einen Versuch wert",
+      "go": "Nächste Station",
+      "nearest": "Nächstgelegene Station",
+      "away": "{{distance}} entfernt",
+      "unnamed": "Station ohne Namen",
+      "solve": "Aufgabe lösen",
+      "tryAgain": "Nochmal versuchen",
+      "answer": "Antwort ansehen",
+      "open": "Station öffnen",
+      "how": "So checkst du ein",
+      "to": "Weiter: {{title}}",
+      "setup": "Das Spiel hat noch nicht begonnen",
+      "setupHint": "Du bist dabei. Sobald der Veranstalter startet, geht es los.",
+      "ended": "Das Spiel ist vorbei",
+      "result": "Ergebnis ansehen",
+      "trail": "Euren Weg ansehen",
+      "noneHint": "Sie erscheinen hier, sobald der Veranstalter sie anlegt.",
+      "allVisited": "Ihr wart an allen Stationen",
+      "allVisitedHint": "Es gibt nichts mehr zu finden. Gut gelaufen.",
+      "waitingReview_one": "{{count}} Antwort wartet noch auf den Veranstalter.",
+      "waitingReview_other": "{{count}} Antworten warten noch auf den Veranstalter."
+    },
+    "trail": {
+      "visited": "Besucht",
+      "next": "Als Nächstes",
+      "todo": "Noch zu besuchen"
+    },
+    "end": {
+      "title": "{{team}} ist am Ziel",
+      "done_one": "Zusammen habt ihr {{done}} von {{count}} Station geschafft.",
+      "done_other": "Zusammen habt ihr {{done}} von {{count}} Stationen geschafft.",
+      "trail": "Wo ihr wart",
+      "map": "Karte ansehen"
+    },
+    "arrival": {
+      "at": "Du bist bei",
+      "found": "Du hast gefunden",
+      "saved": "Auf diesem Telefon gespeichert. Es wird von selbst gesendet, sobald du wieder online bist."
+    },
+    "how": {
+      "tag": "Halte dein Telefon an den Tag",
+      "tagHint": "Such den Tag an der Station. Drück auf den Knopf und halte dann die Oberseite des Telefons daran.",
+      "tagBrowser": "Der Browser kann Tags nicht selbst lesen. Halte dein Telefon an den Tag und öffne den Link, der erscheint, oder spiel in der App.",
+      "code": "Scanne den Code an der Station",
+      "codeBrowser": "Öffne die Kamera deines Telefons, richte sie auf den Code und öffne den Link.",
+      "location": "Geh zur Station, um einzuchecken",
+      "claim": "Du bist da und nichts passiert? Drück auf den Knopf.",
+      "checkingIn": "Du wirst eingecheckt…"
     }
   },
   "baseOrder": {
-    "enforce": "Reihenfolge der Basen vorgeben",
-    "description": "Teams müssen in der festgelegten Reihenfolge bei den Basen einchecken.",
+    "enforce": "Reihenfolge der Stationen vorgeben",
+    "description": "Teams besuchen die Stationen nacheinander, in deiner Reihenfolge.",
     "arrange": "Route anordnen",
-    "setupOnly": "Die Reihenfolge der Basen kann nur während der Einrichtung geändert werden.",
+    "setupOnly": "Die Reihenfolge der Stationen kann nur während der Einrichtung geändert werden.",
     "saveError": "Die Route konnte nicht gespeichert werden. Deine Änderungen bleiben erhalten. Versuche es erneut.",
-    "settingsError": "Die Reihenfolge der Basen konnte nicht aktualisiert werden. Versuche es erneut.",
-    "routeDescription": "Eine Route für alle Teams. Aufgaben können je nach Team variieren. Ziehe die Basen oder nutze die Pfeile und speichere dann.",
+    "settingsError": "Die Reihenfolge der Stationen konnte nicht aktualisiert werden. Versuche es erneut.",
+    "routeDescription": "Eine Route für alle Teams. Aufgaben können je nach Team variieren. Ziehe die Stationen oder nutze die Pfeile und speichere dann.",
     "moveUp": "{{name}} nach oben verschieben",
     "moveDown": "{{name}} nach unten verschieben",
     "drag": "{{name}} zum Anordnen ziehen",
     "routeChanged": "Die Route wurde während deiner Bearbeitung geändert. Brich ab und öffne sie erneut, um die aktuelle Route zu verwenden.",
-    "baseNumber": "Basis {{number}}",
+    "baseNumber": "Station {{number}}",
     "route": "Route",
-    "noStageRoute": "Basen ohne Etappe",
-    "stageRoutesDescription": "Jede geordnete Etappe ist eine eigene Route, ab 1 nummeriert, für alle Teams. Ziehe Basen oder nutze die Pfeile und speichere dann.",
+    "noStageRoute": "Stationen ohne Etappe",
+    "stageRoutesDescription": "Jede geordnete Etappe ist eine eigene Route, ab 1 nummeriert, für alle Teams. Ziehe Stationen oder nutze die Pfeile und speichere dann.",
     "anyOrderRoutes": "Beliebige Reihenfolge: {{routes}}",
     "inOrder": "Der Reihe nach",
     "anyOrder": "Beliebige Reihenfolge",
-    "enforceUnstaged": "Reihenfolge für Basen ohne Etappe erzwingen",
+    "enforceUnstaged": "Reihenfolge für Stationen ohne Etappe vorgeben",
     "stagesHaveOwnOrder": "Jede Etappe legt ihre eigene Reihenfolge im Etappen-Editor fest.",
     "orderedStages": "Geordnete Etappen: {{stages}}"
   },
   "checkIn": {
-    "group": "Check-in",
+    "group": "So checken Teams ein",
     "method": "Check-in-Methode",
     "methodNfc": "NFC",
     "methodQr": "QR-Code",
     "methodLocation": "Standort",
     "radius": "Radius (m)",
     "radiusHint": "Zwischen 5 und 200 Metern. Leer lassen, um den Spielstandard von {{meters}} m zu verwenden.",
-    "inheritsDefault": "Übernimmt den Spielstandard.",
+    "inheritsDefault": "Nutzt die Einstellung des Spiels.",
     "locationPaid": "Standort-Check-in ist Teil der bezahlten Pläne. Kostenlose Spiele nutzen NFC-Tags oder QR-Codes.",
     "locationPaidCta": "Pläne ansehen",
     "defaultMethod": "Standard-Check-in-Methode",
-    "defaultRadius": "Standardradius (m)",
+    "defaultRadius": "Entfernung (m)",
     "setupOnly": "Check-in-Einstellungen können nur während der Einrichtung geändert werden.",
     "tagsAndCodes": "Tags & Codes",
     "printCode": "Drucken",
     "printAll": "Alle Codes drucken",
-    "noTagNeeded": "Kein Tag nötig – diese Basis wird per Standort freigeschaltet.",
-    "noQrBases": "Noch keine Basis nutzt einen QR-Code.",
-    "allMethods": "Alle Methoden",
+    "noTagNeeded": "Kein Tag nötig – diese Station wird per Standort freigeschaltet.",
     "coordinatesInvalid": "Gib gültige Koordinaten ein, bevor du speicherst.",
     "radiusInvalid": "Gib einen Radius zwischen 5 und 200 ein oder lass das Feld leer.",
     "closePrint": "Schließen",
     "claimedBadge": "Selbst gemeldet",
     "teammatesInRing": "{{inside}} von {{total}} Teammitgliedern innerhalb von {{meters}} m",
-    "proofTitle": "Check-in-Nachweis",
     "proofDistance": "Entfernung: {{meters}} m",
     "proofAccuracy": "Genauigkeit: ±{{meters}} m",
     "proofTeammates": "Positionen der Teammitglieder",
     "proofNoSnapshot": "Es wurden keine Positionen der Teammitglieder erfasst.",
     "verificationVerified": "Bestätigt",
     "verificationClaimed": "Selbst gemeldet",
-    "verificationOperator": "Betreiber",
+    "verificationOperator": "Spielleitung",
     "viewCode": "QR-Code für {{name}} öffnen",
     "saveCode": "Bild speichern",
     "saveCodeError": "Das Bild konnte nicht gespeichert werden. Versuche es erneut."
@@ -2554,44 +2962,82 @@
       "activeGameLimit": "Dein Limit für aktive Spiele ist erreicht. Öffne deine Spiele, um ein anderes Spiel zu beenden.",
       "orgLiveLimit": "{{name}} hat das Limit für laufende Spiele erreicht. Öffne die Spiele der Organisation, um ein anderes Spiel zu beenden.",
       "scheduledStart": "Das Spiel kann ab {{start}} starten. Prüfe dann erneut.",
-      "noBases": "Füge die erste Basis auf der Karte hinzu.",
+      "noBases": "Füge die erste Station auf der Karte hinzu.",
       "nfcUnlinked": "Verknüpfe einen NFC-Tag mit {{name}}.",
       "locationPlan": "Dein Tarif enthält keinen Standort-Check-in. Wähle für {{name}} NFC oder QR.",
       "coordinates": "Lege für {{name}} gültige Kartenkoordinaten fest.",
       "radius": "Stelle den Check-in-Radius für {{name}} auf {{min}} bis {{max}} m ein.",
       "overlap": "Die Radien von {{name}} und {{other}} überschneiden sich. Verschiebe {{name}} oder verkleinere den Radius.",
       "noTeams": "Füge mindestens ein Team hinzu.",
-      "challengeCount": "Füge Aufgaben hinzu, bis jede Basis eine hat ({{available}} von {{required}}).",
+      "challengeCount": "Füge Aufgaben hinzu, bis jede Station eine hat ({{available}} von {{required}}).",
       "invalidPin": "Hebe die Zuordnung zur nicht verfügbaren Aufgabe bei {{name}} auf.",
       "invalidAssignment": "Korrigiere die fehlende oder widersprüchliche Aufgabenzuordnung bei {{name}}.",
-      "invalidLink": "Die Zuordnung {{assignment}} verweist auf eine Basis, Aufgabe oder ein Team außerhalb dieses Spiels. Entferne die ungültige Zuordnung.",
-      "routeDependency": "Ändere die Freischaltregel für {{challenge}}, damit eine frühere Basis {{name}} freischalten kann.",
+      "invalidLink": "Die Zuordnung {{assignment}} verweist auf eine Station, Aufgabe oder ein Team außerhalb dieses Spiels. Entferne die ungültige Zuordnung.",
+      "routeDependency": "Ändere die Freischaltregel für {{challenge}}, damit eine frühere Station {{name}} freischalten kann.",
       "gameVariable": "Ergänze die fehlenden Teamwerte für „{{variable}}“.",
       "challengeVariable": "Ergänze in {{name}} die fehlenden Teamwerte für „{{variable}}“.",
       "variableReference": "Lege in {{name}} „{{variable}}“ für {{team}} fest oder entferne den Verweis.",
-      "locationUnassigned": "Weise die ortsgebundene Aufgabe {{name}} einer Basis zu.",
+      "locationUnassigned": "Weise die ortsgebundene Aufgabe {{name}} einer Station zu.",
       "assignmentPool": "Nicht jedes Team kann bei {{name}} eine Aufgabe erhalten. Weise dort eine verfügbare Aufgabe zu oder füge eine weitere hinzu."
     },
-    "atLeastOneBase": "Mindestens eine Basis",
-    "atLeastOneChallenge": "Mindestens eine Challenge",
-    "atLeastOneTeam": "Mindestens ein Team",
-    "assignmentsValid": "Alle Zuweisungen gültig",
-    "variablesComplete": "Variablen vollständig",
-    "nfcLinked": "NFC-Basen verknüpft ({{linked}}/{{total}})",
-    "locationCoords": "Standort-Basen haben Koordinaten ({{ok}}/{{total}})",
-    "locationRadius": "Standortradien zwischen 5 und 200 m ({{ok}}/{{total}})",
+    "nfcLinked": "NFC-Stationen verknüpft ({{linked}}/{{total}})",
+    "locationCoords": "Standort-Stationen haben Koordinaten ({{ok}}/{{total}})",
     "locationOverlap": "Standortringe überschneiden sich nicht",
-    "locationPlan": "Standort-Check-in in deinem Plan enthalten",
-    "locationBoundAssigned": "Ortsgebundene Challenges einer Basis zugewiesen ({{ok}}/{{total}})",
-    "legacyAppsNote": "Die alten iOS- und Android-Apps können QR- und Standort-Basen nicht abschließen.",
-    "ready": "Startbereit",
-    "remaining_one": "Noch {{count}} Punkt offen",
-    "remaining_other": "Noch {{count}} Punkte offen",
+    "legacyAppsNote": "Die alten iOS- und Android-Apps können QR- und Standort-Stationen nicht abschließen.",
+    "ready": "Bereit zum Spielen",
     "checking": "Startbereitschaft wird geprüft…",
     "unavailable": "Die Startbereitschaft konnte nicht geprüft werden.",
     "retry": "Erneut prüfen",
-    "blockersTitle": "Vor dem Livegang",
-    "legacyChoiceNote": "Die alten iOS- und Android-Apps können keine Einfach- oder Mehrfachauswahlfragen beantworten."
+    "legacyChoiceNote": "Die alten iOS- und Android-Apps können keine Einfach- oder Mehrfachauswahlfragen beantworten.",
+    "title": "Vor dem Start",
+    "progress": "{{done}} von {{total}} Schritten fertig",
+    "next": "Als Nächstes: {{label}}",
+    "seeAll": "Zeigen, was fehlt",
+    "more_one": "{{count}} weiteren Punkt zeigen",
+    "more_other": "{{count}} weitere zeigen",
+    "toFix_one": "{{count}} Punkt offen",
+    "toFix_other": "{{count}} Punkte offen",
+    "state": {
+      "done": "fertig",
+      "current": "als Nächstes",
+      "todo": "offen",
+      "locked": "noch nicht"
+    },
+    "steps": {
+      "afterFirstBase": "Nach der ersten Station",
+      "places": {
+        "title": "Orte",
+        "empty": "Noch keine Stationen auf der Karte",
+        "done_one": "{{count}} Station auf der Karte",
+        "done_other": "{{count}} Stationen auf der Karte"
+      },
+      "challenges": {
+        "title": "Aufgaben",
+        "empty": "Noch nichts zu lösen",
+        "done_one": "{{count}} Aufgabe, jede Station versorgt",
+        "done_other": "{{count}} Aufgaben, jede Station versorgt"
+      },
+      "teams": {
+        "title": "Teams",
+        "empty": "Noch niemand, der spielt",
+        "done_one": "{{count}} Team, bereit zum Beitreten",
+        "done_other": "{{count}} Teams, bereit zum Beitreten"
+      },
+      "tags": {
+        "title": "Tags",
+        "empty": "Keine Tags nötig",
+        "done_one": "{{count}} Tag verknüpft",
+        "done_other": "{{count}} Tags verknüpft"
+      },
+      "rules": {
+        "title": "Regeln und Route",
+        "done": "Nichts im Weg"
+      },
+      "live": {
+        "title": "Spiel starten",
+        "locked": "Möglich, sobald alle Schritte fertig sind"
+      }
+    }
   },
   "tutorials": {
     "menu": "Tutorials",
@@ -2676,13 +3122,13 @@
         "body": "Benenne es nach dem Ereignis; die Beschreibung ist optional und kann warten. Erstellen öffnet das Spiel in seinem Arbeitsbereich, noch in der Einrichtung."
       },
       "orient": {
-        "title": "Deine Startbereitschaft",
-        "body": "Die Karte ist deine Arbeitsfläche: Stationen liegen darauf, alles andere hängt an ihnen. Diese Anzeige listet, was den Start noch blockiert, und bietet Spiel starten an, sobald nichts mehr fehlt.",
+        "title": "Was noch fehlt",
+        "body": "Diese Liste zeigt Schritt für Schritt, was deinem Spiel noch fehlt. Tippe auf einen Punkt, um ihn zu erledigen. Fehlt nichts mehr, kannst du das Spiel hier starten.",
         "aside": "Sie erscheint nur, solange das Spiel in der Einrichtung ist."
       },
       "place-base": {
         "title": "Setze deine erste Station",
-        "body": "Tippe auf die Karte, wo die Spieler hinsollen, und wähle Station hier setzen. Später verschiebst du sie per Marker, oder du legst Stationen im Inhaltsbereich an, wenn du Koordinaten lieber tippst."
+        "body": "Tippe auf die Karte, wo die Teams hinsollen, und wähle Station hier setzen. Du kannst auch deinen Standort nutzen oder Koordinaten oder einen Kartenlink einfügen. Verschieben geht später immer."
       },
       "base-name": {
         "title": "Benenne die Station",
@@ -2711,20 +3157,20 @@
       },
       "base-link": {
         "title": "Eine feste Challenge",
-        "body": "Eine Station kann eine feste Challenge tragen, damit dort immer dieselbe Aufgabe wartet. Du hast noch keine – Zuordnungen kommen später und können je Team verschieden sein."
+        "body": "Das machen Teams, wenn sie an der Station ankommen. Du hast noch keine Aufgaben, also lass es vorerst so. Später bekommen hier alle Teams dieselbe Aufgabe oder jedes seine eigene."
       },
       "base-save": {
         "title": "Station speichern",
-        "body": "Speichern schreibt die Station auf den Server. Live ist noch nichts: Teams sehen davon nichts, bis du startest, also ändere ruhig weiter."
+        "body": "Änderungen speichern sich nach einem Moment von selbst, „Speichern“ macht es sofort. Live ist noch nichts: Teams sehen davon nichts, bis du startest, also ändere ruhig weiter."
       },
       "base-qr": {
         "title": "QR-Code drucken",
-        "body": "Diese Station öffnet sich per QR-Code. Drucke ihn und bringe ihn vor Ort an, wetterfest, wenn er draußen hängt. Der Reiter Tags und Codes druckt alle Codes auf einem Blatt. Schließe das Druckblatt, wenn du fertig bist."
+        "body": "Diese Station öffnet sich per QR-Code. Drucke ihn und bringe ihn vor Ort an, wetterfest, wenn er draußen hängt. Der Reiter Tags druckt alle Codes auf einem Blatt. Schließe das Druckblatt, wenn du fertig bist."
       },
       "base-nfc": {
         "title": "NFC-Tag beschreiben",
         "body": "Diese Station braucht ein beschriebenes Tag. Halte ein leeres NFC-Tag an das Telefon und schreibe es. Gerade keins dabei? Mach es später – der Reiter Tags listet jede offene Station.",
-        "aside": "Am Computer öffnest du den Reiter Tags und Codes und beschreibst das Tag mit der Telefon-App.",
+        "aside": "Am Computer öffnest du den Reiter Tags und beschreibst das Tag mit der Telefon-App.",
         "later": "Mache ich später"
       },
       "second-base": {
@@ -2733,7 +3179,7 @@
       },
       "new-challenge": {
         "title": "Lege eine Challenge an",
-        "body": "Challenges sind die Aufgaben, die Teams beantworten. Der Inhaltsbereich hält Stationen, Challenges, Teams, Etappen sowie Tags und Codes bereit – Neu ergänzt den Reiter, auf dem du gerade bist."
+        "body": "Aufgaben sind das, was Teams lösen. In diesem Bereich liegen deine Stationen, Aufgaben, Teams, Etappen und Tags. Neu fügt im aktuellen Abschnitt etwas hinzu."
       },
       "challenge-title": {
         "title": "Titel der Challenge",
@@ -2741,7 +3187,7 @@
       },
       "challenge-type": {
         "title": "Antworttyp wählen",
-        "body": "Text für eine getippte Antwort, Datei für Foto oder Aufnahme, Keine, wenn das Erreichen der Station schon die ganze Aufgabe ist. Text ist vorausgewählt."
+        "body": "Teams können eine Antwort schreiben, ein Foto oder eine Datei schicken oder aus Optionen wählen. „Nur einchecken“ ist vorausgewählt: Dann ist das Erreichen der Station schon die ganze Aufgabe."
       },
       "challenge-content": {
         "title": "Schreib die Aufgabe",
@@ -2753,7 +3199,7 @@
       },
       "challenge-autovalidate": {
         "title": "Wer prüft die Antwort",
-        "body": "An: Die App vergleicht mit deiner Lösung und nimmt sofort an. Aus: Die Einreichung wartet im Modus Prüfen auf dich – genau das brauchen Dateiantworten."
+        "body": "An: Die App vergleicht mit deiner Lösung und nimmt sofort an. Aus: Die Antwort wartet unter Prüfen auf dich. Genau das brauchen Foto- und Dateiantworten."
       },
       "challenge-answer": {
         "title": "Richtige Antwort festlegen",
@@ -2773,11 +3219,11 @@
       },
       "challenge-notes": {
         "title": "Notizen für dein Team",
-        "body": "Private Notizen für dich und die anderen Operatoren: erwartete Antwort, Sicherheitshinweise, wer diese Station betreut. Spieler bekommen dieses Feld nie zu sehen."
+        "body": "Private Notizen für dich und die übrige Spielleitung: erwartete Antwort, Sicherheitshinweise, wer diese Station betreut. Spieler bekommen dieses Feld nie zu sehen."
       },
       "challenge-save": {
         "title": "Challenge speichern",
-        "body": "Speichere sie. Alles darüber bleibt in der Einrichtung änderbar, und das meiste bleibt es auch, während das Spiel läuft."
+        "body": "Sie speichert sich nach einem Moment von selbst, „Speichern“ macht es sofort. Alles darüber bleibt in der Einrichtung änderbar, und das meiste bleibt es auch, während das Spiel läuft."
       },
       "more-challenges": {
         "title": "Eine je Station",
@@ -2785,11 +3231,11 @@
       },
       "assign": {
         "title": "Challenges zuordnen",
-        "body": "Zuordnungen entscheiden, welche Challenge an welcher Station wartet. Automatisch zuordnen gibt jeder noch leeren Station der Reihe nach eine unbenutzte Challenge; öffne eine Station für die Handauswahl, oder öffne Zuordnungen für eine eigene Route je Team."
+        "body": "Entscheide jetzt, welche Aufgabe an welcher Station wartet. Leere Stationen füllen gibt jeder leeren Station eine unbenutzte Aufgabe. Öffne eine Station, um selbst zu wählen, oder Wer bekommt was für eigene Aufgaben je Team."
       },
       "new-team": {
         "title": "Lege ein Team an",
-        "body": "Spieler treten nie allein bei – sie treten einem Team bei. Lege jetzt eins an; weitere Teams, Namen, Farben und Teamvariablen kannst du jederzeit ändern."
+        "body": "Spieler treten immer einem Team bei. Lege jetzt eins an. Weitere Teams, Namen, Farben und eigene Werte je Team kannst du jederzeit ändern."
       },
       "team-code": {
         "title": "Der Beitrittscode",
@@ -2799,13 +3245,13 @@
         "title": "Live schalten",
         "body": "Alle Prüfungen sind grün. Der Start fixiert die Route, übergibt die Challenges an die Teams und öffnet die Check-ins. Zurück in die Einrichtung kommst du danach jederzeit.",
         "branch": {
-          "nfcPending": "Einer NFC-Station fehlt noch das beschriebene Tag, und das ist das Einzige. Schreibe es im Reiter Tags und Codes, oder stelle die Station auf QR-Code oder GPS um.",
-          "notReady": "Einige Prüfungen sind noch rot. Die Anzeige listet welche – meist eine Station ohne Challenge, ein fehlendes Team oder ein noch nicht beschriebenes NFC-Tag – und jede öffnet den passenden Editor."
+          "nfcPending": "Einer NFC-Station fehlt noch das beschriebene Tag, und das ist das Einzige. Schreibe es im Reiter Tags, oder stelle die Station auf QR-Code oder GPS um.",
+          "notReady": "Es fehlt noch etwas, meist eine Aufgabe, ein Team oder ein unbeschriebener NFC-Tag. Tippe auf einen Punkt in der Liste, um ihn zu erledigen."
         }
       },
       "modes": {
         "title": "Die drei Modi",
-        "body": "Bauen kennst du jetzt. Überwachen verfolgt die Teams live auf der Karte und öffnet Ergebnisse mit Wertung und Export. Prüfen bearbeitet wartende Einreichungen."
+        "body": "Bauen kennst du jetzt. Überwachen verfolgt die Teams live auf der Karte und öffnet Ergebnisse mit Wertung und Export. Unter Prüfen warten die Antworten auf dich."
       },
       "revert": {
         "title": "Zurück zur Einrichtung",
@@ -2813,7 +3259,7 @@
       },
       "revert-choice": {
         "title": "Fortschritt behalten oder löschen",
-        "body": "Behalten bewahrt alle Check-ins und Einreichungen, damit Teams dort weitermachen, wo sie waren; Löschen startet das Ereignis neu. Der Verlauf wird so oder so archiviert. Wähle und bestätige."
+        "body": "Behalten bewahrt alle Check-ins und Antworten, damit Teams dort weitermachen, wo sie waren; Löschen startet das Ereignis neu. Der Verlauf wird so oder so archiviert. Wähle und bestätige."
       },
       "edit": {
         "title": "Bearbeite, was du willst",
@@ -2839,11 +3285,11 @@
     "fixedRoute": {
       "enable-order": {
         "title": "Route einschalten",
-        "body": "Schalte „Stationsreihenfolge erzwingen“ ein. Teams checken dann in einer gemeinsamen Reihenfolge ein: Station 2 wird abgelehnt, solange Station 1 offen ist. In diesem Panel liegen außerdem Spielname, Kartenstil, Operatoren und Export."
+        "body": "Schalte „Reihenfolge der Stationen vorgeben“ ein. Teams besuchen die Stationen dann in einer gemeinsamen Reihenfolge: Station 2 bleibt zu, bis Station 1 geschafft ist. Hier findest du auch den Spielnamen, den Kartenstil, die Organisatoren und eine Kopie des Spiels."
       },
       "unlock-trigger": {
         "title": "Was die nächste Station freischaltet",
-        "body": "Der Check-in kann genügen, oder du verlangst eine Abgabe oder eine freigegebene Antwort. Das gilt für das ganze Spiel, nicht nur für die Route. Für eine erste Route hält der Check-in die Teams in Bewegung."
+        "body": "Der Check-in kann genügen, oder du verlangst eine Antwort oder eine freigegebene Antwort. Das gilt für das ganze Spiel, nicht nur für die Route. Für eine erste Route hält der Check-in die Teams in Bewegung."
       },
       "add-bases": {
         "title": "Füge eine zweite Station hinzu",
@@ -2859,7 +3305,7 @@
       },
       "readiness": {
         "title": "Vor dem Livegang",
-        "body": "Für die Route selbst gibt es hier keine Prüfung: jede Station wird automatisch nummeriert. Die Anzeige wacht weiter über Stationen, Challenges, Teams, Zuordnungen und Check-in-Methoden und listet nur, was fehlt."
+        "body": "Die Route braucht nichts weiter: Stationen werden von selbst nummeriert. Diese Liste zeigt weiterhin, was sonst noch fehlt."
       },
       "finish": {
         "title": "Route fertig",
@@ -2889,7 +3335,7 @@
       },
       "readiness": {
         "title": "Versteckte Stationen zählen mit",
-        "body": "Die Startbereitschaft behandelt eine versteckte Station wie jede andere: sie braucht eine funktionierende Check-in-Methode, bei NFC ein verknüpftes Tag. Die Anzeige listet nur, was fehlt; Spiel starten erscheint, sobald alles erledigt ist."
+        "body": "Eine versteckte Station braucht dasselbe wie jede andere: einen Weg zum Einchecken und bei NFC einen verknüpften Tag. Die Liste zeigt nur, was fehlt. Spiel starten erscheint, sobald alles erledigt ist."
       },
       "finish": {
         "title": "Versteckt und mit Hinweis",
@@ -2945,8 +3391,8 @@
         "body": "Drei Stationen im Dreieck, drei Challenges. Die Falcons starten bei A und enden bei C; die Lions starten bei C und enden bei A. Beide machen zuerst Challenge 1, dann 2, dann 3 — was sich ändert, ist, welche Station für welches Team welche Challenge trägt."
       },
       "open-grid": {
-        "title": "Öffne die Zuordnungen",
-        "body": "Zuordnungen ist das Raster: Zeilen sind Stationen, eine Spalte je Team. Öffne es."
+        "title": "Öffne Wer bekommt was",
+        "body": "Jede Station ist eine Zeile, jedes Team eine Spalte. Öffne die Übersicht."
       },
       "falcons": {
         "title": "Falcons: A→1, B→2, C→3",
@@ -2968,19 +3414,19 @@
     "variableOutcome": {
       "intro": {
         "title": "Dieselben Worte, anderes Ziel",
-        "body": "Nach der alten Mühle sollen die Falcons zur Kapelle und die Lions zum Aussichtspunkt — mit einem einzigen Abschlusstext. Team-Variablen machen das: schreibe {{next}} einmal, gib jedem Team seinen eigenen Wert."
+        "body": "Nach der alten Mühle sollen die Falcons zur Kapelle und die Lions zum Aussichtspunkt, mit einem einzigen Text. Teamwerte machen das: Schreibe {{next}} einmal und gib jedem Team seinen eigenen Wert."
       },
       "open-challenge": {
         "title": "Öffne die fixierte Challenge",
         "body": "Die Challenge der alten Mühle ist an ihrer Station fixiert. Öffne sie."
       },
       "variable-key": {
-        "title": "Benenne die Variable",
-        "body": "Tippe unter Challenge-Variablen den Schlüssel: next."
+        "title": "Benenne den Wert",
+        "body": "Tippe unter Teamwerte für diese Aufgabe den Namen: next."
       },
       "variable-add": {
         "title": "Füge sie hinzu",
-        "body": "Füge die Variable hinzu. Für jedes Team erscheint ein Wertfeld."
+        "body": "Tippe auf Hinzufügen. Für jedes Team erscheint ein Feld."
       },
       "variable-values": {
         "title": "Ein Wert je Team",
@@ -2988,7 +3434,7 @@
       },
       "variable-save": {
         "title": "Speichere die Werte",
-        "body": "Speichere die Variablen."
+        "body": "Tippe auf Werte speichern."
       },
       "completion": {
         "title": "Nutze sie im Abschlusstext",
@@ -3009,12 +3455,13 @@
     "owner": "Eigentümer",
     "tier": {
       "free": "Kostenlos",
-      "club": "Verein"
+      "club": "Verein",
+      "pro": "Pro"
     },
     "status": {
       "active": "Aktiv",
       "past_due": "Zahlung überfällig",
-      "grace_period": "In Kulanzfrist",
+      "grace_period": "Zahlung bald nötig",
       "frozen": "Eingefroren",
       "cancelled": "Gekündigt"
     },
@@ -3036,97 +3483,16 @@
       "action": "Übertragen",
       "confirm": "{{club}} an {{name}} übergeben? Damit erhält diese Person alle Berechtigungen über den Verein.",
       "noCandidates": "Es gibt kein anderes Mitglied, dem der Verein übergeben werden kann.",
-      "creatorDesc": "Sie haben diesen Verein erstellt und können ihn daher nicht verlassen. Übergeben Sie ihn zuerst einem anderen Mitglied."
+      "creatorDesc": "Du hast diesen Verein erstellt und kannst ihn deshalb nicht verlassen. Übergib ihn zuerst einem anderen Mitglied."
     },
     "noTerm": "Keine bezahlte Laufzeit",
     "leave": {
       "title": "Diesen Verein verlassen",
-      "desc": "Sie verlieren den Zugriff auf die Spiele und Ressourcen des Vereins. Ihr persönlicher Arbeitsbereich bleibt unberührt.",
+      "desc": "Du verlierst den Zugriff auf die Spiele und Ressourcen des Vereins. Dein persönlicher Arbeitsbereich bleibt, wie er ist.",
       "action": "Verein verlassen",
-      "confirm": "„{{name}}“ verlassen? Sie verlieren den Zugriff auf dessen Spiele und Ressourcen und bräuchten eine neue Einladung, um zurückzukehren."
-    }
-  },
-  "userHome": {
-    "nav": {
-      "home": "Start",
-      "play": "Spielen",
-      "organize": "Organisieren",
-      "account": "Konto"
+      "confirm": "„{{name}}“ verlassen? Du verlierst den Zugriff auf die Spiele und Ressourcen und brauchst eine neue Einladung, um zurückzukommen."
     },
-    "status": {
-      "live": "Live",
-      "setup": "Vorbereitung",
-      "ended": "Beendet"
-    },
-    "subtitle": {
-      "home": "Mach dort weiter, wo du aufgehört hast.",
-      "play": "Deine Spiele, überall dabei.",
-      "organize": "Ein Platz für die Spiele, die du gestaltest.",
-      "account": "Ein Konto zum Spielen und Organisieren."
-    },
-    "scenario": {
-      "ready": "Bereit",
-      "empty": "Leer",
-      "loading": "Laden",
-      "error": "Fehler",
-      "offline": "Offline",
-      "queued": "Warteschlange"
-    },
-    "team": "Team {{name}}",
-    "yourGame": "Du spielst",
-    "teamProgress": "Fortschritt deines Teams",
-    "progress": "{{count}} von {{total}} Aufgaben",
-    "continue": "Dein Spiel fortsetzen",
-    "emptyTitle": "Dein nächstes Spiel beginnt hier",
-    "emptyBody": "Hast du einen Teamcode? Tritt einem Spiel bei und entdeckt gemeinsam Neues.",
-    "join": "Spiel beitreten",
-    "loading": "Deine Spiele werden geladen…",
-    "loadError": "Deine Spiele konnten nicht geladen werden",
-    "loadErrorBody": "Dein Fortschritt ist gespeichert. Versuche es erneut, sobald du eine Verbindung hast.",
-    "retry": "Erneut versuchen",
-    "preview": "Designvorschau · Beispieldaten",
-    "persona": "Vorschaukonto",
-    "both": "Spieler + Veranstalter",
-    "playerOnly": "Spieler",
-    "previewState": "Vorschauzustand",
-    "language": "Sprache",
-    "light": "Helles Erscheinungsbild",
-    "dark": "Dunkles Erscheinungsbild",
-    "navigation": "Hauptnavigation",
-    "queued": "Du bist offline. 2 Aktionen warten auf die Synchronisierung. Bleibe in diesem Spiel, bis sie gesendet wurden.",
-    "offline": "Du bist offline. Gespeicherte Informationen werden angezeigt; du kannst zum aktuellen Spiel zurückkehren.",
-    "personalSpace": "Dein PointFinder",
-    "greeting": "Hallo, David.",
-    "back": "Zurück",
-    "gameOverview": "Gemeinsam auf einem Weg",
-    "organizerOverview": "Dein Spielbereich",
-    "gameOverviewBody": "Jede Aufgabe, die dein Team abschließt, bringt alle weiter. Dein Spiel vereint Karte, Aufgaben, Dokumente und Nachrichten.",
-    "organizerOverviewBody": "Aufbau, Steuerung, Prüfung und Ergebnisse bleiben in diesem Spiel, mit seiner Karte und den Verwaltungswerkzeugen.",
-    "workspacePreview": "Vorschaugrenze: Hier öffnet sich nach der Sitzungsintegration der bestehende Spielbereich.",
-    "allGames": "Alle deine Spiele ansehen",
-    "organizing": "Du organisierst",
-    "organizingBody": "Deine Planung und laufenden Veranstaltungen im eigenen Arbeitsbereich.",
-    "organizeEmpty": "Schaffe Platz für ein Abenteuer",
-    "create": "Spiel erstellen",
-    "openOrganize": "Zum Organisieren",
-    "gameFilter": "Deine Spiele filtern",
-    "active": "Aktuell",
-    "ended": "Beendet",
-    "workspace": "Arbeitsbereich",
-    "personalWorkspace": "Persönlicher Arbeitsbereich",
-    "club": "Pfadfinderclub Lavos",
-    "organizeEmptyBody": "Erstelle dein erstes Spiel in diesem Arbeitsbereich.",
-    "verified": "E-Mail bestätigt",
-    "yourAccount": "Dein Fortschritt begleitet dich",
-    "accountBody": "Dein Konto hält deine Spiele zusammen. In einem Teamspiel ist der Fortschritt des Teams auch dein Fortschritt. Du kannst auf einem anderen Gerät weitermachen, ohne neu anzufangen.",
-    "preferences": "Erscheinungsbild",
-    "createBody": "Beginne mit einem Namen. Den Rest kannst du im Spielbereich vorbereiten.",
-    "joinBody": "Gib den Teamcode ein, den dein Veranstalter geteilt hat.",
-    "gameName": "Spielname",
-    "joinCode": "Teamcode",
-    "formPreview": "Nur Vorschau. Dieses Formular erstellt kein echtes Spiel und tritt keinem bei.",
-    "previewAction": "Aktion ansehen",
-    "previewSaved": "Vorschau abgeschlossen. Kein Spiel und kein Konto wurden verändert."
+    "members": "Mitglieder"
   },
   "experience": {
     "nav": {
@@ -3137,22 +3503,14 @@
       "profile": "Profil"
     },
     "navigation": "Hauptnavigation",
-    "homeTitle": "Zurück nach draußen.",
-    "welcome": "Schön, dich zu sehen, {{name}}",
+    "welcome": "Hallo, {{name}}",
     "ongoingGame": "Dein aktuelles Spiel",
     "live": "Live",
     "team": "Team {{name}}",
-    "sharedProgressLabel": "Fortschritt deines Teams",
     "continue": "Weiterspielen",
     "joinCode": "Mit Code beitreten",
     "featured": "Empfohlen",
-    "nextDiscovery": "Wohin geht es als Nächstes?",
-    "exploreAll": "Alle Spiele entdecken",
-    "organizerPrompt": "Ein Abenteuer in Planung?",
-    "organizerHint": "Deine Spiele, deine Menschen und deine Art, sie zusammenzubringen.",
-    "openOrganize": "Organisieren öffnen",
-    "outThere": "Draußen wartet ein Spiel",
-    "exploreSubtitle": "Wege, Aufgaben und Geschichten in deiner Umgebung.",
+    "nextDiscovery": "Spiele zum Entdecken",
     "search": "Spiele oder Orte suchen",
     "clear": "Suche löschen",
     "all": "Alle Spiele",
@@ -3168,26 +3526,17 @@
     "noGamesHint": "Versuche einen anderen Ort oder entdecke alle Spiele.",
     "showAll": "Alle Spiele anzeigen",
     "discoveryMap": "Karte der verfügbaren Spiele",
-    "mapHint": "Wähle einen Ort. Entdecke ein Spiel.",
-    "yourJourneys": "Deine Erlebnisse",
+    "yourJourneys": "Dein Spielstand",
     "ended": "Beendet",
     "current": "Aktuell",
-    "yourWorkspace": "Menschen zusammenbringen",
-    "openWorkspace": "Spielbibliothek öffnen",
-    "organizeDescription": "Planung, Live-Steuerung und Clubmaterialien an einem Ort. Dein Spielbereich bleibt um seine Karte aufgebaut.",
-    "backToMap": "Zurück zur Karte",
     "language": "Sprache",
     "yourProfile": "Dein Profil",
     "level": "Level {{level}}",
-    "privateProfile": "Nur du kannst dieses Profil sehen",
     "nextLevel": "{{count}} XP bis Level {{level}}",
-    "levelProgress": "Fortschritt zum nächsten Level",
-    "xpDuringPlay": "Sammle XP beim Entdecken, Einchecken und Abschließen von Aufgaben.",
+    "xpDuringPlay": "Du sammelst XP beim Einchecken und Lösen von Aufgaben.",
     "gamesCompleted": "Spiele abgeschlossen",
     "basesCompleted": "Stationen abgeschlossen",
-    "recentJourneys": "Letzte Erlebnisse",
     "placement": "Platz {{place}} von {{total}}",
-    "sharedProgress": "Der Fortschritt deines Teams ist auch dein Fortschritt. Jede gemeinsam gelöste Aufgabe gehört zu deinem Weg.",
     "locations": "{{count}} Orte",
     "distance": "{{distance}} km entfernt",
     "category": {
@@ -3200,11 +3549,9 @@
     "dark": "Dunkles Erscheinungsbild",
     "showMap": "Karte",
     "hideMap": "Liste",
-    "accountSettings": "Kontoeinstellungen",
     "connectionError": "Verbindung fehlgeschlagen. Bitte versuche es erneut.",
     "retry": "Erneut versuchen",
     "startExploring": "Erkundung starten",
-    "visibleProgress": "Sichtbare Basen abgeschlossen",
     "backToOrganize": "Zurück zu Organisieren",
     "saveProgress": "Fortschritt speichern",
     "saveProgressHint": "Speichere dieses Spiel in deinem Konto, um auf jedem Handy weiterzuspielen.",
@@ -3213,7 +3560,6 @@
     "organizerAccessHint": "Melde dich mit einem Veranstalterkonto an, um Spiele zu erstellen und zu verwalten.",
     "organizerSignIn": "Als Veranstalter anmelden",
     "placementTied": "Geteilter Platz {{place}} von {{total}}",
-    "gameEnded": "Ein Weg voller Erinnerungen",
     "resultUnavailable": "Dein Ergebnis konnte nicht geladen werden.",
     "resultPending": "Das Ergebnis deines Teams wird abgeschlossen.",
     "resultReset": "Dieses Spiel wurde zurückgesetzt. Dein Profil zeigt das aktualisierte Ergebnis.",
@@ -3222,8 +3568,7 @@
     "upcoming": "Demnächst",
     "openToJoin": "Teilnahme offen",
     "codeRequired": "Mit Code teilnehmen",
-    "discoverAccount": "Mehr Orte zum Spielen",
-    "discoverAccountHint": "Speichere deinen Fortschritt mit einem Konto, um Spiele zu entdecken und deine Abenteuer fortzusetzen.",
+    "discoverAccountHint": "Mit einem Konto spielst du auf jedem Handy weiter und findest hier weitere Spiele.",
     "discoveryStale": "Gespeicherte Spiele werden angezeigt. Verbinde dich, um die Verfügbarkeit zu prüfen.",
     "moreGames": "Mehr Spiele",
     "alreadyPlaying": "Dieses Spiel gehört bereits zu deinen Abenteuern.",
@@ -3235,12 +3580,12 @@
     "discoveryOtherTeam": "Dieses Handy gehört in diesem Spiel bereits zu einem anderen Team. Öffne deine gespeicherte Teilnahme unter Spielen.",
     "admissionClosed": "Dieses Spiel nimmt hier keine neuen Spieler mehr auf. Frage den Veranstalter.",
     "discoveryOffline": "Du bist offline. Verbinde dich, um Spiele zu finden oder teilzunehmen.",
-    "organizerSessionLoading": "Dein Organisator-Arbeitsbereich wird geöffnet…",
-    "organizerSessionError": "Dein Organisator-Arbeitsbereich konnte nicht geöffnet werden.",
+    "organizerSessionLoading": "Deine Spiele werden geöffnet…",
+    "organizerSessionError": "Deine Spiele konnten nicht geöffnet werden.",
     "organizerSessionDenied": "Dieses Konto kann keine Spiele organisieren.",
     "continueOrganizing": "Organisation fortsetzen",
-    "continueOrganizingLoading": "Dein zuletzt organisiertes Spiel wird gesucht…",
-    "continueOrganizingError": "Dein zuletzt organisiertes Spiel konnte nicht geladen werden",
+    "continueOrganizingLoading": "Dein letztes Spiel wird gesucht…",
+    "continueOrganizingError": "Dein letztes Spiel konnte nicht geladen werden",
     "contentLanguageLabel": "Sprache der Inhalte: {{language}}",
     "contentLanguageUnknown": "Sprache der Inhalte nicht angegeben",
     "teamFull": "Das Team für neue Spieler ist voll. Frag die Organisation nach einem Code.",
@@ -3265,7 +3610,31 @@
       "gone": "Diese Listung ist nicht mehr in Entdecken.",
       "error": "Die Meldung konnte nicht gesendet werden. Versuch es noch einmal.",
       "offline": "Verbinde dich erneut, um eine Meldung zu senden."
-    }
+    },
+    "welcomeNobody": "Hallo",
+    "introPlaying": "Dein Team ist unterwegs. Mach da weiter, wo du aufgehört hast.",
+    "introOrganizer": "Erstelle ein Spiel oder tritt mit einem Code bei.",
+    "introPlayer": "Tritt deinem Team bei oder finde ein Spiel in deiner Nähe.",
+    "joinTitle": "Tritt deinem Team bei",
+    "joinHint": "Jedes Team bekommt vom Organisator einen Code.",
+    "teamCodePlaceholder": "Teamcode",
+    "joinAction": "Beitreten",
+    "playingNow": "Du spielst gerade",
+    "basesDone": "{{done}} von {{count}} Stationen geschafft",
+    "gameStatus": {
+      "live": "Läuft",
+      "setup": "Startet bald",
+      "ended": "Beendet"
+    },
+    "playTitle": "Spiele, bei denen du mitspielst",
+    "playIntro": "Die laufenden und die, die du schon beendet hast.",
+    "noPastGames": "Noch keine beendeten Spiele",
+    "noPastGamesHint": "Wenn ein Spiel endet, bleibt sein Ergebnis hier.",
+    "noCurrentGames": "Gerade kein Spiel",
+    "noCurrentGamesHint": "Gib den Code vom Organisator ein, um deinem Team beizutreten.",
+    "loadingGames": "Spiele werden gesucht…",
+    "noGamesYetHint": "Öffentliche Spiele von Organisatoren erscheinen hier.",
+    "earnedSoFar": "bisher gesammelt"
   },
   "publication": {
     "heading": "Öffentlich machen",
@@ -3301,73 +3670,90 @@
     "unpublish": "Aus Entdecken entfernen",
     "saveError": "Die Änderung konnte nicht abgeschlossen werden. Dein Text ist noch da. Versuche es erneut.",
     "offline": "Du bist offline. Verbinde dich, um deinen Eintrag zu laden oder zu speichern.",
-    "contentLanguage": "Spieler sehen die Sprache der Inhalte: {{language}}. Ändere sie unter Spieldetails.",
-    "contentLanguageUnknown": "Spieler sehen, dass die Sprache der Inhalte nicht angegeben ist. Lege sie unter Spieldetails fest, damit sie wissen, ob sie deinen Aufgaben folgen können.",
+    "contentLanguage": "Spieler sehen die Sprache der Inhalte: {{language}}. Ändere sie unter „Über dieses Spiel“.",
+    "contentLanguageUnknown": "Spieler sehen, dass keine Sprache angegeben ist. Lege sie unter „Über dieses Spiel“ fest, damit sie wissen, ob sie deinen Aufgaben folgen können.",
     "onHold": "Eine Administratorin oder ein Administrator hat dieses Spiel aus Entdecken entfernt. Es kann erst wieder gelistet werden, wenn sie oder er es erlaubt. Wende dich an den Support, wenn du das für einen Fehler hältst."
   },
   "gameSettings": {
     "title": "Spieleinstellungen",
-    "details": "Spieldetails",
+    "details": "Über dieses Spiel",
     "name": "Name",
     "description": "Beschreibung",
-    "noDescription": "Keine Beschreibung",
+    "noDescription": "Kurze Beschreibung hinzufügen",
     "contentLanguage": "Sprache der Inhalte",
-    "contentLanguageHint": "Die Sprache, in der deine Basen und Aufgaben geschrieben sind. Spieler sehen sie vor dem Beitritt; nichts wird übersetzt.",
+    "contentLanguageHint": "Die Sprache, in der deine Stationen und Aufgaben geschrieben sind. Spieler sehen sie vor dem Beitritt; nichts wird übersetzt.",
     "contentLanguageUnknown": "Nicht angegeben",
     "contentLanguageError": "Die Sprache der Inhalte konnte nicht gespeichert werden. Versuche es erneut.",
-    "map": "Karteneinstellungen",
-    "tileSource": "Kartenquelle",
-    "progression": "Fortschritt",
-    "unlockTrigger": "Freischaltung",
+    "map": "Kartenstil",
+    "progression": "So läuft das Spiel ab",
+    "unlockTrigger": "Versteckte Stationen und Etappen öffnen, wenn ein Team …",
     "unlockTriggers": {
       "CHECK_IN": {
-        "label": "Check-in",
-        "description": "Die Basis wird beim Check-in des Teams freigeschaltet"
+        "label": "eincheckt",
+        "description": "Es reicht, an der Station davor anzukommen."
       },
       "SUBMISSION": {
-        "label": "Einreichung",
-        "description": "Die Basis wird freigeschaltet, wenn das Team eine Antwort einreicht"
+        "label": "eine Antwort sendet",
+        "description": "Die Antwort muss weder richtig noch geprüft sein."
       },
       "COMPLETED": {
-        "label": "Abgeschlossen",
-        "description": "Die Basis wird freigeschaltet, wenn die Aufgabe abgeschlossen/freigegeben ist"
+        "label": "die Aufgabe löst",
+        "description": "Die Antwort stimmt oder wurde freigegeben."
       }
     },
-    "assignmentMode": "Zuweisungsmodus",
-    "uniformAssignment": "Einheitliche Zuweisung",
-    "uniformAssignmentHint": "Wenn aktiv, erhalten alle Teams an jeder Basis dieselbe Aufgabe",
-    "broadcast": "Übertragung",
-    "broadcastEnabled": "Übertragung aktiv",
-    "broadcastCode": "Übertragungscode",
-    "broadcastHint": "Teile diesen Code, damit Zuschauer live zusehen können",
-    "operators": "Operatoren",
+    "uniformAssignment": "Gleiche Aufgabe für alle Teams",
+    "uniformAssignmentHint": "Alle Teams bekommen an einer Station dieselbe Aufgabe. Ausgeschaltet können es verschiedene sein.",
+    "broadcast": "Wer dieses Spiel sehen kann",
+    "broadcastEnabled": "Zuschauer live mitverfolgen lassen",
+    "broadcastCode": "Code für Zuschauer",
+    "broadcastHint": "Wer den Code hat, sieht die Karte und die Rangliste.",
+    "operators": "Organisatoren",
     "owner": "Eigentümer",
     "remove": "Entfernen",
-    "pendingInvitations": "Offene Einladungen",
-    "revoke": "Widerrufen",
-    "inviteEmail": "E-Mail des Operators",
-    "inviteFailed": "Die Einladung konnte nicht gesendet werden.",
+    "revoke": "Einladung zurückziehen",
+    "inviteEmail": "E-Mail der Person",
+    "inviteFailed": "Die Einladung konnte nicht gesendet werden. Versuche es erneut.",
     "sending": "Wird gesendet...",
     "invite": "Einladen",
-    "export": "Export",
-    "exportGame": "Spiel exportieren",
-    "exporting": "Wird exportiert...",
-    "exportHint": "Lade eine JSON-Datei mit der gesamten Spielkonfiguration herunter, die in ein neues Spiel importiert werden kann.",
-    "dangerZone": "Gefahrenbereich",
-    "deleteGame": "Spiel löschen",
-    "deleteHint": "Dieses Spiel und alle seine Daten dauerhaft löschen.",
-    "deleteConfirm": "Bist du sicher?",
-    "deleteConfirmBody": "Dadurch werden das Spiel sowie alle Basen, Aufgaben, Teams und Einreichungen dauerhaft gelöscht. Das kann nicht rückgängig gemacht werden.",
+    "export": "Kopie speichern",
+    "exportGame": "Spieldatei herunterladen",
+    "exporting": "Datei wird vorbereitet …",
+    "exportHint": "Eine Datei mit Stationen, Aufgaben und Einstellungen. Importiere sie später, um daraus ein neues Spiel zu machen.",
+    "deleteGame": "Dieses Spiel löschen",
+    "deleteHint": "Löscht das Spiel und alles darin endgültig.",
+    "deleteConfirm": "Dieses Spiel endgültig löschen?",
+    "deleteConfirmBody": "Alle Stationen, Aufgaben, Teams und Antworten werden gelöscht. Das lässt sich nicht rückgängig machen.",
     "deleting": "Wird gelöscht…",
-    "deleteForever": "Endgültig löschen"
+    "deleteForever": "Endgültig löschen",
+    "operatorsHint": "Sie können dieses Spiel mit dir bauen und leiten.",
+    "invited": "Eingeladen, noch nicht dabei",
+    "checkInHint": "Was neue Stationen nutzen. Du kannst es für jede Station ändern.",
+    "radiusHint": "Wie nah Teams sein müssen, von 5 bis 200 Metern.",
+    "savesItself": "Änderungen hier werden sofort gespeichert.",
+    "saved": "Gespeichert",
+    "notSaved": "Diese Änderung wurde nicht gespeichert. Versuche es erneut."
   },
   "createGame": {
-    "title": "Neues Spiel erstellen",
+    "title": "Neues Spiel",
     "name": "Name",
-    "namePlaceholder": "z. B. Pfadfinder-Rallye 2026",
+    "namePlaceholder": "Hafenrunde",
     "description": "Beschreibung",
-    "descriptionPlaceholder": "Optionale Beschreibung",
+    "descriptionPlaceholder": "Worum geht es?",
     "submit": "Spiel erstellen",
-    "creating": "Wird erstellt..."
+    "creating": "Wird erstellt...",
+    "intro": "Ein Name reicht für den Anfang. Alles andere kommt auf der Karte dazu.",
+    "introClub": "Ein Name reicht für den Anfang. Alle in {{club}} können mitbauen.",
+    "more": "Mehr Optionen"
+  },
+  "notFound": {
+    "title": "Hier ist keine Seite",
+    "body": "Diese Adresse führt nirgendwohin. Der Link ist vielleicht alt oder unvollständig.",
+    "home": "Zurück zum Start",
+    "watching": "Willst du zuschauen?",
+    "liveCode": "Ich habe einen Live-Code"
+  },
+  "privacyPage": {
+    "contents": "Auf dieser Seite",
+    "englishOnly": "Diesen Text gibt es nur auf Englisch."
   }
 }

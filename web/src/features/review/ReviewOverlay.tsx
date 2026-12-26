@@ -1,17 +1,22 @@
-import { useEffect, useCallback, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSubmissions } from '@/hooks/queries/useSubmissions'
 import { useChallenges } from '@/hooks/queries/useChallenges'
-import { useReviewSubmission } from '@/hooks/mutations/useSubmissionMutations'
-import { useWorkspaceStore } from '@/stores/workspace'
+import { useBases } from '@/hooks/queries/useBases'
+import { useGame } from '@/hooks/queries/useGames'
+import { useGameStream } from '@/hooks/subscriptions/useGameStream'
 import { useIsMobile } from '@/hooks/ui/useMediaQuery'
+import { useWorkspaceStore } from '@/stores/workspace'
+import { EmptyState } from '@/components/feedback/EmptyState'
+import { OverlayPanel } from '@/components/layout/OverlayPanel'
+import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
+import { cn } from '@/lib/utils'
+import { QuizReceipts } from '../quizzes/QuizReceipts'
 import SubmissionList from './SubmissionList'
 import SubmissionDetail from './SubmissionDetail'
-import { OverlayPanel } from '@/components/layout/OverlayPanel'
-import { useBases } from '@/hooks/queries/useBases'
-import { useGameStream } from '@/hooks/subscriptions/useGameStream'
-import { QuizReceipts } from '../quizzes/QuizReceipts'
+import { waitingAnswers } from './queue'
 
 interface ReviewOverlayProps {
   gameId: string
@@ -22,240 +27,106 @@ function QuizDetail({ gameId, baseId, teamId }: { gameId: string; baseId: string
   return <div className="overflow-y-auto p-4"><QuizReceipts gameId={gameId} baseId={baseId} teamId={teamId} disconnected={!!connectionError} /></div>
 }
 
+/** Nothing left to decide: say so once, and say what comes next. */
+function Finish({ gameId, none }: { gameId: string; none: boolean }) {
+  const { t } = useTranslation()
+  const { data: game } = useGame(gameId)
+  const setMode = useWorkspaceStore((s) => s.setMode)
+  const ended = game?.status === 'ended'
+  return (
+    <EmptyState
+      data-testid="review-finish"
+      scene={none ? undefined : 'all-reviewed'}
+      title={t(none ? 'review.finish.noneTitle' : 'review.finish.title')}
+      description={t(ended ? 'review.finish.hintEnded' : none ? 'review.finish.noneHint' : 'review.finish.hint')}
+      action={
+        <Button type="button" className="mt-1 h-11 md:h-10" onClick={() => setMode(ended ? 'results' : 'command')}>
+          {t(ended ? 'review.finish.results' : 'review.finish.back')}
+        </Button>
+      }
+    />
+  )
+}
+
 export default function ReviewOverlay({ gameId }: ReviewOverlayProps) {
   const { t } = useTranslation()
-  const { data: submissions = [] } = useSubmissions(gameId)
+  const { data: submissions } = useSubmissions(gameId)
   const { data: challenges = [] } = useChallenges(gameId)
   const { data: bases = [] } = useBases(gameId)
   const [quizBase, setQuizBase] = useState('')
   const hosts = bases.filter(base => challenges.some(challenge => challenge.id === base.fixedChallengeId && challenge.quizRef))
-  const reviewMutation = useReviewSubmission(gameId)
   const selectedSubmissionId = useWorkspaceStore((s) => s.selectedSubmissionId)
   const selectSubmission = useWorkspaceStore((s) => s.selectSubmission)
   const isMobile = useIsMobile()
+  const waiting = useMemo(() => waitingAnswers(submissions ?? []), [submissions])
 
-  // All submissions sorted newest-first (same order as SubmissionList default)
-  const sortedSubmissions = useMemo(() => {
-    return [...submissions].sort(
-      (a, b) =>
-        new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime(),
-    )
-  }, [submissions])
-
-  // Pending subset for auto-select and advance-after-review
-  const pendingSubmissions = useMemo(() => {
-    return sortedSubmissions.filter((s) => s.status === 'pending')
-  }, [sortedSubmissions])
-
-  // Auto-select first pending submission once when data arrives.
-  // Uses a ref so that review-driven deselection (advance to null) does not
-  // re-trigger auto-select.
+  // Open the first waiting answer once, when the answers arrive. Only once, so
+  // that finishing the queue or going back to the list stays that way.
   const didAutoSelect = useRef(false)
   useEffect(() => {
-    if (!didAutoSelect.current && !selectedSubmissionId && pendingSubmissions.length > 0) {
+    if (!didAutoSelect.current && !selectedSubmissionId && waiting.length > 0) {
       didAutoSelect.current = true
-      selectSubmission(pendingSubmissions[0].id)
+      selectSubmission(waiting[0].id)
     }
-  }, [selectedSubmissionId, pendingSubmissions, selectSubmission])
+  }, [selectedSubmissionId, waiting, selectSubmission])
 
-  const currentSubmission = selectedSubmissionId
-    ? submissions.find((s) => s.id === selectedSubmissionId)
-    : undefined
-  const selectedQuiz = hosts.find(base => base.id === (quizBase || currentSubmission?.baseId) && (quizBase || currentSubmission?.challengeId === base.fixedChallengeId))
+  const current = submissions?.find((s) => s.id === selectedSubmissionId)
+  const selectedQuiz = hosts.find(base => base.id === (quizBase || current?.baseId) && (quizBase || current?.challengeId === base.fixedChallengeId))
+  const position = waiting.findIndex((s) => s.id === selectedSubmissionId)
 
-  const handleApprove = useCallback(() => {
-    if (!currentSubmission || currentSubmission.status !== 'pending') return
-    const challenge = challenges.find(
-      (c) => c.id === currentSubmission.challengeId,
-    )
-    const defaultPoints = currentSubmission.points ?? challenge?.points ?? 0
-    reviewMutation.mutate(
-      {
-        submissionId: currentSubmission.id,
-        status: 'approved',
-        points: defaultPoints,
-      },
-      {
-        onSuccess: () => {
-          // Advance to next pending
-          const remaining = pendingSubmissions.filter(
-            (s) => s.id !== currentSubmission.id,
-          )
-          selectSubmission(remaining[0]?.id ?? null)
-        },
-      },
-    )
-  }, [currentSubmission, challenges, reviewMutation, pendingSubmissions, selectSubmission])
-
-  const handleReject = useCallback(() => {
-    if (!currentSubmission || currentSubmission.status !== 'pending') return
-    reviewMutation.mutate(
-      {
-        submissionId: currentSubmission.id,
-        status: 'rejected',
-      },
-      {
-        onSuccess: () => {
-          const remaining = pendingSubmissions.filter(
-            (s) => s.id !== currentSubmission.id,
-          )
-          selectSubmission(remaining[0]?.id ?? null)
-        },
-      },
-    )
-  }, [currentSubmission, reviewMutation, pendingSubmissions, selectSubmission])
-
-  const handleNavigate = useCallback(
-    (direction: 'up' | 'down') => {
-      if (sortedSubmissions.length === 0) return
-      const currentIndex = sortedSubmissions.findIndex(
-        (s) => s.id === selectedSubmissionId,
-      )
-      let nextIndex: number
-      if (currentIndex === -1) {
-        nextIndex = 0
-      } else if (direction === 'up') {
-        nextIndex = Math.max(0, currentIndex - 1)
-      } else {
-        nextIndex = Math.min(
-          sortedSubmissions.length - 1,
-          currentIndex + 1,
-        )
-      }
-      selectSubmission(sortedSubmissions[nextIndex].id)
-    },
-    [sortedSubmissions, selectedSubmissionId, selectSubmission],
-  )
-
-  const handleSkip = useCallback(() => {
-    if (sortedSubmissions.length === 0) return
-    const currentIndex = sortedSubmissions.findIndex(
-      (s) => s.id === selectedSubmissionId,
-    )
-    const nextIndex =
-      currentIndex >= 0 && currentIndex < sortedSubmissions.length - 1
-        ? currentIndex + 1
-        : 0
-    selectSubmission(sortedSubmissions[nextIndex].id)
-  }, [sortedSubmissions, selectedSubmissionId, selectSubmission])
-
-  // Keyboard shortcuts
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (selectedQuiz || e.target instanceof HTMLSelectElement) return
-      // Don't fire when user is typing in an input or textarea
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) {
-        return
-      }
-
-      switch (e.key) {
-        case 'a':
-        case 'A':
-          e.preventDefault()
-          handleApprove()
-          break
-        case 'r':
-        case 'R':
-          e.preventDefault()
-          handleReject()
-          break
-        case 'ArrowUp':
-          e.preventDefault()
-          handleNavigate('up')
-          break
-        case 'ArrowDown':
-          e.preventDefault()
-          handleNavigate('down')
-          break
-        case 'ArrowRight':
-          e.preventDefault()
-          handleSkip()
-          break
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [handleApprove, handleReject, handleNavigate, handleSkip, selectedQuiz])
-
-  // On mobile: show list or detail (not both). Back button returns to list.
-  const mobileShowDetail = isMobile && (!!selectedSubmissionId || !!selectedQuiz)
-
-  const handleMobileBack = useCallback(() => {
-    setQuizBase('')
-    selectSubmission(null)
-  }, [selectSubmission])
+  // A phone shows the list or one answer, never both.
+  const detailOpen = !!selectedSubmissionId || !!selectedQuiz
+  const showList = !isMobile || !detailOpen
+  const showDetail = !isMobile || detailOpen
+  const finished = !!submissions && waiting.length === 0
+  const finish = finished && <Finish gameId={gameId} none={submissions.length === 0} />
 
   return (
     <OverlayPanel
       padding="none"
-      className="absolute bottom-14 left-0 right-0 top-12 z-20 flex flex-col overflow-hidden rounded-none md:bottom-3 md:left-3 md:right-3 md:top-14 md:rounded-lg"
+      className="covers-map absolute bottom-14 left-0 right-0 top-[var(--workspace-top)] z-20 flex overflow-hidden rounded-none md:bottom-3 md:left-3 md:right-3 md:rounded-lg"
       data-testid="review-overlay"
     >
-      {/* Mobile: back button when viewing detail */}
-      {mobileShowDetail && (
-        <button
-          onClick={handleMobileBack}
-          className="md:hidden flex items-center gap-1.5 px-3 py-2 border-b border-border text-sm text-muted-foreground hover:text-foreground transition-colors shrink-0"
-        >
-          <ArrowLeft size={16} />
-          {t('review.backToSubmissions')}
-        </button>
-      )}
-
-      {/* Main content row */}
-      <div className="flex-1 flex flex-col md:flex-row min-h-0">
-        {/* Left: submission list — hidden on mobile when detail is shown */}
-        <div className={mobileShowDetail ? 'hidden' : 'flex flex-col flex-1 md:flex-none min-h-0'}>
-          {hosts.length > 0 && <label className="border-b border-border p-2 text-sm">{t('monitor.quiz.title')}<select className="block w-full" value={quizBase} onChange={event => { setQuizBase(event.target.value); selectSubmission(null) }}>
-            <option value="">{t('command.rescue.selectBase')}</option>{hosts.map(base => <option key={base.id} value={base.id}>{base.name}</option>)}
-          </select></label>}
-          <SubmissionList gameId={gameId} onSelect={() => setQuizBase('')} />
+      <div className={cn('min-h-0 w-full flex-col md:w-60 md:shrink-0 md:border-r md:border-border xl:w-72', showList ? 'flex' : 'hidden')}>
+        {hosts.length > 0 && (
+          <label className="border-b border-border p-3 text-sm font-medium">
+            <span className="mb-1 block">{t('monitor.quiz.title')}</span>
+            <Select className="h-11 md:h-9" value={quizBase} onChange={event => { setQuizBase(event.target.value); selectSubmission(null) }}>
+              <option value="">{t('command.rescue.selectBase')}</option>
+              {hosts.map(base => <option key={base.id} value={base.id}>{base.name}</option>)}
+            </Select>
+          </label>
+        )}
+        <div className="min-h-0 flex-1">
+          <SubmissionList gameId={gameId} onSelect={() => setQuizBase('')} finish={isMobile && finish} keys={!selectedQuiz} />
         </div>
-
-        {/* Right: detail or empty state — hidden on mobile when list is shown */}
-        <div className={!mobileShowDetail && isMobile ? 'hidden' : 'flex-1 flex flex-col min-w-0 min-h-0'}>
-          {selectedQuiz ? <QuizDetail key={selectedQuiz.id} gameId={gameId} baseId={selectedQuiz.id} teamId={quizBase ? undefined : currentSubmission?.teamId} /> : selectedSubmissionId ? (
-            <SubmissionDetail submissionId={selectedSubmissionId} gameId={gameId} />
-          ) : (
-            <div className="flex-1 flex items-center justify-center text-muted-foreground text-sm text-center px-6">
-              {t('review.selectOnePrompt')}{' '}
-              <span className="hidden md:inline">{t('review.keyboardHintDesktop')}</span>
-            </div>
-          )}
-        </div>
+        {!selectedQuiz && (
+          <p className="hidden shrink-0 flex-wrap gap-x-3 gap-y-1 border-t border-border px-3 py-2 text-xs text-muted-foreground md:flex">
+            {([['A', 'approve'], ['R', 'reject'], ['↑↓', 'navigate'], ['→', 'skip']] as const).map(([key, name]) => (
+              <span key={name}><kbd className="rounded bg-muted px-1.5 font-sans">{key}</kbd> <span>{t(`review.kbd.${name}`)}</span></span>
+            ))}
+          </p>
+        )}
       </div>
 
-      {/* Footer -- keyboard shortcut hints (hidden on mobile) */}
-      {!selectedQuiz && <div className="hidden md:flex shrink-0 px-4 py-2 border-t border-border bg-card/80 text-muted-foreground text-xs gap-6 justify-center">
-        <span>
-          <kbd className="px-1.5 py-0.5 bg-muted rounded text-muted-foreground text-[10px] font-mono">
-            A
-          </kbd>{' '}
-          {t('review.kbd.approve')}
-        </span>
-        <span>
-          <kbd className="px-1.5 py-0.5 bg-muted rounded text-muted-foreground text-[10px] font-mono">
-            R
-          </kbd>{' '}
-          {t('review.kbd.reject')}
-        </span>
-        <span>
-          <kbd className="px-1.5 py-0.5 bg-muted rounded text-muted-foreground text-[10px] font-mono">
-            &uarr;&darr;
-          </kbd>{' '}
-          {t('review.kbd.navigate')}
-        </span>
-        <span>
-          <kbd className="px-1.5 py-0.5 bg-muted rounded text-muted-foreground text-[10px] font-mono">
-            &rarr;
-          </kbd>{' '}
-          {t('review.kbd.skip')}
-        </span>
-      </div>}
+      <div className={cn('min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden', showDetail ? 'flex' : 'hidden')}>
+        {isMobile && detailOpen && (
+          <div className="flex shrink-0 items-center justify-between border-b border-border pr-4 text-sm">
+            <button type="button" onClick={() => { setQuizBase(''); selectSubmission(null) }} className="flex min-h-11 cursor-pointer items-center gap-1.5 px-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+              <ArrowLeft size={16} aria-hidden />
+              {t('review.backToSubmissions')}
+            </button>
+            {position >= 0 && <span className="tabular-nums text-muted-foreground">{t('review.position', { current: position + 1, total: waiting.length })}</span>}
+          </div>
+        )}
+        {selectedQuiz ? (
+          <QuizDetail key={selectedQuiz.id} gameId={gameId} baseId={selectedQuiz.id} teamId={quizBase ? undefined : current?.teamId} />
+        ) : selectedSubmissionId ? (
+          <SubmissionDetail submissionId={selectedSubmissionId} gameId={gameId} />
+        ) : finish || (submissions && (
+          <EmptyState title={t('review.selectOnePrompt')} description={t('review.keyboardHintDesktop')} />
+        ))}
+      </div>
     </OverlayPanel>
   )
 }

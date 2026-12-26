@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/feedback/EmptyState'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { SurfacePanel } from '@/components/layout/SurfacePanel'
 import { useGames } from '@/hooks/queries/useGames'
 import { useTutorialProgress } from '@/hooks/queries/useTutorialProgress'
 import { useCreatePracticeGame, useUpdateTutorialProgress } from '@/hooks/mutations/useTutorialMutations'
@@ -157,13 +159,9 @@ export function TutorialsPage() {
   const busy = createPractice.isPending || deleteGame.isPending
 
   return (
-    <div className="safe-page h-full overflow-y-auto" data-testid="tutorials-page">
-      <div className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-6">
-        <header className="space-y-1">
-          <h1 className="text-xl font-semibold text-foreground">{t('tutorials.library.title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('tutorials.library.subtitle')}</p>
-        </header>
-
+    <div data-testid="tutorials-page">
+      <PageHeader title={t('tutorials.library.title')} intro={t('tutorials.library.subtitle')} back={{ to: '/dashboard?view=organize', label: t('dashboard.yourGames') }} />
+      <div className="space-y-4">
         {busy && (
           <p className="text-sm text-muted-foreground" role="status" data-testid="tutorials-practice-busy">
             {deleteGame.isPending
@@ -195,7 +193,8 @@ export function TutorialsPage() {
             />
           </div>
         ) : (
-          <div className="space-y-3">
+          <SurfacePanel padding="none">
+            <ul className="divide-y divide-border">
             {scenarios.map((scenario) => (
               <ScenarioCard
                 key={scenario.id}
@@ -206,10 +205,10 @@ export function TutorialsPage() {
                 onRestart={() => handleRestart(scenario)}
               />
             ))}
-          </div>
+            </ul>
+          </SurfacePanel>
         )}
       </div>
-
     </div>
   )
 }

@@ -4,6 +4,27 @@ These principles define the quality bar for PointFinder UI. They apply across
 web, iOS, Android, and public pages unless a product mode explicitly narrows
 them.
 
+## The Idea: The World Is The Map
+
+Every screen is a stop on the same trail. Six things carry that, used the same
+way everywhere:
+
+1. **The base pin is the atom.** `BasePin` draws a base on every map, list,
+   legend and card. State is color plus icon, and a pin people need to
+   recognise carries its name.
+2. **A trail shows progress.** `Trail`: stops on a dashed path that turns solid
+   behind you. No other progress shapes.
+3. **Paper and forest.** The canvas is warm paper in light theme and night
+   forest in dark theme; panels are clean sheets on it. Color is reserved for
+   state and the one primary action.
+4. **Titles speak.** `font-display` for titles, names and big numbers, Inter for
+   everything read or operated. One title, one sentence, one main action.
+5. **The guide shows up at moments, never in the way.** `Scene`, or
+   `EmptyState scene`, for first visits, empty pages, arrivals, approvals, done,
+   offline and lost. One picture per screen, never inside dense panels or lists.
+6. **Motion marks events.** 120 to 320 ms, the arrival moment up to about 1.2 s
+   and never blocking. Nothing loops or floats.
+
 ## 1. One Product, Different Worlds
 
 PointFinder is one app. Player and operator experiences should share the same

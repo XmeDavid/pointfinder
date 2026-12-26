@@ -1,11 +1,12 @@
 import { useState, useMemo, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getReadiness, readinessKey, readinessLifetime } from '@/lib/api/readiness'
-import { ChevronDown, Pin, Save } from 'lucide-react'
+import { ChevronDown, Eye, EyeOff, LocateFixed, Nfc, Pin, QrCode, Save } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { TagPicker } from '@/components/data/TagPicker'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useAuthStore } from '@/lib/auth/store'
+import { baseUpdate } from '@/lib/api/bases'
 import { getApiErrorMessage } from '@/lib/api/errors'
 import { SaveStatusIndicator } from '@/components/status'
 import { draftKey } from './drafts/draftStore'
@@ -23,7 +24,8 @@ import { QuizSetup } from '../quizzes/QuizSetup'
 import { useTeams } from '@/hooks/queries/useTeams'
 import { LocationPicker } from '@/components/map/LocationPicker'
 import { useGame } from '@/hooks/queries/useGames'
-import { getStyleUrl } from '@/lib/tile-sources'
+import { getResolvedStyleUrl } from '@/lib/tile-sources'
+import { useIsDark } from '@/hooks/useIsDark'
 import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
 import { NfcStatusBadge } from '@/components/status'
 import { BaseSequenceBadge } from '@/components/status/BaseSequenceBadge'
@@ -31,7 +33,10 @@ import { NfcLinkControl } from '@/components/nfc/NfcLinkControl'
 import { isNative } from '@/platform'
 import { printableTagUrl } from '@/lib/tagUrl'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { Choices, DeleteRow, Editor, EditorFooter, EditorSection, Field, FoldedSection } from './EditorParts'
 import { QrCodeViewer } from '@/components/common/QrCodeViewer'
 import { CodesPrintSheet } from '@/components/common/CodesPrintSheet'
 import { useCheckInMethodLabel } from '@/components/status'
@@ -44,6 +49,8 @@ import {
 } from '@/types/checkIn'
 import { isLocationCheckInAllowed, type CheckInMethod } from '@/types/checkIn'
 
+const METHOD_ICONS = { NFC: Nfc, QR: QrCode, LOCATION: LocateFixed }
+
 interface BaseDetailProps {
   baseId: string
   gameId: string
@@ -51,6 +58,7 @@ interface BaseDetailProps {
 
 export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
   const { t } = useTranslation()
+  const dark = useIsDark()
   const openBaseChallenge = useWorkspaceStore((s) => s.openBaseChallenge)
   const selectBase = useWorkspaceStore((s) => s.selectBase)
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
@@ -100,18 +108,16 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
       const radius = parseCheckInRadiusInput(fields.radius)
       const updated = await updateBase.mutateAsync({
         baseId,
-        dto: {
+        dto: baseUpdate(current, {
           name: fields.name,
           description: fields.description,
           lat: Number.parseFloat(fields.lat),
           lng: Number.parseFloat(fields.lng),
           hidden: fields.hidden,
-          tagIds: current.tagIds,
-          stageId: current.stageId,
-          fixedChallengeId: fields.clearUnavailablePin === (current.fixedChallengeId ?? null) ? undefined : current.fixedChallengeId,
           checkInMethod: fields.method,
           checkInRadiusM: fields.method === 'LOCATION' && radius.ok ? radius.value : null,
-        },
+          ...(fields.clearUnavailablePin === (current.fixedChallengeId ?? null) && { fixedChallengeId: null }),
+        }),
       })
       return baseDraftFields(updated)
     },
@@ -232,246 +238,145 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
       ? ' ' + t('common.confirm.deleteBaseCascade', { count: cascadeCount })
       : '')
 
+  const tagCount = base.tagIds?.length ?? 0
+
   return (
-    <div className="p-4 space-y-0" data-testid="base-detail">
-      {game?.enforceBaseOrder && (
-        <div className="flex items-center gap-2 pb-3">
-          <BaseSequenceBadge sequenceNumber={base.sequenceNumber} />
-          <span className="text-xs text-muted-foreground">
-            {t('baseOrder.baseNumber', {
-              number: base.sequenceNumber,
-              defaultValue: 'Base {{number}}',
+    <>
+    <Editor data-testid="base-detail">
+      <div className="space-y-2 pb-5 pt-4">
+        {game?.enforceBaseOrder && base.sequenceNumber != null && (
+          <p className="flex items-center gap-2 text-xs text-muted-foreground">
+            <BaseSequenceBadge sequenceNumber={base.sequenceNumber} />
+            {t('baseOrder.baseNumber', { number: base.sequenceNumber })}
+          </p>
+        )}
+        <Field label={t('build.compose.name')} htmlFor="base-name">
+          <Input
+            id="base-name"
+            value={localName}
+            onChange={(e) => setLocalName(e.target.value)}
+            data-testid="base-name-input"
+            className="h-12 font-display text-lg font-bold"
+          />
+        </Field>
+      </div>
+
+      <div>
+        <BaseAssignmentSection
+          key={baseId}
+          gameId={gameId}
+          baseId={baseId}
+          assignments={assignments}
+          challenges={challenges ?? []}
+          teams={teams}
+          beforeOpenChallenge={ensureSavedBeforeChallenge}
+          onOpenChallenge={(id) => openBaseChallenge(baseId, id)}
+        />
+        {openBlocked && (
+          <p role="alert" data-testid="base-save-blocked" className="pb-4 text-xs text-destructive">
+            {openBlocked}
+          </p>
+        )}
+        {(blockedByPin || (base.fixedChallengeId && (fixedChallenge || (challengeQuery.isSuccess && !challengeQuery.isFetching)))) && (
+          <section className="mb-5 rounded-lg bg-muted px-3 py-2.5">
+            {fixedChallenge ? (
+              <p className="flex flex-wrap items-center gap-x-2 text-sm">
+                <Pin className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                <button
+                  type="button"
+                  onClick={() => void openChallengeAfterSave(fixedChallenge.id)}
+                  className="min-h-11 cursor-pointer text-left font-medium text-primary hover:underline"
+                  data-testid="fixed-challenge-link"
+                >
+                  {fixedChallenge.title}
+                </button>
+                <span className="text-xs text-muted-foreground">{t('build.fixedChallengeNote')}</span>
+              </p>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-sm text-foreground">{t('build.unavailablePin')}</p>
+                <Button type="button" variant="outline" className="min-h-11" disabled={!canSave || !draft.hydrated} onClick={() => {
+                  update({ clearUnavailablePin: base.fixedChallengeId ?? null })
+                  void draft.saveNow()
+                }}>{t('build.clearUnavailablePin')}</Button>
+              </div>
+            )}
+          </section>
+        )}
+        {/* The quiz owns its section; here it continues the group above. */}
+        {fixedChallenge && (
+          <div className="pb-5 empty:hidden [&>section]:mt-0 [&>section]:border-t-0 [&>section]:pt-0">
+            <QuizSetup
+              key={`${baseId}:${fixedChallenge.id}`}
+              gameId={gameId}
+              baseId={baseId}
+              host={fixedChallenge}
+              status={game?.status}
+              compatible={
+                assignmentsLoaded && fixedChallenge.answerType === 'text' && !fixedChallenge.autoValidate && !fixedChallenge.correctAnswer?.length &&
+                !bases.some((other) => other.id !== baseId && other.fixedChallengeId === fixedChallenge.id) &&
+                !assignments.some((row) => (row.baseId === baseId) !== (row.challengeId === fixedChallenge.id))
+              }
+              onEditPoints={() => void openChallengeAfterSave(fixedChallenge.id)}
+            />
+          </div>
+        )}
+      </div>
+
+      <EditorSection title={t('build.editor.checkInTitle')} hint={t('build.editor.checkInHint')} data-testid="base-location-checkin-section">
+        <div>
+          <Choices<CheckInMethod>
+            label={t('checkIn.method')}
+            data-testid="base-checkin-method"
+            value={localMethod}
+            // A free plan keeps NFC and QR; location stays visible but locked,
+            // so the organizer learns what the upgrade unlocks.
+            options={CHECK_IN_METHODS.map((method) => {
+              const Icon = METHOD_ICONS[method]
+              return {
+                value: method,
+                label: methodLabel(method),
+                icon: <Icon className="h-4 w-4" aria-hidden />,
+                locked: method === 'LOCATION' && !locationAllowed && localMethod !== method,
+                describedBy: 'base-checkin-location-plan',
+              }
             })}
-          </span>
-        </div>
-      )}
-      {/* Identity section */}
-      <section>
-        <div className="space-y-3">
-          <div>
-            <label className="block text-xs text-muted-foreground mb-1">
-              {t('build.editor.name')}
-            </label>
-            <input
-              type="text"
-              value={localName}
-              onChange={(e) => setLocalName(e.target.value)}
-              data-testid="base-name-input"
-              className="w-full min-h-11 px-3 text-base rounded-md bg-background border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-            />
-          </div>
-          <div>
-            <label className="text-xs text-muted-foreground mb-1 block">
-              {t('build.editor.description')}
-            </label>
-            <textarea
-              value={localDescription}
-              onChange={(e) => setLocalDescription(e.target.value)}
-              placeholder={t('build.baseDescription')}
-              rows={2}
-              data-testid="base-description-input"
-              className="w-full px-3 py-2 text-base rounded-md bg-background border border-border text-foreground resize-none"
-            />
-          </div>
-          <SaveStatusIndicator
-            state={draft.status.state}
-            error={draft.status.error}
-            onRetry={() => void draft.saveNow()}
-            onDiscard={draft.discard}
-            onKeepMine={draft.keepMine}
-            onUseLatest={draft.discard}
-            data-testid="base-save-status"
+            onChange={setLocalMethod}
+            testId={(method) => `base-checkin-method-${method.toLowerCase()}`}
           />
-        </div>
-      </section>
-
-      <BaseAssignmentSection
-        key={baseId}
-        gameId={gameId}
-        baseId={baseId}
-        assignments={assignments}
-        challenges={challenges ?? []}
-        teams={teams}
-        beforeOpenChallenge={ensureSavedBeforeChallenge}
-        onOpenChallenge={(id) => openBaseChallenge(baseId, id)}
-      />
-      {openBlocked && (
-        <p
-          role="alert"
-          data-testid="base-save-blocked"
-          className="mt-2 text-xs text-destructive"
-        >
-          {openBlocked}
-        </p>
-      )}
-
-      {fixedChallenge && <QuizSetup key={`${baseId}:${fixedChallenge.id}`} gameId={gameId} baseId={baseId} host={fixedChallenge} status={game?.status}
-        compatible={assignmentsLoaded && fixedChallenge.answerType === 'text' && !fixedChallenge.autoValidate && !fixedChallenge.correctAnswer?.length &&
-          !bases.some(other => other.id !== baseId && other.fixedChallengeId === fixedChallenge.id) &&
-          !assignments.some(row => (row.baseId === baseId) !== (row.challengeId === fixedChallenge.id))}
-        onEditPoints={() => void openChallengeAfterSave(fixedChallenge.id)} />}
-
-      <section
-        className="border-t border-border pt-4 mt-4"
-        data-testid="base-location-checkin-section"
-      >
-        <h3 className="mb-3 text-sm font-semibold text-foreground">
-          {t('build.editor.locationAndCheckIn')}
-        </h3>
-        <div className="space-y-3">
-          <LocationPicker
-            lat={coordinatesValid ? parsedLat : 0}
-            lng={coordinatesValid ? parsedLng : 0}
-            radiusM={localMethod === 'LOCATION' ? effectiveRadius : null}
-            mapStyle={
-              game?.tileSource ? getStyleUrl(game.tileSource) : undefined
-            }
-            onChange={(newLat, newLng) => {
-              setLocalLat(newLat.toString())
-              setLocalLng(newLng.toString())
-            }}
-          />
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground">
-              {t('build.editor.moveBaseHint')}
-            </p>
-            <button
-              type="button"
-              aria-expanded={preciseCoordinatesOpen}
-              aria-controls="base-precise-coordinates"
-              data-testid="base-precise-coordinates-toggle"
-              onClick={() => setPreciseCoordinatesOpen((open) => !open)}
-              className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              {t('build.editor.preciseCoordinates')}
-              <ChevronDown
-                aria-hidden="true"
-                className={`h-4 w-4 transition-transform ${preciseCoordinatesOpen ? 'rotate-180' : ''}`}
-              />
-            </button>
-          </div>
-
-          {preciseCoordinatesOpen && (
-            <div
-              id="base-precise-coordinates"
-              className="grid grid-cols-2 gap-2"
-            >
-              <div>
-                <label
-                  htmlFor="base-lat"
-                  className="block text-xs text-muted-foreground mb-1"
-                >
-                  {t('bases.latitude')}
-                </label>
-                <Input
-                  id="base-lat"
-                  data-testid="base-lat-input"
-                  value={localLat}
-                  inputMode="decimal"
-                  aria-invalid={!coordinatesValid}
-                  onChange={(e) => setLocalLat(e.target.value)}
-                  className="min-h-11 text-base"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="base-lng"
-                  className="block text-xs text-muted-foreground mb-1"
-                >
-                  {t('bases.longitude')}
-                </label>
-                <Input
-                  id="base-lng"
-                  data-testid="base-lng-input"
-                  value={localLng}
-                  inputMode="decimal"
-                  aria-invalid={!coordinatesValid}
-                  onChange={(e) => setLocalLng(e.target.value)}
-                  className="min-h-11 text-base"
-                />
-              </div>
-            </div>
-          )}
-          {!coordinatesValid && (
-            <p
-              data-testid="base-coordinates-error"
-              className="text-xs text-destructive"
-            >
-              {t('checkIn.coordinatesInvalid')}
+          {localMethod === game?.defaultCheckInMethod && (
+            <p data-testid="base-checkin-inherits" className="mt-2 text-xs text-muted-foreground">
+              {t('checkIn.inheritsDefault')}
             </p>
           )}
+          {!locationAllowed && localMethod !== 'LOCATION' && (
+            <p id="base-checkin-location-plan" data-testid="base-checkin-location-plan" className="mt-1 text-xs text-muted-foreground">
+              {t('checkIn.locationPaid')}
+            </p>
+          )}
+        </div>
 
-          <div>
-            <label
-              className="block text-xs text-muted-foreground mb-1"
-              id="base-checkin-method-label"
-            >
-              {t('checkIn.method')}
-            </label>
-            <div
-              className="flex gap-1 rounded-lg bg-muted p-1"
-              role="group"
-              aria-labelledby="base-checkin-method-label"
-              data-testid="base-checkin-method"
-            >
-              {CHECK_IN_METHODS.map((method) => {
-                const isActive = localMethod === method
-                // A free plan keeps NFC and QR; location stays visible but
-                // locked so the operator learns what the upgrade unlocks.
-                const locked =
-                  method === 'LOCATION' && !locationAllowed && !isActive
-                return (
-                  <button
-                    key={method}
-                    type="button"
-                    aria-pressed={isActive}
-                    aria-disabled={locked || undefined}
-                    aria-describedby={
-                      locked ? 'base-checkin-location-plan' : undefined
-                    }
-                    data-testid={`base-checkin-method-${method.toLowerCase()}`}
-                    onClick={() => {
-                      if (!locked) setLocalMethod(method)
-                    }}
-                    className={`min-h-11 flex-1 cursor-pointer rounded-md px-2 py-1.5 text-xs font-medium transition-colors aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${
-                      isActive
-                        ? 'bg-background text-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    {methodLabel(method)}
-                  </button>
-                )
-              })}
-            </div>
-            {localMethod === game?.defaultCheckInMethod && (
-              <p
-                data-testid="base-checkin-inherits"
-                className="mt-1 text-xs text-muted-foreground"
-              >
-                {t('checkIn.inheritsDefault')}
-              </p>
-            )}
-            {!locationAllowed && localMethod !== 'LOCATION' && (
-              <p
-                id="base-checkin-location-plan"
-                data-testid="base-checkin-location-plan"
-                className="mt-1 text-xs text-muted-foreground"
-              >
-                {t('checkIn.locationPaid')}
-              </p>
+        {localMethod === 'NFC' && (
+          <div className="space-y-2">
+            <NfcStatusBadge status={base.nfcLinked ? 'linked' : 'missing'} />
+            {isNative() ? (
+              <NfcLinkControl base={base} gameId={gameId} />
+            ) : (
+              <p className="text-xs text-muted-foreground">{t('build.tagsPage.needsPhone')}</p>
             )}
           </div>
-
-          {localMethod === 'LOCATION' && (
-            <div>
-              <label
-                htmlFor="base-checkin-radius"
-                className="block text-xs text-muted-foreground mb-1"
-              >
-                {t('checkIn.radius')}
-              </label>
+        )}
+        {localMethod === 'QR' && (
+          <div className="flex flex-col items-start gap-2">
+            <QrCodeViewer value={printableTagUrl(base.id, base.nfcToken)} size={144} name={base.name} testId="base-qr-code" />
+            <Button type="button" variant="outline" className="min-h-11" data-testid="base-qr-print" onClick={() => setPrintOpen(true)}>
+              {t('checkIn.printCode')}
+            </Button>
+          </div>
+        )}
+        {localMethod === 'LOCATION' && (
+          <div>
+            <Field label={t('checkIn.radius')} htmlFor="base-checkin-radius" hint={radiusValid && t('checkIn.radiusHint', { meters: gameDefaultRadius ?? 15 })}>
               <Input
                 id="base-checkin-radius"
                 data-testid="base-checkin-radius"
@@ -481,210 +386,121 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
                 max={MAX_CHECK_IN_RADIUS_M}
                 value={localRadius}
                 aria-invalid={!radiusValid}
-                aria-describedby={
-                  radiusValid ? undefined : 'base-checkin-radius-error'
-                }
+                aria-describedby={radiusValid ? undefined : 'base-checkin-radius-error'}
                 onChange={(e) => setLocalRadius(e.target.value)}
-                className="min-h-11 text-base"
+                className="min-h-11 w-32 text-base"
               />
-              {radiusValid ? (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t('checkIn.radiusHint', { meters: gameDefaultRadius ?? 15 })}
-                </p>
-              ) : (
-                <p
-                  id="base-checkin-radius-error"
-                  data-testid="base-checkin-radius-error"
-                  className="mt-1 text-xs text-destructive"
-                >
-                  {t('checkIn.radiusInvalid')}
-                </p>
-              )}
-            </div>
-          )}
+            </Field>
+            {!radiusValid && (
+              <p id="base-checkin-radius-error" data-testid="base-checkin-radius-error" className="mt-1.5 text-xs text-destructive">
+                {t('checkIn.radiusInvalid')}
+              </p>
+            )}
+            <p className="mt-1.5 text-xs text-muted-foreground">{t('checkIn.noTagNeeded')}</p>
+          </div>
+        )}
+      </EditorSection>
 
-          {localMethod === 'QR' && (
-            <div className="flex flex-col items-start gap-2">
-              <QrCodeViewer
-                value={printableTagUrl(base.id, base.nfcToken)}
-                size={144}
-                name={base.name}
-                testId="base-qr-code"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-testid="base-qr-print"
-                onClick={() => setPrintOpen(true)}
-              >
-                {t('checkIn.printCode')}
-              </Button>
-            </div>
-          )}
+      <EditorSection title={t('build.editor.moveTitle')} hint={t('build.editor.moveBaseHint')}>
+        <LocationPicker
+          lat={coordinatesValid ? parsedLat : 0}
+          lng={coordinatesValid ? parsedLng : 0}
+          radiusM={localMethod === 'LOCATION' ? effectiveRadius : null}
+          mapStyle={game?.tileSource ? getResolvedStyleUrl(game.tileSource, dark) : undefined}
+          onChange={(newLat, newLng) => update({ lat: newLat.toString(), lng: newLng.toString() })}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          aria-expanded={preciseCoordinatesOpen}
+          aria-controls="base-precise-coordinates"
+          data-testid="base-precise-coordinates-toggle"
+          onClick={() => setPreciseCoordinatesOpen((open) => !open)}
+          className="-ml-3 min-h-11 px-3"
+        >
+          {t('build.editor.preciseCoordinates')}
+          <ChevronDown aria-hidden className={cn('h-4 w-4 transition-transform', preciseCoordinatesOpen && 'rotate-180')} />
+        </Button>
+        {preciseCoordinatesOpen && (
+          <div id="base-precise-coordinates" className="grid grid-cols-2 gap-3">
+            <Field label={t('bases.latitude')} htmlFor="base-lat">
+              <Input id="base-lat" data-testid="base-lat-input" value={localLat} inputMode="decimal" aria-invalid={!coordinatesValid} onChange={(e) => setLocalLat(e.target.value)} className="min-h-11 text-base" />
+            </Field>
+            <Field label={t('bases.longitude')} htmlFor="base-lng">
+              <Input id="base-lng" data-testid="base-lng-input" value={localLng} inputMode="decimal" aria-invalid={!coordinatesValid} onChange={(e) => setLocalLng(e.target.value)} className="min-h-11 text-base" />
+            </Field>
+          </div>
+        )}
+        {!coordinatesValid && (
+          <p data-testid="base-coordinates-error" className="text-xs text-destructive">{t('checkIn.coordinatesInvalid')}</p>
+        )}
+      </EditorSection>
 
-          {localMethod === 'NFC' && (
-            <div>
-              <label className="block text-xs text-muted-foreground mb-1">
-                NFC
-              </label>
-              <div className="flex flex-col gap-2">
-                <NfcStatusBadge
-                  status={base.nfcLinked ? 'linked' : 'missing'}
-                />
-                {isNative() ? (
-                  <NfcLinkControl base={base} gameId={gameId} />
-                ) : (
-                  <>
-                    <Button type="button" disabled>
-                      {t('playerApp.nfcWrite.writeToTag')}
-                    </Button>
-                    <p className="text-xs text-muted-foreground">
-                      {t('playerApp.nfcWrite.unavailable')}
-                    </p>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
+      <EditorSection title={t('build.editor.visibility')}>
+        <Choices
+          label={t('build.editor.visibility')}
+          value={localHidden ? 'hidden' : 'visible'}
+          options={[
+            { value: 'visible', label: t('build.editor.visible'), icon: <Eye className="h-4 w-4" aria-hidden /> },
+            { value: 'hidden', label: t('build.editor.hidden'), icon: <EyeOff className="h-4 w-4" aria-hidden /> },
+          ]}
+          onChange={(value) => setLocalHidden(value === 'hidden')}
+          testId={(value) => `visibility-${value}`}
+        />
+        <p className="text-xs text-muted-foreground">{t(localHidden ? 'build.editor.hiddenHint' : 'build.editor.visibleHint')}</p>
+      </EditorSection>
 
-          {localMethod === 'LOCATION' && (
-            <p className="text-xs text-muted-foreground">
-              {t('checkIn.noTagNeeded')}
-            </p>
-          )}
-        </div>
-      </section>
-
-      {/* Visibility section */}
-      <section className="border-t border-border pt-4 mt-4">
-        <h3 className="mb-3 text-sm font-semibold text-foreground">
-          {t('build.editor.visibility')}
-        </h3>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setLocalHidden(false)}
-            data-testid="visibility-visible"
-            type="button"
-            aria-pressed={!localHidden}
-            className={`min-h-11 px-3 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${
-              !localHidden
-                ? 'bg-primary/20 text-primary border border-primary/30'
-                : 'bg-background text-muted-foreground border border-border hover:text-foreground'
-            }`}
-          >
-            {t('build.editor.visible')}
-          </button>
-          <button
-            onClick={() => setLocalHidden(true)}
-            data-testid="visibility-hidden"
-            type="button"
-            aria-pressed={localHidden}
-            className={`min-h-11 px-3 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer ${
-              localHidden
-                ? 'border border-warning/30 bg-warning/10 text-warning'
-                : 'bg-background text-muted-foreground border border-border hover:text-foreground'
-            }`}
-          >
-            {t('build.editor.hidden')}
-          </button>
-        </div>
-      </section>
-
-      {/* Tags section */}
-      <section className="border-t border-border pt-4 mt-4">
-        <h3 className="mb-3 text-sm font-semibold text-foreground">
-          {t('build.editor.tags')}
-        </h3>
+      <FoldedSection title={t('build.editor.description')} summary={localDescription}>
+        <Textarea
+          value={localDescription}
+          onChange={(e) => setLocalDescription(e.target.value)}
+          aria-label={t('build.editor.description')}
+          placeholder={t('build.baseDescription')}
+          rows={3}
+          data-testid="base-description-input"
+          className="resize-none text-base"
+        />
+      </FoldedSection>
+      <FoldedSection title={t('build.editor.tags')} summary={tagCount > 0 ? tagCount : t('build.editor.noTags')} data-testid="base-tags">
         <TagPicker
           gameId={gameId}
           selectedTagIds={base.tagIds ?? []}
           onChange={(tagIds) => {
-            updateBase.mutate({
-              baseId: base.id,
-              dto: {
-                name: base.name,
-                description: base.description,
-                lat: base.lat,
-                lng: base.lng,
-                hidden: base.hidden,
-                tagIds,
-                fixedChallengeId: base.fixedChallengeId,
-              },
-            })
+            updateBase.mutate({ baseId: base.id, dto: baseUpdate(base, { tagIds }) })
           }}
         />
-      </section>
-      {/* Fixed Challenge */}
-      {(blockedByPin || (base.fixedChallengeId && (fixedChallenge || (challengeQuery.isSuccess && !challengeQuery.isFetching)))) && (
-        <>
-          <section className="border-t border-border pt-4 mt-4">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-sm font-semibold text-foreground">
-                {t('build.fixedChallengeTitle')}
-              </h3>
-              <span className="text-xs text-muted-foreground">
-                {t('build.fixedChallengeNote')}
-              </span>
-            </div>
-            {fixedChallenge ? (
-              <div className="bg-muted rounded-lg p-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Pin className="h-4 w-4 text-primary" />
-                  <button
-                    onClick={() => void openChallengeAfterSave(fixedChallenge.id)}
-                    className="text-sm text-primary hover:underline cursor-pointer"
-                    data-testid="fixed-challenge-link"
-                  >
-                    {fixedChallenge.title}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <p className="text-sm text-muted-foreground">{t('build.unavailablePin')}</p>
-                <Button type="button" variant="outline" disabled={!canSave || !draft.hydrated} onClick={() => {
-                  update({ clearUnavailablePin: base.fixedChallengeId ?? null })
-                  void draft.saveNow()
-                }}>{t('build.clearUnavailablePin')}</Button>
-              </div>
-            )}
-          </section>
-        </>
-      )}
-      {/* Save button: valid edits also save on their own after a pause. */}
-      {(isDirty || saving) && (
-        <div className="sticky bottom-0 z-10 border-t border-border bg-card py-3 mt-4">
-          <button
-            onClick={handleSave}
-            disabled={!canSave}
-            data-testid="save-base-btn"
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 transition-colors cursor-pointer"
-          >
-            <Save className="h-4 w-4" />
-            {t(saving ? 'build.compose.saving' : 'common.save')}
-          </button>
-        </div>
-      )}
+      </FoldedSection>
 
-      {/* Delete */}
-      <div className="border-t border-border pt-4 mt-4">
-        <button
-          onClick={() => setConfirmDeleteOpen(true)}
-          data-testid="delete-base-btn"
-          disabled={baseRouteLocked}
-          className="disabled:cursor-not-allowed disabled:opacity-50 text-xs text-destructive hover:underline cursor-pointer"
-        >
-          {t('build.editor.deleteBase')}
-        </button>
-        {baseRouteLocked && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            {t('baseOrder.setupOnly', {
-              defaultValue: 'Base order can only be changed during setup.',
-            })}
-          </p>
-        )}
-      </div>
+      <DeleteRow
+        onClick={() => setConfirmDeleteOpen(true)}
+        data-testid="delete-base-btn"
+        disabled={baseRouteLocked}
+        note={baseRouteLocked && t('baseOrder.setupOnly')}
+      >
+        {t('build.editor.deleteBase')}
+      </DeleteRow>
+
+      {/* Valid edits also save on their own after a pause. */}
+      {(isDirty || saving || draft.status.state !== 'idle') && (
+        <EditorFooter>
+          {(isDirty || saving) && (
+            <Button onClick={handleSave} disabled={!canSave} data-testid="save-base-btn" className="min-h-11">
+              <Save className="h-4 w-4" aria-hidden />
+              {t(saving ? 'build.compose.saving' : 'common.save')}
+            </Button>
+          )}
+          <SaveStatusIndicator
+            state={draft.status.state}
+            error={draft.status.error}
+            onRetry={() => void draft.saveNow()}
+            onDiscard={draft.discard}
+            onKeepMine={draft.keepMine}
+            onUseLatest={draft.discard}
+            data-testid="base-save-status"
+          />
+        </EditorFooter>
+      )}
+    </Editor>
 
       <CodesPrintSheet
         open={printOpen}
@@ -709,6 +525,6 @@ export function BaseDetail({ baseId, gameId }: BaseDetailProps) {
         title={t('common.confirm.deleteBaseTitle')}
         description={deleteDescription}
       />
-    </div>
+    </>
   )
 }

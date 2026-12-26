@@ -1,254 +1,86 @@
-import { useNavigate } from "react-router-dom";
-import { useState, useEffect, useCallback } from "react";
-import { useTranslation } from "react-i18next";
-import {
-  Settings,
-  Sun,
-  Moon,
-  FolderOpen,
-  Shield,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
-import { useWorkspaceStore } from "@/stores/workspace";
-import { NAV_MODES, navModeOf } from "./workspaceModes";
-import { cn } from "@/lib/utils";
-import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
-import { useWorkspaceContext } from "@/stores/workspaceContext";
-import { useAuthStore } from "@/lib/auth/store";
-import { UserAvatarMenu } from "./UserAvatarMenu";
-import { BrandMark } from "@/components/brand";
+import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { ArrowLeft, Moon, Settings, Sun, type LucideIcon } from 'lucide-react'
+import { BrandMark } from '@/components/brand'
+import { useIsDark } from '@/hooks/useIsDark'
+import { setThemePreference } from '@/lib/theme'
+import { cn } from '@/lib/utils'
+import { useWorkspaceStore } from '@/stores/workspace'
+import { UserAvatarMenu } from './UserAvatarMenu'
+import { NAV_MODES, navModeOf } from './workspaceModes'
 
-const THEME_KEY = "pointfinder-theme";
+const item = 'flex w-full min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg text-[11px] max-[379px]:text-[10px] font-medium leading-none text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
 
-function useThemeToggle() {
-  const [isDark, setIsDark] = useState(() => {
-    if (typeof window === "undefined") return true;
-    const stored = localStorage.getItem(THEME_KEY);
-    if (stored) return stored === "dark";
-    return true; // default to dark
-  });
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (isDark) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-    localStorage.setItem(THEME_KEY, isDark ? "dark" : "light");
-  }, [isDark]);
-
-  const toggle = useCallback(() => setIsDark((prev) => !prev), []);
-
-  return { isDark, toggle };
-}
-
-function ModeButton({
-  Icon,
-  label,
-  isActive,
-  onClick,
-  sizeClass,
-  testId,
-}: {
-  Icon: LucideIcon;
-  label: string;
-  isActive: boolean;
-  onClick: () => void;
-  sizeClass: string;
-  testId: string;
+function RailButton({ Icon, label, active, onClick, testId, className }: {
+  Icon: LucideIcon
+  label: string
+  active: boolean
+  onClick: () => void
+  testId: string
+  className: string
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      title={label}
       aria-label={label}
-      aria-pressed={isActive}
+      aria-pressed={active}
       data-testid={testId}
-      className={cn(
-        "relative flex items-center justify-center rounded-md transition-colors cursor-pointer",
-        sizeClass,
-        isActive
-          ? "bg-primary/10 border border-primary/30"
-          : "hover:bg-accent text-muted-foreground hover:text-foreground",
-      )}
+      className={cn(item, className, active && 'bg-primary/10 font-semibold text-primary hover:bg-primary/10 hover:text-primary')}
     >
-      <Icon size={18} className={isActive ? "text-primary" : ""} aria-hidden />
+      <Icon size={20} aria-hidden />
+      <span className="max-w-full truncate max-md:tracking-tight" aria-hidden>{label}</span>
     </button>
-  );
+  )
 }
 
-interface IconRailProps {
-  /** Whether to show mode icons (true in game workspace, false on dashboard). */
-  showModes: boolean;
-}
-
-export function IconRail({ showModes }: IconRailProps) {
-  const navigate = useNavigate();
-  const store = useWorkspaceStore();
-  const { isDark, toggle: toggleTheme } = useThemeToggle();
-  const { active } = useWorkspaceContext();
-  const { t } = useTranslation();
-  const user = useAuthStore(s => s.user);
-  const isSettingsActive = store.settingsPanelOpen;
-  const isOrgWorkspace = active.type === 'org';
+/** The game workspace's navigation: a rail beside the map, or a bar under it on a phone. Every item says its name. */
+export function IconRail() {
+  const { t } = useTranslation()
+  const { mode, setMode, settingsPanelOpen, toggleSettingsPanel } = useWorkspaceStore()
+  const isDark = useIsDark()
   // Results are reached from Monitor, so Monitor stays marked while they show.
-  const activeNavMode = navModeOf(store.mode);
+  const activeMode = navModeOf(mode)
+  const themeLabel = t(isDark ? 'workspace.themeLight' : 'workspace.themeDark')
+  const modes = (className: string) => NAV_MODES.map(({ mode: target, Icon, labelKey }) => (
+    <RailButton key={target} Icon={Icon} label={t(labelKey)} active={activeMode === target} onClick={() => setMode(target)} testId={`mode-${target}`} className={className} />
+  ))
+  const settings = (className: string) => (
+    <RailButton Icon={Settings} label={t('workspace.settings')} active={settingsPanelOpen} onClick={toggleSettingsPanel} testId="settings-btn" className={className} />
+  )
 
   return (
     <>
-      {/* Desktop: vertical left sidebar */}
-      <div
-        className="operator-rail hidden md:flex w-12 bg-card border-r border-border flex-col items-center py-3 gap-2 shrink-0 z-40"
-        data-testid="icon-rail-desktop"
-      >
-        {/* Stable brand placement; not a control */}
-        <BrandMark size={24} className="mb-1" data-testid="rail-brand" />
-
-        {/* Workspace Switcher (includes personal + org buttons + create) */}
-        <WorkspaceSwitcher />
-
-        {/* Separator */}
-        <div className="w-6 h-px bg-border my-1" />
-
-        {/* Mode icons -- only when showModes is true */}
-        {showModes && (
-          <nav className="flex flex-col items-center gap-1 flex-1" aria-label={t("workspace.modes.label")}>
-            {NAV_MODES.map(({ mode, Icon, labelKey }) => (
-              <ModeButton
-                key={mode}
-                Icon={Icon}
-                label={t(labelKey)}
-                isActive={activeNavMode === mode}
-                onClick={() => store.setMode(mode)}
-                sizeClass="w-8 h-8"
-                testId={`mode-${mode}`}
-              />
-            ))}
-          </nav>
-        )}
-
-        {/* Org nav links -- only when in org workspace and not in game mode */}
-        {!showModes && isOrgWorkspace && (
-          <div className="flex flex-col items-center gap-1">
-            <button
-              onClick={() => navigate("/org/resources")}
-              title={t("org.resources", "Resources")}
-              aria-label={t("org.resources", "Resources")}
-              data-testid="org-resources-btn"
-              className="w-8 h-8 flex items-center justify-center rounded-md transition-colors cursor-pointer text-muted-foreground hover:text-foreground hover:bg-accent"
-            >
-              <FolderOpen size={18} />
-            </button>
-            <button
-              onClick={() => navigate("/org/members")}
-              title={t("org.members", "Members")}
-              aria-label={t("org.members", "Members")}
-              data-testid="org-members-btn"
-              className="w-8 h-8 flex items-center justify-center rounded-md transition-colors cursor-pointer text-muted-foreground hover:text-foreground hover:bg-accent"
-            >
-              <Users size={18} />
-            </button>
-          </div>
-        )}
-
-        {/* Spacer when modes are hidden */}
-        {!showModes && <div className="flex-1" />}
-
-        {/* Admin panel link -- only for admin users */}
-        {user?.role === 'admin' && (
-          <button
-            onClick={() => navigate('/admin')}
-            title={t('admin.title', 'Admin')}
-            aria-label={t('admin.title', 'Admin')}
-            className="w-8 h-8 flex items-center justify-center rounded-md transition-colors cursor-pointer text-muted-foreground hover:text-foreground hover:bg-accent"
-          >
-            <Shield size={18} />
-          </button>
-        )}
-
-        {/* Dark/light mode toggle */}
+      <div className="operator-rail z-40 hidden w-[4.75rem] shrink-0 flex-col items-center gap-1 border-r border-border bg-card px-1.5 py-3 md:flex" data-testid="icon-rail-desktop">
+        <BrandMark size={24} data-testid="rail-brand" />
+        <Link to="/dashboard?view=organize" data-testid="all-games-btn" className={cn(item, 'mt-1 h-12 shrink-0')}>
+          <ArrowLeft size={20} aria-hidden />
+          <span className="max-w-full truncate">{t('workspace.allGames')}</span>
+        </Link>
+        <div className="my-1 h-px w-10 bg-border" />
+        <nav className="flex w-full flex-1 flex-col gap-1" aria-label={t('workspace.modes.label')}>
+          {modes('h-14 shrink-0')}
+        </nav>
+        {settings('h-14')}
         <button
-          onClick={toggleTheme}
-          title={t(isDark ? "workspace.themeLight" : "workspace.themeDark")}
-          aria-label={t(isDark ? "workspace.themeLight" : "workspace.themeDark")}
+          type="button"
+          onClick={() => setThemePreference(isDark ? 'light' : 'dark')}
+          title={themeLabel}
+          aria-label={themeLabel}
           data-testid="theme-toggle-btn"
-          className="w-8 h-8 flex items-center justify-center rounded-md transition-colors cursor-pointer text-muted-foreground hover:text-foreground hover:bg-accent"
+          className={cn(item, 'h-11')}
         >
-          {isDark ? <Sun size={18} /> : <Moon size={18} />}
+          {isDark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
         </button>
-
-        {/* User avatar menu (profile + logout) */}
-        <UserAvatarMenu />
-
-        {/* Settings icon at bottom -- only in game workspace */}
-        {showModes && (
-          <button
-            onClick={() => store.toggleSettingsPanel()}
-            title={t("workspace.settings")}
-            aria-label={t("workspace.settings")}
-            aria-pressed={isSettingsActive}
-            data-testid="settings-btn"
-            className={cn(
-              "w-8 h-8 flex items-center justify-center rounded-md transition-colors cursor-pointer",
-              isSettingsActive
-                ? "bg-primary/10 border border-primary/30"
-                : "text-muted-foreground hover:text-foreground hover:bg-accent",
-            )}
-          >
-            <Settings
-              size={18}
-              className={isSettingsActive ? "text-primary" : ""}
-            />
-          </button>
-        )}
+        <UserAvatarMenu className="h-10 w-10" />
       </div>
 
-      {/* Mobile: bottom tab bar */}
-      <div
-        className="safe-bottom-nav md:hidden fixed bottom-0 left-0 right-0 grid grid-flow-col auto-cols-fr items-center z-50 bg-card border-t border-border"
-        data-testid="icon-rail-mobile"
-      >
-        {/* Mode icons -- only when showModes is true */}
-        {showModes && (
-          <>
-            {NAV_MODES.map(({ mode, Icon, labelKey }) => (
-              <ModeButton
-                key={mode}
-                Icon={Icon}
-                label={t(labelKey)}
-                isActive={activeNavMode === mode}
-                onClick={() => store.setMode(mode)}
-                sizeClass="w-full h-11"
-                testId={`mode-${mode}`}
-              />
-            ))}
-          </>
-        )}
-
-        {/* General game settings -- available in every game mode */}
-        {showModes && (
-          <button
-            type="button"
-            onClick={() => store.toggleSettingsPanel()}
-            className={cn(
-              "w-full h-11 flex items-center justify-center rounded-md transition-colors cursor-pointer",
-              isSettingsActive
-                ? "bg-primary/10 border border-primary/30"
-                : "text-muted-foreground hover:text-foreground hover:bg-accent",
-            )}
-            aria-label={t("workspace.settings")}
-            aria-pressed={isSettingsActive}
-            data-testid="settings-btn"
-          >
-            <Settings size={20} className={isSettingsActive ? "text-primary" : ""} />
-          </button>
-        )}
-
-        {/* Combined home/account entry */}
-        <UserAvatarMenu className="mx-auto w-11 h-11" showDashboard />
+      <div className="safe-bottom-nav fixed inset-x-0 bottom-0 z-50 grid auto-cols-fr grid-flow-col items-center border-t border-border bg-card md:hidden" data-testid="icon-rail-mobile">
+        {modes('h-12')}
+        {/* General game settings are available in every game mode. */}
+        {settings('h-12')}
+        <UserAvatarMenu className="mx-auto h-11 w-11" showDashboard />
       </div>
     </>
-  );
+  )
 }

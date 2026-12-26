@@ -35,4 +35,17 @@ describe('Dialog', () => {
     await user.keyboard('{Escape}')
     expect(screen.queryByTestId('outer')).not.toBeInTheDocument()
   })
+
+  it('covers the page instead of the panel it was opened from', () => {
+    render(
+      <div data-testid="panel">
+        <Dialog open onOpenChange={() => {}}>
+          <DialogContent>
+            <DialogTitle>Delete base?</DialogTitle>
+          </DialogContent>
+        </Dialog>
+      </div>,
+    )
+    expect(screen.getByTestId('panel')).not.toContainElement(screen.getByRole('dialog', { name: 'Delete base?' }))
+  })
 })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/msw/server'
 import { createMockBase } from '@/test/factories/base'
-import { basesApi } from './bases'
+import { basesApi, baseUpdate } from './bases'
 
 describe('basesApi check-in fields', () => {
   it('sends the method and radius when creating a base', async () => {
@@ -40,8 +40,7 @@ describe('basesApi check-in fields', () => {
 
     await basesApi.update('base-1', {
       gameId: 'game-1',
-      checkInMethod: 'QR',
-      checkInRadiusM: null,
+      ...baseUpdate(createMockBase(), { checkInMethod: 'QR', checkInRadiusM: null }),
     })
 
     expect(body.checkInMethod).toBe('QR')
@@ -51,5 +50,16 @@ describe('basesApi check-in fields', () => {
   it('defaults mock bases to the NFC method', () => {
     expect(createMockBase().checkInMethod).toBe('NFC')
     expect(createMockBase().checkInRadiusM).toBeNull()
+  })
+
+  it('builds an update that keeps everything but the change', () => {
+    const base = createMockBase({
+      name: 'Mill', description: 'By the river', hidden: true, tagIds: ['t1'], stageId: 's1',
+      fixedChallengeId: 'c1', checkInMethod: 'LOCATION', checkInRadiusM: 40,
+    })
+    expect(baseUpdate(base, { tagIds: ['t1', 't2'] })).toEqual({
+      name: 'Mill', description: 'By the river', lat: base.lat, lng: base.lng, hidden: true, tagIds: ['t1', 't2'],
+      stageId: 's1', fixedChallengeId: 'c1', checkInMethod: 'LOCATION', checkInRadiusM: 40,
+    })
   })
 })

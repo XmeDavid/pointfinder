@@ -37,10 +37,13 @@ export function useGameStream(gameId: string | undefined): string | null {
             (old: unknown[] | undefined) =>
               old ? [payload.data, ...old] : [payload.data]
           )
-          // Also invalidate submissions and dashboard (aggregated views)
+          // Also invalidate submissions and the aggregated views
           queryClient.invalidateQueries({ queryKey: ['submissions', gid] })
           queryClient.invalidateQueries({
             queryKey: ['monitoring', 'dashboard', gid],
+          })
+          queryClient.invalidateQueries({
+            queryKey: ['monitoring', 'progress', gid],
           })
           break
 

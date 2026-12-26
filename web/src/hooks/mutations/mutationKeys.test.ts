@@ -1,3 +1,5 @@
+import { baseUpdate } from '@/lib/api/bases'
+import { createMockBase } from '@/test/factories/base'
 import { describe, expect, it } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -28,7 +30,7 @@ describe('mutation keys feed the tutorial log', () => {
     const unsubscribe = subscribeMutationLog(queryClient, (key) => seen.push(key))
 
     const base = renderHook(() => useUpdateBase('game-1'), { wrapper: wrapper(queryClient) })
-    base.result.current.mutate({ baseId: 'b1', dto: { name: 'Old mill' } })
+    base.result.current.mutate({ baseId: 'b1', dto: baseUpdate(createMockBase(), { name: 'Old mill' }) })
     await waitFor(() => expect(seen).toContain('base:update'))
 
     const status = renderHook(() => useUpdateGameStatus('game-1'), { wrapper: wrapper(queryClient) })

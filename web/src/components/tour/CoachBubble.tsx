@@ -34,6 +34,8 @@ export interface CoachBubbleProps {
   /** Region a phone sheet must not cover; defaults to the anchor. A dialog the anchor lives in, typically. */
   avoidRect?: DOMRect | null
   isLast?: boolean
+  /** Room a phone sheet leaves at the bottom, by default for the organizer's tab bar. */
+  bottomInset?: number
   /** Extra controls under the body, e.g. keep/delete for a practice game. */
   footer?: ReactNode
   /** Render in flow instead of portalling — for stories and the visual harness. */
@@ -42,7 +44,7 @@ export interface CoachBubbleProps {
 
 export function CoachBubble({
   title,
-  artwork = "/landing/illustrated/guide-pointing-mascot-v2.webp",
+  artwork = "/scenes/guide.webp",
   body,
   aside,
   step,
@@ -53,6 +55,7 @@ export function CoachBubble({
   anchorRect,
   avoidRect,
   isLast = false,
+  bottomInset = 56,
   inline = false,
   footer,
 }: CoachBubbleProps) {
@@ -67,7 +70,6 @@ export function CoachBubble({
     if (inline || !isDesktop || !anchorRect || !ref.current) return
     const box = ref.current.getBoundingClientRect()
     // Measuring the rendered bubble before paint is the documented layout-effect case.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPlacement(
       placeBubble(
         { top: anchorRect.top, left: anchorRect.left, width: anchorRect.width, height: anchorRect.height },
@@ -147,7 +149,7 @@ export function CoachBubble({
               : undefined
             : sheetOnTop
               ? { top: 'var(--safe-top)' }
-              : { bottom: 'calc(var(--safe-bottom) + 56px)' }
+              : { bottom: `calc(var(--safe-bottom) + ${bottomInset}px)` }
       }
       initial={reduced ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}

@@ -10,7 +10,7 @@ function renderRail() {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <IconRail showModes />
+        <IconRail />
       </MemoryRouter>
     </QueryClientProvider>,
   )

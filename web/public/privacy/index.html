@@ -9,58 +9,56 @@
   <link rel="alternate icon" type="image/x-icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/fonts/inter.css" />
+  <link rel="stylesheet" href="/fonts/gabarito-jetbrains-mono.css" />
   <style>
+    :root {
+      color-scheme: light dark;
+      --canvas: #f6f3ea; --panel: #ffffff; --line: #d8d6c8; --text: #172019; --muted: #5c695f; --link: #16733a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --canvas: #0b1410; --panel: #13201a; --line: #30443a; --text: #eef4ef; --muted: #93a197; --link: #45d475; }
+    }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
-      background: #060b06;
-      color: #fff;
+      font-size: 1rem;
+      line-height: 1.7;
+      background: var(--canvas);
+      color: var(--text);
       min-height: 100vh;
       -webkit-font-smoothing: antialiased;
     }
-    a { color: #86efac; text-decoration: underline; text-underline-offset: 4px; }
-    a:hover { color: #4ade80; }
-    .container { max-width: 56rem; margin: 0 auto; padding: 3rem 1.5rem 4rem; }
-    @media (min-width: 768px) { .container { padding-top: 4rem; } }
-    .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; }
-    .back-link { font-size: 0.875rem; color: rgba(74,222,128,0.8); text-decoration: none; transition: color 0.2s; }
-    .back-link:hover { color: #86efac; }
-    .updated { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; color: rgba(255,255,255,0.4); }
-    header { margin-bottom: 2.5rem; }
-    header h1 { font-size: 1.875rem; font-weight: 700; letter-spacing: -0.025em; margin-bottom: 1rem; }
-    @media (min-width: 768px) { header h1 { font-size: 2.25rem; } }
-    header p { max-width: 48rem; font-size: 0.875rem; line-height: 1.75; color: rgba(255,255,255,0.75); margin-bottom: 0.75rem; }
-    .sections { display: flex; flex-direction: column; gap: 2.25rem; }
-    section h2 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.75rem; }
-    section p, section ul { font-size: 0.875rem; line-height: 1.75; color: rgba(255,255,255,0.8); }
+    h1, h2 { font-family: "Gabarito", "Inter", ui-sans-serif, sans-serif; font-weight: 700; line-height: 1.2; text-wrap: balance; }
+    a { color: var(--link); text-decoration: underline; text-underline-offset: 4px; overflow-wrap: anywhere; }
+    a:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 2px; }
+    .container { max-width: 46rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+    @media (min-width: 768px) { .container { padding: 3rem 1.5rem 6rem; } }
+    .top-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; margin-bottom: 2rem; }
+    .back-link { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 500; text-decoration: none; }
+    .back-link:hover { text-decoration: underline; }
+    .updated { font-size: 0.875rem; color: var(--muted); }
+    header { margin-bottom: 3rem; }
+    header h1 { font-size: 2.25rem; margin-bottom: 1rem; }
+    @media (min-width: 768px) { header h1 { font-size: 3rem; } }
+    header p { margin-bottom: 0.75rem; color: var(--muted); }
+    .sections { display: flex; flex-direction: column; gap: 3rem; }
+    section h2 { font-size: 1.5rem; margin-bottom: 0.75rem; }
     section p + p, section p + ul, section ul + p { margin-top: 0.75rem; }
-    section ul { list-style: disc; padding-left: 1.25rem; }
+    section ul { padding-left: 1.25rem; }
     section li { margin-bottom: 0.5rem; }
-    section li strong { color: #fff; }
     .data-table {
-      width: 100%;
+      display: block;
+      overflow-x: auto;
       border-collapse: collapse;
-      margin-top: 0.75rem;
-      border: 1px solid rgba(255,255,255,0.15);
+      margin-top: 1rem;
+      background: var(--panel);
+      border: 1px solid var(--line);
       border-radius: 0.5rem;
-      overflow: hidden;
     }
-    .data-table th, .data-table td {
-      font-size: 0.8125rem;
-      line-height: 1.6;
-      text-align: left;
-      vertical-align: top;
-      padding: 0.75rem;
-      border-bottom: 1px solid rgba(255,255,255,0.12);
-    }
-    .data-table th {
-      background: rgba(255,255,255,0.06);
-      color: #fff;
-      font-weight: 600;
-    }
+    .data-table th, .data-table td { min-width: 9rem; padding: 0.75rem; font-size: 0.875rem; line-height: 1.5; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+    .data-table th { font-weight: 600; }
     .data-table tr:last-child td { border-bottom: 0; }
-    .muted { color: rgba(255,255,255,0.6); font-size: 0.8rem; }
-    .contact-link { color: #86efac; }
+    .muted { color: var(--muted); font-size: 0.875rem; }
   </style>
 </head>
 <body>
@@ -73,7 +71,7 @@
     <header>
       <h1>Privacy Policy</h1>
       <p>This Privacy Policy explains how PointFinder ("PointFinder", "we", "us", "our") processes personal data across the PointFinder iOS app, Android app, and web admin at <a href="https://pointfinder.pt">pointfinder.pt</a> and <a href="https://pointfinder.ch">pointfinder.ch</a>.</p>
-      <p>PointFinder is used for organized scouting and Pathfinder activities by players, organizers, and operators. We aim to process personal data transparently and in line with applicable privacy laws, including GDPR where it applies.</p>
+      <p>PointFinder is used for location-based games and outdoor activities by players, organizers, and operators. We aim to process personal data transparently and in line with applicable privacy laws, including GDPR where it applies.</p>
     </header>
 
     <div class="sections">

@@ -5,6 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
+  --font-display: var(--pf-font-family-display);
   --color-background: var(--pf-color-surface-canvas);
   --color-foreground: var(--pf-color-content-primary);
   --color-card: var(--pf-color-surface-panel);
@@ -25,7 +26,7 @@
   --color-input: var(--pf-color-border-default);
   --color-ring: var(--pf-color-focus-ring);
   --color-warning: var(--pf-color-status-pending);
-  --color-warning-foreground: var(--pf-color-surface-inverse);
+  --color-warning-foreground: var(--pf-color-action-onPrimary);
   --color-success: var(--pf-color-status-completed);
   --color-success-foreground: var(--pf-color-action-onPrimary);
   --color-info: var(--pf-color-status-checkedIn);
@@ -70,7 +71,7 @@
   --color-accent: var(--pf-color-surface-subtle);
   --color-accent-foreground: var(--pf-color-content-primary);
   --color-destructive: var(--pf-color-status-rejected);
-  --color-destructive-foreground: var(--pf-color-content-primary);
+  --color-destructive-foreground: var(--pf-color-surface-canvas);
   --color-border: var(--pf-color-border-default);
   --color-input: var(--pf-color-border-default);
   --color-ring: var(--pf-color-focus-ring);

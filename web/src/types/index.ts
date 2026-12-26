@@ -88,6 +88,19 @@ export interface Game {
   tutorialExpiresAt?: string | null
   /** Whether this game may use location check-in, as the server will enforce it; absent on older servers. */
   locationCheckInAllowed?: boolean | null
+  /** What a list card shows about the game; only on list responses of newer servers. */
+  summary?: GameListSummary | null
+}
+
+/** Counts and base positions for a card in the games list. */
+export interface GameListSummary {
+  baseCount: number
+  challengeCount: number
+  teamCount: number
+  /** NFC bases whose tag is not linked yet. */
+  unlinkedTagCount: number
+  pendingReviewCount: number
+  basePositions: { lat: number; lng: number }[]
 }
 
 export interface Base {
@@ -264,7 +277,7 @@ export interface TeamBaseProgress {
 export interface ActivityEvent {
   id: string;
   gameId: string;
-  type: "check_in" | "submission" | "approval" | "rejection";
+  type: "check_in" | "submission" | "approval" | "rejection" | "operator_override" | "team_join" | "team_switch";
   teamId: string;
   baseId?: string;
   challengeId?: string;

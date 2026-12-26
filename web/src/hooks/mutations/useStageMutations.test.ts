@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createElement, type ReactNode } from 'react'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/test/msw/server'
 import {
   useCreateStage,
   useUpdateStage,
@@ -92,6 +94,11 @@ describe('useDeleteStage', () => {
 
 describe('useReorderStages', () => {
   it('reorders stages and invalidates the stages cache', async () => {
+    let body: unknown
+    server.use(http.patch('/api/games/:gameId/stages/reorder', async ({ request }) => {
+      body = await request.json()
+      return new HttpResponse(null, { status: 200 })
+    }))
     const qc = createTestClient()
     const invalidateSpy = vi.spyOn(qc, 'invalidateQueries')
 
@@ -104,6 +111,7 @@ describe('useReorderStages', () => {
     })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(body).toEqual({ ids: ['stage-2', 'stage-1'] })
 
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['stages', 'game-1'] })
   })

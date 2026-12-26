@@ -51,11 +51,11 @@ export function TeamVariablesEditor({ gameId, challengeId, teams }: TeamVariable
     const key = newKeyName.trim()
     if (!key) return
     if (!/^[a-zA-Z][a-zA-Z0-9_]*$/.test(key)) {
-      setKeyError('Key must start with a letter and contain only letters, numbers, and underscores')
+      setKeyError(t('teamVariables.variableKeyHint'))
       return
     }
     if (variables.some((v) => v.key === key)) {
-      setKeyError('A variable with this key already exists')
+      setKeyError(t('teamVariables.duplicateKey'))
       return
     }
     setKeyError('')
@@ -66,7 +66,7 @@ export function TeamVariablesEditor({ gameId, challengeId, teams }: TeamVariable
     setEdits([...variables, { key, teamValues }])
     setExpandedKeys((prev) => new Set(prev).add(key))
     setNewKeyName('')
-  }, [newKeyName, variables, teams])
+  }, [newKeyName, variables, teams, t])
 
   const removeVariable = useCallback(
     (key: string) => {
@@ -123,10 +123,11 @@ export function TeamVariablesEditor({ gameId, challengeId, teams }: TeamVariable
         ).length
         return (
           <div key={variable.key} className="rounded-md border border-border">
-            <div className="flex items-center bg-muted/50 px-3 py-2">
+            <div className="flex items-center bg-muted/50 pl-3">
               <button
                 type="button"
-                className="flex flex-1 items-center gap-2 text-left min-w-0 cursor-pointer"
+                className="flex min-h-11 flex-1 items-center gap-2 text-left min-w-0 cursor-pointer"
+                aria-expanded={expanded}
                 onClick={() => toggleExpanded(variable.key)}
               >
                 <ChevronRight
@@ -137,14 +138,15 @@ export function TeamVariablesEditor({ gameId, challengeId, teams }: TeamVariable
                 <code className="text-sm font-mono font-medium">{`{{${variable.key}}}`}</code>
                 {!expanded && (
                   <span className="text-xs text-muted-foreground ml-auto">
-                    {filledCount}/{teams.length} filled
+                    {t('teamVariables.teamsFilledCount', { filled: filledCount, total: teams.length })}
                   </span>
                 )}
               </button>
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7 shrink-0 ml-2"
+                className="h-11 w-11 shrink-0"
+                aria-label={t('teamVariables.remove', { name: variable.key })}
                 onClick={(e) => {
                   e.stopPropagation()
                   removeVariable(variable.key)
@@ -174,7 +176,7 @@ export function TeamVariablesEditor({ gameId, challengeId, teams }: TeamVariable
                           onChange={(e) => updateValue(variable.key, team.id, e.target.value)}
                           placeholder={t('build.variableValuePlaceholder')}
                           data-testid={`variable-value-${variable.key}-${team.id}`}
-                          className="h-8 text-sm"
+                          className="h-11 text-sm" aria-label={`${variable.key} · ${team.name}`}
                         />
                       </div>
                     ))}
@@ -195,7 +197,7 @@ export function TeamVariablesEditor({ gameId, challengeId, teams }: TeamVariable
               setKeyError('')
             }}
             placeholder={t('build.variableKeyPlaceholder')}
-            className="h-8 text-sm font-mono"
+            className="h-11 text-sm font-mono"
             data-testid="variable-key-input"
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -208,21 +210,22 @@ export function TeamVariablesEditor({ gameId, challengeId, teams }: TeamVariable
         </div>
         <Button
           variant="outline"
-          size="sm"
+          className="min-h-11"
           onClick={addVariable}
           disabled={!newKeyName.trim()}
           data-testid="add-variable-btn"
         >
-          <Plus className="mr-1 h-3.5 w-3.5" />
-          Add Variable
+          <Plus className="h-4 w-4" aria-hidden />
+          {t('teamVariables.addVariable')}
         </Button>
       </div>
 
       {dirty && (
-        <div className="flex justify-end">
-          <Button size="sm" onClick={handleSave} disabled={saving} data-testid="save-variables-btn">
-            <Save className="mr-1 h-3.5 w-3.5" />
-            {saving ? 'Saving...' : 'Save Variables'}
+        <div className="flex items-center justify-end gap-3">
+          {(challengeId ? saveChallengeVars : saveGameVars).isError && <p role="alert" className="flex-1 text-xs text-destructive">{t('gameSettings.notSaved')}</p>}
+          <Button className="min-h-11" onClick={handleSave} disabled={saving} data-testid="save-variables-btn">
+            <Save className="h-4 w-4" aria-hidden />
+            {saving ? t('common.saving') : t('teamVariables.save')}
           </Button>
         </div>
       )}

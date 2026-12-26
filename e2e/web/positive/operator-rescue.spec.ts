@@ -30,15 +30,8 @@ async function operatorManualCheckIn(
   baseId: string,
 ): Promise<{ status: number; data: unknown }> {
   const res = await fetch(
-    `${BASE_API}/api/games/${gameId}/teams/${teamId}/manual-check-in`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ baseId }),
-    },
+    `${BASE_API}/api/games/${gameId}/teams/${teamId}/check-in/${baseId}`,
+    { method: 'POST', headers: { Authorization: `Bearer ${token}` } },
   );
   const text = await res.text();
   try {
@@ -177,7 +170,8 @@ test.describe('P27: Mark-completed rescue flow', () => {
     // Ensure the team has a check-in at baseIds[0] before mark-completed
     // (mark-completed requires a prior check-in). Use the operator manual
     // check-in endpoint if the team is not already checked in.
-    await operatorManualCheckIn(operatorToken, gameId, teamIds[0], baseIds[0]).catch(() => {});
+    const checkedIn = await operatorManualCheckIn(operatorToken, gameId, teamIds[0], baseIds[0]);
+    expect([200, 201]).toContain(checkedIn.status);
   });
 
   // P27a: Mark-completed via API — happy path
@@ -273,8 +267,7 @@ test.describe('P27: Mark-completed rescue flow', () => {
     await expect(page.locator('text=/error|failed to load/i')).not.toBeVisible();
 
     // Activity feed toggle or feed should be visible
-    const activityFeed = page.getByTestId('activity-feed-toggle').or(page.getByTestId('activity-feed'));
-    await expect(activityFeed.first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('activity-feed')).toBeVisible({ timeout: 10_000 });
   });
 });
 

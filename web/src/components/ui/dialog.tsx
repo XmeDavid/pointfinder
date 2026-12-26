@@ -1,4 +1,5 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils/cn";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -20,9 +21,11 @@ interface DialogProps {
 
 function Dialog({ open, onOpenChange, children }: DialogProps) {
   const titleId = React.useId();
-  // Dialogs nest in the DOM (no portal), so a dialog opened from inside
-  // another renders within this wrapper. Every instance listens for Escape
-  // on `document`; only the innermost open one may act on it.
+  // A dialog covers the page wherever it is opened from, so it renders at the
+  // end of the body: a blurred panel would otherwise trap its fixed layers.
+  // One opened from inside another stays within that one's wrapper. Every
+  // instance listens for Escape on `document`; only the innermost may act.
+  const nested = React.useContext(DialogContext).titleId !== "";
   const wrapperRef = React.useRef<HTMLDivElement>(null);
 
   // Lock body scroll while the dialog is open
@@ -52,7 +55,7 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
 
   if (!open) return null;
 
-  return (
+  const layers = (
     <DialogContext.Provider value={{ titleId }}>
       <div ref={wrapperRef} className="fixed inset-0 z-50">
         <div
@@ -69,6 +72,7 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
       </div>
     </DialogContext.Provider>
   );
+  return nested ? layers : createPortal(layers, document.body);
 }
 
 const DialogContent = React.forwardRef<
@@ -177,7 +181,7 @@ function DialogDescription({ className, ...props }: React.HTMLAttributes<HTMLPar
 }
 
 function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 mt-4", className)} {...props} />;
+  return <div className={cn("flex flex-col-reverse sm:flex-row sm:justify-end gap-2 mt-4", className)} {...props} />;
 }
 
 export { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter };

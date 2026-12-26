@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { motion, useReducedMotion } from 'motion/react'
+import { Check, Maximize2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSubmissions } from '@/hooks/queries/useSubmissions'
 import { useTeams } from '@/hooks/queries/useTeams'
@@ -7,609 +8,286 @@ import { useChallenges } from '@/hooks/queries/useChallenges'
 import { useBases } from '@/hooks/queries/useBases'
 import { useGameVariables, useChallengeVariables } from '@/hooks/queries/useVariables'
 import { useReviewSubmission } from '@/hooks/mutations/useSubmissionMutations'
+import { useNow } from '@/hooks/ui/useNow'
 import { useWorkspaceStore } from '@/stores/workspace'
-import { relativeTime } from '@/lib/utils/dates'
+import { relativeTime } from '@/features/player/relativeTime'
+import { getApiErrorMessage } from '@/lib/api/errors'
+import { cn } from '@/lib/utils'
 import { resolveTemplate, type VariableMap } from '@/lib/variables/resolveTemplate'
 import { scanReferences } from '@/lib/variables/scanReferences'
-import apiClient from '@/lib/api/client'
-import { Spinner } from '@/components/feedback/Spinner'
-import { isChoiceAnswerType } from '@/types'
+import { EmptyState } from '@/components/feedback/EmptyState'
+import { LoadingState } from '@/components/feedback/LoadingState'
+import { StatusBadge } from '@/components/status'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { isChoiceAnswerType, type Challenge, type Submission, type Team } from '@/types'
+import { AuthMedia } from './AuthMedia'
 import { ChoiceReview } from './ChoiceReview'
-
-// ---------------------------------------------------------------------------
-// AuthMedia — fetches a file through the authenticated API client and renders
-// it as an <img> or <video> depending on the file extension.
-// ---------------------------------------------------------------------------
-
-function isVideoUrl(url: string): boolean {
-  return /\.(mp4|mov)$/i.test(url)
-}
-
-/**
- * OW-22: inline previews ask for the server-generated thumbnail of an
- * operator-readable photo; the server answers with the original when no
- * thumbnail exists. Videos and other paths load as they are.
- */
-function previewPath(apiPath: string): string {
-  return !isVideoUrl(apiPath) && /^\/games\/[^/]+\/files\/[^/]+$/.test(apiPath) ? `${apiPath}/thumbnail` : apiPath
-}
-
-function AuthMedia({ url, alt, className, preview = false }: { url: string; alt: string; className?: string; preview?: boolean }) {
-  const [blobUrl, setBlobUrl] = useState<string | null>(null)
-  const [error, setError] = useState(false)
-  const blobRef = useRef<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setBlobUrl(null)
-    setError(false)
-
-    // Backend stores URLs like "/api/games/{id}/files/name.jpg" but
-    // apiClient already has baseURL="/api", so strip the prefix.
-    const apiPath = url.startsWith('/api') ? url.slice(4) : url
-    apiClient
-      .get(preview ? previewPath(apiPath) : apiPath, { responseType: 'blob' })
-      .then(({ data }) => {
-        if (cancelled) return
-        const objUrl = URL.createObjectURL(data)
-        blobRef.current = objUrl
-        setBlobUrl(objUrl)
-      })
-      .catch(() => {
-        if (!cancelled) setError(true)
-      })
-
-    return () => {
-      cancelled = true
-      if (blobRef.current) {
-        URL.revokeObjectURL(blobRef.current)
-        blobRef.current = null
-      }
-    }
-  }, [url, preview])
-
-  if (error) {
-    return (
-      <div className="flex items-center justify-center h-56 bg-muted rounded-lg text-muted-foreground text-sm">
-        Failed to load file
-      </div>
-    )
-  }
-
-  if (!blobUrl) {
-    return (
-      <div className="flex items-center justify-center h-56 bg-muted rounded-lg">
-        <Spinner />
-      </div>
-    )
-  }
-
-  if (isVideoUrl(url)) {
-    return (
-      <video
-        src={blobUrl}
-        controls
-        className={className ?? "w-full rounded-lg"}
-        data-testid="submission-video"
-      />
-    )
-  }
-
-  return (
-    <img
-      src={blobUrl}
-      alt={alt}
-      className={className ?? "w-full h-full object-cover"}
-      data-testid="submission-image"
-    />
-  )
-}
-
-// ---------------------------------------------------------------------------
-// MediaLightbox — full-screen carousel for images/videos
-// ---------------------------------------------------------------------------
-
-function MediaLightbox({
-  urls,
-  initialIndex,
-  onClose,
-}: {
-  urls: string[]
-  initialIndex: number
-  onClose: () => void
-}) {
-  const { t } = useTranslation()
-  const [index, setIndex] = useState(initialIndex)
-
-  const goPrev = useCallback(() => setIndex((i) => Math.max(0, i - 1)), [])
-  const goNext = useCallback(() => setIndex((i) => Math.min(urls.length - 1, i + 1)), [urls.length])
-
-  useEffect(() => {
-    function handleKey(e: KeyboardEvent) {
-      // Capture phase + stopImmediatePropagation prevents ReviewOverlay
-      // shortcuts (A/R/arrows) from firing while the lightbox is open.
-      e.stopImmediatePropagation()
-      e.preventDefault()
-      if (e.key === 'Escape') onClose()
-      else if (e.key === 'ArrowLeft') goPrev()
-      else if (e.key === 'ArrowRight') goNext()
-    }
-    window.addEventListener('keydown', handleKey, true)
-    return () => window.removeEventListener('keydown', handleKey, true)
-  }, [onClose, goPrev, goNext])
-
-  const url = urls[index]
-
-  return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--pf-color-surface-scrim)]"
-      onClick={onClose}
-      data-testid="media-lightbox"
-    >
-      {/* Close button */}
-      <button
-        onClick={onClose}
-        className="absolute top-4 right-4 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer z-10"
-      >
-        <X className="h-5 w-5" />
-      </button>
-
-      {/* Counter */}
-      {urls.length > 1 && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 text-white/70 text-sm">
-          {index + 1} / {urls.length}
-        </div>
-      )}
-
-      {/* Prev button */}
-      {index > 0 && (
-        <button
-          onClick={(e) => { e.stopPropagation(); goPrev() }}
-          className="absolute left-4 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
-        >
-          <ChevronLeft className="h-6 w-6" />
-        </button>
-      )}
-
-      {/* Next button */}
-      {index < urls.length - 1 && (
-        <button
-          onClick={(e) => { e.stopPropagation(); goNext() }}
-          className="absolute right-4 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
-        >
-          <ChevronRight className="h-6 w-6" />
-        </button>
-      )}
-
-      {/* Media */}
-      <div
-        className="max-w-[90vw] max-h-[90vh] flex items-center justify-center"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <AuthMedia
-          url={url}
-          alt={t('submissions.altFile', { index: index + 1 })}
-          className={isVideoUrl(url) ? "max-w-full max-h-[85vh] rounded-lg" : "max-w-full max-h-[85vh] object-contain rounded-lg"}
-        />
-      </div>
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// SubmissionDetail
-// ---------------------------------------------------------------------------
+import { MediaLightbox } from './MediaLightbox'
+import { filesOf, isVideoUrl } from './media'
+import { isTyping, waitingAnswers } from './queue'
 
 interface SubmissionDetailProps {
   submissionId: string
   gameId: string
 }
 
+/** One answer: what the team sent, what was asked, and the decision. */
 export default function SubmissionDetail({ submissionId, gameId }: SubmissionDetailProps) {
   const { t } = useTranslation()
-  const { data: submissions = [] } = useSubmissions(gameId)
-  const { data: teams = [] } = useTeams(gameId)
+  const reduceMotion = useReducedMotion()
+  const { data: submissions, isLoading } = useSubmissions(gameId)
   const { data: challenges = [] } = useChallenges(gameId)
-  const { data: bases = [] } = useBases(gameId)
-  const { data: gameVarsData } = useGameVariables(gameId)
-  const reviewMutation = useReviewSubmission(gameId)
-  const selectSubmission = useWorkspaceStore((s) => s.selectSubmission)
+  const { data: teams = [] } = useTeams(gameId)
+  const submission = submissions?.find((s) => s.id === submissionId)
 
-  const submission = submissions.find((s) => s.id === submissionId)
-  const challenge = submission
-    ? challenges.find((c) => c.id === submission.challengeId)
-    : undefined
-  const team = submission
-    ? teams.find((t) => t.id === submission.teamId)
-    : undefined
-  const base = submission
-    ? bases.find((b) => b.id === submission.baseId)
-    : undefined
+  if (isLoading) return <LoadingState label={t('common.loading')} />
+  if (!submission) return <EmptyState title={t('review.gone')} />
+  const challenge = challenges.find((c) => c.id === submission.challengeId)
+  const team = teams.find((item) => item.id === submission.teamId)
 
-  // Load challenge-scoped variables too; they override game-scoped keys.
-  const { data: challengeVarsData } = useChallengeVariables(
-    gameId,
-    submission?.challengeId,
-  )
-  const gameVars = useMemo(
-    () => gameVarsData?.variables ?? [],
-    [gameVarsData],
-  )
-  const challengeVars = useMemo(
-    () => challengeVarsData?.variables ?? [],
-    [challengeVarsData],
-  )
-
-  // Variable map for the submitting team: challenge-scoped wins over game-scoped.
-  const teamVars = useMemo<VariableMap>(() => {
-    const map = new Map<string, string>()
-    if (!submission) return map
-    for (const v of gameVars) {
-      const val = v.teamValues?.[submission.teamId]
-      if (val != null) map.set(v.key, val)
-    }
-    for (const v of challengeVars) {
-      const val = v.teamValues?.[submission.teamId]
-      if (val != null) map.set(v.key, val)
-    }
-    return map
-  }, [gameVars, challengeVars, submission])
-
-  // Stable reference to the challenge's correctAnswer so downstream
-  // memoizations aren't re-run just because React Query returned a
-  // new array instance with identical contents.
-  const correctAnswer = useMemo(
-    () => challenge?.correctAnswer ?? null,
-    [challenge?.correctAnswer],
-  )
-
-  // Does the challenge's correctAnswer actually contain any `{{key}}`
-  // references? If not, the resolved row is pointless noise.
-  const hasTemplateRefs = useMemo(
-    () => (correctAnswer ? scanReferences(correctAnswer).length > 0 : false),
-    [correctAnswer],
-  )
-
-  // Per-item resolution with undefined-key signalling so the UX can
-  // distinguish "resolved to X" from "key missing for this team".
-  const resolvedAnswers = useMemo(() => {
-    if (!correctAnswer) return []
-    return correctAnswer.map((a) => {
-      const refs = scanReferences(a)
-      const missing = refs.filter((k) => !teamVars.has(k))
-      return {
-        raw: a,
-        resolved: resolveTemplate(a, teamVars),
-        missing,
-      }
-    })
-  }, [correctAnswer, teamVars])
-
-  const anyMissing = resolvedAnswers.some((r) => r.missing.length > 0)
-
-  const [points, setPoints] = useState(
-    submission?.points ?? challenge?.points ?? 0,
-  )
-  const [feedback, setFeedback] = useState(submission?.feedback ?? '')
-  const [overriding, setOverriding] = useState(false)
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
-
-  // Reset local state when submission changes
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPoints(submission?.points ?? challenge?.points ?? 0)
-    setFeedback(submission?.feedback ?? '')
-    setOverriding(false)
-  }, [submissionId, submission?.points, challenge?.points, submission?.feedback])
-
-  if (!submission) {
-    return (
-      <div className="flex-1 flex items-center justify-center text-muted-foreground text-sm">
-        Submission not found.
+  // The grid turns stage and context into two columns that scroll on their own; below that they scroll as one.
+  return (
+    <motion.div
+      key={submission.id}
+      initial={reduceMotion ? false : { opacity: 0, x: 32 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.22, ease: 'easeOut' }}
+      className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[minmax(0,auto)_1fr] xl:grid-cols-[minmax(0,1fr)_23rem]"
+    >
+      <div className="min-h-0 flex-1 overflow-y-auto lg:contents">
+        <div className="flex flex-col bg-muted/50 lg:row-span-2 lg:overflow-y-auto">
+          <Sender submission={submission} team={team} gameId={gameId} />
+          <Evidence submission={submission} challenge={challenge} />
+        </div>
+        <div className="space-y-4 p-4 lg:overflow-y-auto lg:border-l lg:border-border">
+          <Question submission={submission} challenge={challenge} team={team} gameId={gameId} />
+        </div>
       </div>
-    )
-  }
+      <Decision submission={submission} challenge={challenge} gameId={gameId} />
+    </motion.div>
+  )
+}
 
-  const isPending = submission.status === 'pending'
-  const showActions = isPending || overriding
+function Sender({ submission, team, gameId }: { submission: Submission; team?: Team; gameId: string }) {
+  const { t, i18n } = useTranslation()
+  const now = useNow()
+  const { data: bases = [] } = useBases(gameId)
+  const base = bases.find((b) => b.id === submission.baseId)
+  return (
+    <header className="flex items-start gap-2.5 px-4 pt-3 md:px-6 md:pt-4">
+      <span className="mt-2 h-3.5 w-3.5 shrink-0 rounded-full bg-muted-foreground" style={{ backgroundColor: team?.color }} />
+      <div className="min-w-0">
+        <h2 className="font-display text-xl font-bold [overflow-wrap:anywhere]">{team?.name ?? t('review.unknownTeam')}</h2>
+        <p className="text-sm text-muted-foreground">
+          {[base?.name, relativeTime(submission.submittedAt, now, i18n.language, t('command.feed.justNow'))].filter(Boolean).join(' · ')}
+        </p>
+      </div>
+    </header>
+  )
+}
 
-  const advanceToNext = () => {
-    const pendingSubs = submissions
-      .filter((s) => s.status === 'pending' && s.id !== submissionId)
-      .sort(
-        (a, b) =>
-          new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime(),
-      )
-    selectSubmission(pendingSubs[0]?.id ?? null)
-  }
-
-  const handleApprove = () => {
-    reviewMutation.mutate(
-      { submissionId, status: 'approved', feedback: feedback || undefined, points },
-      {
-        onSuccess: () => {
-          if (overriding) {
-            setOverriding(false)
-          } else {
-            advanceToNext()
-          }
-        },
-      },
-    )
-  }
-
-  const handleReject = () => {
-    reviewMutation.mutate(
-      { submissionId, status: 'rejected', feedback: feedback || undefined },
-      {
-        onSuccess: () => {
-          if (overriding) {
-            setOverriding(false)
-          } else {
-            advanceToNext()
-          }
-        },
-      },
-    )
-  }
-
-  const fileUrls = submission.fileUrls?.length
-    ? submission.fileUrls
-    : submission.fileUrl
-      ? [submission.fileUrl]
-      : []
+function Evidence({ submission, challenge }: { submission: Submission; challenge?: Challenge }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState<string | null>(null)
+  const files = filesOf(submission)
+  const photos = files.filter((url) => !isVideoUrl(url))
+  const choices = challenge && isChoiceAnswerType(challenge.answerType) && challenge.choiceOptions?.length ? challenge.choiceOptions : null
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 min-h-0">
-      {/* Scrollable content */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {/* Header section */}
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span
-              className="w-3 h-3 rounded-full shrink-0"
-              style={{ backgroundColor: team?.color ?? '#888' }}
-            />
-            <span className="text-base font-semibold text-foreground">
-              {team?.name ?? 'Unknown'}
-            </span>
-          </div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            {base && <span>at {base.name}</span>}
-            <span>{relativeTime(submission.submittedAt)}</span>
-          </div>
-        </div>
-
-        {/* Challenge context */}
-        <div className="bg-muted/50 rounded-lg p-3 space-y-2" data-testid="challenge-context">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-foreground">
-              {challenge?.title ?? 'Unknown Challenge'}
-            </span>
-          </div>
-          {challenge?.description && (
-            <p className="text-xs text-muted-foreground">
-              {challenge.description}
-            </p>
-          )}
-          {challenge?.correctAnswer && challenge.correctAnswer.length > 0 && (
-            <div
-              className="mt-1 space-y-1"
-              data-testid="expected-answer-block"
-            >
-              <div>
-                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                  {hasTemplateRefs ? t('submissions.expectedRaw') : t('submissions.expectedAnswer')}
-                </span>
-                <div className="mt-0.5 px-2 py-1 bg-muted rounded border border-border font-mono text-xs text-foreground">
-                  {challenge.correctAnswer.join(', ')}
-                </div>
-              </div>
-              {hasTemplateRefs && (
-                <div>
-                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                    Expected (resolved for {team?.name ?? submission.teamId})
-                  </span>
-                  <div
-                    className="mt-0.5 px-2 py-1 bg-muted rounded border border-border font-mono text-xs text-foreground"
-                    data-testid="resolved-expected-answer"
-                  >
-                    {resolvedAnswers
-                      .map((r) => r.resolved)
-                      .join(', ')}
-                  </div>
-                  {anyMissing && (
-                    <div
-                      className="mt-1 text-[10px] text-destructive"
-                      data-testid="resolved-expected-answer-warning"
-                    >
-                      {resolvedAnswers
-                        .filter((r) => r.missing.length > 0)
-                        .flatMap((r) => r.missing)
-                        .filter((k, i, arr) => arr.indexOf(k) === i)
-                        .map(
-                          (k) =>
-                            `⚠ Variable "${k}" not defined for this team`,
-                        )
-                        .join(' · ')}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-          {challenge?.operatorNotes && (
-            <div className="mt-1">
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                Operator notes
-              </span>
-              <div className="mt-0.5 px-2 py-1 bg-muted/60 rounded border border-border/50 text-xs text-muted-foreground italic">
-                {challenge.operatorNotes}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Submission content */}
-        <div className="space-y-3">
-          {challenge && isChoiceAnswerType(challenge.answerType) && challenge.choiceOptions?.length ? (
-            <ChoiceReview options={challenge.choiceOptions} selectedOptionIds={submission.selectedOptionIds ?? []} answer={submission.answer} />
-          ) : submission.answer && (
-            <div>
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 block">
-                {t('submissions.textAnswer')}
-              </span>
-              <div className="px-3 py-2 border border-border rounded-lg text-sm text-foreground bg-muted/30">
-                {submission.answer}
-              </div>
-            </div>
-          )}
-
-          {fileUrls.length > 0 && (
-            <div className="space-y-2">
-              {fileUrls.map((url, idx) => (
-                <div key={idx} className="relative rounded-lg overflow-hidden border border-border">
-                  {isVideoUrl(url) ? (
-                    <AuthMedia
-                      url={url}
-                      alt={t('submissions.altFile', { index: idx + 1 })}
-                    />
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setLightboxIndex(idx)}
-                      className="block w-full h-56 relative cursor-pointer"
-                    >
-                      <AuthMedia
-                        url={url}
-                        alt={t('submissions.altFile', { index: idx + 1 })}
-                        preview
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-background/60 to-transparent pointer-events-none" />
-                      <div className="absolute bottom-3 left-3 text-xs text-muted-foreground">
-                        {fileUrls.length > 1
-                          ? t('submissions.photoSubmissionCount', { current: idx + 1, total: fileUrls.length })
-                          : t('submissions.photoSubmission')}
-                      </div>
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Image lightbox */}
-          {lightboxIndex !== null && (
-            <MediaLightbox
-              urls={fileUrls.filter((u) => !isVideoUrl(u))}
-              initialIndex={lightboxIndex}
-              onClose={() => setLightboxIndex(null)}
-            />
-          )}
-        </div>
-
-        {/* Reviewed state info */}
-        {!isPending && (
-          <div className="space-y-2" data-testid="reviewed-state">
-            <div className="flex items-center gap-2 text-xs">
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                  submission.status === 'approved' || submission.status === 'correct'
-                    ? 'bg-success/20 text-success'
-                    : 'bg-destructive/20 text-destructive'
-                }`}
+    <div className="flex flex-1 flex-col items-center justify-center gap-5 p-4 md:p-6">
+      {files.map((url, index) => {
+        const alt = t('submissions.altFile', { index: index + 1 })
+        return (
+          <figure key={url} className="flex w-full max-w-3xl flex-col items-center gap-1.5">
+            {isVideoUrl(url) ? <AuthMedia url={url} alt={alt} className="max-h-[60dvh] rounded-md" /> : (
+              <button
+                type="button"
+                title={t('submissions.viewFullscreen')}
+                onClick={() => setOpen(url)}
+                className="group relative w-full max-w-xl cursor-zoom-in rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {submission.status === 'approved' || submission.status === 'correct'
-                  ? 'Approved'
-                  : 'Rejected'}
-              </span>
-              {(submission.status === 'approved' || submission.status === 'correct') &&
-                submission.points != null && (
-                  <span className="text-muted-foreground">{submission.points} pts</span>
-                )}
-              {!overriding && (
-                <button
-                  onClick={() => setOverriding(true)}
-                  data-testid="override-btn"
-                  className="ml-auto px-2 py-0.5 text-[10px] font-medium rounded-md border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-                >
-                  Override
-                </button>
-              )}
-            </div>
-            {submission.feedback && !overriding && (
-              <div className="px-3 py-2 bg-muted/30 border border-border rounded-lg text-xs text-muted-foreground italic">
-                {submission.feedback}
-              </div>
+                <AuthMedia url={url} alt={alt} preview className="mx-auto max-h-[45dvh] w-full rounded-md lg:max-h-[62dvh]" />
+                <span aria-hidden className="absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-md border border-border bg-card text-foreground shadow-panel">
+                  <Maximize2 size={16} />
+                </span>
+              </button>
             )}
-          </div>
-        )}
+            {files.length > 1 && <figcaption className="text-xs tabular-nums text-muted-foreground">{index + 1} / {files.length}</figcaption>}
+          </figure>
+        )
+      })}
+      {choices ? (
+        <div className="w-full max-w-xl">
+          <ChoiceReview options={choices} selectedOptionIds={submission.selectedOptionIds ?? []} answer={submission.answer} />
+        </div>
+      ) : submission.answer && (
+        <p className={files.length
+          ? 'w-full max-w-xl whitespace-pre-wrap text-base leading-relaxed [overflow-wrap:anywhere]'
+          : 'w-full max-w-2xl whitespace-pre-wrap rounded-lg border border-border bg-card p-5 text-xl leading-relaxed [overflow-wrap:anywhere] md:p-8 md:text-2xl md:leading-relaxed'}>
+          {submission.answer}
+        </p>
+      )}
+      {open && <MediaLightbox urls={photos} initialIndex={photos.indexOf(open)} onClose={() => setOpen(null)} />}
+    </div>
+  )
+}
 
-        {/* Points section */}
-        {showActions && (
-          <div>
-            <label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 block">
-              Points
-            </label>
-            <input
-              type="number"
-              value={points}
-              onChange={(e) => setPoints(Number(e.target.value))}
-              data-testid="points-input"
-              className="w-24 px-2 py-1.5 bg-muted border border-border rounded-lg text-sm text-foreground focus:outline-none focus:border-ring"
-            />
-          </div>
-        )}
+/** What was asked and what a right answer looks like, with the team's own values filled in. */
+function Question({ submission, challenge, team, gameId }: { submission: Submission; challenge?: Challenge; team?: Team; gameId: string }) {
+  const { t } = useTranslation()
+  const { data: gameVars } = useGameVariables(gameId)
+  const { data: challengeVars } = useChallengeVariables(gameId, submission.challengeId)
 
-        {/* Feedback section */}
-        {showActions && (
-          <div>
-            <label className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1 block">
-              Feedback
-            </label>
-            <textarea
-              value={feedback}
-              onChange={(e) => setFeedback(e.target.value)}
-              placeholder="Optional feedback for the team..."
-              rows={2}
-              data-testid="feedback-input"
-              className="w-full px-3 py-2 bg-muted border border-border rounded-lg text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:border-ring resize-none"
-            />
-          </div>
-        )}
+  // Challenge-scoped values win over game-scoped ones.
+  const teamVars = useMemo<VariableMap>(() => {
+    const map = new Map<string, string>()
+    for (const variable of [...(gameVars?.variables ?? []), ...(challengeVars?.variables ?? [])]) {
+      const value = variable.teamValues?.[submission.teamId]
+      if (value != null) map.set(variable.key, value)
+    }
+    return map
+  }, [gameVars, challengeVars, submission.teamId])
+
+  const expected = challenge?.correctAnswer ?? []
+  const references = [...new Set(expected.flatMap((answer) => scanReferences(answer)))]
+  const missing = references.filter((key) => !teamVars.has(key))
+
+  return (
+    <section data-testid="challenge-context" className="space-y-4 text-sm">
+      <div>
+        <h3 className="font-display text-lg font-bold leading-6 [overflow-wrap:anywhere]">{challenge?.title ?? t('review.unknownChallenge')}</h3>
+        {challenge?.description && <p className="mt-1 text-muted-foreground [overflow-wrap:anywhere]">{challenge.description}</p>}
       </div>
-
-      {/* Action bar */}
-      {showActions && (
-        <div className="flex shrink-0 items-center gap-3 border-t border-border bg-card px-4 py-3">
-          <button
-            onClick={handleReject}
-            data-testid="reject-btn"
-            className="bg-destructive hover:bg-destructive/90 text-destructive-foreground px-6 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer"
-          >
-            <span className="flex items-center gap-1.5">
-              <span>&#10007; Reject</span>
-              <span className="text-[10px] opacity-70">(R)</span>
-            </span>
-          </button>
-
-          <div className="flex-1 text-center text-xs text-muted-foreground">
-            {points} pts
-          </div>
-
-          <button
-            onClick={handleApprove}
-            data-testid="approve-btn"
-            className="bg-success hover:bg-success/90 text-success-foreground px-6 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer"
-          >
-            <span className="flex items-center gap-1.5">
-              <span>&#10003; Approve</span>
-              <span className="text-[10px] opacity-70">(A)</span>
-            </span>
-          </button>
+      {expected.length > 0 && (
+        <div data-testid="expected-answer-block" className="space-y-3">
+          <Labelled label={t(references.length ? 'submissions.expectedRaw' : 'submissions.expectedAnswer')}>
+            <p className="text-base font-medium [overflow-wrap:anywhere]">{expected.join(', ')}</p>
+          </Labelled>
+          {references.length > 0 && (
+            <Labelled label={t('review.resolvedFor', { team: team?.name ?? t('review.unknownTeam') })}>
+              <p data-testid="resolved-expected-answer" className="text-base font-medium [overflow-wrap:anywhere]">
+                {expected.map((answer) => resolveTemplate(answer, teamVars)).join(', ')}
+              </p>
+              {missing.length > 0 && (
+                <p data-testid="resolved-expected-answer-warning" className="text-destructive">
+                  {missing.map((key) => t('review.missingVariable', { key })).join(' ')}
+                </p>
+              )}
+            </Labelled>
+          )}
         </div>
       )}
+      {challenge?.operatorNotes && (
+        <Labelled label={t('review.notes')}>
+          <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{challenge.operatorNotes}</p>
+        </Labelled>
+      )}
+    </section>
+  )
+}
+
+function Labelled({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div><p className="mb-0.5 text-xs text-muted-foreground">{label}</p>{children}</div>
+}
+
+function Decision({ submission, challenge, gameId }: { submission: Submission; challenge?: Challenge; gameId: string }) {
+  const { t } = useTranslation()
+  const { data: submissions = [] } = useSubmissions(gameId)
+  const selectSubmission = useWorkspaceStore((s) => s.selectSubmission)
+  const review = useReviewSubmission(gameId)
+  const [typedPoints, setPoints] = useState<number | null>(null)
+  const [feedback, setFeedback] = useState(submission.feedback ?? '')
+  const [overriding, setOverriding] = useState(false)
+
+  const points = typedPoints ?? submission.points ?? challenge?.points ?? 0
+  const isPending = submission.status === 'pending'
+  const approved = submission.status === 'approved' || submission.status === 'correct'
+
+  function decide(status: 'approved' | 'rejected') {
+    if (review.isPending || review.isSuccess && !overriding) return
+    review.mutate(
+      { submissionId: submission.id, status, feedback: feedback || undefined, ...(status === 'approved' && { points }) },
+      // Not called once the organizer has moved to another answer, so it never pulls them away from it.
+      {
+        onSuccess: () => {
+          if (overriding) setOverriding(false)
+          else selectSubmission(waitingAnswers(submissions).find((s) => s.id !== submission.id)?.id ?? null)
+        },
+      },
+    )
+  }
+
+  useEffect(() => {
+    if (!isPending) return
+    function onKey(e: KeyboardEvent) {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return
+      const status = { a: 'approved', r: 'rejected' }[e.key.toLowerCase()] as 'approved' | 'rejected' | undefined
+      if (!status) return
+      e.preventDefault()
+      decide(status)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  return (
+    <div className="shrink-0 space-y-3 border-t border-border bg-card p-3 md:px-4 lg:border-l">
+      {!isPending && (
+        <div data-testid="reviewed-state" className="space-y-2">
+          <div className="flex items-center gap-2 text-sm">
+            <StatusBadge tone={approved ? 'success' : 'destructive'} label={t(approved ? 'review.filters.approved' : 'review.filters.rejected')} />
+            {approved && submission.points != null && <span className="tabular-nums text-muted-foreground">{submission.points} {t('common.pts')}</span>}
+            {!overriding && (
+              <Button type="button" variant="outline" className="ml-auto h-11 md:h-9" data-testid="override-btn" onClick={() => { review.reset(); setOverriding(true) }}>
+                {t('submissions.override')}
+              </Button>
+            )}
+          </div>
+          {submission.feedback && !overriding && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{submission.feedback}</p>}
+        </div>
+      )}
+      {(isPending || overriding) && (
+        <>
+          <div className="flex gap-3">
+            <label className="w-20 shrink-0 text-xs text-muted-foreground">
+              <span className="mb-1 block">{t('review.points')}</span>
+              <Input type="number" inputMode="numeric" value={points} onChange={(e) => setPoints(Number(e.target.value))} data-testid="points-input" className="h-11 font-display text-lg font-bold tabular-nums text-foreground" />
+            </label>
+            <label className="min-w-0 flex-1 text-xs text-muted-foreground">
+              <span className="mb-1 block">{t('submissions.feedbackLabel')}</span>
+              <Textarea value={feedback} onChange={(e) => setFeedback(e.target.value)} placeholder={t('submissions.feedbackPlaceholder')} rows={1} data-testid="feedback-input" className="max-h-28 min-h-11 resize-none text-foreground [field-sizing:content]" />
+            </label>
+          </div>
+          {review.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(review.error, t('common.serverError'))}</p>}
+          <div className="flex gap-3">
+            <DecisionButton status="rejected" busy={review.isPending} sending={review.isPending && review.variables?.status === 'rejected'} onClick={() => decide('rejected')} />
+            <DecisionButton status="approved" busy={review.isPending} sending={review.isPending && review.variables?.status === 'approved'} onClick={() => decide('approved')} />
+          </div>
+        </>
+      )}
     </div>
+  )
+}
+
+function DecisionButton({ status, busy, sending, onClick }: { status: 'approved' | 'rejected'; busy: boolean; sending: boolean; onClick: () => void }) {
+  const { t } = useTranslation()
+  const approve = status === 'approved'
+  const Icon = approve ? Check : X
+  return (
+    <Button
+      type="button"
+      variant={approve ? 'default' : 'outline'}
+      data-testid={approve ? 'approve-btn' : 'reject-btn'}
+      disabled={busy}
+      loading={sending}
+      onClick={onClick}
+      aria-keyshortcuts={approve ? 'a' : 'r'}
+      className={cn('h-12 min-w-0 px-3 text-base lg:px-2', approve ? 'flex-[2_1_auto]' : 'flex-[1_1_auto] text-destructive')}
+    >
+      {!sending && <Icon size={18} aria-hidden />}
+      <span className="truncate">{t(approve ? 'submissions.approve' : 'submissions.reject')}</span>
+    </Button>
   )
 }

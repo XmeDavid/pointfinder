@@ -1,9 +1,14 @@
 import { useTranslation } from 'react-i18next'
 import { MapPin } from 'lucide-react'
 import { autoAccepts, distanceM, insideWideRing } from '@pointfinder/game-core'
-import { Alert, Button, Card, CardContent } from '@/components'
+import { Button } from '@/components'
+import { isNative } from '@/platform'
 import { useLocationStore } from '@/app/player/locationStore'
 import { openLocationSettings } from '@/platform/geolocation'
+import { ActionBar } from './Screen'
+
+/** Readable at arm's length, in the middle of the free space above the main action. */
+export const howClass = 'flex flex-col items-center py-8 text-center max-md:my-auto [&>svg]:size-16 [&>svg]:text-primary'
 
 type PanelState = 'locating' | 'denied' | 'unavailable' | 'far' | 'near' | 'arrived'
 
@@ -40,34 +45,12 @@ export function LocationCheckInPanel({ baseId, base, onClaim, claimable, busy }:
               : t('location.far', { meters: Math.round(distanceM(fix!, base)) })
 
   return (
-    <Card data-testid="player-location-panel" data-base-id={baseId}>
-      <CardContent className="flex flex-col gap-3 pt-6">
-        <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-            <MapPin className="h-5 w-5" aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="font-medium" role="status">{message}</p>
-            {state === 'denied' && (
-              <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => void openLocationSettings()}>
-                {t('location.openSettings')}
-              </Button>
-            )}
-          </div>
-        </div>
-        {state === 'arrived' && <Alert variant="info" className="bg-success/10 text-success">{t('checkIn.scanning')}</Alert>}
-        <Button
-          size="lg"
-          variant="outline"
-          className="w-full text-base"
-          disabled={!claimable || busy}
-          onClick={onClaim}
-          data-testid="player-im-here-btn"
-        >
-          {t('checkIn.imHere')}
-        </Button>
-        {!claimable && <p className="text-xs text-muted-foreground">{t('checkIn.imHereHint')}</p>}
-      </CardContent>
-    </Card>
+    <div className={howClass} data-testid="player-location-panel" data-base-id={baseId}>
+      <MapPin aria-hidden />
+      <p className="mt-4 text-balance font-display text-2xl font-bold leading-tight" role="status">{message}</p>
+      <p className="mt-2 max-w-sm text-lg text-muted-foreground">{state === 'arrived' ? t('how.checkingIn') : t(claimable ? 'how.claim' : 'checkIn.imHereHint')}</p>
+      {state === 'denied' && isNative() && <Button type="button" variant="outline" size="lg" className="mt-3 bg-card px-4" onClick={() => void openLocationSettings()}>{t('location.openSettings')}</Button>}
+      <ActionBar><Button disabled={!claimable || busy} onClick={onClaim} data-testid="player-im-here-btn">{t('checkIn.imHere')}</Button></ActionBar>
+    </div>
   )
 }

@@ -80,7 +80,7 @@ describe('BaseAssignmentSection', () => {
     const user = userEvent.setup()
     renderSection([])
     await user.click(
-      screen.getByRole('button', { name: 'Choose an existing challenge' }),
+      screen.getByRole('button', { name: 'Use an existing one' }),
     )
     await user.selectOptions(screen.getByTestId('link-challenge-btn'), 'c2')
     await waitFor(() => expect(sent).toHaveLength(1))
@@ -174,7 +174,7 @@ describe('BaseAssignmentSection', () => {
       </QueryClientProvider>,
     )
     expect(
-      screen.getByRole('button', { name: 'Create empty challenge' }),
+      screen.getByRole('button', { name: 'Write a challenge' }),
     ).toBeEnabled()
     expect(screen.queryByTestId('link-challenge-btn')).not.toBeInTheDocument()
   })
@@ -209,12 +209,12 @@ it('creates an empty none-type challenge and retries linking without creating an
   const opened = renderSection([])
   const user = userEvent.setup()
   await user.click(
-    screen.getByRole('button', { name: 'Create empty challenge' }),
+    screen.getByRole('button', { name: 'Write a challenge' }),
   )
   await screen.findByRole('alert')
   expect(opened).not.toHaveBeenCalled()
   await user.click(
-    screen.getByRole('button', { name: 'Create empty challenge' }),
+    screen.getByRole('button', { name: 'Write a challenge' }),
   )
   await waitFor(() => expect(opened).toHaveBeenCalledWith('new'))
   expect(create).toHaveBeenCalledOnce()

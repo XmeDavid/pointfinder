@@ -5,6 +5,8 @@ export type DrawerTab = 'bases' | 'challenges' | 'teams' | 'stages' | 'nfc' | 'd
 
 interface WorkspaceState {
   mode: GameMode
+  /** The organizer picked the mode, so opening the game must not pick one for them. */
+  modeChosen: boolean
   drawerOpen: boolean
   drawerTab: DrawerTab
   selectedBaseId: string | null
@@ -55,6 +57,7 @@ interface WorkspaceActions {
 
 const initialState: WorkspaceState = {
   mode: 'build',
+  modeChosen: false,
   drawerOpen: false,
   drawerTab: 'bases',
   selectedBaseId: null,
@@ -70,7 +73,7 @@ const initialState: WorkspaceState = {
   notificationSenderOpen: false,
   settingsPanelOpen: false,
   readinessExpanded: false,
-  teamLocationsVisible: false,
+  teamLocationsVisible: true,
   impersonatedTeamId: null,
   routeEditorRequested: false,
 }
@@ -80,6 +83,7 @@ export const useWorkspaceStore = create<WorkspaceState & WorkspaceActions>()((se
 
   setMode: (mode) => set({
     mode,
+    modeChosen: true,
     drawerOpen: false,
     inspectedTeamId: null,
     inspectedBaseId: null,

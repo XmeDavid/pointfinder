@@ -1,121 +1,64 @@
-import { useEffect } from "react";
-import { useLocation } from "react-router-dom";
-import { Flag, MapPin, Users } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import { SurfacePanel } from "@/components/layout/SurfacePanel";
-import { LoadingState } from "@/components/feedback/LoadingState";
-import { Button } from "@/components/ui/button";
-import { useAccountProfile } from "@/features/profile/useAccountProfile";
+import { useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { ErrorState } from '@/components/feedback/ErrorState'
+import { LoadingState } from '@/components/feedback/LoadingState'
+import { PageSection } from '@/components/layout/PageSection'
+import { useAccountProfile } from '@/features/profile/useAccountProfile'
+
+/** What the person has done out there: their level, and every game they finished. */
 export function ExplorerProfile() {
-  const { t, i18n } = useTranslation(undefined, { keyPrefix: "experience" });
-  const query = useAccountProfile();
-  const location = useLocation();
+  const { t, i18n } = useTranslation(undefined, { keyPrefix: 'experience' })
+  const query = useAccountProfile()
+  const { hash } = useLocation()
+  const profile = query.data
+
   useEffect(() => {
-    if (location.hash.startsWith("#game-"))
-      document
-        .getElementById(location.hash.slice(1))
-        ?.scrollIntoView({ block: "center", behavior: "instant" });
-  }, [location.hash, query.data?.placements.length]);
-  if (query.isPending) return <LoadingState />;
-  if (query.isError)
+    if (hash.startsWith('#game-')) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'center', behavior: 'instant' })
+  }, [hash, profile?.placements.length])
+
+  if (query.isError) {
     return (
-      <div role="alert">
-        {t("connectionError")}
-        <Button variant="outline" onClick={() => void query.refetch()}>
-          {t("retry")}
-        </Button>
-      </div>
-    );
-  const p = query.data,
-    progress = Math.max(
-      0,
-      Math.min(
-        100,
-        ((p.xp - p.xpForCurrentLevel) /
-          Math.max(1, p.xpForNextLevel - p.xpForCurrentLevel)) *
-          100,
-      ),
-    );
+      <PageSection title={t('yourJourneys')}>
+        <ErrorState title={t('connectionError')} retryLabel={t('retry')} onRetry={() => void query.refetch()} />
+      </PageSection>
+    )
+  }
+  if (!profile) return <PageSection title={t('yourJourneys')}><LoadingState className="py-8" /></PageSection>
+
+  const number = (value: number) => value.toLocaleString(i18n.language)
+  const facts = [
+    { value: t('level', { level: profile.level }), label: t('nextLevel', { count: profile.xpForNextLevel - profile.xp, level: profile.level + 1 }) },
+    { value: `${number(profile.xp)} XP`, label: t('earnedSoFar') },
+    { value: number(profile.gamesCompleted), label: t('gamesCompleted') },
+    { value: number(profile.basesCompleted), label: t('basesCompleted') },
+  ]
   return (
-    <div className="ex-profile">
-      <SurfacePanel padding="lg">
-        <div className="flex flex-wrap justify-between items-end gap-4">
-          <div>
-            <p className="ex-eyebrow">{t("level", { level: p.level })}</p>
-            <p className="mt-3 text-4xl font-semibold tabular-nums">
-              {p.xp.toLocaleString(i18n.language)}{" "}
-              <span className="text-base text-muted-foreground">XP</span>
-            </p>
+    <PageSection title={t('yourJourneys')} hint={t('xpDuringPlay')}>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-5 py-5 sm:grid-cols-4">
+        {facts.map(({ value, label }) => (
+          <div key={label} className="flex flex-col-reverse justify-end">
+            <dt className="mt-0.5 text-sm text-muted-foreground">{label}</dt>
+            <dd className="font-display text-2xl font-bold tabular-nums">{value}</dd>
           </div>
-          <p className="text-sm text-muted-foreground">
-            {t("nextLevel", {
-              count: p.xpForNextLevel - p.xp,
-              level: p.level + 1,
-            })}
-          </p>
-        </div>
+        ))}
+      </dl>
+      {profile.placements.map((game, index) => (
         <div
-          className="uh-progress mt-5"
-          role="progressbar"
-          aria-label={t("levelProgress")}
-          aria-valuemin={p.xpForCurrentLevel}
-          aria-valuenow={p.xp}
-          aria-valuemax={p.xpForNextLevel}
+          key={`${game.gameId}-${game.endedAt}-${index}`}
+          id={game.gameId ? `game-${game.gameId}` : undefined}
+          className="-mx-4 flex items-center justify-between gap-4 px-4 py-3 target:bg-muted"
         >
-          <div style={{ width: `${progress}%` }} />
+          <div className="min-w-0">
+            <p className="break-words font-display text-base font-bold">{game.gameName}</p>
+            {game.teamName && <p className="text-sm text-muted-foreground">{t('team', { name: game.teamName })}</p>}
+          </div>
+          <div className="shrink-0 text-right text-sm">
+            {game.placement !== null && <p className="font-medium">{t(game.tied ? 'placementTied' : 'placement', { place: game.placement, total: game.teams })}</p>}
+            <p className="text-muted-foreground">+{number(game.xp)} XP</p>
+          </div>
         </div>
-        <p className="mt-4 text-sm text-muted-foreground">
-          {t("xpDuringPlay")}
-        </p>
-      </SurfacePanel>
-      <div className="ex-profile-stats">
-        <div>
-          <Flag size={19} />
-          <strong>{p.gamesCompleted}</strong>
-          <span>{t("gamesCompleted")}</span>
-        </div>
-        <div>
-          <MapPin size={19} />
-          <strong>{p.basesCompleted}</strong>
-          <span>{t("basesCompleted")}</span>
-        </div>
-      </div>
-      {!!p.placements.length && (
-        <section className="mt-8">
-          <h2 className="text-lg font-semibold">{t("recentJourneys")}</h2>
-          {p.placements.map((g, i) => (
-            <div
-              className="ex-history scroll-mt-6 target:bg-muted target:rounded-lg target:px-3"
-              id={g.gameId ? `game-${g.gameId}` : undefined}
-              key={`${g.gameId}-${g.endedAt}-${i}`}
-            >
-              <div>
-                <p className="font-semibold">{g.gameName}</p>
-                {g.teamName && (
-                  <p className="text-sm text-muted-foreground">
-                    {t("team", { name: g.teamName })}
-                  </p>
-                )}
-              </div>
-              <div className="text-right">
-                {g.placement !== null && (
-                  <p>
-                    {t(g.tied ? "placementTied" : "placement", {
-                      place: g.placement,
-                      total: g.teams,
-                    })}
-                  </p>
-                )}
-                <p className="text-sm text-muted-foreground">+{g.xp} XP</p>
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
-      <p className="mt-5 flex items-start gap-2 text-sm text-muted-foreground">
-        <Users size={17} className="shrink-0" />
-        {t("sharedProgress")}
-      </p>
-    </div>
-  );
+      ))}
+    </PageSection>
+  )
 }

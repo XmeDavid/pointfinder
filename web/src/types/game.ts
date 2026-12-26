@@ -43,4 +43,6 @@ export interface Game {
    * Only an explicit false locks the picker; absent on older servers.
    */
   locationCheckInAllowed?: boolean | null
+  /** What a list card shows about the game; only on list responses of newer servers. */
+  summary?: import('./index').GameListSummary | null
 }

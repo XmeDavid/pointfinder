@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, RefreshCw } from 'lucide-react'
-import { OverlayPanel } from '@/components/layout/OverlayPanel'
 import { useUploadAttention } from '@/hooks/queries/useMonitoring'
 import { cn } from '@/lib/utils/cn'
 
 /**
- * OW-18: uploads that need an operator. Stalled transfers and finished
+ * OW-18: uploads that need an organizer. Stalled transfers and finished
  * uploads whose answer never arrived both wait on the player's phone, which
  * carries on by itself once the app is open with a connection, so the useful
  * action is to contact that team. Hidden while there is nothing to show.
@@ -20,19 +19,19 @@ export function UploadAttention({ gameId }: { gameId: string }) {
   const minutesSince = (iso: string) => Math.max(1, Math.round((dataUpdatedAt - new Date(iso).getTime()) / 60_000))
 
   return (
-    <OverlayPanel padding="none" className="pointer-events-auto w-[min(26rem,calc(100vw-1rem))] border-warning/40" data-testid="upload-attention">
+    <div data-testid="upload-attention">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium text-foreground"
+        className="flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 py-1.5 text-left text-sm font-semibold outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted"
       >
-        <RefreshCw className="h-4 w-4 shrink-0 text-warning" aria-hidden />
+        <span className="grid h-6 w-6 shrink-0 place-items-center text-warning"><RefreshCw size={16} aria-hidden /></span>
         <span className="min-w-0 flex-1">{t('command.uploads.summary', { count: items.length })}</span>
-        <ChevronDown className={cn('h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
+        <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', open && 'rotate-180')} aria-hidden />
       </button>
       {open && (
-        <div className="max-h-72 space-y-2 overflow-y-auto border-t border-border px-3 py-2 text-sm">
+        <div className="space-y-2 pb-2 pl-13 pr-4 text-sm">
           <ul className="space-y-2">
             {items.map((item) => {
               const file = item.fileName || t('command.uploads.unnamed')
@@ -55,6 +54,6 @@ export function UploadAttention({ gameId }: { gameId: string }) {
           <p className="text-xs text-muted-foreground">{t('command.uploads.hint')}</p>
         </div>
       )}
-    </OverlayPanel>
+    </div>
   )
 }

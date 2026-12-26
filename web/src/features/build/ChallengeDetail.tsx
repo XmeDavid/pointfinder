@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, useRef } from 'react'
-import { RuleSection } from './RuleSection'
+import { Choices, DeleteRow, Editor, EditorFooter, EditorSection, Field, FoldedSection, SwitchRow } from './EditorParts'
 import { useAuthStore } from '@/lib/auth/store'
 import { getApiErrorMessage } from '@/lib/api/errors'
 import { SaveStatusIndicator } from '@/components/status'
@@ -8,8 +8,7 @@ import { useEntityDraft } from './drafts/useEntityDraft'
 import { challengeDraftFields, challengeDraftIsValid, type ChallengeDraftFields } from './drafts/challengeDraft'
 import { choiceOptionsForType, choiceOptionsPayload } from '@/lib/choiceOptions'
 import { ChoiceOptionsEditor } from '@/components/inputs/ChoiceOptionsEditor'
-import { Switch } from '@/components/ui/switch'
-import { Save } from 'lucide-react'
+import { Camera, CircleDot, Footprints, ListChecks, PenLine, Save } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import DOMPurify from 'dompurify'
 import { TagPicker } from '@/components/data/TagPicker'
@@ -90,6 +89,8 @@ const PREVIEW_SANITIZE_CONFIG = {
 }
 
 const ANSWER_TYPES: AnswerType[] = ['text', 'file', 'none', 'single_choice', 'multiple_choice']
+
+const ANSWER_ICONS = { text: PenLine, file: Camera, none: Footprints, single_choice: CircleDot, multiple_choice: ListChecks }
 
 interface ChallengeDetailProps {
   challengeId: string
@@ -331,17 +332,13 @@ export function ChallengeDetail({ challengeId, gameId }: ChallengeDetailProps) {
   const handleSave = useCallback(() => {
     if (undefinedKeys.length > 0) {
       const ok = window.confirm(
-        `Undefined variables: ${undefinedKeys
-          .map((k) => `{{${k}}}`)
-          .join(
-            ', ',
-          )}\n\nThese references won't resolve for any team. Save anyway?`,
+        t('build.editor.unknownConfirm', { names: undefinedKeys.map((k) => `{{${k}}}`).join(', ') }),
       )
       if (!ok) return
     }
     // The explicit button always sends the row, edited or not.
     void draft.saveNow({ force: true })
-  }, [undefinedKeys, draft])
+  }, [undefinedKeys, draft, t])
 
   // Preview-team resolution: merge game + challenge vars, challenge wins.
   const sortedTeams = useMemo(
@@ -448,174 +445,136 @@ export function ChallengeDetail({ challengeId, gameId }: ChallengeDetailProps) {
       : '')
 
   return (
-    <div className="p-4 space-y-0" data-testid="challenge-detail">
-      {/* Identity section */}
-      <section>
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-          {t('build.editor.identity')}
-        </h3>
-        <div className="space-y-3">
-          <div>
-            <label className="block text-xs text-muted-foreground mb-1">
-              {t('build.editor.title')}
-            </label>
-            <Input
-              value={localTitle}
-              onChange={(e) => setLocalTitle(e.target.value)}
-              data-testid="challenge-title-input"
-              className="min-h-11 text-base"
-            />
-          </div>
+    <>
+    <Editor data-testid="challenge-detail" data-panel="editor">
+      <div className="space-y-4 pb-5 pt-4">
+        <Field label={t('build.editor.title')} htmlFor="challenge-title">
+          <Input
+            id="challenge-title"
+            value={localTitle}
+            onChange={(e) => setLocalTitle(e.target.value)}
+            data-testid="challenge-title-input"
+            className="h-12 font-display text-lg font-bold"
+          />
+        </Field>
+        <Field label={t('build.editor.shortDescription')} htmlFor="challenge-short">
+          <Textarea
+            id="challenge-short"
+            rows={2}
+            value={localDescription}
+            onChange={(e) => setLocalDescription(e.target.value)}
+            data-testid="challenge-description"
+            className="resize-none text-base md:text-sm"
+          />
+        </Field>
+      </div>
 
-          {/* The short description is metadata: it sits with the title and
-              type, and players still see it as today. */}
-          <div>
-            <label className="block text-xs text-muted-foreground mb-1">
-              {t('build.editor.description')}
-            </label>
-            <Textarea
-              rows={3}
-              value={localDescription}
-              onChange={(e) => setLocalDescription(e.target.value)}
-              data-testid="challenge-description"
-              className="text-sm resize-none"
-            />
-          </div>
+      <EditorSection title={t('build.editor.answerType')}>
+        <Choices<AnswerType>
+          label={t('build.editor.answerType')}
+          data-testid="answer-type-group"
+          value={localAnswerType}
+          options={ANSWER_TYPES.map((type) => {
+            const Icon = ANSWER_ICONS[type]
+            return { value: type, label: t(`build.answerType.${type}`), icon: <Icon className="h-4 w-4" aria-hidden /> }
+          })}
+          onChange={setLocalAnswerType}
+          testId={(type) => `answer-type-${type}`}
+        />
+        <p className="text-xs text-muted-foreground">{t(`build.answerHint.${localAnswerType}`)}</p>
 
-          {/* Answer type selector */}
-          <div>
-            <label className="block text-xs text-muted-foreground mb-1">
-              {t('build.editor.answerType')}
-            </label>
-            <div
-              className="flex flex-wrap gap-1.5"
-              data-testid="answer-type-group"
-            >
-              {ANSWER_TYPES.map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  onClick={() => setLocalAnswerType(type)}
-                  aria-pressed={localAnswerType === type}
-                  data-testid={`answer-type-${type}`}
-                  className={cn(
-                    'min-h-11 px-2.5 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer border',
-                    localAnswerType === type
-                      ? 'bg-primary/10 text-primary border-primary/30'
-                      : 'bg-background text-muted-foreground border-border hover:text-foreground',
-                  )}
-                >
-                  {t(`build.editor.${type}`)}
-                </button>
+        {/* Matching answers is only applicable to text submissions. */}
+        {localAnswerType === 'text' && (
+          <SwitchRow
+            id="challenge-auto-validate"
+            label={t('build.editor.autoValidate')}
+            checked={localAutoValidate}
+            onCheckedChange={setLocalAutoValidate}
+            data-testid="auto-validate-toggle"
+          />
+        )}
+
+        {/* A choice challenge is its options and their answer key; the
+            server grades it, so there is no automatic-checking switch. */}
+        {showChoiceOptions && (
+          previewMode ? (
+            <ul className="space-y-1.5" data-testid="choice-options-preview" aria-label={t('build.choice.options')}>
+              {localChoiceOptions.map((option, index) => (
+                <li key={option.id ?? `new-${index}`} className="flex items-start gap-2 rounded-md border border-input bg-muted/30 px-3 py-2 text-sm">
+                  <span className="min-w-0 flex-1 break-words">{resolveTemplate(option.text, previewVars)}</span>
+                  {option.correct && <span className="shrink-0 text-xs font-medium text-success">{t('build.choice.correct')}</span>}
+                </li>
               ))}
-            </div>
-          </div>
+            </ul>
+          ) : (
+            <ChoiceOptionsEditor
+              answerType={localAnswerType as 'single_choice' | 'multiple_choice'}
+              options={localChoiceOptions}
+              onChange={setLocalChoiceOptions}
+            />
+          )
+        )}
+        {showChoiceOptions && undefinedKeys.length > 0 && (
+          <p className="text-xs text-destructive" data-testid="undefined-key-warning">
+            {t('build.editor.unknownVariables')} {undefinedKeys.map((k) => `{{${k}}}`).join(', ')}
+          </p>
+        )}
 
-          {/* Matching answers is only applicable to text submissions. */}
-          {localAnswerType === 'text' && (
-            <div className="flex min-h-11 items-center justify-between gap-3">
-              <label
-                htmlFor="challenge-auto-validate"
-                className="flex-1 cursor-pointer py-2 text-sm"
+        {/* Accepted answers belong to the switch: they show while checking
+            is on and keep their values while it is off. */}
+        {showAnswerConfig && (
+          <div className="space-y-2" data-testid="answer-configuration">
+            <p className="text-sm font-medium text-foreground">{t('build.editor.answerConfiguration')}</p>
+            {previewMode ? (
+              <div
+                data-testid="correct-answer-preview"
+                className="flex flex-wrap gap-2 rounded-md border border-input bg-muted/30 px-2 py-1.5 min-h-[34px]"
               >
-                {t('build.editor.autoValidate')}
-              </label>
-              <Switch
-                id="challenge-auto-validate"
-                checked={localAutoValidate}
-                onCheckedChange={setLocalAutoValidate}
-                data-testid="auto-validate-toggle"
-              />
-            </div>
-          )}
-
-          {/* A choice challenge is its options and their answer key; the
-              server grades it, so there is no automatic-checking switch. */}
-          {showChoiceOptions && (
-            previewMode ? (
-              <ul className="space-y-1.5" data-testid="choice-options-preview" aria-label={t('build.choice.options')}>
-                {localChoiceOptions.map((option, index) => (
-                  <li key={option.id ?? `new-${index}`} className="flex items-start gap-2 rounded-md border border-input bg-muted/30 px-3 py-2 text-sm">
-                    <span className="min-w-0 flex-1 break-words">{resolveTemplate(option.text, previewVars)}</span>
-                    {option.correct && <span className="shrink-0 text-xs font-medium text-success">{t('build.choice.correct')}</span>}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <ChoiceOptionsEditor
-                answerType={localAnswerType as 'single_choice' | 'multiple_choice'}
-                options={localChoiceOptions}
-                onChange={setLocalChoiceOptions}
-              />
-            )
-          )}
-          {showChoiceOptions && undefinedKeys.length > 0 && (
-            <p className="text-[10px] text-destructive" data-testid="undefined-key-warning">
-              {t('build.editor.unknownVariables')} {undefinedKeys.map((k) => `{{${k}}}`).join(', ')}
-            </p>
-          )}
-
-          {/* Accepted answers belong to the switch: they show while checking
-              is on and keep their values while it is off. */}
-          {showAnswerConfig && (
-            <div className="space-y-2" data-testid="answer-configuration">
-              <label className="block text-xs text-muted-foreground">
-                {t('build.editor.answerConfiguration')}
-              </label>
-              {previewMode ? (
-                <div
-                  data-testid="correct-answer-preview"
-                  className="flex flex-wrap gap-2 rounded-md border border-input bg-muted/30 px-2 py-1.5 min-h-[34px]"
-                >
-                  {localCorrectAnswer.length === 0 ? (
-                    <span className="text-xs text-muted-foreground italic">
-                      {t('build.editor.noAnswers')}
+                {localCorrectAnswer.length === 0 ? (
+                  <span className="text-xs text-muted-foreground italic">
+                    {t('build.editor.noAnswers')}
+                  </span>
+                ) : (
+                  localCorrectAnswer.map((chip, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center rounded bg-muted px-2 py-0.5 text-sm"
+                    >
+                      {resolveTemplate(chip, previewVars)}
                     </span>
-                  ) : (
-                    localCorrectAnswer.map((chip, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center rounded bg-muted px-2 py-0.5 text-sm"
-                      >
-                        {resolveTemplate(chip, previewVars)}
-                      </span>
-                    ))
-                  )}
-                </div>
-              ) : (
-                <VariableAwareChipInput
-                  ref={answerInputRef}
-                  chips={localCorrectAnswer}
-                  onChange={setLocalCorrectAnswer}
-                  availableKeys={availableKeys}
-                  placeholder={t('build.correctAnswerPlaceholder')}
-                  data-testid="correct-answer-input"
-                />
-              )}
-              {undefinedKeys.length > 0 && (
-                <p
-                  className="text-[10px] text-destructive"
-                  data-testid="undefined-key-warning"
-                >
-                  {t('build.editor.unknownVariables')}{' '}
-                  {undefinedKeys.map((k) => `{{${k}}}`).join(', ')}
-                </p>
-              )}
-              <p className="text-[10px] text-muted-foreground">
-                {t('build.editor.answerHint')}
+                  ))
+                )}
+              </div>
+            ) : (
+              <VariableAwareChipInput
+                ref={answerInputRef}
+                chips={localCorrectAnswer}
+                onChange={setLocalCorrectAnswer}
+                availableKeys={availableKeys}
+                placeholder={t('build.correctAnswerPlaceholder')}
+                data-testid="correct-answer-input"
+              />
+            )}
+            {undefinedKeys.length > 0 && (
+              <p
+                className="text-xs text-destructive"
+                data-testid="undefined-key-warning"
+              >
+                {t('build.editor.unknownVariables')}{' '}
+                {undefinedKeys.map((k) => `{{${k}}}`).join(', ')}
               </p>
-            </div>
-          )}
-        </div>
-      </section>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {t('build.editor.answerHint')}
+            </p>
+          </div>
+        )}
+      </EditorSection>
 
-      {/* Content section */}
-      <section className="border-t border-border pt-4 mt-4">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            {t('build.editor.content')}
-          </h3>
-          <div className="flex items-center gap-2">
+      <EditorSection
+        title={t('build.editor.content')}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
             <div
               role="tablist"
               aria-label={t('build.editor.editorMode')}
@@ -674,59 +633,52 @@ export function ChallengeDetail({ challengeId, gameId }: ChallengeDetailProps) {
               </select>
             )}
           </div>
+        }
+      >
+        <div data-testid="challenge-content">
+          {previewMode ? (
+            <div
+              data-testid="content-preview"
+              className="prose prose-sm dark:prose-invert max-w-none rounded-md border border-input bg-muted/30 px-3 py-2 min-h-[150px]"
+              // Preview HTML has been DOMPurify-sanitized AFTER variable
+              // substitution (see resolvedContentHtml memo) so values
+              // containing `<script>` can't escape.
+              dangerouslySetInnerHTML={{ __html: resolvedContentHtml }}
+            />
+          ) : (
+            <LazyRichTextEditor
+              key={`content-${draft.generation}`}
+              content={localContent}
+              onChange={setLocalContent}
+              placeholder={t('build.challengeContentPlaceholder')}
+              onInsertFileEmbed={() => {
+                setActiveEditorField('content')
+                setShowResourcePicker(true)
+              }}
+              insertFileEmbedRef={contentEditorRef}
+              variableKeys={availableKeys}
+              onCreateVariable={handleCreateContentVariable}
+              insertVariableRef={contentInsertVariableRef}
+            />
+          )}
         </div>
-        <div className="space-y-3">
-          <div data-testid="challenge-content">
-            <label className="block text-xs text-muted-foreground mb-1">
-              {t('build.editor.content')}
-            </label>
-            {previewMode ? (
-              <div
-                data-testid="content-preview"
-                className="prose prose-sm dark:prose-invert max-w-none rounded-md border border-input bg-muted/30 px-3 py-2 min-h-[150px]"
-                // Preview HTML has been DOMPurify-sanitized AFTER variable
-                // substitution (see resolvedContentHtml memo) so values
-                // containing `<script>` can't escape.
-                dangerouslySetInnerHTML={{ __html: resolvedContentHtml }}
-              />
-            ) : (
-              <LazyRichTextEditor
-                key={`content-${draft.generation}`}
-                content={localContent}
-                onChange={setLocalContent}
-                placeholder={t('build.challengeContentPlaceholder')}
-                onInsertFileEmbed={() => {
-                  setActiveEditorField('content')
-                  setShowResourcePicker(true)
-                }}
-                insertFileEmbedRef={contentEditorRef}
-                variableKeys={availableKeys}
-                onCreateVariable={handleCreateContentVariable}
-                insertVariableRef={contentInsertVariableRef}
-              />
-            )}
-          </div>
-        </div>
-      </section>
+      </EditorSection>
 
-      {/* Points stay visible as a single row. */}
-      <section className="flex items-center justify-between gap-3 border-t border-border pt-3 mt-3">
-        <div className="contents">
-          <label htmlFor="challenge-points" className="text-sm">
-            {t(challenge.quizRef ? 'build.quiz.gamePoints' : 'build.editor.points')}
-          </label>
-          <Input
-            type="number"
-            value={localPoints}
-            onChange={(e) => setLocalPoints(e.target.value)}
-            id="challenge-points"
-            data-testid="points-input"
-            className="w-24 h-10 text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-          />
-        </div>
-      </section>
+      <div className="flex min-h-16 items-center justify-between gap-3">
+        <label htmlFor="challenge-points" className="font-display text-base font-bold text-foreground">
+          {t(challenge.quizRef ? 'build.quiz.gamePoints' : 'build.editor.points')}
+        </label>
+        <Input
+          type="number"
+          inputMode="numeric"
+          value={localPoints}
+          onChange={(e) => setLocalPoints(e.target.value)}
+          id="challenge-points"
+          data-testid="points-input"
+          className="h-11 w-28 text-right text-lg font-bold tabular-nums"
+        />
+      </div>
 
-      {/* Assignment section */}
       <ChallengeAssignmentSection
         gameId={gameId}
         challengeId={challengeId}
@@ -737,125 +689,141 @@ export function ChallengeDetail({ challengeId, gameId }: ChallengeDetailProps) {
         challenges={challenges}
       />
 
-      {/* Operator notes */}
-      <section className="border-t border-border pt-4 mt-4">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-          {t('build.editor.notes')}
-        </h3>
+      <FoldedSection
+        key={`presence-${challengeId}`}
+        title={t('build.editor.location')}
+        summary={t(localLocationBound ? 'build.editor.presenceOn' : 'build.editor.presenceOff')}
+        configured={challenge.locationBound || !!challenge.unlocksBaseIds?.length}
+      >
+        <SwitchRow
+          id="challenge-location-bound"
+          label={t('build.editor.physicalPresence')}
+          hint={t('build.editor.physicalPresenceHint')}
+          checked={localLocationBound}
+          onCheckedChange={setLocalLocationBound}
+          data-testid="location-bound-toggle"
+        />
+        <section className="space-y-2" data-testid="unlocks-section">
+          <h4 className="text-sm font-semibold text-foreground">{t('build.unlocks.title')}</h4>
+          {!challenge.fixedBaseId || !localLocationBound ? (
+            <p
+              className="text-xs text-muted-foreground"
+              data-testid="unlocks-hint"
+            >
+              {t('build.unlocks.needsPinAndLocation')}
+            </p>
+          ) : hiddenTargets.length === 0 ? (
+            <p
+              className="text-xs text-muted-foreground"
+              data-testid="unlocks-hint"
+            >
+              {t('build.unlocks.noHiddenBases')}
+            </p>
+          ) : (
+            <>
+              <p className="text-xs text-muted-foreground">
+                {t('build.unlocks.hint')}
+              </p>
+              <div
+                className="flex flex-wrap gap-1.5"
+                role="group"
+                aria-label={t('build.unlocks.title')}
+                data-testid="unlocks-bases"
+              >
+                {hiddenTargets.map((base) => {
+                  const on = localUnlocks.includes(base.id)
+                  const claimant = on ? undefined : claimedBy.get(base.id)
+                  return (
+                    <button
+                      key={base.id}
+                      type="button"
+                      aria-pressed={on}
+                      disabled={Boolean(claimant)}
+                      title={
+                        claimant
+                          ? t('build.unlocks.claimedBy', { challenge: claimant })
+                          : undefined
+                      }
+                      onClick={() =>
+                        setLocalUnlocks(
+                          on
+                            ? localUnlocks.filter((id) => id !== base.id)
+                            : [...localUnlocks, base.id],
+                        )
+                      }
+                      data-testid={`unlocks-base-${base.id}`}
+                      className={cn(
+                        'min-h-11 px-3 py-1.5 text-sm font-medium rounded-md transition-colors border',
+                        claimant
+                          ? 'cursor-not-allowed opacity-50'
+                          : 'cursor-pointer',
+                        on
+                          ? 'bg-primary/10 text-primary border-primary/30'
+                          : 'bg-background text-muted-foreground border-border hover:text-foreground',
+                      )}
+                    >
+                      {base.name}
+                      {claimant && (
+                        <span className="sr-only">
+                          {' '}
+                          ·{' '}
+                          {t('build.unlocks.claimedBy', { challenge: claimant })}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            </>
+          )}
+        </section>
+
+      </FoldedSection>
+
+      <FoldedSection
+        key={`afterCompletion-${challengeId}`}
+        title={t('build.editor.afterCompletion')}
+        summary={challenge.completionContent ? undefined : t('build.editor.nothingYet')}
+        configured={Boolean(challenge.completionContent)}
+      >
+        <div data-testid="completion-content">
+          {previewMode ? (
+            <div
+              data-testid="completion-content-preview"
+              className="prose prose-sm dark:prose-invert max-w-none rounded-md border border-input bg-muted/30 px-3 py-2 min-h-[150px]"
+              // See resolvedCompletionHtml memo — sanitized post-resolve.
+              dangerouslySetInnerHTML={{ __html: resolvedCompletionHtml }}
+            />
+          ) : (
+            <LazyRichTextEditor
+              key={`completion-${draft.generation}`}
+              content={localCompletionContent}
+              onChange={setLocalCompletionContent}
+              placeholder={t('build.completionPlaceholder')}
+              onInsertFileEmbed={() => {
+                setActiveEditorField('completion')
+                setShowResourcePicker(true)
+              }}
+              insertFileEmbedRef={completionEditorRef}
+              variableKeys={availableKeys}
+              onCreateVariable={handleCreateCompletionVariable}
+              insertVariableRef={completionInsertVariableRef}
+            />
+          )}
+        </div>
+      </FoldedSection>
+      <FoldedSection key={`notes-${challengeId}`} title={t('build.editor.notes')} summary={localOperatorNotes || t('build.editor.nothingYet')}>
         <Textarea
           rows={3}
           value={localOperatorNotes}
           onChange={(e) => setLocalOperatorNotes(e.target.value)}
+          aria-label={t('build.editor.notes')}
           placeholder={t('build.operatorNotesPlaceholder')}
           data-testid="operator-notes"
-          className="text-sm resize-none"
+          className="resize-none text-base md:text-sm"
         />
-      </section>
-
-      {/* Location bound */}
-      <section className="border-t border-border pt-4 mt-4">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-          {t('build.editor.location')}
-        </h3>
-        <div className="flex min-h-11 items-center justify-between gap-3">
-          <label
-            htmlFor="challenge-location-bound"
-            className="flex-1 cursor-pointer py-2 text-sm"
-          >
-            {t('build.editor.physicalPresence')}
-          </label>
-          <Switch
-            id="challenge-location-bound"
-            checked={localLocationBound}
-            onCheckedChange={setLocalLocationBound}
-            data-testid="location-bound-toggle"
-          />
-        </div>
-      </section>
-
-      {/* Reveals bases: an unlock chain */}
-      <section className="space-y-2" data-testid="unlocks-section">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-          {t('build.unlocks.title')}
-        </h3>
-        {!challenge.fixedBaseId || !localLocationBound ? (
-          <p
-            className="text-xs text-muted-foreground"
-            data-testid="unlocks-hint"
-          >
-            {t('build.unlocks.needsPinAndLocation')}
-          </p>
-        ) : hiddenTargets.length === 0 ? (
-          <p
-            className="text-xs text-muted-foreground"
-            data-testid="unlocks-hint"
-          >
-            {t('build.unlocks.noHiddenBases')}
-          </p>
-        ) : (
-          <>
-            <p className="text-xs text-muted-foreground">
-              {t('build.unlocks.hint')}
-            </p>
-            <div
-              className="flex flex-wrap gap-1.5"
-              role="group"
-              aria-label={t('build.unlocks.title')}
-              data-testid="unlocks-bases"
-            >
-              {hiddenTargets.map((base) => {
-                const on = localUnlocks.includes(base.id)
-                const claimant = on ? undefined : claimedBy.get(base.id)
-                return (
-                  <button
-                    key={base.id}
-                    type="button"
-                    aria-pressed={on}
-                    disabled={Boolean(claimant)}
-                    title={
-                      claimant
-                        ? t('build.unlocks.claimedBy', { challenge: claimant })
-                        : undefined
-                    }
-                    onClick={() =>
-                      setLocalUnlocks(
-                        on
-                          ? localUnlocks.filter((id) => id !== base.id)
-                          : [...localUnlocks, base.id],
-                      )
-                    }
-                    data-testid={`unlocks-base-${base.id}`}
-                    className={cn(
-                      'min-h-11 px-3 py-1.5 text-sm font-medium rounded-md transition-colors border',
-                      claimant
-                        ? 'cursor-not-allowed opacity-50'
-                        : 'cursor-pointer',
-                      on
-                        ? 'bg-primary/10 text-primary border-primary/30'
-                        : 'bg-background text-muted-foreground border-border hover:text-foreground',
-                    )}
-                  >
-                    {base.name}
-                    {claimant && (
-                      <span className="sr-only">
-                        {' '}
-                        ·{' '}
-                        {t('build.unlocks.claimedBy', { challenge: claimant })}
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-          </>
-        )}
-      </section>
-
-      {/* Tags section */}
-      <section className="border-t border-border pt-4 mt-4">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-          {t('build.editor.tags')}
-        </h3>
+      </FoldedSection>
+      <FoldedSection key={`tags-${challengeId}`} title={t('build.editor.tags')} summary={challenge.tagIds?.length || t('build.editor.noTags')}>
         <TagPicker
           gameId={gameId}
           selectedTagIds={challenge.tagIds ?? []}
@@ -881,56 +849,47 @@ export function ChallengeDetail({ challengeId, gameId }: ChallengeDetailProps) {
             })
           }}
         />
-      </section>
-
-      <RuleSection
+      </FoldedSection>
+      <FoldedSection
         key={`variables-${challengeId}`}
         title={t('build.rules.variables')}
+        summary={challengeVars.length || t('build.editor.nothingYet')}
         configured={challengeVars.length > 0}
       >
-        {/* Challenge Variables */}
-        <section>
-          <TeamVariablesEditor
-            gameId={gameId}
-            challengeId={challengeId}
-            teams={teams}
-          />
-        </section>
-      </RuleSection>
-      <RuleSection
-        key={`afterCompletion-${challengeId}`}
-        title={t('build.editor.afterCompletion')}
-        configured={Boolean(challenge.completionContent)}
-      >
-        {/* Post-completion content */}
-        <section>
-          <div data-testid="completion-content">
-            {previewMode ? (
-              <div
-                data-testid="completion-content-preview"
-                className="prose prose-sm dark:prose-invert max-w-none rounded-md border border-input bg-muted/30 px-3 py-2 min-h-[150px]"
-                // See resolvedCompletionHtml memo — sanitized post-resolve.
-                dangerouslySetInnerHTML={{ __html: resolvedCompletionHtml }}
-              />
-            ) : (
-              <LazyRichTextEditor
-                key={`completion-${draft.generation}`}
-                content={localCompletionContent}
-                onChange={setLocalCompletionContent}
-                placeholder={t('build.completionPlaceholder')}
-                onInsertFileEmbed={() => {
-                  setActiveEditorField('completion')
-                  setShowResourcePicker(true)
-                }}
-                insertFileEmbedRef={completionEditorRef}
-                variableKeys={availableKeys}
-                onCreateVariable={handleCreateCompletionVariable}
-                insertVariableRef={completionInsertVariableRef}
-              />
-            )}
-          </div>
-        </section>
-      </RuleSection>
+        <TeamVariablesEditor
+          gameId={gameId}
+          challengeId={challengeId}
+          teams={teams}
+        />
+      </FoldedSection>
+      <DeleteRow onClick={() => setConfirmDeleteOpen(true)} data-testid="delete-challenge-btn">
+        {t('build.editor.delete')}
+      </DeleteRow>
+
+      {/* Valid edits also save on their own after a pause. */}
+      <EditorFooter>
+        <Button
+          onClick={handleSave}
+          loading={draft.status.state === 'saving'}
+          disabled={draft.conflict}
+          data-testid="save-challenge"
+          className="min-h-11"
+        >
+          <Save className="h-4 w-4" aria-hidden />
+          {t('common.save')}
+        </Button>
+        <SaveStatusIndicator
+          state={draft.status.state}
+          error={draft.status.error}
+          onRetry={() => void draft.saveNow()}
+          onDiscard={() => { answerInputRef.current?.discardPending(); draft.discard() }}
+          onKeepMine={draft.keepMine}
+          onUseLatest={() => { answerInputRef.current?.discardPending(); draft.discard() }}
+          data-testid="challenge-save-status"
+        />
+      </EditorFooter>
+    </Editor>
+
       {/* Resource picker modal */}
       {showResourcePicker && (
         <ResourcePicker
@@ -959,40 +918,6 @@ export function ChallengeDetail({ challengeId, gameId }: ChallengeDetailProps) {
         onCreated={handleVariableCreated}
       />
 
-      {/* Save button: valid edits also save on their own after a pause. */}
-      <div className="sticky bottom-0 z-10 border-t border-border bg-card py-3 mt-4 flex flex-wrap items-center gap-3">
-        <Button
-          onClick={handleSave}
-          loading={draft.status.state === 'saving'}
-          disabled={draft.conflict}
-          data-testid="save-challenge"
-          size="sm"
-        >
-          <Save className="h-4 w-4" />
-          {t('common.save')}
-        </Button>
-        <SaveStatusIndicator
-          state={draft.status.state}
-          error={draft.status.error}
-          onRetry={() => void draft.saveNow()}
-          onDiscard={() => { answerInputRef.current?.discardPending(); draft.discard() }}
-          onKeepMine={draft.keepMine}
-          onUseLatest={() => { answerInputRef.current?.discardPending(); draft.discard() }}
-          data-testid="challenge-save-status"
-        />
-      </div>
-
-      {/* Delete */}
-      <div className="border-t border-border pt-4 mt-4">
-        <button
-          onClick={() => setConfirmDeleteOpen(true)}
-          data-testid="delete-challenge-btn"
-          className="text-xs text-destructive hover:underline cursor-pointer"
-        >
-          {t('build.editor.delete')}
-        </button>
-      </div>
-
       <ConfirmDeleteDialog
         open={confirmDeleteOpen}
         onCancel={() => setConfirmDeleteOpen(false)}
@@ -1005,6 +930,6 @@ export function ChallengeDetail({ challengeId, gameId }: ChallengeDetailProps) {
         title={t('common.confirm.deleteChallengeTitle')}
         description={deleteDescription}
       />
-    </div>
+    </>
   )
 }

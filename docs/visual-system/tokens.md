@@ -99,13 +99,13 @@ Focus rings must remain visible in both light and dark themes.
 
 ## Typography
 
-Use platform-native system fonts for authenticated product UI.
+Use platform-native system fonts for authenticated product UI on iOS and Android.
 
 Web:
 
 - Base: Inter/system sans.
 - Mono: JetBrains Mono/system monospace for codes, coordinates, timers.
-- Display/serif styles may be used on public/marketing only.
+- Display: Gabarito (`font-display`) for titles, names of games, bases and teams, and big numbers. `h1` and `h2` use it by default. Never for body text, controls or dense tables.
 
 iOS:
 
@@ -121,7 +121,7 @@ Type scale guidance:
 
 | Role | Use |
 |---|---|
-| Display | Public hero only |
+| Display | Front page and moments: joined, arrived, finished |
 | Title | Screen or major panel title |
 | Section | Group heading in a screen/panel |
 | Body | Main content |

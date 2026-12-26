@@ -106,9 +106,9 @@ test('reads fine when every image is blocked and no hero motion plays under redu
   for (const section of ['how-it-works', 'organizers', 'pricing']) {
     await page.locator(`#${section}`).scrollIntoViewIfNeeded()
   }
-  await expect(page.locator('#how-it-works img')).toHaveCount(0)
-  await expect(page.getByTestId('landing-artwork-fallback')).toHaveCount(0)
-  await expect(page.locator('.landing-workspace-screen')).toBeHidden()
+  await page.getByRole('heading', { name: 'Your next adventure starts here.' }).scrollIntoViewIfNeeded()
+  await expect(page.locator('#main img')).toHaveCount(0)
+  await expect(page.getByTestId('landing-board-card')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Out in the field. Always in the loop.' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Your next adventure starts here.' })).toBeVisible()
   expect(await page.locator('.landing-reveal').first().evaluate((el) => getComputedStyle(el).animationName)).toBe('none')
@@ -124,46 +124,41 @@ test('plays the hero arrival once when motion is allowed', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 })
 
-test('the hero keeps the whole scene in view and every illustration is the imported artwork', async ({ page }) => {
+test('the board can be played from the keyboard and follows the team on every screen', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  const hero = page.getByRole('img', { name: /Three explorers on a forest trail/ })
-  await expect(hero).toHaveAttribute('src', '/landing/illustrated/hero.webp')
-  await expect(hero).toHaveJSProperty('naturalWidth', 1536)
-  for (const width of [320, 390, 639, 640, 768, 1000, 1024, 1280, 1600]) {
+  const card = page.getByTestId('landing-board-card')
+  const stops = [['Old town', 'Six'], ['Quiet wood', 'A pond'], ['Camp', 'Two'], ['Summit', 'A stack of stones']] as const
+  for (const width of [320, 390, 768, 1024, 1280, 1600]) {
     await page.setViewportSize({ width, height: 900 })
-    const box = await hero.boundingBox()
-    expect(box, `${width}px hero`).not.toBeNull()
-    expect(box!.x, `${width}px left edge`).toBe(0)
-    expect(box!.width, `${width}px full-width scene`).toBe(width)
-    await expect(hero).toHaveCSS('object-position', width >= 768 ? '0% 78%' : '75% 78%')
-    const section = await page.locator('.landing-hero').boundingBox()
-    expect(box!.y, `${width}px image starts at hero top`).toBeCloseTo(section!.y, 0)
-    expect(box!.height, `${width}px image covers hero height`).toBeCloseTo(section!.height, 0)
-    if (width < 768) {
-      const action = await page.locator('.landing-hero-actions a').first().boundingBox()
-      // Keep the actions beneath the faces in the portrait crop.
-      expect(action!.y - section!.y, `${width}px actions clear the faces`).toBeGreaterThan(section!.height * 0.65)
+    for (const [base, answer] of stops) {
+      await expect(card.getByRole('heading', { name: base })).toBeVisible()
+      // The base being asked about is in view, clear of the card, and big enough to tap.
+      const pin = (await page.getByRole('button', { name: base, exact: true }).boundingBox())!
+      expect(pin.x, `${width}px ${base} left`).toBeGreaterThanOrEqual(0)
+      expect(pin.x + pin.width, `${width}px ${base} right`).toBeLessThanOrEqual(width)
+      expect(Math.min(pin.width, pin.height), `${width}px ${base} target`).toBeGreaterThanOrEqual(44)
+      const box = (await card.boundingBox())!
+      const apart = pin.x + pin.width <= box.x || pin.y + pin.height <= box.y || pin.y >= box.y + box.height
+      expect(apart, `${width}px ${base} clear of the card`).toBe(true)
+      await card.getByRole('button', { name: answer }).focus()
+      await page.keyboard.press('Enter')
     }
-    // The scene is 3:2; the visible crop never gets so wide that the characters would be cut.
-    expect(box!.width / box!.height, `${width}px hero aspect`).toBeLessThanOrEqual(2.05)
+    await expect(card.getByRole('link', { name: 'Make your own game' })).toHaveAttribute('href', '/register')
+    await card.getByRole('button', { name: 'Play again' }).click()
     expect(await overflowFree(page)).toBe(true)
   }
-  for (const src of ['step-plan-mascot-v2', 'step-explore-mascot-v2', 'step-checkin-mascot-v2', 'guide-pointing-mascot-v2', 'workspace-preview', 'forest-footer']) {
-    const image = page.locator(`img[src="/landing/illustrated/${src}.webp"]`)
+})
+
+test('every picture on the page loads, and the board has a night of its own', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('img', { name: /A board made of map tiles/ })).toHaveAttribute('src', '/landing/board-day.webp')
+  await page.getByTestId('landing-theme-toggle').first().click()
+  await expect(page.getByRole('img', { name: /A board made of map tiles/ })).toHaveAttribute('src', '/landing/board-night.webp')
+  const images = page.locator('#main img')
+  expect(await images.count()).toBeGreaterThan(8)
+  for (const image of await images.all()) {
     await image.scrollIntoViewIfNeeded()
-    await expect(image).toHaveJSProperty('complete', true)
-    expect(await image.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
-  }
-  for (const width of [390, 768, 1280, 1600]) {
-    await page.setViewportSize({ width, height: 844 })
-    for (const dark of [false, true]) {
-      await page.evaluate(value => document.documentElement.classList.toggle('dark', value), dark)
-      for (const section of ['how-it-works', 'organizers']) {
-        await page.locator(`#${section}`).scrollIntoViewIfNeeded()
-        await page.locator(`#${section}`).screenshot({ path: `test-results/mascot-${section}-${width}-${dark ? 'dark' : 'light'}.png`, animations: 'disabled' })
-      }
-    }
+    await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0), { message: (await image.getAttribute('src')) ?? '' }).toBe(true)
   }
   await expect(page.getByTestId('landing-map-attribution').getByRole('link', { name: 'OpenStreetMap' })).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright')
   await expect(page.getByTestId('landing-map-attribution').getByRole('link', { name: 'CARTO' })).toHaveAttribute('href', 'https://carto.com/attributions')

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useIsMutating } from '@tanstack/react-query'
 import { CoachBubble } from '@/components/tour/CoachBubble'
 import { Spotlight } from '@/components/tour/Spotlight'
 import { TourPill } from '@/components/tour/TourPill'
@@ -183,7 +184,10 @@ function TourRunner({ scenario }: { scenario: Scenario }) {
     }
   }, [element, step, visible])
 
-  const done = step ? isStepDone(step, state, clickedSteps) : false
+  // Creating something fills the lists before the app has opened it. Moving on in
+  // between would let that late opening undo what the next step prepares.
+  const saving = useIsMutating() > 0
+  const done = step ? isStepDone(step, state, clickedSteps) && !(saving && step.done.kind === 'predicate') : false
 
   // Advance when the current step completes, and resolve a step whose guard
   // dropped it out of the effective list. Past the last step the run is done.

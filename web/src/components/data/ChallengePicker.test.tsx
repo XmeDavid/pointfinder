@@ -52,7 +52,7 @@ describe('ChallengePicker', () => {
     const bell = screen.getByTestId('challenge-option-c2')
     expect(bell).toBeDisabled()
     expect(bell).toHaveTextContent('Location-bound')
-    expect(bell).toHaveTextContent('Pinned')
+    expect(bell).toHaveTextContent('Pinned challenge')
     expect(bell).toHaveTextContent('At Chapel')
     expect(bell).toHaveTextContent('File')
 

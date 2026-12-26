@@ -6,6 +6,20 @@ body {
   font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Titles speak in the display face; everything you read or operate stays in Inter. */
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+}
+
+/* Where workspace panels may start. FloatingBar measures itself and keeps this current. */
+:root {
+  --workspace-top: 5.25rem;
+}
+
 /* TipTap editor placeholder */
 .tiptap p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
@@ -23,218 +37,174 @@ body {
 }
 
 /* =============================================================
-   Public website (landing) – Field Atlas
+   Public website
    ============================================================= */
 
-/* Font family aliases for the public website */
-.font-ui {
-  font-family: "Geist", "Inter", ui-sans-serif, system-ui, sans-serif;
-}
-
-/* Scroll-triggered reveal (activated by IntersectionObserver on the FAQ) */
-.scroll-reveal {
-  opacity: 0;
-  transform: translateY(24px);
-  transition:
-    opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.scroll-reveal.revealed {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-/* The public website re-maps the semantic surface tokens inside itself only, so
-   canonical buttons, badges and cards keep their product styling while the page
-   reads as cream paper between evergreen forest bands. `.landing-dark` bands are
-   evergreen in both themes because their forest artwork is dark. */
-.landing-page {
-  --color-background: var(--pf-dataColor-atlasCream);
-  --color-card: var(--pf-dataColor-white);
-  --color-popover: var(--pf-dataColor-white);
-  --color-muted: var(--pf-dataColor-atlasCreamDeep);
-  --color-accent: var(--pf-dataColor-atlasCreamDeep);
-  --color-foreground: var(--pf-dataColor-atlasInk);
-  --color-card-foreground: var(--pf-dataColor-atlasInk);
-  --color-muted-foreground: color-mix(in srgb, var(--pf-dataColor-atlasInk) 68%, var(--pf-dataColor-atlasCream));
-  --color-border: color-mix(in srgb, var(--pf-dataColor-atlasInk) 14%, var(--pf-dataColor-atlasCream));
-  overflow-x: clip;
-}
-.dark .landing-page {
-  --color-background: var(--pf-dataColor-atlasEvergreenDeep);
-  --color-card: color-mix(in srgb, var(--pf-dataColor-atlasMist) 5%, var(--pf-dataColor-atlasEvergreenDeep));
-  --color-popover: var(--pf-dataColor-atlasEvergreen);
-  --color-muted: color-mix(in srgb, var(--pf-dataColor-atlasMist) 8%, var(--pf-dataColor-atlasEvergreenDeep));
-  --color-accent: color-mix(in srgb, var(--pf-dataColor-atlasMist) 8%, var(--pf-dataColor-atlasEvergreenDeep));
-  --color-foreground: var(--pf-dataColor-atlasMist);
-  --color-card-foreground: var(--pf-dataColor-atlasMist);
-  --color-muted-foreground: color-mix(in srgb, var(--pf-dataColor-atlasMist) 72%, var(--pf-dataColor-atlasEvergreenDeep));
-  --color-border: color-mix(in srgb, var(--pf-dataColor-atlasMist) 16%, var(--pf-dataColor-atlasEvergreenDeep));
-}
-.landing-page .landing-dark {
-  --color-background: var(--pf-dataColor-atlasEvergreen);
-  --color-card: color-mix(in srgb, var(--pf-dataColor-atlasMist) 6%, var(--pf-dataColor-atlasEvergreen));
-  --color-popover: var(--pf-dataColor-atlasEvergreen);
-  --color-muted: color-mix(in srgb, var(--pf-dataColor-atlasMist) 10%, var(--pf-dataColor-atlasEvergreen));
-  --color-accent: color-mix(in srgb, var(--pf-dataColor-atlasMist) 10%, var(--pf-dataColor-atlasEvergreen));
-  --color-foreground: var(--pf-dataColor-atlasMist);
-  --color-card-foreground: var(--pf-dataColor-atlasMist);
-  --color-muted-foreground: color-mix(in srgb, var(--pf-dataColor-atlasMist) 74%, var(--pf-dataColor-atlasEvergreen));
-  --color-border: color-mix(in srgb, var(--pf-dataColor-atlasMist) 18%, var(--pf-dataColor-atlasEvergreen));
-  --color-primary: var(--pf-dataColor-atlasMint);
-  --color-primary-foreground: var(--pf-dataColor-atlasEvergreenDeep);
-  --color-ring: var(--pf-dataColor-atlasMint);
-  background-color: var(--color-background);
-  color: var(--color-foreground);
-}
-/* The explanation band is cream in both themes: the approved editorial rhythm
-   is evergreen, cream, evergreen, and it is isolated from the app's theme. */
-.landing-page .landing-cream {
-  --color-background: var(--pf-dataColor-atlasCream);
-  --color-card: var(--pf-dataColor-white);
-  --color-muted: var(--pf-dataColor-atlasCreamDeep);
-  --color-accent: var(--pf-dataColor-atlasCreamDeep);
-  --color-foreground: var(--pf-dataColor-atlasInk);
-  --color-card-foreground: var(--pf-dataColor-atlasInk);
-  --color-muted-foreground: color-mix(in srgb, var(--pf-dataColor-atlasInk) 68%, var(--pf-dataColor-atlasCream));
-  --color-border: color-mix(in srgb, var(--pf-dataColor-atlasInk) 14%, var(--pf-dataColor-atlasCream));
-  --color-primary: color-mix(in srgb, var(--pf-dataColor-atlasEvergreen) 70%, var(--pf-dataColor-atlasMint));
-  --color-primary-foreground: var(--pf-dataColor-atlasMist);
-  background-color: var(--color-background);
-  color: var(--color-foreground);
-}
-
-/* One full-bleed hero at every width. The portrait crop follows the scouts;
-   CSS scrims keep live copy readable without a separate image row. */
+/* Front page hero: words left, the summit in the middle, the challenge card right, the trail along the front.
+   `--w` is the drawn width of the board; on phones it is larger than the screen and the view follows the team. */
 .landing-hero {
+  --w: max(100vw, 56rem);
+  --h: calc(var(--w) / 2.07);
   position: relative;
   display: grid;
-  width: 100%;
-  min-width: 0;
-  min-height: 600px;
-  overflow: hidden;
+  max-width: 84rem;
+  margin-inline: auto;
+  padding-top: 2.5rem;
 }
 .landing-hero-copy {
-  position: relative;
-  display: grid;
   z-index: 1;
-  padding-top: 2.5rem;
-  padding-bottom: 2rem;
+  padding-inline: 1.25rem;
 }
-.landing-hero-content {
-  display: flex;
-  flex-direction: column;
-}
-.landing-hero-actions {
-  margin-top: auto;
-  /* Keep the portrait's faces clear, including when translated copy wraps. */
-  padding-top: 12rem;
-}
-.landing-hero-media {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  width: 100%;
-  min-width: 0;
-  height: 100%;
+.landing-board {
+  position: relative;
+  /* A container's own size drives the pan below. */
+  container-type: size;
+  width: 100vw;
+  height: min(var(--h), 21rem);
+  margin-inline: calc(50% - 50vw);
   overflow: hidden;
+  /* While the view sits low, the summit fades out instead of being cut off. */
+  mask-image: linear-gradient(to bottom, transparent, black calc((var(--y) - 0.4) * 14rem));
 }
-.landing-hero-image {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 75% 78%;
-}
-.landing-hero-scrim {
+.landing-board-land {
   position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--pf-dataColor-atlasEvergreen) 92%, transparent) 0%, color-mix(in srgb, var(--pf-dataColor-atlasEvergreen) 82%, transparent) 25%, color-mix(in srgb, var(--pf-dataColor-atlasEvergreen) 15%, transparent) 48%, color-mix(in srgb, var(--pf-dataColor-atlasEvergreen) 85%, transparent) 100%);
+  container-type: size;
+  width: var(--w);
+  height: var(--h);
+  transform: translate(
+    clamp(100cqw - var(--w), 50cqw - var(--x) * var(--w), 0px),
+    clamp(100cqh - var(--h), 60cqh - var(--y) * var(--h), 0px)
+  );
+  transition: transform 0.9s cubic-bezier(0.4, 0, 0.2, 1);
 }
-@media (min-width: 768px) {
-  .landing-hero {
-    aspect-ratio: 2 / 1;
-    min-height: 480px;
-    max-height: 860px;
-    align-items: center;
-  }
+/* Pins and team wait for the land they stand on. */
+.landing-board-land > :not(img) {
+  transition: opacity 0.3s;
+}
+.landing-board-land[data-loading] > :not(img) {
+  opacity: 0;
+}
+.landing-board-card {
+  z-index: 1;
+  margin: 0 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-card);
+  padding: 1.25rem;
+  box-shadow: var(--shadow-panel);
+}
+@media (min-width: 640px) {
   .landing-hero-copy {
-    display: block;
-    padding-top: 3rem;
-    padding-bottom: 3rem;
+    padding-inline: 2rem;
   }
-  .landing-hero-content { display: block; }
-  .landing-hero-actions { margin-top: 1.75rem; padding-top: 0; }
-  .landing-hero-image { object-position: left 78%; }
-  .landing-hero-scrim {
-    background: linear-gradient(to right, color-mix(in srgb, var(--pf-dataColor-atlasEvergreen) 85%, transparent) 0%, color-mix(in srgb, var(--pf-dataColor-atlasEvergreen) 60%, transparent) 32%, transparent 56%);
+  .landing-board {
+    height: var(--h);
+    margin-top: calc(var(--h) * -0.1);
+    mask-image: none;
+  }
+  .landing-board-card {
+    margin-inline: 2rem;
   }
 }
 @media (min-width: 1024px) {
-  .landing-hero { min-height: 560px; }
+  .landing-hero {
+    --w: min(90vw, 82rem);
+    grid-template-columns: minmax(0, 1fr) 19.5rem;
+  }
+  .landing-hero-copy {
+    max-width: 39rem;
+  }
+  .landing-board {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    /* The board starts beside the words: only its low front rows reach the left and right edges. */
+    height: var(--h);
+    margin-top: calc(var(--h) * -0.36);
+    pointer-events: none;
+  }
+  .landing-board-land {
+    left: calc(50% - var(--w) / 2 - 2.5vw);
+    transform: none;
+    pointer-events: auto;
+  }
+  .landing-board-card {
+    align-self: start;
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0 2rem 0 0;
+  }
+}
+.landing-board-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  justify-items: center;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  /* The tip of the pin marks the spot; its name hangs below. */
+  transform: translate(-50%, calc(-100% + 1.4rem));
+}
+.landing-board-pin:disabled {
+  cursor: default;
+}
+.landing-route {
+  fill: none;
+  stroke: var(--pf-dataColor-white);
+  stroke-width: 3px;
+  stroke-dasharray: 2 9;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.landing-route-walked {
+  stroke-dasharray: none;
+}
+.landing-board-team {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 11%;
+  pointer-events: none;
+  /* Feet on the ground: the picture hangs from its bottom centre. */
+  transform: translate(calc(var(--tx) * 1cqw - 50%), calc(var(--ty) * 1cqh - 94%));
+  transition:
+    transform 0.9s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.3s;
 }
 
-/* Organizer composition: the guide cutout and the product screenshot are
-   separate layers on the section's own evergreen, so each can be replaced
-   alone. The screenshot takes the right 80% of the stage; the guide stands on
-   the same baseline at the left, about as tall as the screen, and overlaps its
-   lower-left edge. */
-.landing-workspace {
-  margin: 0;
+/* The path between the scenes turns solid as it scrolls by. */
+.landing-trail path {
+  fill: none;
+  stroke: var(--color-border);
+  stroke-width: 4px;
+  stroke-dasharray: 1 12;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
 }
-.landing-workspace-stage {
+.landing-trail .landing-trail-walked {
+  stroke: var(--color-primary);
+  stroke-dasharray: none;
+}
+
+/* The organizer stands on the live bar of the real workspace, over the sea, where she hides nothing. */
+.landing-workspace {
   position: relative;
-  padding-left: 0;
 }
 .landing-workspace-screen {
-  width: 80%;
-  margin-left: auto;
-  overflow: hidden;
-  border-radius: var(--radius-lg);
+  display: block;
+  width: 100%;
+  height: auto;
   border: 1px solid var(--color-border);
-  background: var(--color-card);
-  box-shadow: 0 24px 60px -24px rgb(0 0 0 / 0.6);
-}
-.landing-workspace-screen:empty {
-  display: none;
+  border-radius: var(--radius-lg);
 }
 .landing-workspace-guide {
   position: absolute;
-  left: 0;
-  bottom: 0;
-  z-index: 1;
-  width: 34%;
+  left: 1.5%;
+  bottom: 6%;
+  width: 24%;
   height: auto;
-  /* The square cutout has transparent side padding; preserve the portrait slot. */
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
-}
-.landing-workspace-caption {
-  padding-top: 0.75rem;
-}
-
-/* Final call to action: the empty forest as a background layer, calm centre. */
-.landing-forest {
-  position: relative;
-  overflow: hidden;
-}
-.landing-forest-image {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center bottom;
-  pointer-events: none;
-}
-.landing-forest-scrim {
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 46%;
-  pointer-events: none;
-  background: linear-gradient(to bottom, transparent 0%, color-mix(in srgb, var(--pf-dataColor-atlasEvergreenDeep) 78%, transparent) 45%, color-mix(in srgb, var(--pf-dataColor-atlasEvergreenDeep) 92%, transparent) 100%);
 }
 
 /* One orchestrated arrival for the hero; nothing else on the page moves by itself. */
@@ -254,50 +224,116 @@ body {
     transform: translateY(0);
   }
 }
-
+@keyframes landingWalk {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .landing-trail-walked {
+      animation: landingWalk linear both;
+      animation-timeline: view();
+      animation-range: entry 60% cover 60%;
+    }
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .landing-reveal,
   .landing-reveal-late {
     animation: none;
   }
+  .landing-board-land,
+  .landing-board-team {
+    transition: none;
+  }
 }
 
-/* The register backdrop is a viewport-anchored window onto the baked contour
-   map. Only transform + opacity are ever animated on it. */
-:root {
-  --map-to: translate(-22%, 12%) scale(1.9); /* register window — upper-right */
-  --map-light-opacity: 0.12; /* faint light terrain over white = register backdrop */
-}
-
-.register-atlas-screen {
+/* The entry pages (sign-in, joining, not found): the guide stands in a night
+   forest beside the sheet on a wide screen and above it on a phone. The band
+   shrinks to a bar while a keyboard is open, so the form keeps the room. */
+.entry-forest,
+.welcome-forest {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
+  background-color: var(--pf-dataColor-forestField);
 }
-
-.register-atlas-screen__backdrop {
+.entry-forest { height: calc(var(--safe-top) + 10.5rem); }
+.entry-forest::before,
+.welcome-forest::before {
   position: absolute;
+  z-index: -1;
   inset: 0;
-  background:
-    radial-gradient(120% 90% at 50% -15%, rgb(21 128 61 / 0.06), transparent 55%),
-    radial-gradient(130% 120% at 50% 42%, transparent 58%, rgb(2 6 4 / 0.04)),
-    linear-gradient(to bottom, var(--color-card), var(--color-background));
-}
-
-/* baked faint-green terrain at the register crop — pixel-identical to the walk
-   transition's final frame, so "the map becomes the page" */
-.register-atlas-screen__backdrop::after {
+  background: url("/landing/topography-contours.svg") center / cover no-repeat;
   content: "";
-  position: absolute;
-  inset: 0;
-  background: url("/landing/topo-terrain-light.webp") center / cover no-repeat;
-  transform: var(--map-to);
-  transform-origin: 50% 50%;
-  opacity: var(--map-light-opacity);
+  opacity: 0.2;
 }
-
-.register-atlas-card {
-  position: relative;
-  z-index: 1;
+/* The big screen blows the lines up and sets words on them. */
+@media (min-width: 64rem) { .welcome-forest::before { opacity: 0.11; } }
+.entry-guide {
+  position: absolute;
+  z-index: -1;
+  right: max(var(--safe-right), 50% - 13rem);
+  bottom: -3.25rem;
+  width: 10.5rem;
+}
+.entry-pin,
+.entry-trail {
+  display: none;
+}
+.entry-sheet {
+  margin-top: -1.25rem;
+  border-radius: 1.25rem 1.25rem 0 0;
+  padding-top: 1.5rem;
+}
+@media (max-width: 1023px) and (max-height: 600px) {
+  .entry-forest { height: calc(var(--safe-top) + 4.5rem); }
+  .entry-guide { display: none; }
+  .entry-sheet { padding-top: 1rem; }
+}
+@media (min-width: 1024px) {
+  .entry-forest {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+  }
+  .entry-guide {
+    right: auto;
+    bottom: 0;
+    left: 50%;
+    width: min(74%, 72dvh, 40rem);
+    translate: -50% 0;
+  }
+  .entry-pin {
+    position: absolute;
+    z-index: -1;
+    display: inline-flex;
+    translate: -50% -100%;
+  }
+  .entry-trail {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    color: color-mix(in srgb, var(--pf-dataColor-forestMist) 45%, transparent);
+    stroke-dasharray: 2 12;
+    stroke-linecap: round;
+    stroke-width: 5;
+  }
+  .entry-sheet {
+    margin-top: 0;
+    border-radius: 0;
+    padding-top: clamp(4.5rem, 17dvh, 11rem);
+  }
+}
+.dark .entry-sheet {
+  background-color: var(--color-background);
 }
 
 :root {
@@ -334,12 +370,36 @@ body {
   pointer-events: none;
 }
 .workspace-controls > * { pointer-events: auto; }
+/* The map library draws its own buttons and credit; they wear the app's colours. */
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-group,
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font-family: inherit;
+}
+.maplibregl-map .maplibregl-ctrl-group:not(:empty) { box-shadow: 0 0 0 1px var(--color-border), var(--shadow-panel); }
+.maplibregl-map .maplibregl-ctrl-group button + button { border-color: var(--color-border); }
+.maplibregl-map .maplibregl-ctrl-group button:not(:disabled):hover { background-color: var(--color-accent); }
+.maplibregl-map .maplibregl-ctrl-attrib a { color: inherit; }
+.maplibregl-map .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button { background-color: transparent; }
+.dark .maplibregl-map .maplibregl-ctrl-icon,
+.dark .maplibregl-map .maplibregl-ctrl-attrib-button { filter: invert(1); }
 .workspace-map .maplibregl-ctrl-bottom-right {
-  bottom: calc(var(--safe-bottom) + 3.5rem);
+  bottom: calc(var(--safe-bottom) + 3.5rem + var(--map-inset-bottom, 0px));
   right: var(--safe-right);
+}
+/* On narrow screens the credit shares its line with the bars over the map. */
+@media (max-width: 1279px) {
+  .workspace-map .maplibregl-ctrl-attrib { max-width: 14rem; }
+}
+/* On phones it stands next to the folded standings. */
+@media (max-width: 767px) {
+  .workspace-map .maplibregl-ctrl-attrib { max-width: calc(100vw - 12.5rem); font-size: 0.6875rem; line-height: 1rem; }
 }
 @media (min-width: 768px) {
   .workspace-map .maplibregl-ctrl-bottom-right { bottom: var(--safe-bottom); }
+  /* The live column sits on the right edge and the live bar below; the map's own controls stay clear of both. */
+  .map-column .workspace-map .maplibregl-ctrl-bottom-right { right: calc(var(--safe-right) + 312px); bottom: calc(var(--safe-bottom) + 4.5rem); }
   .edge-to-edge-layout .operator-rail {
     margin: var(--safe-top) 0 var(--safe-bottom) var(--safe-left);
     min-height: 0;
@@ -349,6 +409,11 @@ body {
   .edge-to-edge-layout .operator-rail > * { flex-shrink: 0; }
   .edge-to-edge-layout .workspace-controls { left: 0; }
 }
+@media (min-width: 1280px) {
+  .map-column .workspace-map .maplibregl-ctrl-bottom-right { right: calc(var(--safe-right) + 352px); }
+}
+/* Review and results lie over the whole map: its controls must not peek out or take the focus. */
+body:has(.covers-map) .workspace-map .maplibregl-control-container { display: none; }
 html, body { margin: 0; min-height: 100%; background: var(--color-background); color: var(--color-foreground); }
 html.native-app { overscroll-behavior: none; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 html.native-scanner-active, html.native-scanner-active body { background: transparent; }

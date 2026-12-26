@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getStyleUrl, getResolvedStyleUrl, getDefaultCenter, TILE_SOURCES, DARK_STYLE_URL } from "./tile-sources";
+import { getMapCredits, getStyleUrl, getResolvedStyleUrl, getDefaultCenter, TILE_SOURCES, DARK_STYLE_URL } from "./tile-sources";
 
 describe("TILE_SOURCES", () => {
   it("defines all six tile sources", () => {
@@ -100,5 +100,15 @@ describe("getDefaultCenter", () => {
     expect(getDefaultCenter(null)).toEqual(TILE_SOURCES["osm-classic"].defaultCenter);
     expect(getDefaultCenter(undefined)).toEqual(TILE_SOURCES["osm-classic"].defaultCenter);
     expect(getDefaultCenter("unknown")).toEqual(TILE_SOURCES["osm-classic"].defaultCenter);
+  });
+});
+
+describe("getMapCredits", () => {
+  it("credits whoever drew the map being shown, in either theme", () => {
+    const names = (key: string, dark: boolean) => getMapCredits(key, dark).map((credit) => credit.name);
+    expect(names("osm", false)).toEqual(["OpenFreeMap", "OpenMapTiles", "OpenStreetMap"]);
+    expect(names("osm", true)).toEqual(["CARTO", "OpenStreetMap"]);
+    expect(names("swisstopo", true)).toEqual(["swisstopo"]);
+    expect(names("unknown", false)).toEqual(["OpenStreetMap"]);
   });
 });

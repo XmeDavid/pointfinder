@@ -1,7 +1,6 @@
 {
   "common": {
     "appName": "PointFinder",
-    "missionControl": "PointFinder",
     "save": "Save",
     "cancel": "Cancel",
     "create": "Create",
@@ -36,7 +35,6 @@
     "allTypes": "All Types",
     "allBases": "All Bases",
     "noSubmissions": "No submissions yet",
-    "totalSubmissions": "Total Submissions",
     "pendingInvitations": "Pending Invitations",
     "inviteOperator": "Invite Operator",
     "unknown": "Unknown",
@@ -82,61 +80,70 @@
       "editing": "Editing {{value}}",
       "remove": "Remove {{value}}",
       "suggestions": "Team values"
-    }
+    },
+    "clearSearch": "Clear search",
+    "searchPlaceholder": "Search..."
   },
   "auth": {
-    "signIn": "Sign In",
-    "signingIn": "Signing in...",
-    "signInDescription": "Sign in to manage your PointFinder games",
+    "signIn": "Sign in",
+    "signingIn": "Signing in…",
+    "signInDescription": "For everyone who makes and runs games.",
     "email": "Email",
     "password": "Password",
-    "enterPassword": "Enter password",
     "invalidCredentials": "Invalid email or password",
-    "tooManyAttempts": "Too many login attempts. Please wait a moment and try again.",
-    "serverError": "Server error. Please try again later.",
-    "joinTitle": "Join PointFinder",
-    "joinDescription": "You've been invited to be a game operator. Create your account to get started.",
+    "tooManyAttempts": "Too many tries. Wait a minute, then try again.",
+    "serverError": "Something broke on our side. Try again in a moment.",
+    "joinDescription": "Last step: a name and a password, and you can make games.",
     "fullName": "Name",
-    "yourName": "Your name",
-    "confirmPassword": "Confirm Password",
-    "createAccount": "Create Account",
-    "creatingAccount": "Creating account...",
+    "confirmPassword": "Confirm password",
+    "createAccount": "Create account",
+    "creatingAccount": "Creating account…",
     "passwordsNoMatch": "Passwords do not match",
-    "nameRequired": "Please enter your name",
+    "nameRequired": "Enter your name",
     "passwordTooShort": "Password must be at least 8 characters",
-    "registrationFailed": "Registration failed. The invite may have expired.",
+    "registrationFailed": "We could not create your account. The invite may have expired.",
     "forgotPassword": "Forgot password?",
-    "forgotPasswordTitle": "Forgot Password",
-    "forgotPasswordDescription": "Enter your email and we'll send you a link to reset your password.",
-    "forgotPasswordSuccess": "If an account with that email exists, we've sent a password reset link. Please check your inbox.",
-    "forgotPasswordError": "Something went wrong. Please try again.",
-    "sendResetLink": "Send Reset Link",
-    "backToSignIn": "Back to sign in",
-    "resetPassword": "Reset Password",
-    "resetPasswordDescription": "Enter your new password below.",
-    "newPassword": "New Password",
-    "resettingPassword": "Resetting...",
-    "resetPasswordSuccess": "Your password has been reset successfully. You can now sign in with your new password.",
-    "resetPasswordError": "Failed to reset password. The link may be invalid or expired.",
-    "registerDescription": "Enter your email to get started.",
-    "registrationEmailSent": "We've sent you an email with a link to continue your registration. Please check your inbox.",
+    "forgotPasswordTitle": "Forgot your password?",
+    "forgotPasswordDescription": "Type your email and we send you a link to choose a new one.",
+    "forgotPasswordSuccess": "If this address has an account, a link to choose a new password is on its way.",
+    "forgotPasswordError": "Something went wrong. Try again.",
+    "sendResetLink": "Send link",
+    "resetPassword": "Save new password",
+    "resetPasswordDescription": "You use it from the next sign-in on.",
+    "newPassword": "New password",
+    "resettingPassword": "Saving…",
+    "resetPasswordSuccess": "You can sign in with the new one now.",
+    "resetPasswordError": "We could not change the password. The link may have expired.",
+    "registerDescription": "For everyone who makes and runs games. Players only need a team code.",
+    "registrationEmailSent": "Open the link in our email to finish your account.",
     "sendRegistrationLink": "Continue",
-    "registrationRequestFailed": "Something went wrong. Please try again.",
-    "emailPlaceholder": "email@example.com",
-    "resetPasswordParticipant": "Done. Open the PointFinder app on your phone and sign in with your new password."
+    "registrationRequestFailed": "Something went wrong. Try again.",
+    "resetPasswordParticipant": "Done. Open the PointFinder app on your phone and sign in with your new password.",
+    "offline": "No connection. Check your internet and try again.",
+    "newHere": "New here?",
+    "playing": "Playing a game?",
+    "haveTeamCode": "I have a team code",
+    "haveAccount": "Have an account?",
+    "createYourAccount": "Create your account",
+    "passwordHint": "At least 8 characters, one uppercase letter and one digit.",
+    "rememberedIt": "Remembered it?",
+    "checkInbox": "Check your inbox",
+    "nothingArrived": "Nothing there after a few minutes? Look in the spam folder, or check that the address is right.",
+    "otherAddress": "Use another address",
+    "chooseNewPassword": "Choose a new password",
+    "passwordChanged": "Password changed",
+    "linkExpired": "Link not working?",
+    "getNewLink": "Send me a new one"
   },
   "nav": {
     "games": "Games",
     "admin": "Admin",
     "operators": "Operators",
-    "overview": "Overview",
-    "basesAndChallenges": "Bases & Challenges",
     "bases": "Bases",
     "challenges": "Challenges",
     "assignments": "Assignments",
     "teams": "Teams",
     "notifications": "Notifications",
-    "gameSetup": "Game Setup",
     "monitor": "Monitor",
     "dashboard": "Dashboard",
     "map": "Map",
@@ -147,30 +154,24 @@
     "results": "Results"
   },
   "admin": {
-    "title": "Admin Panel",
+    "title": "Admin",
     "users": "Users",
-    "organizations": "Organizations",
+    "organizations": "Clubs",
     "searchUsers": "Search by name or email...",
     "searchOrgs": "Search by name...",
     "noUsers": "No users found",
-    "noOrgs": "No organizations found",
-    "userDetail": "User Detail",
-    "orgDetail": "Organization Detail",
+    "noOrgs": "No clubs found",
     "subscription": "Subscription",
-    "overrides": "Overrides",
-    "quotaOverrides": "Quota Overrides (JSON)",
-    "adminNote": "Admin Note",
-    "saveOverrides": "Save Overrides",
-    "overridesSaved": "Overrides saved",
+    "overrides": "Adjust plan",
+    "adminNote": "Admin note",
+    "saveOverrides": "Save changes",
+    "overridesSaved": "Changes saved",
     "games": "Games",
     "noGames": "No games",
     "storage": "Storage",
-    "enterGame": "Enter game",
-    "tier": "Tier",
+    "tier": "Plan",
     "status": "Status",
-    "member": "member",
-    "members": "members",
-    "stripeCustomerId": "Stripe customer ID",
+    "stripeCustomerId": "Stripe customer",
     "gracePeriodEnd": "Grace period end",
     "joined": "Joined",
     "billingCycle": "Billing cycle",
@@ -181,38 +182,36 @@
     "club": {
       "newAction": "New club",
       "newTitle": "New club",
-      "newDesc": "Stand a club up after a deal is signed. The club administrator joins straight away, or is invited to register.",
+      "newDesc": "Set a club up after a deal is agreed. Its administrator joins straight away, or is invited to register.",
       "name": "Club name",
       "adminEmail": "Club administrator email",
       "adminEmailHint": "An address that already has an account joins the club now. Any other gets a registration invitation.",
       "termEnd": "Paid until",
-      "termEndHint": "Leave empty to let the first paid invoice set the term.",
+      "termEndHint": "Leave empty to let the first paid invoice set the date.",
       "note": "Internal note",
       "createAction": "Create club",
       "created": "{{name}} created",
       "adminAttached": "{{email}} already had an account and administers the club now.",
       "adminInvited": "A registration invitation went to {{email}}. Accepting it makes them the owner.",
       "openClub": "Open club",
-      "dealTitle": "The deal",
-      "advancedJson": "Advanced: the resolved JSON",
-      "advancedJsonHint": "What the limits above send as quota overrides. Read-only."
+      "dealTitle": "The deal"
     },
     "limits": {
       "title": "Limits",
       "newClubHint": "Pre-filled with the standard club deal. Change whatever this deal agreed differently.",
-      "hint": "\"Tier default\" leaves the limit to the tier. \"Unlimited\" removes it.",
+      "hint": "\"Plan default\" leaves the limit to the plan. \"Unlimited\" removes it.",
       "members": "Members",
       "liveGames": "Live games",
       "playersPerGame": "Players per game",
       "basesPerGame": "Bases per game",
-      "operatorsPerGame": "Operators per game",
+      "operatorsPerGame": "Organizers per game",
       "fileSize": "Max file size",
       "storage": "Resource storage",
       "locationCheckIn": "Location check-in",
       "gigabytes": "GB",
       "upTo": "Up to",
       "unlimited": "Unlimited",
-      "tierDefault": "Tier default",
+      "tierDefault": "Plan default",
       "on": "On",
       "off": "Off",
       "invalid": "Enter a number above zero.",
@@ -233,7 +232,6 @@
       "confirm": "Sends {{amount}}, due in {{days}} days, buying {{months}} months of term.",
       "sendAction": "Issue and send"
     },
-    "backToGames": "Back to games",
     "publications": {
       "tab": "Publications",
       "intro": "Listed games appear in Explore. Feature the ones to highlight, or remove a listing that should not be public; the organizer keeps the game and its draft summary.",
@@ -281,14 +279,21 @@
       "badge": "Blocked"
     },
     "realtime": {
-      "tab": "Realtime",
-      "intro": "Realtime events a server could not deliver before they expired. Players and operators caught up from their next snapshot, so nothing needs replaying; a steady stream points at a server or network problem.",
-      "empty": "No failed realtime events.",
+      "tab": "Live updates",
+      "intro": "Live updates a server could not deliver in time. Players and organizers caught up on their next refresh, so nothing needs sending again; a steady stream points at a server or network problem.",
+      "empty": "Every live update arrived.",
       "loadError": "Could not load failed realtime events.",
       "total_one": "{{count}} failed event kept",
       "total_other": "{{count}} failed events kept",
       "meta": "Server {{instance}}, game {{game}}, {{attempts}} attempts, {{when}}"
-    }
+    },
+    "listError": "Could not load this.",
+    "about": "About",
+    "address": "Address",
+    "memberCount_one": "{{count}} member",
+    "memberCount_other": "{{count}} members",
+    "noMembers": "No members yet",
+    "joinedOn": "Joined {{date}}"
   },
   "game": {
     "export": "Export Game",
@@ -307,28 +312,7 @@
     "selectedFile": "Selected file"
   },
   "games": {
-    "description": "Manage your PointFinder games and events",
-    "newGame": "New Game",
-    "createGame": "Create Game",
-    "noGames": "No games yet. Create your first one!",
-    "createTitle": "Create New Game",
-    "createDescription": "Set up the basics. You can configure bases, challenges, and teams after creation.",
-    "gameName": "Game Name",
-    "gameNamePlaceholder": "PointFinder Summer Challenge 2026",
-    "gameDescriptionPlaceholder": "Describe what this game is about...",
-    "startDate": "Start Date",
-    "endDate": "End Date",
-    "dateFormatPlaceholder": "dd/mm/yyyy HH:mm",
-    "dateFormatHint": "Use format dd/mm/yyyy HH:mm (24-hour clock)",
-    "invalidDateFormat": "Invalid date format. Use dd/mm/yyyy HH:mm (24-hour clock).",
-    "creating": "Creating...",
-    "backToGames": "Back to Games",
-    "operator_one": "{{count}} operator",
-    "operator_other": "{{count}} operators",
-    "searchPlaceholder": "Search games...",
-    "myGames": "My Games",
-    "allGames": "All Games",
-    "noMatchingGames": "No games match your filters."
+    "newGame": "New game"
   },
   "status": {
     "setup": "Setup",
@@ -337,7 +321,7 @@
     "baseProgress": {
       "not_visited": "Not visited",
       "checked_in": "Checked in",
-      "submitted": "Submitted",
+      "submitted": "Answer sent",
       "completed": "Completed",
       "rejected": "Rejected"
     },
@@ -351,9 +335,12 @@
     "syncAria": "Connection status: {{label}}",
     "activity": {
       "check_in": "Check in",
-      "submission": "Submission",
+      "submission": "Answer",
       "approval": "Approval",
-      "rejection": "Rejection"
+      "rejection": "Rejection",
+      "operator_override": "Organizer action",
+      "team_join": "Player joined",
+      "team_switch": "Changed team"
     },
     "activityAria": "Activity event: {{label}}",
     "locationSignal": {
@@ -383,7 +370,11 @@
       "linked": "NFC linked",
       "missing": "NFC missing"
     },
-    "nfcAria": "NFC status: {{label}}"
+    "nfcAria": "NFC status: {{label}}",
+    "stage": {
+      "open": "Open",
+      "closed": "Closed"
+    }
   },
   "lifecycle": {
     "goLive": "Go Live",
@@ -391,28 +382,27 @@
     "goLiveConfirmDescription": "This will make the game visible to all {{teams}} teams. {{bases}} bases and {{challenges}} challenges are ready. Are you sure?",
     "endGame": "End Game",
     "endGameConfirmTitle": "End Game?",
-    "endGameConfirmDescription": "This will end the game for all {{teams}} teams. Players will no longer be able to scan bases or submit answers.",
+    "endGameConfirmDescription": "This ends the game for all {{teams}} teams. Players can no longer check in at bases or send answers.",
     "revert": {
       "sectionTitle": "Game state",
-      "currentStatus": "Current status:",
-      "toLive": "Revert to live",
-      "toLiveHint": "Resume the game. All progress is kept.",
-      "toSetup": "Revert to setup",
+      "toLive": "Resume the game",
+      "toLiveHint": "Teams can play again. All progress is kept.",
+      "toSetup": "Back to setup",
       "toSetupHint": "Return the game to setup so you can edit it.",
-      "confirmToLive": "Revert to live?",
-      "confirmToSetup": "Revert to setup?",
+      "confirmToLive": "Resume the game?",
+      "confirmToSetup": "Go back to setup?",
       "progressQuestion": "What should happen to player progress?",
       "keep": "Keep progress",
-      "keepHint": "Submissions, check-ins and scores stay exactly as they are.",
+      "keepHint": "Answers, check-ins and scores stay exactly as they are.",
       "erase": "Erase progress",
-      "eraseHint": "Submissions, check-ins and events are archived out of the game. Nothing is removed — the audit trail keeps every row.",
+      "eraseHint": "Answers, check-ins and events are archived out of the game. Nothing is lost: the audit log keeps every entry.",
       "resumeHint": "The game will resume. All progress is kept.",
       "confirm": "Confirm",
       "reverting": "Reverting…"
     },
-    "endFreezes": "Ending freezes the results. Submissions still pending review stay unreviewed and cannot be scored afterwards.",
-    "endPendingReviews_one": "{{count}} submission is still waiting for review.",
-    "endPendingReviews_other": "{{count}} submissions are still waiting for review.",
+    "endFreezes": "Ending freezes the results. Answers still waiting for review stay unreviewed and cannot be scored afterwards.",
+    "endPendingReviews_one": "{{count}} answer is still waiting for review.",
+    "endPendingReviews_other": "{{count}} answers are still waiting for review.",
     "endNoPending": "Nothing is waiting for review.",
     "endSummaryFailed": "Couldn't check pending reviews. You can still end the game."
   },
@@ -447,15 +437,17 @@
     "challengeVariables": "Challenge Variables",
     "challengeVariablesDescription": "Variables specific to this challenge, unique per team. Use {{variableName}} in content, unlocked information, or correct answers.",
     "saveFirstToAddChallengeVariables": "Save the challenge first to add challenge-specific variables.",
-    "addVariable": "Add Variable",
+    "addVariable": "Add",
     "variableKeyPlaceholder": "e.g. nextCoordinates",
-    "variableKeyHint": "Must start with a letter, only letters, digits, and underscores",
-    "duplicateKey": "Variable name already exists",
+    "variableKeyHint": "Start with a letter. Use only letters, digits and _.",
+    "duplicateKey": "That name is already used.",
     "valuePlaceholder": "Value for this team...",
     "previewAsTeam": "Preview as Team",
     "selectTeamPreview": "Select a team to preview...",
-    "noTeams": "Create teams first to define variables",
-    "teamsFilledCount": "{{filled}}/{{total}} teams"
+    "noTeams": "Create a team first, then give each one its value.",
+    "teamsFilledCount": "{{filled}}/{{total}} teams",
+    "save": "Save values",
+    "remove": "Remove {{name}}"
   },
   "gameOperators": {
     "title": "Game Operators",
@@ -673,10 +665,9 @@
     "manualCheckInReasonLabel": "Operator reason (optional)",
     "manualCheckInReasonPlaceholder": "e.g. NFC failure, GPS issue, device problem",
     "hasAccount": "Account",
-    "identity": "Team",
-    "name": "Name",
+    "name": "Team name",
     "color": "Color",
-    "joinCode": "Join Code",
+    "joinCode": "Join code",
     "copyJoinCode": "Copy join code",
     "showQr": "Show QR code",
     "membersCount": "Members ({{count}})",
@@ -687,13 +678,15 @@
     "maxPlayersInvalid": "Enter a whole number from 1 to 500, or leave it empty for no limit.",
     "overLimit": "This team already has {{count}} players. New players are refused until it has fewer than {{max}}.",
     "full": "Full",
-    "journeyPreview": "Journey Preview",
+    "journeyPreview": "What this team will play",
     "noJourney": "No assignments yet",
     "ungrouped": "Ungrouped",
-    "variables": "Team Variables",
-    "saveChanges": "Save Changes",
+    "variables": "Values for each team",
+    "saveChanges": "Save changes",
     "saveError": "Could not save the team. Your changes are still here; try again.",
-    "deleteTeam": "Delete team"
+    "deleteTeam": "Delete team",
+    "copied": "Copied",
+    "joinCodeHint": "Players type or scan this to join the team."
   },
   "notifications": {
     "description": "Send messages to teams in the field",
@@ -716,7 +709,7 @@
       "failed": "Failed",
       "passed": "Passed",
       "retryGranted": "Retry granted",
-      "rescued": "Marked complete by operator",
+      "rescued": "Marked complete by an organizer",
       "duplicate": "Received as duplicate",
       "duplicateCount": "Duplicate receipts: {{count}}",
       "receivedAt": "Last received: {{time}}",
@@ -738,7 +731,7 @@
       "answers": "Answers and grading key",
       "grade": "{{earned}} / {{total}} marks",
       "revisionMismatch": "The original question revision is unavailable. No grading key is shown.",
-      "audit": "Operator actions",
+      "audit": "Organizer actions",
       "more": "Load more attempts"
     },
     "liveDashboard": "Live Dashboard",
@@ -756,15 +749,20 @@
     "viewingTeam": "Viewing: {{team}}",
     "notVisited": "Not Visited",
     "checkedIn": "Checked In",
-    "submitted": "Submitted",
+    "submitted": "Answer sent",
     "completed": "Completed",
     "noChallenge": "No challenge assigned",
     "latestPingBy": "Latest ping: {{player}}",
-    "loadError": "Failed to load map data. Some information may be missing."
+    "loadError": "Failed to load map data. Some information may be missing.",
+    "ready": "Ready",
+    "teamsDone": "{{done}} of {{total}} teams done",
+    "waiting_one": "{{count}} answer waiting",
+    "waiting_other": "{{count}} answers waiting",
+    "playersTogether_one": "{{count}} player: {{teams}}. Zoom in",
+    "playersTogether_other": "{{count}} players close together: {{teams}}. Zoom in"
   },
   "leaderboard": {
     "description": "Team rankings by points",
-    "noScores": "No scores yet. The game is just getting started!",
     "challengesCompleted": "{{count}} challenges completed",
     "fullRankings": "Full Rankings",
     "done": "done"
@@ -818,9 +816,7 @@
     "noNotes": "No notes",
     "altVideo": "Submission video",
     "altImage": "Submission image",
-    "altFile": "Submission file {{index}}",
-    "photoSubmission": "Photo submission",
-    "photoSubmissionCount": "Photo submission ({{current}}/{{total}})",
+    "altFile": "Answer file {{index}}",
     "feedbackLabel": "Feedback (optional)",
     "feedbackPlaceholder": "Optional feedback for the team...",
     "reject": "Reject",
@@ -829,7 +825,7 @@
     "statusApproved": "Approved",
     "statusCorrect": "Correct",
     "actions": "Actions",
-    "override": "Override",
+    "override": "Change decision",
     "correctAnswer": "Correct Answer",
     "feedbackSent": "Feedback: {{feedback}}",
     "pointsLabelWithExpected": "Points ({{points}})",
@@ -844,15 +840,14 @@
     "reviewerHintLabel": "Reviewer hint",
     "viewFullscreen": "View fullscreen",
     "openReview": "Review submission: {{team}} — {{challenge}}",
-    "expectedRaw": "Expected (raw)",
+    "expectedRaw": "Expected, before variables",
     "expectedAnswer": "Expected answer",
-    "textAnswer": "Text answer",
     "choiceAnswer": "Chosen options",
     "chosen": "Chosen",
     "correctOption": "Correct",
     "choiceGraded": "Graded automatically: all or nothing, one attempt per team.",
     "optionRemoved": "An option chosen here was removed after this answer.",
-    "submittedAs": "Submitted as: {{answer}}"
+    "submittedAs": "Sent as: {{answer}}"
   },
   "teamDetail": {
     "backToLeaderboard": "Back to Leaderboard",
@@ -908,14 +903,15 @@
     "noBreakdown": "No team breakdown yet",
     "unstaged": "No stage",
     "approvalRate": "Approval rate",
-    "pendingReviews": "Pending reviews",
     "noStatistics": "No statistics yet",
     "noStatisticsHint": "There are no challenges or bases to report on yet.",
     "byChallenge": "By challenge",
     "byBase": "By base",
     "avgPoints": "Average points",
     "teamsCheckedIn": "Teams checked in",
-    "challengesAttempted": "Challenges attempted"
+    "challengesAttempted": "Challenges attempted",
+    "soFar": "Results so far",
+    "export": "Export"
   },
   "settings": {
     "title": "Settings",
@@ -975,7 +971,7 @@
   },
   "landing": {
     "nav": {
-      "operatorLogin": "Login",
+      "operatorLogin": "Log in",
       "getStarted": "Get started",
       "howItWorks": "How it works",
       "forOrganizers": "For organizers",
@@ -986,55 +982,72 @@
       "language": "Language",
       "themeToDark": "Switch to the dark theme",
       "themeToLight": "Switch to the light theme",
-      "skipToContent": "Skip to content"
+      "skipToContent": "Skip to content",
+      "join": "Join a game"
     },
     "hero": {
       "title": "Turn any place into an adventure.",
-      "tagline": "Create outdoor games. Explore together. Make every stop count.",
-      "secondaryCta": "See how it works",
-      "note": "Built for real-world play",
-      "sceneAlt": "Three explorers on a forest trail: two reading a map and pointing ahead, one scanning a QR code on a wooden post, with green map pins marking the route."
+      "tagline": "Put bases on a map, hide a challenge at each one, and send your teams out to find them.",
+      "secondaryCta": "See how it works"
     },
     "steps": {
-      "title": "A little planning. A lot of adventure.",
-      "planTitle": "Build your game",
-      "planBody": "Place bases and add challenges on a map in minutes.",
-      "planAlt": "The PointFinder mascot in a cream T-shirt and green cap, kneeling over a map and placing a green pin.",
-      "exploreTitle": "Explore together",
-      "exploreBody": "Get outside, follow the map and complete challenges as a team.",
-      "exploreAlt": "Two explorers walking through the forest in PointFinder T-shirts, with a phone and a map pin ahead.",
-      "checkInTitle": "Make every stop count",
-      "checkInBody": "Scan bases, unlock challenges and create lasting memories.",
-      "checkInAlt": "The PointFinder mascot holding a phone up to the NFC plate on a wooden checkpoint post, with a new challenge card appearing."
+      "title": "A little planning.\nA lot of adventure.",
+      "place": {
+        "title": "Place your bases",
+        "body": "Tap the map wherever something should happen: a fountain, a bridge, the big oak behind the school. Give each base a question to answer, a photo to take or something to do together.",
+        "alt": "The trail guide kneeling over a paper map and setting a green pin on it."
+      },
+      "leave": {
+        "title": "Leave something to find",
+        "body": "Stick up an NFC tag or a QR code you print from the game. Or leave nothing at all and let the phone’s location check the team in.",
+        "alt": "A wooden post by an old town gate with a glowing tag on it, and the guide holding a phone up to it."
+      },
+      "send": {
+        "title": "Send your teams out",
+        "body": "They join with a code, pick a base on the map and start walking. At each stop they check in, open the challenge and solve it together.",
+        "alt": "Three friends walking a forest trail towards the next base, one of them pointing ahead."
+      }
     },
     "organizers": {
-      "title": "Out in the field. Always in the loop.",
-      "body": "Place bases, connect challenges and follow your teams from one workspace.",
-      "guideAlt": "The PointFinder mascot guide with a backpack and cream T-shirt pointing at the workspace.",
-      "screenshotAlt": "The PointFinder Monitor workspace: a live map of Costa de Lavos with four numbered bases, team stats, a live activity feed and a leaderboard.",
-      "caption": "The live Monitor workspace with a fictional game in Costa de Lavos, Portugal.",
+      "title": "Out in the field.\nAlways in the loop.",
+      "body": "See where every team is and what they send, from a laptop at camp or the phone in your pocket.",
+      "screenshotAlt": "The PointFinder live workspace: a map of Costa de Lavos with named bases and team positions, and answers waiting for review.",
+      "caption": "The live workspace with an invented game in Costa de Lavos, Portugal.",
       "attribution": "Map data © {{osm}} contributors, © {{carto}}",
-      "imageUnavailable": "Screenshot unavailable"
+      "review": {
+        "title": "Answers come to you",
+        "body": "Photos and written answers arrive as teams send them. Approve one, or send it back with a note."
+      },
+      "rescue": {
+        "title": "Help a stuck team",
+        "body": "Tag gone missing? Check the team in yourself, and the log shows that you did."
+      },
+      "screen": {
+        "title": "A screen for the others",
+        "body": "Share a public link so everyone who stayed behind can follow the game."
+      }
     },
     "cta": {
       "title": "Your next adventure starts here.",
-      "getApp": "Playing today? Get the app",
-      "ios": "iOS",
-      "android": "Android"
+      "ios": "App Store",
+      "android": "Google Play",
+      "sceneAlt": "The guide and two friends around a campfire at dusk, with a tent and lanterns behind them.",
+      "playingTitle": "Playing today?",
+      "playingBody": "Get the app, or join right here with your team’s code."
     },
     "pricing": {
       "label": "Pricing",
       "title": "Simple for individuals, flexible for clubs.",
-      "description": "Start free, upgrade personally when you need more, or talk to us about a club bundle for many operators.",
+      "description": "Start free, upgrade when you need more, or ask us for one plan for your whole club.",
       "personal": "Personal",
       "monthly": "Personal monthly",
-      "monthlyDesc": "For one operator building and running games as needed.",
+      "monthlyDesc": "For one organizer building and running games.",
       "yearly": "Personal yearly",
       "yearlyDesc": "Same personal access, paid once for the year.",
       "monthlyToggle": "Monthly",
       "yearlyToggle": "Yearly",
       "clubs": "Club deal",
-      "clubsDesc": "For clubs, regions, and organizations with several operators.",
+      "clubsDesc": "For clubs, regions and schools with several organizers.",
       "custom": "Custom",
       "perMonth": "/ month",
       "perYear": "/ year",
@@ -1042,11 +1055,11 @@
       "yearlyOfferSavings": "Save €17.88 a year with yearly billing",
       "clubsSavings": "Cheaper as a bundle",
       "personalFeatureGames": "Create and run PointFinder games",
-      "personalFeatureOperator": "Personal operator account",
-      "personalFeatureUploads": "Maps, NFC, QR and location check-ins, submissions, and live monitoring",
+      "personalFeatureOperator": "Your own organizer account",
+      "personalFeatureUploads": "Maps, NFC, QR and location check-ins, photo answers and live view",
       "yearlyFeatureSavings": "€2.50 per month equivalent",
       "yearlyFeatureEquivalent": "Pay once and save about 37%",
-      "clubFeatureBundle": "Every operator in your club in one shared workspace",
+      "clubFeatureBundle": "Every organizer in your club in one shared space",
       "clubFeatureVolume": "Games, members and storage limits tailored to your club",
       "clubFeatureNoJuggling": "One invoice for the club, set up and billed by us",
       "startPersonal": "Start monthly",
@@ -1063,8 +1076,72 @@
     "footer": {
       "tagline": "Explore more together.",
       "privacyPolicy": "Privacy Policy",
-      "operatorLogin": "Operator Login",
-      "copyright": "© {{year}} PointFinder. All rights reserved."
+      "operatorLogin": "Log in",
+      "copyright": "© {{year}} PointFinder. All rights reserved.",
+      "navigation": "More about PointFinder"
+    },
+    "board": {
+      "alt": "A board made of map tiles. A small old town with six red roofs, a wood with a pond among the trees, a camp with two tents and a fire, and a snowy mountain with a stack of stones at its foot.",
+      "bases": "Bases on the board",
+      "solvedBase": "{{base}}, solved",
+      "progress": "Base {{n}} of {{total}}",
+      "wrong": "Not that one. Have another look at the map.",
+      "right": "That’s right. Next stop: {{base}}.",
+      "finishedTitle": "All four bases found",
+      "finishedBody": "That’s the whole idea. Your bases can be anywhere people can walk to.",
+      "makeYours": "Make your own game",
+      "again": "Play again",
+      "town": {
+        "name": "Old town",
+        "question": "How many red roofs can you count?",
+        "answers": [
+          "Five",
+          "Six",
+          "Seven"
+        ]
+      },
+      "forest": {
+        "name": "Quiet wood",
+        "question": "What is hidden among the trees?",
+        "answers": [
+          "A pond",
+          "A cave",
+          "A well"
+        ]
+      },
+      "camp": {
+        "name": "Camp",
+        "question": "How many tents are pitched?",
+        "answers": [
+          "One",
+          "Two",
+          "Three"
+        ]
+      },
+      "summit": {
+        "name": "Summit",
+        "question": "What shows walkers the way?",
+        "answers": [
+          "A flag",
+          "A signpost",
+          "A stack of stones"
+        ]
+      }
+    },
+    "kit": {
+      "title": "Pack light",
+      "phone": {
+        "title": "A phone per team",
+        "body": "iPhone or Android. Everyone joins with a code, no account needed."
+      },
+      "tags": {
+        "title": "Tags or paper",
+        "body": "NFC stickers, printed QR codes, or just the places themselves."
+      },
+      "map": {
+        "title": "No signal needed",
+        "body": "Answers wait on the phone and send themselves when there is a connection again."
+      }
     }
   },
   "layout": {
@@ -1079,71 +1156,94 @@
     "reviewDesc": "Split-pane submission queue"
   },
   "live": {
-    "description": "Enter a 6-character code to watch a game live",
-    "viewGame": "Watch Game",
-    "notFound": "Broadcast not found",
-    "notFoundDescription": "This broadcast code is invalid or the broadcast has been disabled.",
-    "backToEntry": "Back to code entry",
-    "codeInputPlaceholder": "ABC123"
+    "description": "Put the map and the standings on a big screen. The organizer finds the live code in the game settings.",
+    "viewGame": "Watch",
+    "notFound": "Live code not found. Check it, or ask the organizer if the live page is still on.",
+    "entryTitle": "Watch a game live",
+    "codeLabel": "Live code",
+    "offline": "No connection",
+    "offlineHint": "This page keeps trying and opens the game by itself.",
+    "live": "Live",
+    "reconnecting": "Reconnecting",
+    "standings": "Standings",
+    "finalStandings": "Final standings",
+    "noTeams": "The teams appear here as soon as they are added.",
+    "basesDone": "{{done}} of {{total}} bases",
+    "baseTeams": "{{done}} of {{total}} teams done",
+    "baseLegend": "On each base: teams done, out of {{total}}",
+    "startingSoon": "Starting soon",
+    "startingBody": "The map and the standings open here when the game goes live.",
+    "gameOver": "Game over",
+    "winner": "Winner",
+    "tie": "Shared first place",
+    "thanks": "Thanks for playing"
   },
   "faq": {
     "label": "FAQ",
-    "title": "Frequently Asked Questions",
-    "subtitle": "Everything you need to know about setting up and running games with PointFinder.",
-    "backToHome": "Home",
+    "title": "Questions and answers",
+    "subtitle": "For anyone thinking about a game: a camp, a school, a club, a company, a town or a group of friends.",
     "categories": {
-      "gettingStarted": "Getting Started",
-      "gameSetup": "Game Setup",
-      "playing": "Playing the Game",
-      "operator": "Operator & Monitoring",
-      "platform": "Platform"
+      "gettingStarted": "First steps",
+      "gameSetup": "Making a game",
+      "playing": "Playing",
+      "operator": "Running it live",
+      "platform": "Phones, maps and languages"
     },
     "gettingStarted": {
       "whatIsQ": "What is PointFinder?",
-      "whatIsA": "PointFinder is an NFC-based adventure game platform designed for scouting and youth organizations. Organizers place physical NFC tags at outdoor locations (bases), create challenges for teams to complete, and monitor everything in real time through a web dashboard.",
-      "firstGameQ": "How do I create my first game?",
-      "firstGameA": "Sign up as an operator, then create a new game from the dashboard. Add bases with GPS coordinates, write challenges (photo, text, or quiz), organize players into teams, and go live when you're ready. The platform guides you through each step with a readiness checklist.",
-      "equipmentQ": "What equipment do I need?",
-      "equipmentA": "All you need are NFC tags (inexpensive stickers or cards) and smartphones. Place NFC tags at each base location, and teams use the iOS or Android app to scan them. The web admin panel runs in any browser for game management."
+      "whatIsA": "A way to turn a real place into a game. You put bases on a map and a challenge at each one. Teams walk there, check in with a phone and answer, while you follow everything live.",
+      "firstGameQ": "How do I make my first game?",
+      "firstGameA": "Create an account, start a new game and place your bases on the map. Then write the challenges and add the teams. A checklist shows what is missing before you go live.",
+      "equipmentQ": "What do I need?",
+      "equipmentA": "A computer or tablet to build the game, and at least one phone per team. For the bases, use cheap NFC stickers or printed QR codes. On a paid plan the location of the phone is enough, with nothing to put up.",
+      "whoQ": "Who is it for?",
+      "whoA": "For any group that likes to be outside: camps, schools, clubs, companies, towns, families and friends. It works in a forest, in a city and inside a building.",
+      "costQ": "What does it cost?",
+      "costA": "Playing is free, always. Making games is free for a small first one; bigger games and location check-ins need a paid plan. The prices are on the home page."
     },
     "gameSetup": {
-      "basesQ": "What are bases?",
-      "basesA": "Bases are physical locations where you place NFC tags. Each base is mapped with GPS coordinates and shown on the interactive map. Teams visit bases in the field and scan the NFC tag to check in and receive their challenge.",
-      "challengesQ": "What are challenges?",
-      "challengesA": "Challenges are tasks assigned at each base. They can require a text answer (with optional auto-validation), a photo submission for manual review, or a quiz. Each challenge has a point value that contributes to the team's score.",
-      "assignmentQ": "How does challenge assignment work?",
-      "assignmentA": "You can assign challenges to bases in two modes: uniform assignment gives every team the same challenge at each base, while random assignment gives each team a different challenge per base. You can also fix specific challenges to specific bases for full control.",
-      "variablesQ": "What are team variables?",
-      "variablesA": "Team variables are custom placeholders you define in challenge text that get replaced with unique values per team. For example, a challenge might say \"Go to {{nextCoordinates}}\" where each team receives different coordinates, creating personalized experiences."
+      "basesQ": "What is a base?",
+      "basesA": "A place teams have to reach: a tree, a statue, a classroom. You choose how they check in there: by tapping an NFC tag, scanning a QR code or being close enough.",
+      "challengesQ": "What can a challenge be?",
+      "challengesA": "A written answer, a photo or video, a choice between options, a quiz, or simply getting there. Each one is worth the points you give it.",
+      "assignmentQ": "Do all teams get the same challenges?",
+      "assignmentA": "You decide. Give every team the same one, tie a challenge to a base, or mix them so that teams meeting at a base cannot copy.",
+      "variablesQ": "Can each team get its own clue?",
+      "variablesA": "Yes, with team variables. Put a placeholder in the text of a challenge and fill in a different value for each team, such as another number, name or direction."
     },
     "playing": {
-      "joinQ": "How do teams join a game?",
-      "joinA": "Players download the PointFinder app (iOS or Android), enter the game code shared by the organizer, and join their assigned team. They can then see the map with base locations and start exploring.",
-      "nfcScanQ": "How does NFC scanning work?",
-      "nfcScanA": "When a team arrives at a base, they tap their phone against the NFC tag. The app reads the tag, verifies the base, checks the team in, and reveals their challenge. It works with any NFC-enabled smartphone.",
-      "afterScanQ": "What happens after scanning?",
-      "afterScanA": "After scanning, the team sees their challenge and submits a response — either a text answer or a photo. Text answers can be auto-validated against correct answers, while photo submissions go to operators for manual review.",
-      "offlineQ": "Does it work offline?",
-      "offlineA": "Yes. Core features like NFC scanning and challenge viewing work without an internet connection. Submissions are queued locally and automatically sync when connectivity is restored."
+      "joinQ": "How do teams join?",
+      "joinA": "Each team has its own code. Players scan it or type it, add their name, and they are in. Nobody needs an account to play.",
+      "offlineQ": "What if there is no signal?",
+      "offlineA": "Keep playing. Check-ins and answers wait on the phone and are sent when the signal comes back. Open the game once with a connection before you leave.",
+      "checkInQ": "What happens at a base?",
+      "checkInA": "The team checks in and the challenge opens. They answer on the phone, and can then walk on to the next base.",
+      "scoresQ": "Do players see the scores?",
+      "scoresA": "Not on their phones. The standings belong to the organizer, who can show them on a big screen or keep them for the end.",
+      "lostPhoneQ": "A phone broke. Is the progress gone?",
+      "lostPhoneA": "What was sent belongs to the team and stays. The player joins again on another phone with a rejoin code from the organizer, or by signing in if they saved the game to an account."
     },
     "operator": {
-      "monitorQ": "How do I monitor a live game?",
-      "monitorA": "The web admin provides a real-time dashboard with a live map showing team positions, a leaderboard with instant score updates, an activity feed of all game events, and a submission review queue.",
-      "reviewQ": "How does submission review work?",
-      "reviewA": "When teams submit photo answers, they appear in the operator's review queue. Operators can approve or reject each submission with optional feedback. Approved submissions award points; rejected ones notify the team to try again.",
-      "broadcastQ": "Can I broadcast the game publicly?",
-      "broadcastA": "Yes. Enable broadcast mode in game settings to generate a public link. Spectators can watch the live leaderboard, map, and activity feed without logging in — perfect for projecting at events.",
-      "multipleQ": "Can multiple people manage a game?",
-      "multipleA": "Yes. The game owner can invite other operators by email. Invited operators get full access to the game dashboard, submission review, and monitoring tools."
+      "monitorQ": "What do I see during the game?",
+      "monitorA": "A map with your teams and bases, the answers waiting for you, what just happened, and the standings.",
+      "reviewQ": "Who checks the answers?",
+      "reviewA": "You do, or PointFinder where you gave the right answer in advance. You can approve an answer or send it back with a note, and the team tries again.",
+      "broadcastQ": "Can everyone else watch?",
+      "broadcastA": "Yes. Turn on the live page in the game settings and open its code on a projector or a phone. It shows the map and the standings, and nobody has to sign in.",
+      "multipleQ": "Can we organize together?",
+      "multipleA": "Yes. Invite the others to your game by email. They can build it with you and check answers while it runs."
     },
     "platform": {
-      "supportedQ": "What platforms are supported?",
-      "supportedA": "PointFinder offers native apps for iOS and Android (for players and operators in the field) and a full-featured web admin dashboard (for game creation, management, and live monitoring).",
-      "mapsQ": "What map options are available?",
-      "mapsA": "You can choose from several tile providers per game: OpenStreetMap, OpenStreetMap Classic, CartoDB Voyager, CartoDB Positron, and SwissTopo (including satellite view). The map choice applies across all platforms.",
-      "languagesQ": "What languages are supported?",
-      "languagesA": "PointFinder is available in English, Portuguese, and German. The app automatically detects the device language and switches accordingly."
-    }
+      "supportedQ": "Which phones work?",
+      "supportedA": "iPhones and Android phones, with the PointFinder app. NFC tags need a phone that can read them; QR codes work with any camera. You build games in the browser.",
+      "mapsQ": "Which maps can I use?",
+      "mapsA": "Street maps for the whole world, in a detailed and a quiet style, and the official Swiss maps with aerial photos. You pick one per game.",
+      "languagesQ": "Which languages does it speak?",
+      "languagesA": "English, Portuguese and German. Everyone picks their own. Your challenges stay in the language you write them in."
+    },
+    "back": "Back",
+    "stillAsking": "Something else?",
+    "stillAskingBody": "Write to us and a person answers."
   },
   "errors": {
     "invalidUrl": "Invalid URL",
@@ -1181,7 +1281,7 @@
     "INVOICE_NO_BILLING_CONTACT": "This club has no billing contact to invoice.",
     "INVOICE_STRIPE_CALL_FAILED": "Stripe rejected the invoice. Check the amount and the billing details.",
     "INVOICE_AMOUNT_INVALID": "Check the amount, the days until due, and the term length.",
-    "TAG_MODIFIED_CONCURRENTLY": "Another operator changed this tag just now. Reload and try again.",
+    "TAG_MODIFIED_CONCURRENTLY": "Another organizer changed this tag just now. Reload and try again.",
     "STAGE_NOT_FOUND": "That stage no longer exists.",
     "STAGE_GAME_MISMATCH": "That stage belongs to a different game.",
     "STAGE_TRIGGER_BASE_NOT_FOUND": "The base that triggers this stage no longer exists.",
@@ -1215,7 +1315,7 @@
     "PUBLICATION_ADMISSION_CLOSED": "This game is not accepting new players.",
     "RATE_LIMITED": "Too many attempts. Wait a moment and try again.",
     "QUOTA_BASES_PER_GAME_EXCEEDED": "This game is at your plan's base limit.",
-    "QUOTA_OPERATORS_PER_GAME_EXCEEDED": "This game is at your plan's operator limit.",
+    "QUOTA_OPERATORS_PER_GAME_EXCEEDED": "This game has reached your plan's limit of organizers.",
     "QUOTA_ORG_MEMBERS_EXCEEDED": "Your organization is at its plan's member limit.",
     "QUOTA_LIVE_GAMES_EXCEEDED": "Your organization is at its plan's live game limit.",
     "QUOTA_FILE_SIZE_EXCEEDED": "That file is larger than your plan allows.",
@@ -1244,7 +1344,7 @@
     "UPLOAD_MEDIA_ITEM_KEY_CONFLICT": "A different upload already uses this item key.",
     "CHOICE_OPTIONS_INVALID": "Check the options: at least two, each with text, and the right number of correct ones for the challenge type.",
     "CHOICE_SELECTION_INVALID": "Choose a valid option for this challenge.",
-    "QUIZ_ATTEMPT_REQUIRED": "Submit this base through its quiz.",
+    "QUIZ_ATTEMPT_REQUIRED": "Answer this base through its quiz.",
     "QUIZ_SLOT_STALE": "The team’s attempt changed. Refresh the quiz.",
     "QUIZ_REVISION_STALE": "The quiz changed. Refresh before answering.",
     "QUIZ_RUN_STALE": "This attempt belongs to a previous game run.",
@@ -1255,7 +1355,9 @@
     "GUEST_RESUME_INVALID": "$t(playerApp.join.resumeUnavailable)",
     "REJOIN_CODE_INVALID_OR_EXPIRED": "$t(playerApp.join.rejoinExpired)",
     "ACCOUNT_BLOCKED": "This account has been blocked by an administrator. Contact support if you think this is a mistake.",
-    "PUBLICATION_ON_HOLD": "An administrator removed this game from Explore. It cannot be listed again until they allow it."
+    "PUBLICATION_ON_HOLD": "An administrator removed this game from Explore. It cannot be listed again until they allow it.",
+    "INVALID_JOIN_CODE": "That code doesn't match any team.",
+    "GAME_NOT_ACTIVE": "The game isn't live."
   },
   "realtimeHealth": {
     "title": "Realtime Health",
@@ -1327,8 +1429,8 @@
   },
   "workspace": {
     "personal": "Personal",
-    "createOrg": "Create organization",
-    "orgName": "Organization name",
+    "createOrg": "Set up a club",
+    "orgName": "Club name",
     "modes": {
       "build": "Build",
       "monitor": "Monitor",
@@ -1343,25 +1445,28 @@
     "settings": "Settings",
     "themeLight": "Switch to light mode",
     "themeDark": "Switch to dark mode",
-    "connectionIssue": "Connection issue: {{error}}"
+    "connectionIssue": "Connection issue: {{error}}",
+    "choose": "Choose a workspace",
+    "allGames": "Games",
+    "panel": {
+      "seeMap": "See the map",
+      "raise": "Show the whole panel"
+    }
   },
   "org": {
     "members": "Members",
-    "inviteEmail": "operator@example.com",
+    "inviteEmail": "name@example.com",
     "invite": "Invite",
     "permissions": "Permissions",
-    "editPermissions": "Edit Permissions",
-    "pendingInvites": "Pending invites",
+    "editPermissions": "What {{name}} can do",
+    "pendingInvites": "Open invitations",
     "inviteSent": "Invite sent",
-    "invitedBy": "Invited by",
     "revokeInvite": "Revoke",
-    "revoke": "Revoke",
-    "invitedToJoin": "You've been invited to join",
     "acceptInvite": "Accept",
     "clubTitle": "Clubs are set up by us",
-    "clubIntro": "A club workspace gathers your operators, games and resources in one place. We set it up with you and agree the limits and the price that fit your club.",
+    "clubIntro": "A club gathers your organizers, games and resources in one place. We set it up with you and agree the limits and the price that fit your club.",
     "clubIncludesTitle": "What a club includes",
-    "clubIncludesMembers": "Every operator in your club in one shared workspace",
+    "clubIncludesMembers": "Every organizer in your club in one shared workspace",
     "clubIncludesResources": "Shared bases, challenges and a club resource library",
     "clubIncludesLimits": "Games, members and storage limits tailored to your club",
     "clubIncludesInvoice": "One invoice for the club, set up and billed by us",
@@ -1381,7 +1486,7 @@
       "expired": "Expired"
     },
     "perm": {
-      "operate": "Operate games",
+      "operate": "Run games",
       "create": "Create games",
       "delete": "Delete games",
       "invite": "Invite members",
@@ -1389,7 +1494,30 @@
       "billing": "Manage billing",
       "resources": "Manage resources"
     },
-    "declineInvite": "Decline"
+    "declineInvite": "Decline",
+    "games": "Games",
+    "inviteTitle": "Invite someone",
+    "inviteHint": "They get an email and join the club when they accept.",
+    "inviteLabel": "Email address",
+    "memberLimit_one": "Your club has reached its limit of {{count}} member.",
+    "memberLimit_other": "Your club has reached its limit of {{count}} members.",
+    "people": "People",
+    "peopleHint": "Who is in the club and what each person can do.",
+    "membersError": "Could not load the members.",
+    "allPermissions": "Can do everything",
+    "invitedByName": "Invited by {{name}}",
+    "standing": "Membership",
+    "removeTitle": "Remove {{name}}?",
+    "removeConfirm": "They lose access to the games and resources of {{club}}. You can invite them again.",
+    "membersIntro": "Who runs games with {{club}}.",
+    "resourcesIntro": "Documents and files every game of the club can use.",
+    "chooseClub": "Which club?",
+    "chooseClubHint": "Your personal workspace is open. Pick a club to see its page.",
+    "noClub": "This page belongs to a club",
+    "noClubHint": "In a club, several people share games and resources.",
+    "editPermissionsHint": "Every member can run games.",
+    "invitation": "{{name}} invites you to {{club}}.",
+    "invitationPlain": "You are invited to {{club}}."
   },
   "resources": {
     "title": "Resources",
@@ -1397,17 +1525,14 @@
     "newDocument": "New document",
     "search": "Search resources...",
     "noResources": "No resources yet",
-    "sharedWithPlayers": "Shared with players",
     "folders": "Folders",
     "newFolder": "New folder",
     "rename": "Rename",
     "deleteConfirm": "Are you sure you want to delete this resource?",
     "deleteFolderConfirm": "Are you sure you want to delete this folder?",
-    "storageUsed": "Storage used",
-    "attachFile": "Attach file",
     "pickResource": "Select a resource",
     "gameResources": "Game resources",
-    "orgResources": "Organization resources",
+    "orgResources": "Club resources",
     "untitledDocument": "Untitled document",
     "gameHelp": "Add documents or upload files for this game. Share them with players when they are ready.",
     "shareWithPlayers": "Share with players",
@@ -1425,10 +1550,12 @@
     "deleteItem": "Delete {{name}}",
     "deleteFolder": "Delete folder {{name}}",
     "deleteTitle": "Delete {{name}}?",
-    "deleteFolderTitle": "Delete folder {{name}}?"
+    "deleteFolderTitle": "Delete folder {{name}}?",
+    "noMatch": "Nothing matches your search",
+    "noResourcesHint": "Add rules, maps or safety notes once and use them in every game."
   },
   "billing": {
-    "title": "Billing & Plan",
+    "title": "Billing and plan",
     "personal": "Personal workspace",
     "currentPlan": "Current plan",
     "manageSub": "Manage subscription",
@@ -1444,9 +1571,9 @@
     "included": "Included",
     "notIncluded": "Not included",
     "monthly": "Monthly",
-    "successTitle": "Subscription activated!",
+    "successTitle": "Your subscription is active",
     "successDesc": "Your subscription is now active.",
-    "goToDashboard": "Go to Dashboard",
+    "goToDashboard": "Go to your games",
     "cancelledTitle": "Checkout cancelled",
     "cancelledDesc": "No charges were made. You can try again anytime.",
     "returnToBilling": "Return to billing",
@@ -1456,23 +1583,23 @@
     "paymentFailed": "Payment failed. We're retrying automatically.",
     "gracePeriod": "Your subscription will be frozen soon. Please update your payment method.",
     "resolve": "Resolve",
-    "operatorsPerGame": "Operators per game",
+    "operatorsPerGame": "Organizers per game",
     "basesPerGame": "Bases per game",
     "playersPerGame": "Players per game",
     "maxFileSize": "Max file size",
     "resourceStorage": "Resource storage",
     "billingPeriod": "Billing period",
     "renewsOn": "Renews on",
-    "history": "Billing History",
+    "history": "Invoices",
     "noInvoices": "No invoices yet",
     "loadMore": "Load more",
     "invoiceStatus": {
       "paid": "Paid",
       "open": "Open",
       "failed": "Failed",
-      "void": "Void",
+      "void": "Cancelled",
       "draft": "Draft",
-      "uncollectible": "Uncollectible"
+      "uncollectible": "Not collected"
     },
     "tax": "Tax",
     "refunded": "Refunded",
@@ -1481,57 +1608,69 @@
     "lineItemsLabel": "Line items",
     "paymentMethodLabel": "Payment method",
     "proPlan": "Pro",
-    "proDesc": "Unlimited games, more operators per game, larger uploads, and location check-in.",
+    "proDesc": "Unlimited games, more organizers per game, larger uploads, and location check-in.",
     "perMonth": "/ month",
     "perYear": "/ year",
     "yearly": "Yearly",
     "billingCycleLabel": "Billing cycle",
     "yearlySavings": "Save €17.88 compared with monthly",
     "yearlyOffer": "Save €17.88 a year with yearly billing",
-    "clubIncludesMembers": "Every operator in your club in one shared workspace",
+    "clubIncludesMembers": "Every organizer in your club in one shared workspace",
     "clubIncludesResources": "Shared bases, challenges and a club resource library",
     "clubIncludesInvoice": "One invoice for the club, set up and billed by us",
-    "clubContact": "Talk to us about a club"
+    "clubContact": "Talk to us about a club",
+    "invoice": "Invoice",
+    "invoicesError": "Could not load the invoices."
   },
   "profile": {
     "title": "Profile",
     "tabs": {
       "general": "General",
-      "security": "Security",
+      "security": "Password",
       "billing": "Billing",
-      "dangerZone": "Danger Zone"
+      "dangerZone": "Delete account"
     },
     "name": "Name",
     "email": "Email",
-    "role": "Role",
-    "memberSince": "Member since",
+    "role": "You are",
+    "memberSince": "Here since",
     "save": "Save",
     "cancel": "Cancel",
-    "edit": "Edit",
-    "emailVerificationNote": "A verification email will be sent to the new address",
-    "emailVerificationSent": "Verification email sent. Check your inbox.",
-    "emailConfirmed": "Email address updated successfully.",
-    "nameUpdated": "Name updated successfully.",
+    "edit": "Change",
+    "emailVerificationNote": "We send a confirmation to the new address. Until you confirm it, the old one stays.",
+    "emailVerificationSent": "Check your inbox to confirm the new address.",
+    "emailConfirmed": "Your new email address is confirmed.",
+    "nameUpdated": "Name saved.",
     "security": {
       "currentPassword": "Current password",
       "newPassword": "New password",
-      "confirmPassword": "Confirm new password",
+      "confirmPassword": "New password again",
       "changePassword": "Change password",
-      "passwordChanged": "Password changed successfully. Other sessions have been logged out.",
-      "invalidCurrentPassword": "Current password is incorrect",
-      "passwordMismatch": "Passwords do not match"
+      "passwordChanged": "Password changed. Your other devices are signed out.",
+      "invalidCurrentPassword": "That is not your current password.",
+      "passwordMismatch": "The two passwords differ.",
+      "hint": "Changing it signs you out on your other devices.",
+      "length": "At least 8 characters, one uppercase letter and one digit."
     },
     "dangerZone": {
-      "title": "Delete Account",
-      "warning": "This action is irreversible. All your data will be permanently deleted.",
+      "title": "Delete account",
+      "warning": "Your account and all its data are deleted for good. This cannot be undone.",
       "confirmEmail": "Type your email to confirm",
       "deleteButton": "Delete my account",
-      "activeGamesBlock": "Cannot delete account while you own active games. Please end or delete them first.",
-      "deleted": "Account deleted successfully."
-    }
+      "activeGamesBlock": "You still own active games. End or delete them first.",
+      "deleted": "Your account is deleted."
+    },
+    "account": "Your account",
+    "editField": "Change {{field}}",
+    "roles": {
+      "operator": "Organizer",
+      "admin": "Admin",
+      "participant": "Player"
+    },
+    "appLanguage": "Language of the app"
   },
   "quota": {
-    "gameLimit": "Game limit reached. Upgrade your plan.",
+    "gameLimit": "You have reached the number of active games in your plan. End one or choose a bigger plan.",
     "memberLimit": "Member limit reached. Upgrade your plan."
   },
   "command": {
@@ -1545,7 +1684,7 @@
         "manualCheckIn": "Manual Check-in",
         "manualCheckInDesc": "Bypass NFC scan for this team",
         "markCompleted": "Mark Completed",
-        "markCompletedDesc": "Award points without submission",
+        "markCompletedDesc": "Award points without an answer",
         "unlockOverride": "Unlock Override",
         "unlockOverrideDesc": "Make base visible for team"
       },
@@ -1558,30 +1697,49 @@
       "cancel": "Cancel",
       "sending": "Sending...",
       "confirm": "Confirm",
-      "selectBase": "Select base..."
+      "selectBase": "Select base...",
+      "hint": "For when something went wrong out there. It is recorded in the activity log.",
+      "done": {
+        "checkIn": "Checked in",
+        "unlock": "Unlocked",
+        "completed": "Marked as completed"
+      }
     },
     "feed": {
-      "allTeams": "All teams"
+      "allTeams": "All teams",
+      "title": "Live activity",
+      "filter": "Filter activity",
+      "anyTime": "Any time",
+      "empty": "No activity yet. Events will appear here once teams start playing.",
+      "emptyFilter": "No activity matches this filter.",
+      "justNow": "just now"
     },
     "notify": {
       "selectTeam": "Select team...",
       "placeholder": "Type your message...",
       "send": "Send",
-      "sent": "Sent!"
+      "sent": "Sent!",
+      "title": "Message teams",
+      "oneTeam": "One team",
+      "recent": "Recent"
     },
     "leaderboard": {
       "noLocation": "No location data",
       "lastSeenNow": "Last seen just now",
       "lastSeen_one": "Last seen 1 min ago",
-      "lastSeen_other": "Last seen {{count}} min ago"
+      "lastSeen_other": "Last seen {{count}} min ago",
+      "title": "Leaderboard",
+      "empty": "No points yet",
+      "viewAs": "Show the map for {{team}}",
+      "viewAll": "Show all teams"
     },
     "stats": {
       "teams": "Teams",
-      "pending": "Pending",
+      "pending": "Waiting",
       "progress": "Progress",
-      "elapsed": "Elapsed",
+      "elapsed": "Time",
       "players": "Players",
-      "notify": "Notify",
+      "notify": "Message",
       "activity": "Activity",
       "results": "Results",
       "label": "Live game summary"
@@ -1593,66 +1751,178 @@
       "unlinked": "{{file}} arrived, but its answer was not sent ({{minutes}} min ago).",
       "unnamed": "A file",
       "hint": "The files are safe on the player's phone. Ask the team to open PointFinder with a connection; the upload carries on by itself."
+    },
+    "attention": {
+      "title": "Needs you",
+      "clear": "Nothing needs you right now.",
+      "oldest": "Oldest: {{age}}",
+      "atBase": "{{age}} at {{base}}, no answer yet",
+      "lastSeen": "Last seen {{age}} ago",
+      "more_one": "{{count}} more team",
+      "more_other": "{{count}} more teams",
+      "less": "Show less",
+      "toCheck_one": "{{count}} team to check",
+      "toCheck_other": "{{count}} teams to check"
+    },
+    "base": {
+      "arrived": "arrived {{age}} ago",
+      "challenges": "Challenges here",
+      "review_one": "Review answer",
+      "review_other": "Review {{count}} answers"
+    },
+    "team": {
+      "done_one": "{{count}} done",
+      "done_other": "{{count}} done",
+      "bases": "Bases",
+      "underWay": "Under way",
+      "view": "Show its map",
+      "moreBases_one": "{{count}} more base",
+      "moreBases_other": "{{count}} more bases"
     }
   },
   "review": {
-    "title": "Submissions",
+    "title": "Answers",
     "filters": {
-      "pending": "Pending",
+      "pending": "Waiting",
       "all": "All",
       "approved": "Approved",
       "rejected": "Rejected"
     },
     "allTeams": "All teams",
-    "emptyPending": "All caught up! No pending submissions to review.",
-    "emptyFilter": "No submissions match this filter.",
+    "emptyPending": "Nothing waiting.",
+    "emptyFilter": "No answers match this filter.",
     "unknownTeam": "Unknown",
     "unknownChallenge": "Unknown",
-    "backToSubmissions": "Back to submissions",
-    "selectOnePrompt": "Select a submission from the list to review it.",
-    "keyboardHintDesktop": "Use ↑↓ to navigate, A to approve, R to reject.",
+    "backToSubmissions": "All answers",
+    "selectOnePrompt": "Pick an answer from the list",
+    "keyboardHintDesktop": "Use ↑↓ to move, A to approve and R to reject.",
     "kbd": {
       "approve": "Approve",
       "reject": "Reject",
       "navigate": "Navigate",
       "skip": "Skip"
     },
-    "loading": "Loading submissions...",
-    "loadError": "Could not load submissions.",
-    "retry": "Retry"
+    "loadError": "Could not load the answers.",
+    "finish": {
+      "title": "All answers reviewed",
+      "hint": "New answers show up here as soon as a team sends one.",
+      "hintEnded": "The game is over. The results are ready.",
+      "noneTitle": "No answers yet",
+      "noneHint": "When a team sends an answer, it waits here for you.",
+      "back": "Back to the map",
+      "results": "See the results"
+    },
+    "position": "{{current}} of {{total}} waiting",
+    "points": "Points",
+    "notes": "Organizer notes",
+    "resolvedFor": "Expected for {{team}}",
+    "missingVariable": "\"{{key}}\" has no value for this team.",
+    "gone": "This answer is no longer here.",
+    "fileError": "This file could not be loaded.",
+    "photo": {
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "previous": "Previous photo",
+      "next": "Next photo"
+    }
   },
   "dashboard": {
-    "yourGames": "Your Games",
-    "createYourFirst": "Create your first game to get started.",
-    "loadFailed": "Failed to load games: {{err}}",
+    "yourGames": "Your games",
+    "createYourFirst": "Place a few bases on the map, write a challenge for each, and invite the teams.",
+    "loadFailed": "Could not load your games",
     "noMatches": "No games match \"{{query}}\".",
     "importBtn": "Import",
     "searchPlaceholder": "Search games...",
-    "noGamesYet": "No games yet"
+    "noGamesYet": "No games yet",
+    "clubGames": "Club games",
+    "endsAt": "Ends {{when}}",
+    "liveSince": "Since {{when}}",
+    "plannedFor": "Planned for {{when}}",
+    "todo": {
+      "bases": "Add bases",
+      "challenges": "Write challenges",
+      "tags_one": "Link {{count}} tag",
+      "tags_other": "Link {{count}} tags",
+      "teams": "Add teams",
+      "none": "Ready for the last check"
+    },
+    "baseCount_one": "{{count}} base",
+    "baseCount_other": "{{count}} bases",
+    "teamCount_one": "{{count}} team",
+    "teamCount_other": "{{count}} teams",
+    "answersWaiting_one": "answer waiting",
+    "answersWaiting_other": "answers waiting",
+    "nothingWaiting": "No answers waiting",
+    "liveNow": "Live now",
+    "openGame": "Open game",
+    "need": {
+      "answers_one": "{{count}} answer is waiting for you.",
+      "answers_other": "{{count}} answers are waiting for you.",
+      "live_one": "{{count}} game is live. Nothing needs you right now.",
+      "live_other": "{{count}} games are live. Nothing needs you right now.",
+      "setup_one": "{{count}} game is still in setup.",
+      "setup_other": "{{count}} games are still in setup.",
+      "nothing": "Nothing needs you right now.",
+      "running_one": "{{count}} game is live.",
+      "running_other": "{{count}} games are live."
+    },
+    "seePlan": "See your plan",
+    "loadFailedHint": "Your games are safe. Check your connection and try again.",
+    "onYourOwn": "Or start on your own:",
+    "clubNoGames": "{{club}} has no games yet",
+    "showAllGames": "Show all games",
+    "clubPrompt": "Organizing with others?",
+    "groups": {
+      "live": "Live",
+      "setup": "In setup",
+      "ended": "Ended"
+    },
+    "showEnded": "Show all {{count}} ended games",
+    "firstGameTitle": "Make your first game",
+    "guided": "Show me how",
+    "allYourGames": "All your games",
+    "libraryHint": "Everything you organize is in one place.",
+    "openLibrary": "Open your games",
+    "lead": {
+      "live": "Live now",
+      "setup": "In setup",
+      "ended": "Ended"
+    },
+    "stillToDo": "Still to do: {{list}}"
   },
   "import": {
-    "title": "Import Game",
-    "description": "Upload a game export file to create a new game with all bases, challenges, and teams.",
-    "invalidStructure": "Invalid game export file structure",
-    "unsupportedVersion": "This game export version is not supported.",
-    "denied": "You cannot import this game with the current permissions or settings.",
-    "renameFailed": "Could not change the name of the imported game.",
-    "failed": "Failed to import game. Please try again.",
+    "title": "Import a game",
+    "description": "Choose a file you exported from PointFinder. You get a new game with the same bases, challenges and teams.",
+    "invalidStructure": "This is not a PointFinder game file.",
+    "failed": "Could not import the game. Try again.",
     "importing": "Importing...",
-    "importBtn": "Import"
+    "importBtn": "Import",
+    "chooseFile": "Game file",
+    "counts": {
+      "bases_one": "{{count}} base",
+      "bases_other": "{{count}} bases",
+      "challenges_one": "{{count}} challenge",
+      "challenges_other": "{{count}} challenges",
+      "teams_one": "{{count}} team",
+      "teams_other": "{{count}} teams",
+      "tags_one": "{{count}} tag",
+      "tags_other": "{{count}} tags",
+      "stages_one": "{{count}} stage",
+      "stages_other": "{{count}} stages"
+    }
   },
   "build": {
     "quiz": {
-      "capabilityError": "Could not check quiz authoring availability",
+      "capabilityError": "We could not check whether quizzes are available.",
       "tooLarge": "Quiz exceeds 256 KiB. Shorten the questions or options.",
-      "title": "Scored quiz",
+      "title": "Quiz with points",
       "add": "Add scored quiz",
       "open": "View quiz",
-      "legacyNote": "Compatible: this base has one fixed manual text challenge. Saving replaces its ordinary answer with a team quiz; its game points stay unchanged.",
-      "incompatible": "Use a fixed text challenge with no automatic check or answer key. It must not be used at another base or have conflicting assignments.",
-      "setupOnly": "Quiz definitions are read-only after setup.",
-      "disabled": "Quiz authoring is not enabled.",
-      "gamePoints": "Game points on pass",
+      "legacyNote": "Teams answer a few questions together instead of writing one answer. The points for this base stay the same.",
+      "incompatible": "A quiz takes the place of a written answer that you review. It needs a pinned challenge every team gets, used at this base only, with automatic checking off and no accepted answers.",
+      "setupOnly": "You can read the quiz here. It only changes while the game is being set up.",
+      "disabled": "Quizzes cannot be edited here at the moment.",
+      "gamePoints": "Points for passing",
       "minPassMarks": "Minimum marks to pass",
       "questionWeight": "Question marks",
       "maximum": "Maximum possible marks: {{count}}",
@@ -1672,14 +1942,15 @@
       "down": "Move down",
       "addQuestion": "Add question",
       "save": "Save quiz",
-      "revision": "Server revision: {{revision}}",
+      "revision": "Saved version: {{revision}}",
       "resolveDraft": "Review unsaved quiz at base {{base}}",
-      "retainedProgress": "This quiz is read-only because the base has progress in this run.",
-      "localDraft": "View unsaved local quiz",
-      "conflict": "The server version changed. Check the latest version before trying again.",
-      "compare": "Compare with the server version",
-      "detach": "Detach quiz",
-      "detachWarning": "Remove this quiz from the base and restore ordinary challenge answers? Unsaved quiz edits will be discarded."
+      "retainedProgress": "Teams have already played this base, so the quiz can only be read.",
+      "localDraft": "See your unsaved quiz",
+      "conflict": "Someone else saved this quiz. Look at their version before you try again.",
+      "compare": "Compare with the saved version",
+      "detach": "Remove quiz",
+      "detachWarning": "Remove this quiz and go back to a written answer? Changes you have not saved are lost.",
+      "whyNot": "Want a quiz here instead?"
     },
     "filters": {
       "label": "Quick filters",
@@ -1689,7 +1960,7 @@
       "noStage": "No stage",
       "clear": "Clear filters"
     },
-    "openContent": "Open Content Panel",
+    "openContent": "Bases, challenges and teams",
     "mapLoading": "Loading map…",
     "mapUnavailable": "The map could not load. Check your connection and try again.",
     "drawer": {
@@ -1698,22 +1969,19 @@
       "teams": "Teams",
       "stages": "Stages",
       "nfcTags": "Tags",
-      "newBase": "New Base",
-      "newChallenge": "New Challenge",
-      "newTeam": "New Team",
-      "newStage": "New Stage",
-      "autoAssign": "Auto-link challenges",
-      "documents": "Documents"
+      "newBase": "New base",
+      "newChallenge": "New challenge",
+      "newTeam": "New team",
+      "newStage": "New stage",
+      "autoAssign": "Give every empty base a challenge that is not used yet",
+      "documents": "Documents",
+      "autoAssignShort": "Fill empty bases"
     },
     "mapActions": "Map actions",
     "placeBaseHere": "Place base here",
     "searchBases": "Search bases...",
     "searchBasesEmpty": "No bases match your search",
     "noBasesYet": "No bases yet",
-    "selectBasePrompt": "Select a base to view details",
-    "selectChallengePrompt": "Select a challenge to view details",
-    "selectTeamPrompt": "Select a team to view details",
-    "selectStagePrompt": "Select a stage to view details",
     "baseNotFound": "Base not found",
     "challengeNotFound": "Challenge not found",
     "teamNotFound": "Team not found",
@@ -1722,16 +1990,19 @@
     "searchChallengesEmpty": "No challenges match your search",
     "noChallengesYet": "No challenges yet",
     "noTeamsYet": "No teams yet",
-    "baseDescription": "Base description...",
+    "baseDescription": "Anything worth knowing about this place…",
     "correctAnswerPlaceholder": "Type an answer and press Enter",
-    "operatorNotesPlaceholder": "Internal notes visible only to operators...",
-    "completionPlaceholder": "What teams see after completing this challenge...",
-    "challengeContentPlaceholder": "Challenge content...",
+    "operatorNotesPlaceholder": "Only organizers see this. Players never do.",
+    "completionPlaceholder": "A hint, a story or a well done, once this is solved…",
+    "challengeContentPlaceholder": "Tell teams what to do here…",
     "tagPlaceholder": "Tag name...",
-    "variableKeyPlaceholder": "Variable key (e.g. teamCode)",
-    "variableValuePlaceholder": "Value...",
+    "variableKeyPlaceholder": "Name, e.g. nextPlace",
+    "variableValuePlaceholder": "Value for this team",
     "stage": {
-      "createFailed": "Failed to create stage: {{err}}"
+      "createFailed": "Failed to create stage: {{err}}",
+      "bases_one": "{{count}} base",
+      "bases_other": "{{count}} bases",
+      "defaultName": "Stage {{number}}"
     },
     "assignments": {
       "phoneHint": "Tap a base to choose what each team meets there.",
@@ -1746,7 +2017,7 @@
       "pickerPoints_one": "{{count}} pt",
       "pickerPoints_other": "{{count}} pts",
       "pickerLocationBound": "Location-bound",
-      "pickerPinned": "Pinned",
+      "pickerPinned": "Pinned challenge",
       "pickerAnswer": {
         "text": "Text",
         "file": "File",
@@ -1754,9 +2025,9 @@
         "single_choice": "Single choice",
         "multiple_choice": "Multiple choice"
       },
-      "open": "Link challenges",
-      "title": "Link challenges",
-      "hint": "One challenge per base. All teams share it, or each team gets its own — the grid keeps a challenge at one base per team.",
+      "open": "Who gets what",
+      "title": "Who gets which challenge",
+      "hint": "One challenge per base. All teams share it, or each team gets its own. No team meets the same challenge twice.",
       "close": "Done",
       "base": "Base",
       "allTeams": "All teams",
@@ -1784,10 +2055,10 @@
       "confirmMergeBody": "The first team's choice becomes everyone's; the other teams' choices go."
     },
     "unlocks": {
-      "title": "Reveals bases",
+      "title": "Reveals hidden bases",
       "hint": "When a team completes this challenge here, these hidden bases appear on their map.",
-      "needsPinAndLocation": "To reveal bases, pin this challenge to a base and make it location bound.",
-      "noHiddenBases": "No hidden bases to reveal yet. Hide a base in its visibility setting first.",
+      "needsPinAndLocation": "To reveal bases, pin this challenge to a base and turn on “Teams must be at the base”.",
+      "noHiddenBases": "No hidden bases yet. Open a base and hide it from the teams' map first.",
       "claimedBy": "Already revealed by “{{challenge}}”"
     },
     "baseSubtitle": {
@@ -1796,16 +2067,15 @@
       "allTeams": "{{challenges}} · All teams",
       "teamSpecific": "{{challenges}} · {{count}} team-specific"
     },
-    "unavailablePin": "The fixed challenge is unavailable in this game.",
+    "unavailablePin": "The challenge pinned to this base is not in this game any more.",
     "clearUnavailablePin": "Clear unavailable pin",
-    "fixedChallengeTitle": "Fixed Challenge",
-    "fixedChallengeNote": "Prevents random assignment",
+    "fixedChallengeNote": "Pinned here, so every team gets exactly this one.",
     "previewNeedsTeam": "Create at least one team to preview",
     "selectTriggerBase": "Select a base...",
     "stageTransition": {
-      "scheduled": "Scheduled {{time}}",
-      "trigger": "Trigger: {{base}}",
-      "manual": "Manual"
+      "scheduled": "Opens at {{time}}",
+      "trigger": "Opens after {{base}}",
+      "manual": "You open it"
     },
     "unknownBase": "Unknown base",
     "gameNotFound": "Game not found",
@@ -1823,27 +2093,22 @@
       "partialFailure": "The base is saved. Retry to finish its challenge, or close to continue editing it.",
       "failure": "Could not save. Your text is still here.",
       "launching": "Going live…",
-      "goLive": "Go Live",
+      "goLive": "Go live",
       "launchFailed": "The game could not go live. Check the connection and try again.",
       "firstBase": "Place your first base",
-      "firstBaseHint": "Zoom to your game’s location and tap the map. Add the task there; every team gets it by default."
+      "firstBaseHint": "A base is a spot teams walk to. Find the area, then tap the map."
     },
     "rules": {
-      "scoring": "Scoring",
-      "notes": "Notes for operators",
-      "discovery": "Discovery and location",
-      "variables": "Different answers for each team",
-      "afterCompletion": "After completing the challenge"
+      "variables": "Different for each team"
     },
     "editor": {
-      "identity": "Challenge",
       "title": "Title",
-      "answerType": "Challenge type",
+      "answerType": "What teams send in",
       "text": "Text",
       "file": "File",
       "none": "None",
       "autoValidate": "Check answers automatically",
-      "content": "Player instructions",
+      "content": "What players read",
       "edit": "Edit",
       "preview": "Preview",
       "editorMode": "Editor mode",
@@ -1851,21 +2116,20 @@
       "answerConfiguration": "Accepted answers",
       "correctAnswers": "Correct answer(s)",
       "noAnswers": "No answers configured",
-      "unknownVariables": "Unknown variables:",
-      "answerHint": "Matching answers are approved automatically when automatic checking is on. You can reference values that differ for each team.",
+      "unknownVariables": "Not set up yet:",
+      "answerHint": "An answer that matches one of these is accepted right away; anything else comes to you. Values that differ per team work here too.",
       "points": "Points",
-      "notes": "Operator notes",
-      "location": "Location requirements",
-      "physicalPresence": "Require physical presence",
+      "notes": "Notes for organizers",
+      "location": "Where teams must be",
+      "physicalPresence": "Teams must be at the base",
       "variables": "Team values for this challenge",
-      "afterCompletion": "After completion",
+      "afterCompletion": "What teams see afterwards",
       "delete": "Delete challenge",
       "tags": "Tags",
       "name": "Name",
-      "locationAndCheckIn": "Location & check-in",
-      "moveBaseHint": "Tap the map to move this base.",
-      "preciseCoordinates": "Precise coordinates",
-      "visibility": "Visibility",
+      "moveBaseHint": "Tap this small map to move the base.",
+      "preciseCoordinates": "Type coordinates",
+      "visibility": "On the teams' map",
       "baseLocation": "Location & check-in · {{method}}",
       "baseVisibility": "Visibility · {{visibility}}",
       "visible": "Visible",
@@ -1874,15 +2138,27 @@
       "newBase": "New base",
       "newChallenge": "New challenge",
       "createBaseError": "Could not create the base. Choose its position to try again.",
-      "createEmptyChallenge": "Create empty challenge",
-      "challengeHere": "Challenge",
-      "chooseExistingChallenge": "Choose an existing challenge",
-      "appearsAt": "Where this challenge appears",
+      "createEmptyChallenge": "Write a challenge",
+      "challengeHere": "What teams do here",
+      "chooseExistingChallenge": "Use an existing one",
+      "appearsAt": "Where teams find it",
       "single_choice": "Single choice",
       "multiple_choice": "Multiple choice",
       "saveBaseFirst": "The base could not be saved. Fix it or retry before opening its challenge.",
       "baseInvalid": "Fix the base details before opening its challenge.",
-      "resumingChallenge": "Finishing the challenge you started…"
+      "resumingChallenge": "Finishing the challenge you started…",
+      "checkInTitle": "How teams check in",
+      "checkInHint": "What proves that a team reached this base.",
+      "moveTitle": "Where it is",
+      "visibleHint": "Teams see this base from the start, or from when its stage opens.",
+      "hiddenHint": "Teams find it when a challenge reveals it, or when you unlock it for them.",
+      "noTags": "None",
+      "nothingYet": "Nothing yet",
+      "shortDescription": "In one sentence",
+      "physicalPresenceHint": "The challenge then belongs to one place, so give it a base.",
+      "presenceOn": "At the base",
+      "presenceOff": "Anywhere",
+      "unknownConfirm": "These team values do not exist yet: {{names}}\n\nTeams would see them exactly like this. Save anyway?"
     },
     "choice": {
       "options": "Options",
@@ -1906,7 +2182,6 @@
       }
     },
     "stageEditor": {
-      "identity": "Stage",
       "transition": "When this stage opens",
       "transitionType": {
         "scheduled": "Scheduled",
@@ -1914,9 +2189,9 @@
         "manual": "Manual"
       },
       "scheduledAt": "Opens at",
-      "triggerBase": "Trigger base (from previous stages)",
+      "triggerBase": "Opens for everyone when the first team completes",
       "noPreviousBases": "No bases available from previous stages",
-      "manualHint": "Activated by operator",
+      "manualHint": "This stage stays closed until you open it during the game.",
       "bases": "Bases in this stage ({{count}})",
       "noBases": "No bases in this stage yet",
       "addExisting": "Add existing base",
@@ -1925,8 +2200,87 @@
       "delete": "Delete stage",
       "order": "Base order",
       "enforceOrder": "Visit this stage's bases in order",
-      "enforceOrderHint": "Teams check in at this stage's bases from 1 onwards. Other stages keep their own setting."
-    }
+      "enforceOrderHint": "Teams check in at this stage's bases from 1 onwards. Other stages keep their own setting.",
+      "openNow": "Open stage",
+      "openTitle": "Open {{stage}} for every team?",
+      "openDescription_zero": "It has no bases yet. You can't close the stage again while the game runs.",
+      "openDescription_one": "Its {{count}} base appears for every team right away. You can't close the stage again while the game runs.",
+      "openDescription_other": "Its {{count}} bases appear for every team right away. You can't close the stage again while the game runs.",
+      "openFailed": "Could not open the stage. Check the connection and try again.",
+      "openFromStart": "Open from the start: teams see these bases as soon as the game goes live."
+    },
+    "noStagesYet": "No stages yet",
+    "panel": {
+      "back": "Back to {{section}}"
+    },
+    "place": {
+      "title": "Where does the base go?",
+      "hint": "Tap the map, or let us find the spot.",
+      "useLocation": "Use my location",
+      "locating": "Finding you…",
+      "paste": "Or paste coordinates or a map link",
+      "find": "Find",
+      "notUnderstood": "We could not read a place from that. Try something like 38.7223, -9.1393.",
+      "shortLink": "Short links hide the place. Open it in your browser and copy the long address, or paste the coordinates.",
+      "denied": "PointFinder may not use your location. Allow it in your device settings, or tap the map.",
+      "unavailable": "We could not find you. Try again outside, or tap the map.",
+      "confirmTitle": "Is this the spot?",
+      "confirmHint": "Tap the map if it should be somewhere else.",
+      "accuracy": "Your phone knows this to about {{count}} m. Tap the map to move it.",
+      "confirm": "Place the base here",
+      "newSpot": "New base"
+    },
+    "list": {
+      "noTag": "No tag yet",
+      "noBase": "Not at a base yet",
+      "teams_one": "{{count}} team",
+      "teams_other": "{{count}} teams",
+      "stages_one": "{{count}} stage",
+      "stages_other": "{{count}} stages",
+      "joinCode": "Join code",
+      "basesHint": "A base is a spot teams walk to. Tap the map to add one.",
+      "challengesHint": "A challenge is what teams do when they reach a base.",
+      "teamsHint": "Each team gets a code. Players type it in to join.",
+      "stagesHint": "Stages open groups of bases one after another. Most games do without."
+    },
+    "answerType": {
+      "text": "Written answer",
+      "file": "Photo or file",
+      "none": "Just check in",
+      "single_choice": "Pick one",
+      "multiple_choice": "Pick several"
+    },
+    "answerHint": {
+      "text": "Teams type an answer. You review it, or let the app check it.",
+      "file": "Teams send a photo, video or other file, and you review it.",
+      "none": "Reaching the base is enough. There is nothing to send in.",
+      "single_choice": "Teams choose one option. The app checks it.",
+      "multiple_choice": "Teams choose every option that fits. The app checks it."
+    },
+    "tagsPage": {
+      "intro": "What goes to each base before the game starts.",
+      "empty": "No bases yet",
+      "emptyHint": "Place a base on the map first. Its tag or code appears here.",
+      "nfc": "NFC tags",
+      "linked": "{{done}} of {{count}} linked",
+      "needsPhone": "To write a tag, open this game in the PointFinder app and hold the phone against it.",
+      "qr": "QR codes",
+      "qrHint": "Print them and leave one at each base.",
+      "location": "By location",
+      "locationHint": "Nothing to bring. Teams check in when they are close enough.",
+      "within": "Within {{meters}} m"
+    },
+    "tagCreate": "Create",
+    "tagNew": "New tag",
+    "variableKeyRequired": "Give it a name first.",
+    "variableKeyInvalid": "Start with a letter. Use only letters, digits and _.",
+    "variableKeyDuplicate": "That name is already used.",
+    "createVariableTitle": "New team value",
+    "createVariableDescriptionChallenge": "One name in this challenge, with a different value for each team.",
+    "createVariableDescriptionGame": "One name in any text of this game, with a different value for each team.",
+    "variableKeyLabel": "Name",
+    "variableValuesLabel": "What each team sees (you can fill this in later)",
+    "createVariableNoTeams": "Create a team first, then give each one its value."
   },
   "command2": {
     "empty": {
@@ -1950,11 +2304,15 @@
     "over": "Over limit",
     "empty": "No quota information is available for this workspace.",
     "error": "Could not load workspace quotas.",
-    "cycle": { "monthly": "Monthly", "annual": "Yearly", "lifetime": "Lifetime" },
+    "cycle": {
+      "monthly": "Monthly",
+      "annual": "Yearly",
+      "lifetime": "Lifetime"
+    },
     "used": "used",
     "of": "of",
-    "unlimited": "unlimited",
-    "usageTitle": "Usage & Limits"
+    "unlimited": "Unlimited",
+    "usageTitle": "Plan and usage"
   },
   "invites": {
     "accept": "Accept",
@@ -1962,7 +2320,10 @@
     "declineConfirmTitle": "Decline invitation?",
     "declineConfirmDescription": "The invitation will be removed and you won't be able to join this game from it.",
     "declineFailed": "Failed to decline invitation.",
-    "declined": "Invitation declined."
+    "declined": "Invitation declined.",
+    "invitation": "{{name}} invites you to organize {{game}}.",
+    "invitationPlain": "You are invited to organize {{game}}.",
+    "aGame": "a game"
   },
   "playerApp": {
     "quiz": {
@@ -1971,16 +2332,16 @@
       "next": "Next",
       "review": "Review answers",
       "answered": "{{answered}} of {{total}} questions answered",
-      "submitTeam": "Submit for team",
+      "submitTeam": "Send for the team",
       "savedHere": "Draft saved on this device",
       "queued": "Your answers are queued on this device.",
-      "slotStale": "Your team has already submitted.",
-      "staleRevision": "The quiz has changed. Answers from the previous version cannot be submitted.",
+      "slotStale": "Your team has already answered.",
+      "staleRevision": "The quiz has changed. Answers from the previous version cannot be sent.",
       "staleRun": "These answers belong to an earlier game and cannot be used in this run.",
-      "duplicateKept": "Your team already submitted. Your answers were kept for the organizer.",
-      "localConflict": "Different answers were already submitted from this device. Your changes were not sent.",
+      "duplicateKept": "Your team has already answered. Your answers were kept for the organizer.",
+      "localConflict": "Different answers were already sent from this device. Your changes were not sent.",
       "cacheFailed": "This quiz could not be saved for offline use. Keep your connection to view it.",
-      "oldContentUnavailable": "The questions for this version are no longer available on this device. Your submitted answers have not been changed.",
+      "oldContentUnavailable": "The questions for this version are no longer available on this device. The answers you sent have not been changed.",
       "passed": "Your team passed.",
       "failed": "Your team did not pass.",
       "exhausted": "No attempts left. Ask the organizer about a retry.",
@@ -2008,33 +2369,31 @@
       "loading": "Loading…"
     },
     "welcome": {
-      "title": "PointFinder",
+      "title": "Your next adventure starts here",
       "androidExpiredRecovery": "Your session expired. To send saved work, ask the organizer for a rejoin code for your original guest, then choose Join a game. A team code creates a new guest and cannot restore that work.",
       "androidLegacyQueue": "Older offline work without a verified owner is kept on this device. It cannot be sent automatically. Keep the app installed and contact the organizer for help.",
       "androidLeaveNotice": "Leaving deletes your unsent check-ins, answers and queued media from this device. Stay and sync first if you want to keep them.",
       "androidEraseNotice": "Delete your player account and its unsent work, including queued media? If the app closes during deletion, it will finish removing the local work the next time it opens. This cannot be undone.",
-      "subtitle": "Explore, discover, and complete challenges with your team.",
+      "subtitle": "Find the bases, solve the challenges, bring your team home.",
       "joinGame": "Join a game",
-      "operatorLogin": "Sign in"
+      "operatorLogin": "Sign in",
+      "joinHint": "With a code from your organizer",
+      "signInHint": "To make games or find yours"
     },
     "join": {
       "title": "Join your team",
-      "subtitle": "Scan the QR code from your leader, or type the code.",
+      "subtitle": "Scan the QR code from your organizer, or type the code. No account needed.",
       "scanQr": "Scan QR code",
-      "enterCode": "Enter the code instead",
       "codeLabel": "Team code",
-      "nameTitle": "What should we call you?",
       "nameLabel": "Your name",
       "join": "Join",
-      "invalidCode": "That code doesn't match any team.",
-      "gameNotActive": "This game hasn't started yet. Ask your operator.",
+      "invalidCode": "That code doesn't match any team. Check it letter by letter, or ask the organizer.",
       "deviceInOtherTeam": "This phone already belongs to another team in this game.",
       "invalidQr": "That QR code isn't a PointFinder join code.",
       "scanUnavailable": "QR scanning needs the phone app. Type the code instead.",
       "openSettings": "Open settings",
-      "orEnterCode": "Or enter the code manually",
       "cameraDisabled": "Camera access is off. Enable it in settings to scan codes.",
-      "rejoinHint": "Enter your team code to join, or an organizer’s one-time rejoin code to get your progress back.",
+      "rejoinHint": "Got a rejoin code from the organizer? It works here too.",
       "signedInGuestCode": "This code returns to a guest’s progress. Use your team code to play as your account, or sign out first to return as the guest. The code has not been used.",
       "savingGuestAccess": "You’ve joined. This device will finish saving your guest access when you play online.",
       "retryLocalSave": "You’ve joined, but this device couldn’t save your access. Keep this screen open and retry. You don’t need another code.",
@@ -2042,7 +2401,7 @@
       "resumeUnavailable": "Your saved guest access no longer works. Sign in to your linked account or ask the organizer for a rejoin code.",
       "startFresh": "Forget saved access and join as a new player",
       "unlinkSignIn": "Sign in to the linked account to unlink",
-      "issueCode": "Issue rejoin code",
+      "issueCode": "Give a rejoin code",
       "issueFor": "Rejoin code for {{name}}",
       "shareCode": "Give this code privately to the player. They can enter it instead of the team code.",
       "expiresAt": "Single use. Expires at {{time}}.",
@@ -2050,15 +2409,25 @@
       "issueFailed": "Could not issue a code. Check the player is still a guest and try again.",
       "practiceFull": "This practice game already has its one player.",
       "signedInHint": "This phone will get your game back if this account already plays it.",
-      "teamFull": "This team is full. Ask the organizer for another team's code."
+      "teamFull": "This team is full. Ask the organizer for another team's code.",
+      "subtitleTyped": "Type the code from your organizer and your name. No account needed.",
+      "scan": "Scan",
+      "offline": "No connection. Your code and name stay here, so try again when you are back online.",
+      "gameOver": "This game is over. Ask the organizer for the code of the next one.",
+      "notOpenYet": "This game is not open yet. Try again when the organizer gives the start.",
+      "withAccount": "Play with an account",
+      "createOne": "Create one",
+      "playedBefore": "Played before?",
+      "organizing": "Organizing a game?",
+      "organizerSignIn": "Organizer sign-in"
     },
     "login": {
-      "title": "Operator sign in",
+      "title": "Organizer sign in",
       "email": "Email",
       "password": "Password",
       "signIn": "Sign in",
       "invalid": "Wrong email or password.",
-      "participantOnly": "This is a player account. Open the PointFinder app to play; operators need an operator account."
+      "participantOnly": "This is a player account. To play, join with your team code. To make games, create an organizer account with another email."
     },
     "nfc": {
       "holdToRead": "Hold your phone near the tag",
@@ -2072,7 +2441,7 @@
       "timeout": "No tag found.",
       "invalid": "This tag has no readable data.",
       "wrongBase": "That's the tag for {{name}}, not this one.",
-      "needsRewrite": "This tag is from an older version. Ask an operator to rewrite it.",
+      "needsRewrite": "This tag is from an older version. Ask the organizer to write it again.",
       "notWritable": "This tag is read-only.",
       "verifyMismatch": "The tag didn't verify. Try again."
     },
@@ -2080,17 +2449,17 @@
       "title": "Check in",
       "tapTag": "Tap the tag at the base",
       "scanning": "Looking for the tag…",
-      "success": "You're in!",
       "alreadyCheckedIn": "Your team already checked in here.",
       "queuedOffline": "Saved. It will sync when you're back online.",
       "scanQr": "Scan code",
       "wrongCode": "That code belongs to a different base.",
       "imHere": "I'm here",
-      "imHereHint": "Stay near the base for a minute to enable this.",
+      "imHereHint": "It opens by itself when you arrive. The button works after a minute close by.",
       "arrived": "Arrived at {{name}}",
       "found": "You found {{name}}",
       "foundUnknown": "You found a base",
-      "claimed": "Checked in from nearby. Your operator can see it."
+      "claimed": "Checked in from nearby. The organizer can see it.",
+      "scanQrHint": "Point the camera at the code"
     },
     "location": {
       "locating": "Finding your position…",
@@ -2111,13 +2480,21 @@
       "CHECK_IN_CLAIM_NOT_DWELLED": "Stay near the base a little longer, then try again.",
       "CHOICE_ALREADY_ANSWERED": "Your team already answered this one.",
       "CHOICE_SELECTION_INVALID": "Choose a valid option for this question.",
-      "QUIZ_ATTEMPT_REQUIRED": "Submit this base through its quiz.",
+      "QUIZ_ATTEMPT_REQUIRED": "Answer this base through its quiz.",
       "QUIZ_SLOT_STALE": "The team’s attempt changed. Refresh the quiz.",
       "QUIZ_REVISION_STALE": "The quiz changed. Refresh before answering.",
       "QUIZ_RUN_STALE": "This attempt belongs to a previous game run.",
       "QUIZ_CLOSED": "The quiz is closed for this action.",
       "QUIZ_KEY_REUSED": "This request was already used for a different action.",
-      "ACCOUNT_BLOCKED": "This account has been blocked by an administrator. Contact support if you think this is a mistake."
+      "ACCOUNT_BLOCKED": "This account has been blocked by an administrator. Contact support if you think this is a mistake.",
+      "GAME_ENDED": "The game has ended.",
+      "GAME_NOT_ACTIVE": "The game isn't running right now. Ask the organizer.",
+      "RATE_LIMITED": "Too many tries at once. Wait a minute and try again.",
+      "QUOTA_PLAYERS_PER_GAME_EXCEEDED": "This game is full. Tell the organizer.",
+      "QUOTA_FILE_SIZE_EXCEEDED": "This file is too large for this game. Send a smaller one.",
+      "UPLOAD_FILE_TOO_LARGE": "This file is too large. Send a smaller one.",
+      "UPLOAD_GAME_CAPACITY": "This game has no room for more files. Tell the organizer.",
+      "UPLOAD_SESSION_EXPIRED": "The upload took too long. Send the file again."
     },
     "sync": {
       "pending_one": "{{count}} action waiting to sync",
@@ -2143,31 +2520,28 @@
     "status": {
       "not_visited": "Not visited",
       "checked_in": "Checked in",
-      "submitted": "Submitted",
-      "completed": "Completed",
-      "rejected": "Try again"
+      "submitted": "Answered",
+      "completed": "Done",
+      "rejected": "Try again",
+      "waiting": "saved on this phone"
     },
     "logbook": {
-      "progress": "{{done}} of {{total}} visible bases completed",
       "locked": "Locked",
       "lockedHint": "Something is here. Keep going to unlock it.",
-      "nextUp": "Next up",
-      "empty": "No bases yet. Ask your operator.",
       "tapAny": "Tap a base tag",
-      "notLive": "The game isn't live right now.",
-      "ended": "This game has ended. Thanks for playing!",
-      "leave": "Leave game",
-      "leaveConfirm": "Leave this game? You can rejoin with the team code."
+      "ended": "This game has ended. Thanks for playing.",
+      "title": "Your trail",
+      "doneOf": "{{done}} of {{total}}",
+      "ofTotal_one": "of {{count}} base done",
+      "ofTotal_other": "of {{count}} bases done"
     },
     "base": {
       "checkedInAt": "Checked in {{time}}",
-      "tapToCheckIn": "Tap the tag at this base",
       "wrongTag": "That tag belongs to a different base.",
       "unknownTag": "That tag isn't part of your game.",
-      "noNfc": "This base has no tag. Ask your operator how to check in.",
-      "queued": "Saved offline. It will sync when you're back online.",
-      "unlocked_one": "You unlocked {{count}} new base!",
-      "unlocked_other": "You unlocked {{count}} new bases!"
+      "noNfc": "This base has no tag yet. Ask the organizer how to check in.",
+      "unlocked_one": "You unlocked {{count}} new base",
+      "unlocked_other": "You unlocked {{count}} new bases"
     },
     "challenge": {
       "answerLabel": "Your answer",
@@ -2176,13 +2550,11 @@
       "sendPhoto": "Send photo",
       "markDone": "Mark as done",
       "photoSoon": "Photo answers are coming in the next update.",
-      "pending": "Sent. Waiting for the operator to review.",
       "correct": "Correct!",
       "approved": "Approved!",
       "rejected": "Not accepted. Try again.",
       "rejectedWith": "Not accepted: {{reason}}",
-      "done": "Completed",
-      "noChallenge": "No challenge here. You're checked in."
+      "noChallenge": "Nothing to solve here. Your visit counts."
     },
     "operator": {
       "games": "Your games",
@@ -2193,24 +2565,23 @@
     },
     "map": {
       "title": "Map",
-      "list": "List",
       "legend": "Legend",
       "locate": "Show my position",
-      "locationOff": "Location is off. Operators can't see your team on their map.",
+      "locationOff": "Location is off. The organizer can't see where your team is.",
       "noBases": "No bases on the map yet.",
       "open": "Open",
-      "inbox": "Notifications",
+      "inbox": "Messages",
       "settings": "Settings",
       "introPrompt": {
-        "title": "Your field guide",
-        "body": "Get to know the controls right here in your game.",
+        "title": "First time here?",
         "open": "Show me around",
         "dismiss": "Not now"
       },
       "documents": "Documents",
       "backToGames": "Back to my games",
       "hideLegend": "Hide legend",
-      "tour": "Show me around"
+      "tour": "Show me around",
+      "menu": "Menu"
     },
     "settings": {
       "title": "Settings",
@@ -2219,29 +2590,24 @@
       "themeSystem": "System",
       "themeLight": "Light",
       "themeDark": "Dark",
-      "currentGame": "Current Game",
+      "currentGame": "This game",
       "game": "Game",
       "status": "Status",
       "yourTeam": "Your Team",
       "team": "Team",
       "yourProfile": "Your Profile",
-      "name": "Name",
-      "progress": "Progress",
-      "totalBases": "Total Bases",
-      "completed": "Completed",
-      "checkedIn": "Checked In",
-      "pendingReview": "Pending review",
-      "device": "Device",
+      "name": "Your name",
+      "completed": "Bases done",
+      "device": "For support",
       "deviceId": "Device ID",
-      "pendingActions": "Pending actions",
-      "privacy": "Privacy",
-      "privacyPolicy": "View Privacy Policy",
+      "pendingActions": "Waiting to send",
+      "privacyPolicy": "Privacy policy",
       "leaveGame": "Leave Game",
       "leaveGameTitle": "Leave Game?",
       "leaveGameMessage": "You will be disconnected from the current game. You can rejoin with the same code.",
-      "leaveGameUnsyncedTitle": "Unsynced Actions",
-      "leaveGameUnsyncedMessage_one": "You have {{count}} unsynced action. Leaving now will permanently discard it. Continue?",
-      "leaveGameUnsyncedMessage_other": "You have {{count}} unsynced actions. Leaving now will permanently discard them. Continue?",
+      "leaveGameUnsyncedTitle": "Some of your work isn't sent yet",
+      "leaveGameUnsyncedMessage_one": "{{count}} check-in or answer is only on this phone. If you leave now, it's lost for good.",
+      "leaveGameUnsyncedMessage_other": "{{count}} check-ins or answers are only on this phone. If you leave now, they're lost for good.",
       "deleteAccount": "Delete Account",
       "deleteAccountTitle": "Delete Account?",
       "deleteAccountMessage": "This will permanently delete your player account data for PointFinder. This action cannot be undone.",
@@ -2254,7 +2620,7 @@
       "notificationsBlocked": "Blocked in system settings",
       "notificationsUnavailable": "Not available in the browser",
       "enableNotifications": "Enable notifications",
-      "notificationsHint": "Get messages from your operator even when the app is closed.",
+      "notificationsHint": "Get messages from the organizer even when the app is closed.",
       "help": "Help",
       "howItWorks": "How PointFinder works",
       "account": "Account",
@@ -2264,7 +2630,8 @@
       "emailUnverified": "Email not confirmed yet. Check your inbox.",
       "manageAccount": "Manage my account",
       "contentLanguage": "Content language",
-      "contentLanguageUnknown": "Not specified"
+      "contentLanguageUnknown": "Not specified",
+      "app": "This phone"
     },
     "account": {
       "title": "Save my progress",
@@ -2275,8 +2642,6 @@
       "name": "Your name",
       "password": "Password",
       "passwordHint": "At least 8 characters, one uppercase letter and one digit.",
-      "submitCreate": "Create and save",
-      "submitSignIn": "Sign in and save",
       "linked": "Progress saved",
       "linkedHint": "You can now recover this game from any phone with",
       "emailTaken": "That email already has an account. Sign in instead.",
@@ -2290,7 +2655,7 @@
       "switchBlocked_other": "You have {{count}} unsynced actions. Let them sync first, then try again.",
       "back": "Back to settings",
       "emailConfirmedTitle": "Email confirmed",
-      "emailConfirmedBody": "Your PointFinder account is ready. You can now get your games back on any phone from the PointFinder app.",
+      "emailConfirmedBody": "Your account is ready. Sign in on any phone and your games are there.",
       "signedInAs": "Signed in as",
       "notYou": "Not you? Sign out",
       "signOut": "Sign out",
@@ -2312,32 +2677,32 @@
       "getBack": "Get this game back",
       "createAccountTitle": "Create your account",
       "signInTitle": "Sign in",
-      "continueAsGuest": "Continue as guest",
-      "orSignIn": "Have an account? Sign in",
-      "orCreate": "New here? Create an account",
-      "joinAs": "Joining as"
+      "joinAs": "Joining as",
+      "joinSubtitle": "With an account, your games follow you to any phone.",
+      "ratherNot": "Rather not?",
+      "justCode": "Join with just a code"
     },
     "recover": {
       "title": "Get your game back",
-      "subtitle": "Sign in with the account you saved your progress to and enter any team code of that game.",
-      "codeLabel": "Team code",
-      "submit": "Recover my game",
+      "subtitle": "Sign in with the account you saved your progress to. Your games are listed there.",
       "notFound": "This account hasn't joined that game.",
-      "link": "Already saved your progress? Get your game back"
+      "noAccount": "Played without an account?",
+      "rejoinCode": "Use a rejoin code"
     },
     "inbox": {
-      "title": "Notifications",
-      "empty": "No notifications yet",
-      "emptyHint": "Messages from your operator will show up here.",
-      "loadFailed": "Couldn't load notifications.",
-      "fromOperator": "From your operator",
-      "justNow": "Just now"
+      "title": "Messages",
+      "empty": "No messages yet",
+      "emptyHint": "When the organizer writes to your team, you'll find it here.",
+      "loadFailed": "Couldn't load messages.",
+      "justNow": "Just now",
+      "toTeam": "To {{team}}",
+      "toAll": "To everyone"
     },
     "documents": {
       "title": "Documents",
-      "subtitle": "Maps, schedules and instructions from your organizer.",
+      "subtitle": "Maps, times and rules from the organizer.",
       "empty": "No documents yet",
-      "emptyHint": "Files your organizer shares will show up here.",
+      "emptyHint": "Files the organizer shares show up here.",
       "loadFailed": "Couldn't load documents.",
       "offlineHint": "Showing the last copy. Files need a connection; documents still open.",
       "file": "File",
@@ -2349,77 +2714,72 @@
       "notFound": "This document is no longer available."
     },
     "result": {
-      "correct": "Correct!",
-      "approved": "Approved!",
-      "rejected": "Rejected",
-      "submitted": "Submitted",
+      "correct": "Correct",
+      "approved": "Accepted",
+      "rejected": "Try this one again",
+      "submitted": "Answer sent",
       "queued": "Saved offline",
-      "correctMsg": "Great job! Your answer is correct.",
-      "approvedMsg": "Your submission has been approved.",
-      "rejectedMsg": "Your submission was rejected. Check the feedback and try again.",
-      "submittedMsg": "Your answer has been submitted and is awaiting review by an operator.",
-      "queuedMsg": "Your answer is saved on this phone and will be sent when you're back online.",
-      "feedback": "Feedback: {{feedback}}",
-      "unlockedInformation": "Unlocked Information",
-      "backToMap": "Back to Map",
-      "incorrect": "Not correct",
-      "incorrectFinalMsg": "This question allowed one attempt, so it is now closed for your team."
+      "correctMsg": "That's the answer. This base is done.",
+      "approvedMsg": "The organizer said yes. This base is done.",
+      "rejectedMsg": "Not quite yet. Change your answer and send it again.",
+      "submittedMsg": "The organizer will look at it. You can keep going.",
+      "sending": "Sending your answer",
+      "sendingMsg": "It's saved on this phone. Keep the app open until it's sent.",
+      "queuedMsg": "Your answer is on this phone. It sends itself when you're back online.",
+      "feedback": "From the organizer",
+      "unlockedInformation": "You unlocked this",
+      "backToMap": "Back to map",
+      "incorrect": "Not this time",
+      "incorrectFinalMsg": "This question had one try, so it's closed for your team.",
+      "visited": "Done",
+      "visitedMsg": "Being here was the whole challenge."
     },
     "solve": {
       "submitPhoto": "Submit Your Media",
       "submitAnswer": "Submit Your Answer",
-      "photoInstructions": "Take a photo, record a video, or choose from your library.",
-      "answerInstructions": "Enter your answer below and tap submit when ready.",
-      "presenceInstructions": "Enter your answer below. You'll need to confirm at the base to submit.",
+      "photoInstructions": "Take a photo or choose one from your phone.",
+      "presenceInstructions": "Prepare your answer here. You confirm it at the base.",
       "yourAnswer": "Your Answer",
       "typeAnswer": "Type your answer here...",
-      "confirmAtBase": "Confirm at Base to Submit",
-      "submitPhotoBtn": "Submit Media",
+      "confirmAtBase": "Confirm at the base and send",
       "submitAnswerBtn": "Submit Answer",
-      "presenceHelp": "Return to this base and tap the button to confirm your presence and submit.",
-      "photoHelp": "Your media will be reviewed by an operator.",
-      "answerHelp": "Your answer will be reviewed by an operator.",
-      "wrongBase": "Wrong base! You need to be at {{name}} to submit.",
-      "photo": "Media",
-      "library": "Library",
+      "presenceHelp": "To send it, you need to be at the base.",
+      "answerHelp": "An organizer will review your answer.",
+      "wrongBase": "Wrong base. Go to {{name}} to send this.",
+      "photo": "Photos and videos",
+      "library": "Choose",
       "camera": "Camera",
-      "notesOptional": "Notes (optional)",
-      "addNote": "Add a note about the submission...",
+      "notesOptional": "Note (optional)",
+      "addNote": "Anything to add?",
       "mediaSelected": "{{count}} of {{max}} selected",
-      "processingMedia": "Processing media…",
+      "processingMedia": "Getting your files ready…",
       "reselectMedia": "Your note was saved. Open this base and select the files again to finish saving your answer.",
       "mediaUnavailable": "Photo answers aren't available in this build yet.",
-      "gameNotLive": "This game is not currently active",
-      "gameNotLiveExplanation": "Submissions are disabled because the game has ended or is not yet live. Contact your operator for more information.",
+      "gameNotLive": "The game isn't running",
+      "gameNotLiveExplanation": "You can look around, but you can't check in or send answers now.",
       "remove": "Remove"
     },
     "disclosure": {
-      "title": "Before You Start",
-      "subtitle": "PointFinder needs a few permissions to run your game experience.",
+      "title": "Before you start",
+      "subtitle": "PointFinder asks for these while you play. You decide each time.",
       "locationTitle": "Location",
-      "locationDetail": "Shows your team on the live map and unlocks bases that open when you reach them.",
+      "locationDetail": "Shows you on the map, shows the organizer where your team is, and opens bases when you reach them.",
       "notificationsTitle": "Notifications",
-      "notificationsDetail": "Delivers game updates and messages from your operator.",
-      "cameraTitle": "Camera & Photos",
-      "cameraDetail": "Scan QR codes to join, check in at bases, and submit photos for challenges.",
-      "footer": "You can change these permissions later in Settings.",
+      "notificationsDetail": "Tells you when the organizer writes or something changes.",
+      "cameraTitle": "Camera and photos",
+      "cameraDetail": "Scans codes to join and check in, and takes photos for challenges.",
+      "footer": "You can change this later in your phone's settings.",
       "continue": "Continue"
     },
     "nfcWrite": {
       "title": "NFC Tags",
       "tag": "NFC Tag",
-      "instructions": "Write the base ID to an NFC tag so players can check in here.",
       "writeToTag": "Write to NFC Tag",
       "writing": "Writing...",
       "success": "Tag written and linked successfully!",
       "linked": "NFC Linked",
       "notLinked": "NFC Not Linked",
       "tagNotWritable": "Tag is not writable",
-      "allBases": "All bases",
-      "onlyUnlinked": "Not linked",
-      "onlyLinked": "Linked",
-      "noBases": "This game has no bases yet.",
-      "unavailable": "NFC writing needs the phone app.",
       "linkFailed": "The tag was written but could not be marked as linked. Try again when you're online."
     },
     "baseOrder": {
@@ -2439,7 +2799,7 @@
       },
       "base": {
         "title": "Explore a base",
-        "body": "Choose a marker to see its status, then open it for the challenge. Follow the check-in method shown there: a code, NFC tag or your location."
+        "body": "Tap a pin to see that base in the card below. The card always tells you the next thing to do."
       },
       "tools": {
         "title": "Everything for this game",
@@ -2451,7 +2811,7 @@
       },
       "legend": {
         "title": "Read the map",
-        "body": "Marker colors show whether a base is new, checked in, awaiting review or completed. The legend fades away; tap it whenever you need it."
+        "body": "The shape and color of a pin show if a base is new, checked in, answered or done. Open the legend whenever you need it."
       },
       "sync": {
         "title": "Keep going in the field",
@@ -2459,11 +2819,11 @@
       },
       "back": {
         "title": "Return without leaving",
-        "body": "Go back to Play to see your other games or switch to Organize. This keeps your participation and saved actions; it does not leave the game."
+        "body": "In the menu, Back to my games takes you to your other games. You stay in this one, and saved actions stay too."
       },
       "logbook": {
         "title": "Your trail, at a glance",
-        "body": "Check the bases you can currently see, your team’s completed challenges and anything still waiting for review."
+        "body": "Tap the name of the game to see every base your team can find, what is done and what is still waiting for the organizer."
       },
       "documents": {
         "title": "Everything you need for the game",
@@ -2484,11 +2844,62 @@
       "instructionsMultiple": "Choose every answer that applies.",
       "oneAttempt": "Your team gets one attempt. Check your choice before sending.",
       "noOptions": "This question has no options yet. Ask the organizer."
+    },
+    "next": {
+      "here": "You're here",
+      "retry": "Worth another try",
+      "go": "Next base",
+      "nearest": "Closest base",
+      "away": "{{distance}} away",
+      "unnamed": "Base without a name",
+      "solve": "Solve the challenge",
+      "tryAgain": "Try again",
+      "answer": "See your answer",
+      "open": "Open base",
+      "how": "How to check in",
+      "to": "Next: {{title}}",
+      "setup": "The game hasn't started yet",
+      "setupHint": "You're in. The map wakes up as soon as the organizer starts.",
+      "ended": "The game is over",
+      "result": "See how it ended",
+      "trail": "See your trail",
+      "noneHint": "They show up here as soon as the organizer adds them.",
+      "allVisited": "You've been to every base",
+      "allVisitedHint": "Nothing left to find. Well walked.",
+      "waitingReview_one": "{{count}} answer is still waiting for the organizer.",
+      "waitingReview_other": "{{count}} answers are still waiting for the organizer."
+    },
+    "trail": {
+      "visited": "Visited",
+      "next": "Next",
+      "todo": "Still to visit"
+    },
+    "end": {
+      "title": "{{team}} made it",
+      "done_one": "You finished {{done}} of {{count}} base together.",
+      "done_other": "You finished {{done}} of {{count}} bases together.",
+      "trail": "Where you went",
+      "map": "See the map"
+    },
+    "arrival": {
+      "at": "You're at",
+      "found": "You found",
+      "saved": "Saved on this phone. It sends itself when you're back online."
+    },
+    "how": {
+      "tag": "Tap your phone on the tag",
+      "tagHint": "Look for the tag at the base. Press the button, then hold the top of the phone against it.",
+      "tagBrowser": "A browser can't read tags by itself. Hold your phone against the tag and open the link that appears, or play in the app.",
+      "code": "Scan the code at the base",
+      "codeBrowser": "Open your phone's camera, point it at the code and open the link.",
+      "location": "Walk to the base to check in",
+      "claim": "Are you there and nothing happens? Press the button.",
+      "checkingIn": "Checking you in…"
     }
   },
   "baseOrder": {
     "enforce": "Enforce base order",
-    "description": "Teams must check in at bases in the configured order.",
+    "description": "Teams visit the bases one after the other, in your order.",
     "arrange": "Arrange route",
     "setupOnly": "Base order can only be changed during setup.",
     "saveError": "Could not save the route. Your changes are still here; try saving again.",
@@ -2510,38 +2921,35 @@
     "orderedStages": "Stages in order: {{stages}}"
   },
   "checkIn": {
-    "group": "Check-in",
+    "group": "How teams check in",
     "method": "Check-in method",
     "methodNfc": "NFC",
     "methodQr": "QR code",
     "methodLocation": "Location",
     "radius": "Radius (m)",
     "radiusHint": "Between 5 and 200 metres. Leave empty to use the game default of {{meters}} m.",
-    "inheritsDefault": "Inherits the game default.",
+    "inheritsDefault": "Uses the game’s setting.",
     "locationPaid": "Location check-in is part of paid plans. Free games use NFC tags or QR codes.",
     "locationPaidCta": "See plans",
     "defaultMethod": "Default check-in method",
-    "defaultRadius": "Default radius (m)",
+    "defaultRadius": "Distance (m)",
     "setupOnly": "Check-in settings can only be changed during setup.",
     "tagsAndCodes": "Tags & codes",
     "printCode": "Print",
     "printAll": "Print all codes",
     "noTagNeeded": "No tag needed — this base unlocks by location.",
-    "noQrBases": "No base uses a QR code yet.",
-    "allMethods": "All methods",
     "coordinatesInvalid": "Enter valid coordinates before saving.",
     "radiusInvalid": "Enter a radius between 5 and 200, or leave it empty.",
     "closePrint": "Close",
     "claimedBadge": "Claimed",
     "teammatesInRing": "{{inside}} of {{total}} teammates within {{meters}} m",
-    "proofTitle": "Check-in proof",
     "proofDistance": "Distance: {{meters}} m",
     "proofAccuracy": "Accuracy: ±{{meters}} m",
     "proofTeammates": "Teammate positions",
     "proofNoSnapshot": "No teammate positions were recorded.",
     "verificationVerified": "Verified",
     "verificationClaimed": "Claimed",
-    "verificationOperator": "Operator",
+    "verificationOperator": "Organizer",
     "viewCode": "Open QR code for {{name}}",
     "saveCode": "Save image",
     "saveCodeError": "Could not save the image. Try again."
@@ -2572,26 +2980,64 @@
       "locationUnassigned": "Assign the location-bound challenge {{name}} to a base.",
       "assignmentPool": "Not every team can receive a challenge at {{name}}. Assign an available challenge there or add another one."
     },
-    "atLeastOneBase": "At least one base",
-    "atLeastOneChallenge": "At least one challenge",
-    "atLeastOneTeam": "At least one team",
-    "assignmentsValid": "All assignments valid",
-    "variablesComplete": "Variables complete",
     "nfcLinked": "NFC bases linked ({{linked}}/{{total}})",
     "locationCoords": "Location bases have coordinates ({{ok}}/{{total}})",
-    "locationRadius": "Location radii between 5 and 200 m ({{ok}}/{{total}})",
     "locationOverlap": "Location rings do not overlap",
-    "locationPlan": "Location check-in included in your plan",
-    "locationBoundAssigned": "Location-bound challenges assigned to a base ({{ok}}/{{total}})",
     "legacyAppsNote": "The legacy iOS and Android apps cannot complete QR or location bases.",
-    "ready": "Ready to launch",
-    "remaining_one": "{{count}} item remaining",
-    "remaining_other": "{{count}} items remaining",
+    "ready": "Ready to play",
     "checking": "Checking readiness…",
     "unavailable": "Readiness could not be checked.",
     "retry": "Retry",
-    "blockersTitle": "Before going live",
-    "legacyChoiceNote": "The legacy iOS and Android apps cannot answer single- or multiple-choice questions."
+    "legacyChoiceNote": "The legacy iOS and Android apps cannot answer single- or multiple-choice questions.",
+    "title": "Before you go live",
+    "progress": "{{done}} of {{total}} steps done",
+    "next": "Next: {{label}}",
+    "seeAll": "See what is left",
+    "more_one": "Show {{count}} more",
+    "more_other": "Show {{count}} more",
+    "toFix_one": "{{count}} thing to fix",
+    "toFix_other": "{{count}} things to fix",
+    "state": {
+      "done": "done",
+      "current": "next",
+      "todo": "to do",
+      "locked": "not yet"
+    },
+    "steps": {
+      "afterFirstBase": "After your first base",
+      "places": {
+        "title": "Places",
+        "empty": "No bases on the map yet",
+        "done_one": "{{count}} base on the map",
+        "done_other": "{{count}} bases on the map"
+      },
+      "challenges": {
+        "title": "Challenges",
+        "empty": "Nothing to solve yet",
+        "done_one": "{{count}} challenge, every base covered",
+        "done_other": "{{count}} challenges, every base covered"
+      },
+      "teams": {
+        "title": "Teams",
+        "empty": "Nobody to play yet",
+        "done_one": "{{count}} team, ready to join",
+        "done_other": "{{count}} teams, ready to join"
+      },
+      "tags": {
+        "title": "Tags",
+        "empty": "No tags needed",
+        "done_one": "{{count}} tag linked",
+        "done_other": "{{count}} tags linked"
+      },
+      "rules": {
+        "title": "Rules and route",
+        "done": "Nothing in the way"
+      },
+      "live": {
+        "title": "Go live",
+        "locked": "Opens when the steps above are done"
+      }
+    }
   },
   "tutorials": {
     "menu": "Tutorials",
@@ -2676,13 +3122,13 @@
         "body": "Name it after the event; the description is optional and can wait. Create opens the game in its workspace, still in setup."
       },
       "orient": {
-        "title": "Your readiness checklist",
-        "body": "The map is your canvas: bases sit on it and everything else hangs off them. This pill lists what still blocks going live and offers Go live once nothing does.",
+        "title": "What is left to do",
+        "body": "This list shows what your game still needs, one step after the other. Tap an item to fix it. When nothing is left, you can go live from here.",
         "aside": "It only appears while the game is in setup."
       },
       "place-base": {
         "title": "Place your first base",
-        "body": "Tap the map where players should go, then choose Place base here. You can drag the marker later to move it, or add bases from the content panel if you would rather type coordinates."
+        "body": "Tap the map where teams should go, then choose Place base here. You can also use your location, or paste coordinates or a map link. You can move the base later."
       },
       "base-name": {
         "title": "Name the base",
@@ -2711,20 +3157,20 @@
       },
       "base-link": {
         "title": "Pin one challenge",
-        "body": "A base can hold one fixed challenge, so the same task always waits there. You have no challenges yet — assignments come later and can differ per team."
+        "body": "This is what teams do when they reach the base. You have no challenges yet, so leave it for now. Later, all teams can get the same challenge here, or each team its own."
       },
       "base-save": {
         "title": "Save the base",
-        "body": "Save writes the base to the server. Nothing is live yet: teams see none of this until you go live, so edit as freely as you like."
+        "body": "Your changes save by themselves after a moment, and Save does it right away. Nothing is live yet: teams see none of this until you go live, so edit as freely as you like."
       },
       "base-qr": {
         "title": "Print the QR code",
-        "body": "This base unlocks by QR code. Print it and put it at the location, weatherproofed if it lives outdoors. The Tags & codes tab prints every code on one sheet. Close the print sheet when you are done."
+        "body": "This base unlocks by QR code. Print it and put it at the location, weatherproofed if it lives outdoors. The Tags tab prints every code on one sheet. Close the print sheet when you are done."
       },
       "base-nfc": {
         "title": "Write the NFC tag",
         "body": "This base needs a tag written to it. Hold a blank NFC tag against the phone and write it. No tag with you right now? Do it later — the Tags tab lists every unlinked base.",
-        "aside": "On a computer, open the Tags & codes tab and write the tag from the phone app.",
+        "aside": "On a computer, open the Tags tab and write the tag from the phone app.",
         "later": "I'll do it later"
       },
       "second-base": {
@@ -2733,7 +3179,7 @@
       },
       "new-challenge": {
         "title": "Create a challenge",
-        "body": "Challenges are the tasks teams answer. The content panel holds bases, challenges, teams, stages, and tags & codes — New adds one to whichever tab you are on."
+        "body": "Challenges are what teams solve. This panel holds your bases, challenges, teams, stages and tags. New adds one to the section you are in."
       },
       "challenge-title": {
         "title": "Title the challenge",
@@ -2741,7 +3187,7 @@
       },
       "challenge-type": {
         "title": "Choose an answer type",
-        "body": "Text for a typed answer, File for a photo or recording, None when reaching the base is the whole task. Text is preselected."
+        "body": "Teams can write an answer, send a photo or file, or pick from options. Just check in is selected for now: reaching the base is then the whole task."
       },
       "challenge-content": {
         "title": "Write the task",
@@ -2753,7 +3199,7 @@
       },
       "challenge-autovalidate": {
         "title": "Who checks the answer",
-        "body": "On, the app compares the answer to the one you set and accepts it instantly. Off, the submission waits for you in Review mode — which is what file answers need."
+        "body": "On, the app compares the answer to the one you set and accepts it instantly. Off, the answer waits for you in Review, which is what photo and file answers need."
       },
       "challenge-answer": {
         "title": "Set the correct answer",
@@ -2773,11 +3219,11 @@
       },
       "challenge-notes": {
         "title": "Notes for your team",
-        "body": "Private notes for you and your fellow operators: the expected answer, safety warnings, who looks after this base. Players never receive this field."
+        "body": "Private notes for you and your fellow organizers: the expected answer, safety warnings, who looks after this base. Players never receive this field."
       },
       "challenge-save": {
         "title": "Save the challenge",
-        "body": "Save it. Everything above stays editable while the game is in setup, and most of it stays editable while the game is running."
+        "body": "It saves by itself after a moment, and Save does it right away. Everything above stays editable while the game is in setup, and most of it stays editable while the game is running."
       },
       "more-challenges": {
         "title": "One per base",
@@ -2785,11 +3231,11 @@
       },
       "assign": {
         "title": "Link challenges to bases",
-        "body": "Assignments decide which challenge waits at which base. Auto-assign pairs each base that has nothing yet with an unused challenge, in order; open a base to pick by hand, or open Assignments for a different route per team."
+        "body": "Now decide which challenge waits at which base. Fill empty bases gives every empty base a challenge that is not used yet. Open a base to choose yourself, or Who gets what for a different challenge per team."
       },
       "new-team": {
         "title": "Create a team",
-        "body": "Players never join alone — they join a team. Create one now; you can add more, rename them, recolour them and set team variables at any time."
+        "body": "Players always join a team. Create one now. You can add more, rename them, recolour them and give each its own values at any time."
       },
       "team-code": {
         "title": "The join code",
@@ -2799,13 +3245,13 @@
         "title": "Go live",
         "body": "Every check has passed. Going live fixes the route, hands the challenges to the teams and opens check-ins. You can come back to setup afterwards.",
         "branch": {
-          "nfcPending": "One NFC base still has no tag written, and that is the only thing left. Write it from the Tags & codes tab, or switch that base to a QR code or GPS instead.",
-          "notReady": "Some checks are still red. The pill lists which — usually a base with no challenge, a missing team, or an NFC tag that has not been written yet — and each one opens the editor to fix it."
+          "nfcPending": "One NFC base still has no tag written, and that is the only thing left. Write it from the Tags tab, or switch that base to a QR code or GPS instead.",
+          "notReady": "Something is still missing, usually a challenge, a team, or an NFC tag that is not written yet. Tap an item in the list to fix it."
         }
       },
       "modes": {
         "title": "The three modes",
-        "body": "Build is where you have been. Monitor watches teams live on the map and opens Results for scoring and the export. Review handles submissions waiting for you."
+        "body": "Build is where you have been. Monitor watches teams live on the map and opens Results for scoring and the export. Review holds the answers waiting for you."
       },
       "revert": {
         "title": "Back to setup",
@@ -2813,7 +3259,7 @@
       },
       "revert-choice": {
         "title": "Keep or erase progress",
-        "body": "Keep keeps every check-in and submission so teams carry on where they were; erase starts the event over. History is archived either way. Choose, then confirm."
+        "body": "Keep holds on to every check-in and answer, so teams carry on where they were; erase starts the event over. History is archived either way. Choose, then confirm."
       },
       "edit": {
         "title": "Edit anything",
@@ -2839,11 +3285,11 @@
     "fixedRoute": {
       "enable-order": {
         "title": "Turn on the route",
-        "body": "Switch on Enforce base order. Teams then check in at bases in one shared order: base 2 is refused until base 1 is done. This panel also holds the game name, map style, operators and export."
+        "body": "Switch on Enforce base order. Teams then visit the bases in one shared order: base 2 stays closed until base 1 is done. This panel also holds the game’s name, the map style, the organizers and a copy of the game."
       },
       "unlock-trigger": {
         "title": "What unlocks the next base",
-        "body": "Check-in can be enough, or you can require a submission or an approved answer. The setting covers the whole game, not just the route. For a first route, check-in keeps teams moving."
+        "body": "A check-in can be enough, or you can ask for an answer, or for an approved one. The setting covers the whole game, not just the route. For a first route, check-in keeps teams moving."
       },
       "add-bases": {
         "title": "Add a second base",
@@ -2859,7 +3305,7 @@
       },
       "readiness": {
         "title": "Before you go live",
-        "body": "The route itself has no check here: every base is numbered automatically. This pill still guards bases, challenges, teams, assignments and check-in methods, and lists only what is missing."
+        "body": "The route needs nothing more: bases are numbered by themselves. This list still shows whatever is missing elsewhere."
       },
       "finish": {
         "title": "Route done",
@@ -2889,7 +3335,7 @@
       },
       "readiness": {
         "title": "Hidden bases still count",
-        "body": "Readiness treats a hidden base like any other: it needs a working check-in method, and an NFC one needs a linked tag. The pill lists only what is missing; Go live appears once it is all done."
+        "body": "A hidden base needs the same as any other: a way to check in, and a linked tag if it uses NFC. The list shows only what is missing. Go live appears once it is all done."
       },
       "finish": {
         "title": "Hidden and clued",
@@ -2945,8 +3391,8 @@
         "body": "Three bases in a triangle, three challenges. Falcons start at A and end at C; Lions start at C and end at A. Both do challenge 1 first, then 2, then 3 — so what changes is which base carries which challenge for each team."
       },
       "open-grid": {
-        "title": "Open Assignments",
-        "body": "Assignments is the grid: rows are bases, one column per team. Open it."
+        "title": "Open Who gets what",
+        "body": "Every base is a row and every team a column. Open it."
       },
       "falcons": {
         "title": "Falcons: A→1, B→2, C→3",
@@ -2968,19 +3414,19 @@
     "variableOutcome": {
       "intro": {
         "title": "Same words, different destination",
-        "body": "After the old mill, Falcons should be sent to the chapel and Lions to the lookout — with one completion text. Team variables do that: write {{next}} once, give each team its own value."
+        "body": "After the old mill, Falcons should be sent to the chapel and Lions to the lookout, with one text. Team values do that: write {{next}} once and give each team its own value."
       },
       "open-challenge": {
         "title": "Open the pinned challenge",
         "body": "The old mill's challenge is pinned to its base. Open it."
       },
       "variable-key": {
-        "title": "Name the variable",
-        "body": "Under Challenge variables, type the key: next."
+        "title": "Name the value",
+        "body": "Under Team values for this challenge, type the name: next."
       },
       "variable-add": {
         "title": "Add it",
-        "body": "Add the variable. A value field appears for every team."
+        "body": "Tap Add. A field appears for every team."
       },
       "variable-values": {
         "title": "One value per team",
@@ -2988,7 +3434,7 @@
       },
       "variable-save": {
         "title": "Save the values",
-        "body": "Save the variables."
+        "body": "Tap Save values."
       },
       "completion": {
         "title": "Use it in the completion text",
@@ -3009,12 +3455,13 @@
     "owner": "Owner",
     "tier": {
       "free": "Free",
-      "club": "Club"
+      "club": "Club",
+      "pro": "Pro"
     },
     "status": {
       "active": "Active",
       "past_due": "Payment overdue",
-      "grace_period": "In grace period",
+      "grace_period": "Payment needed soon",
       "frozen": "Frozen",
       "cancelled": "Cancelled"
     },
@@ -3044,89 +3491,8 @@
       "desc": "You lose access to the club’s games and resources. Your personal workspace is untouched.",
       "action": "Leave club",
       "confirm": "Leave \"{{name}}\"? You lose access to its games and resources, and would need a new invitation to come back."
-    }
-  },
-  "userHome": {
-    "nav": {
-      "home": "Home",
-      "play": "Play",
-      "organize": "Organize",
-      "account": "Account"
     },
-    "status": {
-      "live": "Live",
-      "setup": "Setup",
-      "ended": "Ended"
-    },
-    "subtitle": {
-      "home": "Pick up where you left off.",
-      "play": "Your games, wherever you go.",
-      "organize": "A place for the games you bring to life.",
-      "account": "One account for playing and organizing."
-    },
-    "scenario": {
-      "ready": "Ready",
-      "empty": "Empty",
-      "loading": "Loading",
-      "error": "Error",
-      "offline": "Offline",
-      "queued": "Queued"
-    },
-    "team": "Team {{name}}",
-    "yourGame": "You’re playing",
-    "teamProgress": "Your team’s progress",
-    "progress": "{{count}} of {{total}} challenges",
-    "continue": "Continue your game",
-    "emptyTitle": "Your next game starts here",
-    "emptyBody": "Have a team code? Join a game and explore together.",
-    "join": "Join a game",
-    "loading": "Loading your games…",
-    "loadError": "Your games couldn’t be loaded",
-    "loadErrorBody": "Your progress is safe. Try again when you have a connection.",
-    "retry": "Try again",
-    "preview": "Design preview · sample data",
-    "persona": "Preview account",
-    "both": "Player + organizer",
-    "playerOnly": "Player",
-    "previewState": "Preview state",
-    "language": "Language",
-    "light": "Light appearance",
-    "dark": "Dark appearance",
-    "navigation": "Main navigation",
-    "queued": "You’re offline. 2 actions are waiting to sync. Stay with this game until they’re sent.",
-    "offline": "You’re offline. Showing saved information; you can return to your current game.",
-    "personalSpace": "Your PointFinder",
-    "greeting": "Hello, David.",
-    "back": "Back",
-    "gameOverview": "Together, one trail",
-    "organizerOverview": "Your game workspace",
-    "gameOverviewBody": "Every challenge your team completes is progress for everyone. Your game keeps its map, challenges, documents and messages together.",
-    "organizerOverviewBody": "Build, Command, Review and Results stay inside this game, with its own map and operating tools.",
-    "workspacePreview": "Design boundary: the existing game workspace opens here after session integration.",
-    "allGames": "See all your games",
-    "organizing": "You’re organizing",
-    "organizingBody": "Your plans and live events, in their own workspace.",
-    "organizeEmpty": "Make room for an adventure",
-    "create": "Create a game",
-    "openOrganize": "Go to Organize",
-    "gameFilter": "Filter your games",
-    "active": "Current",
-    "ended": "Ended",
-    "workspace": "Workspace",
-    "personalWorkspace": "Personal workspace",
-    "club": "Lavos Pathfinder Club",
-    "organizeEmptyBody": "Create your first game in this workspace.",
-    "verified": "Email verified",
-    "yourAccount": "Your progress comes with you",
-    "accountBody": "Your account keeps your joined games together. In a team game, the team’s progress is your progress too. You can return on another device without starting again.",
-    "preferences": "Appearance",
-    "createBody": "Start with a name. You can build the rest in your game workspace.",
-    "joinBody": "Enter the team code shared by your organizer.",
-    "gameName": "Game name",
-    "joinCode": "Team code",
-    "formPreview": "Preview only. This form does not create or join a real game.",
-    "previewAction": "Preview this action",
-    "previewSaved": "Preview complete. No game or account was changed."
+    "members": "Members"
   },
   "experience": {
     "nav": {
@@ -3137,22 +3503,14 @@
       "profile": "Profile"
     },
     "navigation": "Main navigation",
-    "homeTitle": "Back to the field.",
-    "welcome": "Good to see you, {{name}}",
+    "welcome": "Hi, {{name}}",
     "ongoingGame": "Your current game",
     "live": "Live",
     "team": "Team {{name}}",
-    "sharedProgressLabel": "Your team’s progress",
     "continue": "Continue playing",
     "joinCode": "Join with a code",
     "featured": "Featured",
-    "nextDiscovery": "Where will you go next?",
-    "exploreAll": "Explore all games",
-    "organizerPrompt": "An adventure in the making?",
-    "organizerHint": "Your games, your people, your way of bringing them together.",
-    "openOrganize": "Open Organize",
-    "outThere": "There’s a game out there",
-    "exploreSubtitle": "Trails, challenges and stories in the places around you.",
+    "nextDiscovery": "Games to discover",
     "search": "Search games or places",
     "clear": "Clear search",
     "all": "All games",
@@ -3168,26 +3526,17 @@
     "noGamesHint": "Try another place or explore all games.",
     "showAll": "Show all games",
     "discoveryMap": "Map of discoverable games",
-    "mapHint": "Choose a place. Find a game.",
-    "yourJourneys": "Your journeys",
+    "yourJourneys": "Your play",
     "ended": "Ended",
     "current": "Current",
-    "yourWorkspace": "Bring people together",
-    "openWorkspace": "Open game library",
-    "organizeDescription": "Keep planning, live operation and your club’s resources together. Your game workspace is still built around its map.",
-    "backToMap": "Back to the map",
     "language": "Language",
     "yourProfile": "Your profile",
     "level": "Level {{level}}",
-    "privateProfile": "Only you can see this profile",
     "nextLevel": "{{count}} XP to level {{level}}",
-    "levelProgress": "Progress to the next level",
-    "xpDuringPlay": "Earn XP as you explore, check in and complete challenges.",
-    "gamesCompleted": "Games completed",
-    "basesCompleted": "Bases completed",
-    "recentJourneys": "Recent journeys",
+    "xpDuringPlay": "You earn XP when you check in and complete challenges.",
+    "gamesCompleted": "games completed",
+    "basesCompleted": "bases completed",
     "placement": "Place {{place}} of {{total}}",
-    "sharedProgress": "Your team’s progress is your progress. Every challenge you complete together belongs in your journey.",
     "locations": "{{count}} locations",
     "distance": "{{distance}} km away",
     "category": {
@@ -3200,11 +3549,9 @@
     "dark": "Dark appearance",
     "showMap": "Map",
     "hideMap": "List",
-    "accountSettings": "Account settings",
     "connectionError": "Could not connect. Please try again.",
     "retry": "Try again",
     "startExploring": "Start exploring",
-    "visibleProgress": "Visible bases completed",
     "backToOrganize": "Back to Organize",
     "saveProgress": "Save your progress",
     "saveProgressHint": "Keep this game with your account so you can return on any phone.",
@@ -3213,7 +3560,6 @@
     "organizerAccessHint": "Sign in with an organizer account to create and manage games.",
     "organizerSignIn": "Organizer sign in",
     "placementTied": "Tied at {{place}} of {{total}}",
-    "gameEnded": "A journey to remember",
     "resultUnavailable": "Your result could not be loaded.",
     "resultPending": "Your team’s result is being finalized.",
     "resultReset": "This game was reset. Your profile reflects the updated result.",
@@ -3222,8 +3568,7 @@
     "upcoming": "Upcoming",
     "openToJoin": "Open to join",
     "codeRequired": "Join with a code",
-    "discoverAccount": "More places to play",
-    "discoverAccountHint": "Save your progress with an account to discover games and return to your journeys.",
+    "discoverAccountHint": "With an account you can return to this game on any phone and find more games here.",
     "discoveryStale": "Showing saved listings. Reconnect to check availability.",
     "moreGames": "More games",
     "alreadyPlaying": "This game is already in your journeys.",
@@ -3235,12 +3580,12 @@
     "discoveryOtherTeam": "This phone already belongs to another team in this game. Open your saved participation in Play.",
     "admissionClosed": "This game is no longer accepting new players here. Check with the organizer.",
     "discoveryOffline": "You’re offline. Reconnect to find games or join.",
-    "organizerSessionLoading": "Opening your organizer workspace…",
-    "organizerSessionError": "Could not open your organizer workspace.",
+    "organizerSessionLoading": "Opening your games…",
+    "organizerSessionError": "Could not open your games.",
     "organizerSessionDenied": "This account cannot organize games.",
     "continueOrganizing": "Continue organizing",
-    "continueOrganizingLoading": "Finding your last organized game…",
-    "continueOrganizingError": "Could not load your last organized game",
+    "continueOrganizingLoading": "Finding your last game…",
+    "continueOrganizingError": "Could not load your last game",
     "contentLanguageLabel": "Content language: {{language}}",
     "contentLanguageUnknown": "Content language not specified",
     "teamFull": "The team for new players is full. Ask the organizer for a code.",
@@ -3265,7 +3610,31 @@
       "gone": "This listing is no longer in Explore.",
       "error": "Could not send the report. Try again.",
       "offline": "Reconnect to send a report."
-    }
+    },
+    "welcomeNobody": "Hi there",
+    "introPlaying": "Your team is out there. Pick up where you left off.",
+    "introOrganizer": "Make a game, or join one with a code.",
+    "introPlayer": "Join your team, or find a game near you.",
+    "joinTitle": "Join your team",
+    "joinHint": "Your organizer gives each team a code.",
+    "teamCodePlaceholder": "Team code",
+    "joinAction": "Join",
+    "playingNow": "You are playing",
+    "basesDone": "{{done}} of {{count}} bases done",
+    "gameStatus": {
+      "live": "Live",
+      "setup": "Starts soon",
+      "ended": "Ended"
+    },
+    "playTitle": "Games you play",
+    "playIntro": "The ones running now, and the ones you finished.",
+    "noPastGames": "No finished games yet",
+    "noPastGamesHint": "When a game ends, its result stays here.",
+    "noCurrentGames": "No game right now",
+    "noCurrentGamesHint": "Enter the code from your organizer to join your team.",
+    "loadingGames": "Finding games…",
+    "noGamesYetHint": "Games that organizers list in public show up here.",
+    "earnedSoFar": "earned so far"
   },
   "publication": {
     "heading": "Make it public",
@@ -3301,73 +3670,90 @@
     "unpublish": "Remove from Explore",
     "saveError": "The change could not be completed. Your text is still here. Try again.",
     "offline": "You’re offline. Reconnect to load or save your listing.",
-    "contentLanguage": "Players see the content language: {{language}}. Change it under Game Details.",
-    "contentLanguageUnknown": "Players will see that the content language is not specified. Set it under Game Details so they know whether they can follow your challenges.",
+    "contentLanguage": "Players see the content language: {{language}}. Change it under About this game.",
+    "contentLanguageUnknown": "Players will see that no content language is set. Set it under About this game, so they know whether they can follow your challenges.",
     "onHold": "An administrator removed this game from Explore. It cannot be listed again until they allow it. Contact support if you think this is a mistake."
   },
   "gameSettings": {
-    "title": "Game Settings",
-    "details": "Game Details",
+    "title": "Game settings",
+    "details": "About this game",
     "name": "Name",
     "description": "Description",
-    "noDescription": "No description",
+    "noDescription": "Add a short description",
     "contentLanguage": "Content language",
     "contentLanguageHint": "The language your bases and challenges are written in. Players see it before joining; nothing is translated.",
     "contentLanguageUnknown": "Not specified",
     "contentLanguageError": "Could not save the content language. Try again.",
-    "map": "Map Settings",
-    "tileSource": "Tile Source",
-    "progression": "Progression",
-    "unlockTrigger": "Unlock Trigger",
+    "map": "Map style",
+    "progression": "How the game unfolds",
+    "unlockTrigger": "Hidden bases and stages open when a team…",
     "unlockTriggers": {
       "CHECK_IN": {
-        "label": "Check-in",
-        "description": "Base unlocks when team checks in"
+        "label": "Checks in",
+        "description": "Arriving at the base before it is enough."
       },
       "SUBMISSION": {
-        "label": "Submission",
-        "description": "Base unlocks when team submits an answer"
+        "label": "Sends an answer",
+        "description": "The answer does not have to be right or reviewed."
       },
       "COMPLETED": {
-        "label": "Completed",
-        "description": "Base unlocks when challenge is completed/approved"
+        "label": "Completes the challenge",
+        "description": "The answer is right, or an organizer approved it."
       }
     },
-    "assignmentMode": "Assignment Mode",
-    "uniformAssignment": "Uniform Assignment",
-    "uniformAssignmentHint": "When enabled, all teams get the same challenge at each base",
-    "broadcast": "Broadcast",
-    "broadcastEnabled": "Broadcast Enabled",
-    "broadcastCode": "Broadcast Code",
-    "broadcastHint": "Share this code for spectators to watch live",
-    "operators": "Operators",
+    "uniformAssignment": "Same challenge for every team",
+    "uniformAssignmentHint": "Every team gets the same challenge at a base. When off, teams can get different ones.",
+    "broadcast": "Who can see this game",
+    "broadcastEnabled": "Let spectators follow live",
+    "broadcastCode": "Code for spectators",
+    "broadcastHint": "Anyone with the code can watch the map and the standings.",
+    "operators": "Organizers",
     "owner": "Owner",
     "remove": "Remove",
-    "pendingInvitations": "Pending Invitations",
-    "revoke": "Revoke",
-    "inviteEmail": "Operator email",
-    "inviteFailed": "Failed to send invitation.",
+    "revoke": "Cancel invitation",
+    "inviteEmail": "Organizer’s email",
+    "inviteFailed": "The invitation could not be sent. Try again.",
     "sending": "Sending...",
     "invite": "Invite",
-    "export": "Export",
-    "exportGame": "Export Game",
-    "exporting": "Exporting...",
-    "exportHint": "Download a JSON file with all game configuration that can be imported into a new game.",
-    "dangerZone": "Danger Zone",
-    "deleteGame": "Delete Game",
-    "deleteHint": "Permanently delete this game and all its data.",
-    "deleteConfirm": "Are you sure?",
-    "deleteConfirmBody": "This will permanently delete the game, all bases, challenges, teams, and submissions. This cannot be undone.",
+    "export": "Save a copy",
+    "exportGame": "Download game file",
+    "exporting": "Preparing the file…",
+    "exportHint": "One file with the bases, challenges and settings. Import it later to start a new game from this one.",
+    "deleteGame": "Delete this game",
+    "deleteHint": "Deletes the game and everything in it for good.",
+    "deleteConfirm": "Delete this game for good?",
+    "deleteConfirmBody": "All its bases, challenges, teams and answers are deleted. This cannot be undone.",
     "deleting": "Deleting…",
-    "deleteForever": "Delete Forever"
+    "deleteForever": "Delete for good",
+    "operatorsHint": "They can build and run this game with you.",
+    "invited": "Invited, not joined yet",
+    "checkInHint": "What new bases use. You can choose differently for each base.",
+    "radiusHint": "How close teams must be, from 5 to 200 metres.",
+    "savesItself": "Choices here are saved right away.",
+    "saved": "Saved",
+    "notSaved": "That change was not saved. Try again."
   },
   "createGame": {
-    "title": "Create New Game",
+    "title": "New game",
     "name": "Name",
-    "namePlaceholder": "e.g. Scout Rally 2026",
+    "namePlaceholder": "Harbour trail",
     "description": "Description",
-    "descriptionPlaceholder": "Optional description",
-    "submit": "Create Game",
-    "creating": "Creating..."
+    "descriptionPlaceholder": "What is it about?",
+    "submit": "Create game",
+    "creating": "Creating...",
+    "intro": "A name is enough to start. You add everything else on the map.",
+    "introClub": "A name is enough to start. Everyone in {{club}} can help to build it.",
+    "more": "More options"
+  },
+  "notFound": {
+    "title": "No page here",
+    "body": "This address leads nowhere. The link may be old, or missing a piece.",
+    "home": "Back to the start",
+    "watching": "Watching a game?",
+    "liveCode": "I have a live code"
+  },
+  "privacyPage": {
+    "contents": "On this page",
+    "englishOnly": "This text is in English."
   }
 }

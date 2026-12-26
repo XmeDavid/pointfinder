@@ -31,6 +31,6 @@ describe('CheckInMethodBadge', () => {
     expect(screen.getByText('Claimed')).toBeInTheDocument()
 
     render(<CheckInVerificationBadge verification="OPERATOR" />)
-    expect(screen.getByText('Operator')).toBeInTheDocument()
+    expect(screen.getByText('Organizer')).toBeInTheDocument()
   })
 })

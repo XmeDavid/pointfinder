@@ -123,7 +123,7 @@ test('setup controls, settings, account navigation and the drawer fit a phone', 
   await chooseSection(page, 'bases')
   await expectSafeControls(page, '[data-testid="slide-drawer"] button', safeProfiles[0])
   await expect(page.getByText('No bases yet', { exact: true })).toBeVisible()
-  await expect(page.getByText('Select a base to view details', { exact: true })).not.toBeVisible()
+  await expect(page.getByTestId('detail-back')).not.toBeVisible()
   await noSidewaysScroll(page)
   await page.screenshot({ path: 'test-results/phone-empty-drawer.png' })
   await page.getByTestId('drawer-close').click()
@@ -166,6 +166,8 @@ test('operator dashboard, workspace and NFC page fit a phone', async ({ page }, 
   test.skip(info.project.name !== 'native-shell', 'Phone audit runs against the native artifact project')
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
+  // An empty style keeps the layout check independent of the map provider.
+  await page.route('https://tiles.openfreemap.org/styles/*', (route) => route.fulfill({ json: { version: 8, sources: {}, layers: [] } }))
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     if (path.startsWith('/api/auth/')) return route.fulfill({ json: { accessToken: token, user } })
@@ -280,11 +282,13 @@ test('player settings, inbox and base fit a phone in both themes and in Portugue
   await noSidewaysScroll(page)
 
   await page.goto('/map')
+  // Settings live behind the one menu of the map; it stays open while the phone changes shape.
+  await page.getByTestId('player-menu-btn').click()
   await expect(page.getByTestId('player-settings-btn')).toBeVisible()
   for (const profile of safeProfiles) {
     await simulateSafeArea(page, profile)
     await page.emulateMedia({ colorScheme: profile.name === 'android-buttons' ? 'dark' : 'light', reducedMotion: 'reduce' })
-    await expectSafeControls(page, '[data-testid="player-settings-btn"], [data-testid="player-inbox-btn"], button[aria-label="My location"]', profile)
+    await expectSafeControls(page, '[data-testid="player-menu-btn"], [data-testid="player-settings-btn"], [data-testid="player-inbox-btn"], button[aria-label="My location"]', profile)
     const map = await page.locator('.maplibregl-map').boundingBox()
     expect(map).toMatchObject({ x: 0, y: 0, width: profile.width, height: profile.height })
     // Bottom controls must also clear the home indicator / Android buttons.

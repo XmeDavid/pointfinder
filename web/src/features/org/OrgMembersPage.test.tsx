@@ -7,7 +7,7 @@ import i18n from '@/i18n'
 import { useAuthStore } from '@/lib/auth/store'
 import { useWorkspaceContext } from '@/stores/workspaceContext'
 import { createOrgInvite, createOrgMember, orgsStore } from '@/test/msw/handlers/orgs'
-import { workspacesStore } from '@/test/msw/handlers/workspaces'
+import { createOrgWorkspace, workspacesStore } from '@/test/msw/handlers/workspaces'
 import { OrgPermission } from '@/types/organization'
 import { OrgMembersPage } from './OrgMembersPage'
 
@@ -35,6 +35,7 @@ beforeEach(async () => {
   mockNavigate.mockClear()
   orgsStore.reset()
   workspacesStore.reset()
+  workspacesStore.seedOrganizations([createOrgWorkspace()])
   useWorkspaceContext.setState({
     active: { type: 'org', orgId: 'org-1', orgName: 'Scout Group 42' },
   })
@@ -204,5 +205,36 @@ describe('MemberPermissionsDialog', () => {
 
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+})
+
+describe('OrgMembersPage outside a club', () => {
+  it('offers the clubs to choose from when the personal workspace is open', async () => {
+    useWorkspaceContext.setState({ active: { type: 'personal' } })
+    renderPage()
+    expect(await screen.findByText('Which club?')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Scout Group 42' })).toBeInTheDocument()
+  })
+
+  it('leads to setting a club up when there is none', async () => {
+    workspacesStore.seedOrganizations([])
+    useWorkspaceContext.setState({ active: { type: 'personal' } })
+    renderPage()
+    expect(await screen.findByRole('link', { name: 'Set up a club' })).toHaveAttribute('href', '/org/create')
+  })
+})
+
+describe('Removing a member', () => {
+  it('asks first', async () => {
+    orgsStore.seedMembers([
+      createOrgMember({ permissions: ALL_PERMISSIONS }),
+      createOrgMember({ id: 'member-2', userId: 'user-2', name: 'Other Operator', email: 'other@example.com', permissions: 1 }),
+    ])
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Remove' }))
+    expect(screen.getByRole('dialog', { name: 'Remove Other Operator?' })).toBeInTheDocument()
+    await user.click(screen.getByTestId('cancel-action-btn'))
+    expect(screen.getByText('Other Operator')).toBeInTheDocument()
   })
 })

@@ -60,5 +60,5 @@ export function useMapCamera(map: RefObject<MapRef | null>, key?: string) {
     const camera = lastCamera.current
     if (camera) map.current?.jumpTo({ center: [camera.longitude, camera.latitude], zoom: camera.zoom, bearing: camera.bearing, pitch: camera.pitch })
   }, [map])
-  return { ready, hasCamera, onMoveStart, onMoveEnd, onLoad }
+  return { ready, hasCamera, interacted, onMoveStart, onMoveEnd, onLoad }
 }

@@ -6,13 +6,16 @@ import { isPreparing, QuizFinalConflict, type PendingQuiz } from '@pointfinder/g
 import { useServices } from '@/app/player/services'
 import { describeFailedAction } from '@/app/player/errors'
 import { openQuizDraft, quizDraftKey, quizProjectionKey, readPlayerQuiz, type QuizScope, type QuizDraft } from '@/app/player/quizStorage'
-import { Alert, Button, Card, CardContent, CardHeader, CardTitle, Skeleton } from '@/components'
+import { Button, Skeleton } from '@/components'
 import type { PlayerGame } from '../usePlayerGame'
 import { RichContent } from './RichContent'
 import { ChoiceRows } from './ChoiceAnswer'
+import { NextBar } from './NextBar'
+import { Notice } from './Notice'
 import { QuizResult } from './QuizResult'
+import { ActionBar } from './Screen'
 
-type QuizProps = { scope: QuizScope; quiz: QuizRef; challengeId: string; title: string; live: boolean; needsPresence: boolean; confirmPresence: () => Promise<boolean>; game: PlayerGame }
+type QuizProps = { scope: QuizScope; quiz: QuizRef; challengeId: string; live: boolean; needsPresence: boolean; confirmPresence: () => Promise<boolean>; game: PlayerGame }
 
 function LoadingQuiz() {
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
@@ -20,7 +23,7 @@ function LoadingQuiz() {
 }
 
 export function BaseQuiz(props: QuizProps) {
-  const { scope, quiz, challengeId, title, live, game } = props
+  const { scope, quiz, challengeId, live, game } = props
   const { client, cache } = useServices()
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
   const [conflict, setConflict] = useState<{ projection: string; draft: string }>()
@@ -44,11 +47,11 @@ export function BaseQuiz(props: QuizProps) {
   })
   const { error } = query, view = query.data?.view
   const unauthorized = game.needsAuth || [401, 403].includes((error as ApiError | null)?.status ?? 0)
-  if (unauthorized) return <Alert>{t('quiz.authorization')}</Alert>
+  if (unauthorized) return <Notice tone="destructive">{t('quiz.authorization')}</Notice>
   if (error || (view && view.challengeId !== challengeId)) {
     const message = error instanceof ApiError && error.status === 0 ? 'quiz.downloadNeeded' :
       error instanceof ApiError && error.code === 'QUIZ_REVISION_STALE' ? 'quiz.staleRevision' : 'quiz.unavailable'
-    return <Alert variant="warning">{t(message)} <Button variant="link" onClick={() => { game.refetch(); void query.refetch() }}>{t('common.retry')}</Button></Alert>
+    return <Notice tone="warning">{t(message)} <Button variant="link" onClick={() => { game.refetch(); void query.refetch() }}>{t('common.retry')}</Button></Notice>
   }
   if (!view) return <LoadingQuiz />
 
@@ -58,7 +61,7 @@ export function BaseQuiz(props: QuizProps) {
   const pending = finals.find(row => row.quizAttempt.runId === view.runId && row.quizAttempt.revisionId === view.revisionId && row.quizAttempt.expectedSlotVersion === team.slotVersion)
   const refusal = pending?.state === 'failed' && (pending.lastErrorStatus === 403 || pending.lastErrorStatus === 404) ?
     t(pending.lastErrorStatus === 403 ? 'quiz.authorization' : 'quiz.unavailable') : null
-  if (refusal && query.data?.cacheState === 'offline') return <Alert>{refusal}</Alert>
+  if (refusal && query.data?.cacheState === 'offline') return <Notice tone="destructive">{refusal}</Notice>
   const stale = finals.filter(row => row !== pending && row.state === 'failed' && row.lastErrorStatus !== 403 && row.lastErrorStatus !== 404)
   const receipts = game.receipts.flatMap(row => row.type === 'base_quiz' && row.playerId === scope.playerId && row.teamId === scope.teamId && row.gameId === scope.gameId && row.baseId === scope.baseId &&
     row.quizReceipt.runId === view.runId && row.quizReceipt.revisionId === view.revisionId ? [row.quizReceipt] : [])
@@ -71,21 +74,19 @@ export function BaseQuiz(props: QuizProps) {
   const draftKey = quizDraftKey(scope, { ...view, expectedSlotVersion: team.slotVersion })
   const projectionKey = quizProjectionKey(scope, view.revisionId, view.runId)
 
-  return <Card data-testid="player-base-quiz">
-    <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
-    <CardContent className="flex min-w-0 flex-col gap-4">
-      {query.data?.cacheState === 'write_failed' && <Alert variant="warning">{t('quiz.cacheFailed')}</Alert>}
-      {conflict?.projection === projectionKey && <Alert>{t('quiz.localConflict')}</Alert>}
+  return <section data-testid="player-base-quiz" aria-label={t('quiz.title')} className="flex min-w-0 flex-col gap-4">
+      {query.data?.cacheState === 'write_failed' && <Notice tone="warning">{t('quiz.cacheFailed')}</Notice>}
+      {conflict?.projection === projectionKey && <Notice tone="destructive">{t('quiz.localConflict')}</Notice>}
       {!editable && <div role="status" aria-live="polite" tabIndex={-1} ref={focusHeading} className="flex flex-col gap-2 rounded-md focus-visible:outline-ring focus-visible:outline-offset-4">
-        {pending && conflict?.draft !== draftKey && <Alert role="presentation" variant="warning">{refusal ?? (blockedVisit ? t('quiz.visitFailed') : pending.state === 'failed' ? describeFailedAction(pending.lastErrorCode, pending.lastErrorDetails, pending.lastError, t) : t('quiz.queued'))}</Alert>}
+        {pending && conflict?.draft !== draftKey && <Notice role="presentation" tone="warning">{refusal ?? (blockedVisit ? t('quiz.visitFailed') : pending.state === 'failed' ? describeFailedAction(pending.lastErrorCode, pending.lastErrorDetails, pending.lastError, t) : t('quiz.queued'))}</Notice>}
         {pending?.state === 'failed' && !refusal && <details><summary className="min-h-11 cursor-pointer">{t('quiz.review')}</summary><AnswerReview view={view} answers={pending.quizAttempt.answers} /></details>}
         <QuizResult state={team.state} outcome={receipt?.outcome} duplicate={duplicate} pending={!!pending} closed={!live} />
       </div>}
-      {editable && duplicate && <Alert variant="info" role="status">{t('quiz.duplicateKept')}</Alert>}
+      {editable && duplicate && <Notice tone="info" role="status">{t('quiz.duplicateKept')}</Notice>}
       {editable && conflict?.draft !== draftKey && <LoadDraft key={draftKey} {...props} view={view} draftKey={draftKey} onConflict={() => setConflict({ projection: projectionKey, draft: draftKey })} />}
       {stale.map(action => <HistoricalReview key={action.id} action={action} />)}
-    </CardContent>
-  </Card>
+      {!editable && <NextBar game={game} baseId={scope.baseId} />}
+  </section>
 }
 
 function focusHeading(node: HTMLElement | null) { node?.focus({ preventScroll: true }) }
@@ -103,7 +104,7 @@ function HistoricalReview({ action }: { action: PendingQuiz }) {
   </details>
 }
 
-const promptClass = 'prose prose-sm min-w-0 max-w-full [overflow-wrap:anywhere] text-foreground dark:prose-invert'
+const promptClass = 'prose min-w-0 max-w-full [overflow-wrap:anywhere] text-foreground dark:prose-invert'
 
 function AnswerReview({ view, answers }: { view: QuizPlayerView; answers: PendingQuiz['quizAttempt']['answers'] }) {
   return <ol className="min-w-0 list-decimal space-y-3 pl-5">{view.questions.map(question => {
@@ -118,7 +119,7 @@ function LoadDraft(props: EditorProps) {
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
   const { data, isPending, error, refetch } = useQuery({ queryKey: ['quizDraft', props.draftKey], queryFn: () => openQuizDraft(cache, props.draftKey), networkMode: 'always', gcTime: 0, retry: false, staleTime: 0, refetchOnMount: 'always' })
   if (isPending) return <LoadingQuiz />
-  if (error) return <Alert>{t('quiz.storage')} <Button variant="link" onClick={() => void refetch()}>{t('common.retry')}</Button></Alert>
+  if (error) return <Notice tone="destructive">{t('quiz.storage')} <Button variant="link" onClick={() => void refetch()}>{t('common.retry')}</Button></Notice>
   return <QuizEditor {...props} initial={data} />
 }
 
@@ -162,7 +163,7 @@ function QuizEditor({ scope, view, draftKey, initial, needsPresence, confirmPres
     finally { lock.current = false; setBusy(false) }
   }
   return <>
-    <h3 key={position} ref={focusHeading} tabIndex={-1} className="font-semibold">{question ? t('quiz.questionOf', { number: position + 1, total: questions.length }) : t('quiz.review')}</h3>
+    <h3 key={position} ref={focusHeading} tabIndex={-1} className="font-display text-xl font-bold">{question ? t('quiz.questionOf', { number: position + 1, total: questions.length }) : t('quiz.review')}</h3>
     {question ? <>
       <RichContent html={question.promptHtml} className={promptClass} />
       {question.image && <QuestionImage key={question.image.resourceId} image={question.image} scope={scope} />}
@@ -172,11 +173,11 @@ function QuizEditor({ scope, view, draftKey, initial, needsPresence, confirmPres
       <AnswerReview view={view} answers={answers} />
       {needsPresence && <p>{t('solve.presenceInstructions')}</p>}
     </>}
-    {failure ? <Alert>{t(`quiz.${failure}`)}</Alert> : <p role="status" aria-live="polite" className="text-sm text-muted-foreground">{saved && t('quiz.savedHere')}</p>}
-    <div className="flex flex-wrap gap-2">
-      {position > 0 && <Button size="lg" variant="outline" disabled={busy} onClick={() => void persist({ ...draft, position: position - 1 })}>{t('common.back')}</Button>}
-      {question ? <Button size="lg" disabled={busy || !draft.picks[question.id]?.length} onClick={() => void persist({ ...draft, position: position + 1 })}>{t(position === questions.length - 1 ? 'quiz.review' : 'quiz.next')}</Button>
-        : <Button size="lg" disabled={busy || !questions.length || answered !== questions.length} onClick={() => void finish()}>{t('quiz.submitTeam')}</Button>}
-    </div>
+    {failure ? <Notice tone="destructive">{t(`quiz.${failure}`)}</Notice> : <p role="status" aria-live="polite" className="text-sm text-muted-foreground">{saved && t('quiz.savedHere')}</p>}
+    <ActionBar>
+      {position > 0 && <Button variant="outline" className="bg-card" disabled={busy} onClick={() => void persist({ ...draft, position: position - 1 })}>{t('common.back')}</Button>}
+      {question ? <Button disabled={busy || !draft.picks[question.id]?.length} onClick={() => void persist({ ...draft, position: position + 1 })}>{t(position === questions.length - 1 ? 'quiz.review' : 'quiz.next')}</Button>
+        : <Button disabled={busy || !questions.length || answered !== questions.length} onClick={() => void finish()}>{t('quiz.submitTeam')}</Button>}
+    </ActionBar>
   </>
 }

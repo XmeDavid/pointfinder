@@ -91,4 +91,11 @@ describe('LoginPage', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/login')
     expect(screen.getByTestId('login-submit')).toBeEnabled()
   })
+
+  it('does not blame the password when there is no connection', async () => {
+    server.use(http.post('/api/auth/login', () => HttpResponse.error()))
+    mount()
+    await signIn()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No connection/)
+  })
 })

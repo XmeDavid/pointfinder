@@ -15,11 +15,15 @@
  *     never from the detail form's local fields, so `base-qr` and `base-nfc`
  *     branch on what was actually written.
  */
+import i18n from '@/i18n'
 import type { Base } from '@/types'
+import { resolveCheckInMethod } from '@/types/checkIn'
 import type { Scenario, Step, StepCopy, TourActions, TourState } from '../types'
 
-const PREFILLED_BASE_NAME = /^Base \d+$/
-const PREFILLED_CHALLENGE_TITLE = /^Challenge \d+$/
+/** Still the name the app gave it: "New base", or "New challenge 2". */
+function prefilled(name: string, key: 'build.editor.newBase' | 'build.editor.newChallenge'): boolean {
+  return name.replace(/ \d+$/, '') === i18n.t(key)
+}
 
 export function pressedAnswerType(s: TourState): 'text' | 'file' | 'none' | null {
   const pressed = s.pressedIn('answer-type-group')
@@ -31,6 +35,13 @@ export function pressedAnswerType(s: TourState): 'text' | 'file' | 'none' | null
 
 function selectedBase(s: TourState): Base | null {
   return s.bases.find((b) => b.id === s.selectedBaseId) ?? null
+}
+
+/** The form saves itself after a pause, so a save can land before the last choice does. */
+function methodSaved(s: TourState): boolean {
+  const pressed = s.pressedIn('base-checkin-method')
+  const base = selectedBase(s)
+  return !pressed || !base || pressed === `base-checkin-method-${resolveCheckInMethod(base.checkInMethod).toLowerCase()}`
 }
 
 function firstChallengeId(s: TourState): string {
@@ -110,7 +121,7 @@ const steps: Step[] = [
       kind: 'predicate',
       test: (s) => {
         const name = s.field('base-name-input').value
-        return name !== '' && !PREFILLED_BASE_NAME.test(name)
+        return name !== '' && !prefilled(name, 'build.editor.newBase')
       },
     },
     copy: copyFor('base-name'),
@@ -125,7 +136,8 @@ const steps: Step[] = [
   {
     id: 'base-coords',
     route: 'workspace',
-    anchor: 'base-lat-input',
+    // The numbers stay folded away until the operator asks for them.
+    anchor: (s) => (s.field('base-lat-input').present ? 'base-lat-input' : 'base-precise-coordinates-toggle'),
     done: { kind: 'ack' },
     copy: copyFor('base-coords'),
   },
@@ -157,7 +169,7 @@ const steps: Step[] = [
   {
     id: 'base-link',
     route: 'workspace',
-    anchor: 'link-challenge-btn',
+    anchor: 'base-assignment-section',
     done: { kind: 'ack' },
     copy: copyFor('base-link'),
   },
@@ -167,7 +179,7 @@ const steps: Step[] = [
     anchor: 'save-base-btn',
     done: {
       kind: 'predicate',
-      test: (s) => (s.lastSuccess['base:update'] ?? 0) > since(s, 'base-name'),
+      test: (s) => (s.lastSuccess['base:update'] ?? 0) > since(s, 'base-name') && methodSaved(s),
     },
     copy: copyFor('base-save'),
   },
@@ -228,7 +240,7 @@ const steps: Step[] = [
       kind: 'predicate',
       test: (s) => {
         const title = s.field('challenge-title-input').value
-        return title !== '' && !PREFILLED_CHALLENGE_TITLE.test(title)
+        return title !== '' && !prefilled(title, 'build.editor.newChallenge')
       },
     },
     copy: copyFor('challenge-title'),
@@ -237,7 +249,7 @@ const steps: Step[] = [
     id: 'challenge-type',
     route: 'workspace',
     anchor: 'answer-type-group',
-    // Text is preselected on every new challenge, so a "type chosen" predicate self-completes.
+    // A type is always selected, so a "type chosen" predicate self-completes.
     done: { kind: 'ack' },
     copy: copyFor('challenge-type'),
   },
@@ -259,6 +271,8 @@ const steps: Step[] = [
     id: 'challenge-autovalidate',
     route: 'workspace',
     anchor: 'auto-validate-toggle',
+    // Only written answers can be checked against one you set.
+    when: (s) => pressedAnswerType(s) === 'text',
     done: { kind: 'ack' },
     copy: copyFor('challenge-autovalidate'),
   },

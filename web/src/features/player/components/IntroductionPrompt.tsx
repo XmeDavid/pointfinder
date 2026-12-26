@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { X } from 'lucide-react'
 import { Button } from '@/components'
 import { SurfacePanel } from '@/components/layout/SurfacePanel'
 import { kv } from '@/platform'
@@ -31,13 +32,10 @@ export function IntroductionPrompt({onStart}: {onStart:()=>void}) {
 
   if (!show) return null
   return (
-    <SurfacePanel padding="sm" elevation="panel" aria-label={t('map.introPrompt.title')} className="pointer-events-auto" data-testid="player-intro-prompt">
-      <p className="text-sm font-semibold leading-tight">{t('map.introPrompt.title')}</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">{t('map.introPrompt.body')}</p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => { dismiss(); onStart(); }} data-testid="player-intro-prompt-open">{t('map.introPrompt.open')}</Button>
-        <Button type="button" variant="ghost" size="sm" onClick={dismiss} data-testid="player-intro-prompt-dismiss">{t('map.introPrompt.dismiss')}</Button>
-      </div>
+    <SurfacePanel padding="sm" elevation="panel" aria-label={t('map.introPrompt.title')} className="pointer-events-auto flex items-center gap-3 shadow-overlay" data-testid="player-intro-prompt">
+      <p className="min-w-0 flex-1 text-base font-medium leading-snug">{t('map.introPrompt.title')}</p>
+      <Button size="lg" variant="outline" className="shrink-0 bg-card px-3" onClick={() => { dismiss(); onStart(); }} data-testid="player-intro-prompt-open">{t('map.introPrompt.open')}</Button>
+      <Button type="button" variant="ghost" className="h-11 w-11 shrink-0 p-0" onClick={dismiss} aria-label={t('map.introPrompt.dismiss')} data-testid="player-intro-prompt-dismiss"><X size={18} aria-hidden /></Button>
     </SurfacePanel>
   )
 }

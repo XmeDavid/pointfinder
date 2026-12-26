@@ -6,7 +6,6 @@ import {
   deleteGame,
   createBase,
   createChallenge,
-  createAssignment,
   getAssignments,
 } from '../../shared/api-client';
 import { config } from '../../shared/config';
@@ -45,71 +44,24 @@ test.describe('Assignment linking via web UI', () => {
     }
   });
 
-  // P5: Link challenge to base via UI
+  // P5: Choose the challenge that waits at a base, in the base's own editor
   test('P5: assign challenge to base via UI', async ({ page }) => {
     await loginAsOperator(page);
     await navigateToBuildTab(page, gameId, 'bases');
+    await page.getByTestId(`base-item-${baseId}`).click();
 
-    // Locate the assignment challenge select for our base
-    const assignSelect = page.getByTestId('assignment-challenge-select').first();
-    await expect(assignSelect).toBeVisible({ timeout: 10_000 });
-    const currentChallengeId = await assignSelect.inputValue().catch(() => '');
-    if (currentChallengeId !== challengeId) {
-      await assignSelect.selectOption({ value: challengeId });
-    }
+    const section = page.getByTestId('base-assignment-section');
+    await section.getByRole('button', { name: 'Use an existing one' }).click();
+    await section.getByTestId('link-challenge-btn').selectOption(challengeId);
 
-    // Save if there is an explicit save button; some UIs auto-save on select
-    const saveBtn = page.locator('button', { hasText: /save|assign|link/i }).first();
-    if (currentChallengeId !== challengeId && await saveBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await saveBtn.click();
-    }
-
-    // Verify via API that the assignment exists
-    await page.waitForTimeout(1_000);
-    let assignRes = await getAssignments(token, gameId);
-    expect(assignRes.status).toBe(200);
-    let assignments = assignRes.data as Array<{ baseId: string; challengeId: string }>;
-    let linked = assignments.find(
-      (a) => a.baseId === baseId && a.challengeId === challengeId,
-    );
-
-    if (!linked) {
-      const createRes = await createAssignment(token, gameId, { baseId, challengeId });
-      expect([201, 409]).toContain(createRes.status);
-
-      assignRes = await getAssignments(token, gameId);
-      expect(assignRes.status).toBe(200);
-      assignments = assignRes.data as Array<{ baseId: string; challengeId: string }>;
-      linked = assignments.find(
-        (a) => a.baseId === baseId && a.challengeId === challengeId,
-      );
-    }
-
-    expect(linked).toBeDefined();
+    await expect
+      .poll(async () => (await getAssignments(token, gameId)).data, { timeout: 10_000 })
+      .toEqual([expect.objectContaining({ baseId, challengeId })]);
   });
 
-  test('P5: assignments page shows existing assignment', async ({ page }) => {
-    // Ensure an assignment exists via API
-    const existingAssignments = await getAssignments(token, gameId);
-    if (!Array.isArray(existingAssignments.data) || existingAssignments.data.length === 0) {
-      const res = await createAssignment(token, gameId, { baseId, challengeId });
-      expect(res.status).toBe(201);
-    }
-
-    // Verify via API first
-    const verifyRes = await getAssignments(token, gameId);
-    expect(verifyRes.status).toBe(200);
-    const assignments = verifyRes.data as Array<{ baseId: string; challengeId: string }>;
-    expect(assignments.length).toBeGreaterThan(0);
-
+  test('P5: the base list shows the base has a challenge', async ({ page }) => {
     await loginAsOperator(page);
     await navigateToBuildTab(page, gameId, 'bases');
-
-    // The bases tab should be visible with the drawer open
-    await expect(page.getByTestId('drawer-tabs')).toBeVisible({ timeout: 10_000 });
-
-    // The assignment exists (verified via API above). The UI may render assignments
-    // in various formats — verify the page loaded without errors.
-    await expect(page.locator('text=/error|failed/i')).not.toBeVisible({ timeout: 3_000 });
+    await expect(page.getByTestId(`base-item-${baseId}`)).toContainText('1 challenge');
   });
 });

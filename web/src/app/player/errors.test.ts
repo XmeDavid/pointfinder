@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@pointfinder/api'
 import i18n from '@/i18n'
-import { describeError } from './errors'
+import { describeError, describeFailedAction } from './errors'
 
 const t = i18n.getFixedT(null, undefined, 'playerApp')
 
@@ -51,6 +51,21 @@ describe('describeError', () => {
 
   it('explains a refused claim', () => {
     expect(describeError(apiError('CHECK_IN_CLAIM_NOT_DWELLED'), t)).toBe('Stay near the base a little longer, then try again.')
+  })
+
+  it('explains why a phone could not join, in every language', () => {
+    for (const language of ['en', 'pt', 'de']) {
+      const words = i18n.getFixedT(language, undefined, 'playerApp')
+      for (const code of ['INVALID_JOIN_CODE', 'GAME_ENDED', 'RATE_LIMITED', 'QUOTA_PLAYERS_PER_GAME_EXCEEDED']) {
+        const text = describeError(apiError(code), words)
+        expect(text, `${language} ${code}`).not.toBe('server text')
+        expect(text, `${language} ${code}`).not.toContain('errors.')
+      }
+    }
+  })
+
+  it('explains a queued file the server refused', () => {
+    expect(describeFailedAction('UPLOAD_FILE_TOO_LARGE', undefined, 'server text', t)).toBe('This file is too large. Send a smaller one.')
   })
 
   it('still falls back to the server message for unknown codes', () => {

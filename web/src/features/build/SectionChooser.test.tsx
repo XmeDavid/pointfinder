@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SectionChooser } from './SectionChooser'
-import { BuildShortcuts } from './BuildShortcuts'
-import { useWorkspaceStore } from '@/stores/workspace'
 
 describe('SectionChooser (OW-36)', () => {
   it('names the active section and opens one list of every section', async () => {
@@ -23,17 +21,5 @@ describe('SectionChooser (OW-36)', () => {
     await userEvent.click(screen.getByTestId('tab-nfc'))
     expect(onSelect).toHaveBeenCalledWith('nfc')
     expect(screen.queryByTestId('tab-nfc')).not.toBeInTheDocument()
-  })
-})
-
-describe('BuildShortcuts (OW-36)', () => {
-  it('opens the content panel at the chosen section and keeps the selection', async () => {
-    useWorkspaceStore.getState().reset()
-    useWorkspaceStore.setState({ selectedBaseId: 'b1', drawerOpen: false })
-    render(<BuildShortcuts />)
-    expect(screen.getByRole('navigation', { name: 'Content sections' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Documents' }))
-    expect(useWorkspaceStore.getState()).toMatchObject({ drawerOpen: true, drawerTab: 'documents', selectedBaseId: 'b1' })
-    useWorkspaceStore.getState().reset()
   })
 })

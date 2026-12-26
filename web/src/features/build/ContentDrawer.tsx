@@ -25,14 +25,22 @@ import { ResourceBrowser } from '@/features/org/ResourceBrowser'
 import { useIsMobile } from '@/hooks/ui/useMediaQuery'
 import { CONTENT_SECTIONS } from './contentSections'
 import { SectionChooser } from './SectionChooser'
+import { useToast } from '@/hooks/useToast'
+import { cn } from '@/lib/utils'
 
 
 interface ContentDrawerProps {
   gameId: string
   onCreateBase: () => void
+  /** Stays under every section, such as what is left before going live. */
+  footer?: ReactNode
 }
 
-export function ContentDrawer({ gameId, onCreateBase }: ContentDrawerProps) {
+/** Wider only where the work needs it: the rich challenge editor, and a table of bases by teams. */
+const PANEL_WIDTH =
+  'md:w-[24rem] lg:w-[27rem] lg:has-[[data-panel=editor]]:w-[36rem] xl:has-[[data-panel=editor]]:w-[42rem] md:has-[[data-panel=table]]:w-[min(64rem,80%)]'
+
+export function ContentDrawer({ gameId, onCreateBase, footer }: ContentDrawerProps) {
   const { t } = useTranslation()
   const drawerOpen = useWorkspaceStore((s) => s.drawerOpen)
   const drawerTab = useWorkspaceStore((s) => s.drawerTab)
@@ -40,12 +48,15 @@ export function ContentDrawer({ gameId, onCreateBase }: ContentDrawerProps) {
   useEffect(() => {
     tabStrip.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [drawerTab, drawerOpen])
+  // Settings take the same place beside the map; whichever opened last is the one shown.
+  const settingsOpen = useWorkspaceStore((s) => s.settingsPanelOpen)
   const setDrawerTab = useWorkspaceStore((s) => s.setDrawerTab)
   const closeDrawer = useWorkspaceStore((s) => s.closeDrawer)
 
   const createChallenge = useCreateChallenge(gameId)
   const createTeam = useCreateTeam(gameId)
   const createStage = useCreateStage(gameId)
+  const toast = useToast()
   const setAssignments = useSetAssignments(gameId)
   const [autoAssignError, setAutoAssignError] = useState<string | null>(null)
   const writingAssignments =
@@ -61,9 +72,6 @@ export function ContentDrawer({ gameId, onCreateBase }: ContentDrawerProps) {
   const { data: assignments = [] } = useAssignments(gameId)
 
   const currentTabMeta = CONTENT_SECTIONS.find((s) => s.key === drawerTab)
-  // Tags & codes is no longer phone-only: QR codes are generated and printed
-  // in the browser. The NFC write control inside the tab stays native-gated.
-  const visibleTabs = CONTENT_SECTIONS
   // OW-36: a phone gets one section chooser instead of a crowded tab strip.
   const isMobile = useIsMobile()
 
@@ -93,15 +101,22 @@ export function ContentDrawer({ gameId, onCreateBase }: ContentDrawerProps) {
         )
         break
       case 'teams':
-        createTeam.mutate({
-          name: `Team ${Date.now().toString(36).slice(-4).toUpperCase()}`,
-        })
+        createTeam.mutate(
+          { name: `Team ${Date.now().toString(36).slice(-4).toUpperCase()}` },
+          { onSuccess: (created) => useWorkspaceStore.getState().selectTeam(created.id) },
+        )
         break
       case 'stages':
-        createStage.mutate({
-          name: `Stage ${Date.now().toString(36).slice(-4).toUpperCase()}`,
-          transitionType: 'manual',
-        })
+        createStage.mutate(
+          {
+            name: t('build.stage.defaultName', { number: (stagesData?.length ?? 0) + 1 }),
+            transitionType: 'manual',
+          },
+          {
+            onSuccess: (created) => useWorkspaceStore.getState().selectStage(created.id),
+            onError: (error) => toast.error(t('build.stage.createFailed', { err: getApiErrorMessage(error, t('common.unknownError')) })),
+          },
+        )
         break
     }
   }
@@ -142,74 +157,58 @@ export function ContentDrawer({ gameId, onCreateBase }: ContentDrawerProps) {
     })
   }
 
+  const newAction = currentTabMeta?.newLabelKey && (
+    <Button
+      onClick={handleNew}
+      className="min-h-11"
+      data-testid="new-entity-btn"
+      disabled={drawerTab === 'bases' && baseRouteLocked}
+      title={drawerTab === 'bases' && baseRouteLocked ? t('baseOrder.setupOnly') : undefined}
+    >
+      <Plus className="h-4 w-4" aria-hidden />
+      {t(currentTabMeta.newLabelKey)}
+    </Button>
+  )
+
   return (
-    <SlideDrawer open={drawerOpen} onClose={closeDrawer} width="md:w-[70vw]">
-      {/* Header with tabs */}
-      <div className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-3 border-b border-border shrink-0">
+    <SlideDrawer open={drawerOpen && !settingsOpen} onClose={closeDrawer} width={PANEL_WIDTH} peekable>
+      <div className="flex min-w-0 shrink-0 items-center gap-1 border-b border-border px-2 py-1.5">
         {isMobile ? (
           <SectionChooser active={drawerTab} onSelect={setDrawerTab} />
         ) : (
-          <>
-            {/* Tab group */}
-            <div
-              className={`flex min-w-0 flex-wrap items-center gap-1 bg-muted rounded-lg p-1 md:flex-nowrap md:overflow-x-auto ${currentTabMeta?.newLabelKey ? 'order-2 w-full md:order-none md:w-auto' : 'flex-1'}`}
-              ref={tabStrip}
-              role="group"
-              aria-label={t('workspace.sections')}
-              data-testid="drawer-tabs"
-            >
-              {visibleTabs.map(({ key, labelKey, Icon }) => {
-                const isActive = drawerTab === key
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={drawerTab === key}
-                    onClick={() => setDrawerTab(key)}
-                    data-testid={`tab-${key}`}
-                    className={`inline-flex min-h-11 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                      isActive
-                        ? 'bg-background text-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                    {t(labelKey)}
-                  </button>
-                )
-              })}
-            </div>
-
-            {currentTabMeta?.newLabelKey && <div className="flex-1" />}
-          </>
-        )}
-
-        {/* "+ New" button */}
-        {currentTabMeta?.newLabelKey && (
-          <button
-            onClick={handleNew}
-            data-testid="new-entity-btn"
-            disabled={drawerTab === 'bases' && baseRouteLocked}
-            title={
-              drawerTab === 'bases' && baseRouteLocked
-                ? t('baseOrder.setupOnly')
-                : undefined
-            }
-            className="disabled:cursor-not-allowed disabled:opacity-50 inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors cursor-pointer"
+          <div
+            className="flex min-w-0 flex-1 overflow-x-auto scrollbar-none"
+            ref={tabStrip}
+            role="group"
+            aria-label={t('workspace.sections')}
+            data-testid="drawer-tabs"
           >
-            <Plus className="h-3.5 w-3.5" />
-            {t(currentTabMeta.newLabelKey)}
-          </button>
+            {CONTENT_SECTIONS.map(({ key, labelKey, Icon }) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={drawerTab === key}
+                onClick={() => setDrawerTab(key)}
+                data-testid={`tab-${key}`}
+                className={cn(
+                  'flex min-h-12 flex-auto shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-md px-1.5 text-[11px] font-medium transition-colors',
+                  drawerTab === key ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                )}
+              >
+                <Icon className="h-4.5 w-4.5 shrink-0" aria-hidden />
+                {t(labelKey)}
+              </button>
+            ))}
+          </div>
         )}
-
-        {/* Close button */}
         <button
+          type="button"
           onClick={closeDrawer}
           data-testid="drawer-close"
-          aria-label={t('playerApp.common.close')}
-          className="h-11 w-11 shrink-0 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+          aria-label={t('common.close')}
+          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden />
         </button>
       </div>
 
@@ -218,19 +217,19 @@ export function ContentDrawer({ gameId, onCreateBase }: ContentDrawerProps) {
         <TabContent
           tab={drawerTab}
           gameId={gameId}
+          newAction={newAction}
           autoLinkAction={
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              className="min-h-9 w-9 shrink-0 px-0"
+              className="min-h-11 flex-1"
               onClick={handleAutoAssign}
               disabled={writingAssignments || game?.status === 'ended'}
               data-testid="auto-assign-btn"
-              aria-label={t('build.drawer.autoAssign')}
               title={t('build.drawer.autoAssign')}
             >
               <Shuffle className="h-4 w-4" aria-hidden />
+              {t('build.drawer.autoAssignShort')}
             </Button>
           }
           autoLinkFeedback={
@@ -246,6 +245,7 @@ export function ContentDrawer({ gameId, onCreateBase }: ContentDrawerProps) {
           }
         />
       </div>
+      {footer && <div className="shrink-0 border-t border-border">{footer}</div>}
     </SlideDrawer>
   )
 }
@@ -253,11 +253,13 @@ export function ContentDrawer({ gameId, onCreateBase }: ContentDrawerProps) {
 function TabContent({
   tab,
   gameId,
+  newAction,
   autoLinkAction,
   autoLinkFeedback,
 }: {
   tab: DrawerTab
   gameId: string
+  newAction: ReactNode
   autoLinkAction: ReactNode
   autoLinkFeedback: ReactNode
 }) {
@@ -266,16 +268,17 @@ function TabContent({
       return (
         <BasesTab
           gameId={gameId}
+          newAction={newAction}
           autoLinkAction={autoLinkAction}
           autoLinkFeedback={autoLinkFeedback}
         />
       )
     case 'challenges':
-      return <ChallengesTab gameId={gameId} />
+      return <ChallengesTab gameId={gameId} newAction={newAction} />
     case 'teams':
-      return <TeamsTab gameId={gameId} />
+      return <TeamsTab gameId={gameId} newAction={newAction} />
     case 'stages':
-      return <StagesTab gameId={gameId} />
+      return <StagesTab gameId={gameId} newAction={newAction} />
     case 'nfc':
       return <NfcTagsManager gameId={gameId} />
     case 'documents':

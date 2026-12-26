@@ -13,14 +13,22 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Select } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import { BaseSequenceBadge } from '@/components/status/BaseSequenceBadge'
-import { CheckInMethodBadge, NfcStatusBadge } from '@/components/status'
+import { CheckInMethodBadge, NfcStatusBadge, StageStateBadge } from '@/components/status'
 import { resolveCheckInMethod } from '@/types/checkIn'
-import { cn } from '@/lib/utils'
+import { baseUpdate } from '@/lib/api/bases'
 import type { TransitionType } from '@/types/stage'
-import { BaseStatusDot } from './BaseStatusDot'
+import { SetupPin } from './SetupPin'
+import { Choices, DeleteRow, Editor, EditorFooter, EditorSection, Field, SwitchRow } from './EditorParts'
+import { OpenStageButton } from './OpenStageButton'
+
+/** An instant as `datetime-local` shows it: the operator's own clock, which is also how it is saved. */
+function toLocalInput(instant: string | null | undefined): string {
+  if (!instant) return ''
+  const date = new Date(instant)
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
 
 const TRANSITION_TYPES: TransitionType[] = ['scheduled', 'trigger', 'manual']
 
@@ -62,7 +70,7 @@ export default function StageDetail({
     name: stage?.name ?? '',
     description: stage?.description ?? '',
     transitionType: stage?.transitionType ?? ('manual' as TransitionType),
-    scheduledAt: stage?.scheduledAt?.slice(0, 16) ?? '',
+    scheduledAt: toLocalInput(stage?.scheduledAt),
     triggerBaseId: stage?.triggerBaseId ?? '',
   }
   const [localName, setLocalName] = useState(serverForm.name)
@@ -170,69 +178,42 @@ export default function StageDetail({
       : '')
 
   return (
-    <div className="p-4 space-y-0" data-testid="stage-detail">
-      {/* Identity section */}
-      <section>
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-          {t('build.stageEditor.identity')}
-        </h3>
-        <div className="space-y-3">
-          <div>
-            <label htmlFor="stage-name" className="block text-xs text-muted-foreground mb-1">
-              {t('build.editor.name')}
-            </label>
-            <Input
-              id="stage-name"
-              value={localName}
-              onChange={(e) => setLocalName(e.target.value)}
-              data-testid="stage-name-input"
-              className="min-h-11 text-base sm:text-sm"
-            />
-          </div>
-          <div>
-            <label htmlFor="stage-description" className="block text-xs text-muted-foreground mb-1">
-              {t('build.editor.description')}
-            </label>
-            <Textarea
-              id="stage-description"
-              value={localDescription}
-              onChange={(e) => setLocalDescription(e.target.value)}
-              rows={3}
-              data-testid="stage-description-input"
-              className="text-sm resize-none"
-            />
-          </div>
-        </div>
-      </section>
+    <>
+    <Editor data-testid="stage-detail">
+      <div className="space-y-4 pb-5 pt-4">
+        <Field label={t('build.editor.name')} htmlFor="stage-name">
+          <Input
+            id="stage-name"
+            value={localName}
+            onChange={(e) => setLocalName(e.target.value)}
+            data-testid="stage-name-input"
+            className="h-12 font-display text-lg font-bold"
+          />
+        </Field>
+        <Field label={t('build.editor.description')} htmlFor="stage-description">
+          <Textarea
+            id="stage-description"
+            value={localDescription}
+            onChange={(e) => setLocalDescription(e.target.value)}
+            rows={2}
+            data-testid="stage-description-input"
+            className="resize-none text-base md:text-sm"
+          />
+        </Field>
+      </div>
 
-      {/* Transition Rule section */}
-      <section className="border-t border-border pt-4 mt-4">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-          {t('build.stageEditor.transition')}
-        </h3>
-        <div className="flex flex-wrap gap-2 mb-3" role="group" aria-label={t('build.stageEditor.transition')}>
-          {TRANSITION_TYPES.map((type) => (
-            <button
-              key={type}
-              type="button"
-              onClick={() => setLocalTransitionType(type)}
-              aria-pressed={localTransitionType === type}
-              data-testid={`transition-type-${type}`}
-              className={cn(
-                'min-h-11 px-3 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer border',
-                localTransitionType === type
-                  ? 'bg-primary/10 text-primary border-primary/30'
-                  : 'bg-background text-muted-foreground border-border hover:text-foreground',
-              )}
-            >
-              {t(`build.stageEditor.transitionType.${type}`)}
-            </button>
-          ))}
-        </div>
+      <EditorSection title={t('build.stageEditor.transition')}>
+        <Choices<TransitionType>
+          label={t('build.stageEditor.transition')}
+          value={localTransitionType}
+          options={TRANSITION_TYPES.map((type) => ({ value: type, label: t(`build.stageEditor.transitionType.${type}`) }))}
+          onChange={setLocalTransitionType}
+          testId={(type) => `transition-type-${type}`}
+        />
 
         {localTransitionType === 'scheduled' && (
           <div>
-            <label htmlFor="stage-scheduled-at" className="block text-xs text-muted-foreground mb-1">
+            <label htmlFor="stage-scheduled-at" className="mb-1.5 block text-sm font-medium text-foreground">
               {t('build.stageEditor.scheduledAt')}
             </label>
             <Input
@@ -241,14 +222,14 @@ export default function StageDetail({
               value={localScheduledAt}
               onChange={(e) => setLocalScheduledAt(e.target.value)}
               data-testid="scheduled-at-input"
-              className="min-h-11 text-base sm:text-sm"
+              className="min-h-11 text-base md:text-sm"
             />
           </div>
         )}
 
         {localTransitionType === 'trigger' && (
           <div>
-            <label htmlFor="stage-trigger-base" className="block text-xs text-muted-foreground mb-1">
+            <label htmlFor="stage-trigger-base" className="mb-1.5 block text-sm font-medium text-foreground">
               {t('build.stageEditor.triggerBase')}
             </label>
             {previousStageBases.length > 0 ? (
@@ -257,7 +238,7 @@ export default function StageDetail({
                 value={localTriggerBaseId}
                 onChange={(e) => setLocalTriggerBaseId(e.target.value)}
                 data-testid="trigger-base-select"
-                className="min-h-11 text-base sm:text-sm"
+                className="min-h-11 text-base md:text-sm"
               >
                 <option value="">{t('build.selectTriggerBase')}</option>
                 {previousStageBases.map((b) => (
@@ -279,25 +260,27 @@ export default function StageDetail({
             {t('build.stageEditor.manualHint')}
           </p>
         )}
-      </section>
+
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-2" data-testid="stage-open-state">
+          {game?.status === 'setup' && stage.isActive
+            ? <p className="text-xs text-muted-foreground">{t('build.stageEditor.openFromStart')}</p>
+            : <StageStateBadge stage={stage} />}
+          {game?.status === 'live' && !stage.isActive && (
+            <OpenStageButton gameId={gameId} stage={stage} className="min-h-11" />
+          )}
+        </div>
+      </EditorSection>
 
       {/* Base order: this stage is its own route (OW-40). */}
-      <section className="border-t border-border pt-4 mt-4 space-y-2" data-testid="stage-base-order">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-          {t('build.stageEditor.order')}
-        </h3>
-        <div className="flex min-h-11 items-center justify-between gap-3">
-          <label htmlFor="stage-enforce-base-order" className="flex-1 cursor-pointer py-2 text-sm">
-            {t('build.stageEditor.enforceOrder')}
-          </label>
-          <Switch
-            id="stage-enforce-base-order"
-            checked={stage.enforceBaseOrder}
-            disabled={orderLocked || updateOrder.isPending}
-            onCheckedChange={setEnforceOrder}
-            data-testid="stage-enforce-base-order-switch"
-          />
-        </div>
+      <EditorSection title={t('build.stageEditor.order')} data-testid="stage-base-order">
+        <SwitchRow
+          id="stage-enforce-base-order"
+          label={t('build.stageEditor.enforceOrder')}
+          checked={stage.enforceBaseOrder}
+          disabled={orderLocked || updateOrder.isPending}
+          onCheckedChange={setEnforceOrder}
+          data-testid="stage-enforce-base-order-switch"
+        />
         <p className="text-xs text-muted-foreground">{t('build.stageEditor.enforceOrderHint')}</p>
         {orderLocked && <p className="text-xs text-muted-foreground">{t('baseOrder.setupOnly')}</p>}
         {updateOrder.isError && (
@@ -314,60 +297,45 @@ export default function StageDetail({
             {t('baseOrder.arrange')}
           </Button>
         )}
-      </section>
+      </EditorSection>
 
-      {/* Bases in this stage section */}
-      <section className="border-t border-border pt-4 mt-4">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            {t('build.stageEditor.bases', { count: stageBases.length })}
-          </h3>
-        </div>
-
+      <EditorSection title={t('build.stageEditor.bases', { count: stageBases.length })}>
         {stageBases.length === 0 ? (
           <p className="text-xs text-muted-foreground">
             {t('build.stageEditor.noBases')}
           </p>
         ) : (
-          <ol className="space-y-2" data-testid="stage-bases-list">
+          <ol className="-mx-2" data-testid="stage-bases-list">
             {stageBases.map((base) => {
-              const challengeCount = new Set(
-                assignments
-                  .filter((a) => a.baseId === base.id)
-                  .map((a) => a.challengeId),
-              ).size
+              const challengeCount = new Set(assignments.filter((a) => a.baseId === base.id).map((a) => a.challengeId)).size
               const method = resolveCheckInMethod(base.checkInMethod)
-
               return (
-                <li
-                  key={base.id}
-                  className="rounded-lg border border-border bg-background p-3"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    {stage.enforceBaseOrder && <BaseSequenceBadge sequenceNumber={base.sequenceNumber} />}
-                    <BaseStatusDot base={base} />
-                    <button
-                      type="button"
-                      onClick={() => selectBase(base.id)}
-                      className="min-w-0 flex-1 text-sm font-medium text-primary hover:underline cursor-pointer text-left truncate"
-                      data-testid={`stage-base-link-${base.id}`}
-                    >
-                      {base.name}
-                    </button>
-                    <span className="text-xs text-muted-foreground shrink-0">
-                      {t('build.baseSubtitle.challenges', { count: challengeCount })}
+                <li key={base.id}>
+                  <button
+                    type="button"
+                    onClick={() => selectBase(base.id)}
+                    data-testid={`stage-base-link-${base.id}`}
+                    className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted"
+                  >
+                    {stage.enforceBaseOrder && <BaseSequenceBadge sequenceNumber={base.sequenceNumber} className="self-center" />}
+                    <SetupPin base={base} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-foreground">{base.name}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {challengeCount > 0 ? t('build.baseSubtitle.challenges', { count: challengeCount }) : t('build.assignments.unassigned')}
+                      </span>
                     </span>
                     {method === 'NFC'
                       ? <NfcStatusBadge status={base.nfcLinked ? 'linked' : 'missing'} className="shrink-0" />
                       : <CheckInMethodBadge method={method} size="sm" className="shrink-0" />}
-                  </div>
+                  </button>
                 </li>
               )
             })}
           </ol>
         )}
 
-        <div className="relative mt-3">
+        <div className="relative">
           <button
             type="button"
             onClick={() => setShowAddBaseDropdown((v) => !v)}
@@ -380,23 +348,13 @@ export default function StageDetail({
             {t('build.stageEditor.addExisting')}
           </button>
           {showAddBaseDropdown && availableBases.length > 0 && (
-            <div className="absolute left-0 right-0 top-full mt-1 z-50 max-h-60 overflow-y-auto rounded-md border border-border bg-popover shadow-lg">
+            <div className="absolute left-0 right-0 top-full mt-1 z-50 max-h-60 overflow-y-auto rounded-lg border border-border bg-popover shadow-overlay">
               {availableBases.map((b) => (
                 <button
                   key={b.id}
                   type="button"
                   onClick={() => {
-                    updateBase.mutate({
-                      baseId: b.id,
-                      dto: {
-                        name: b.name,
-                        description: b.description ?? '',
-                        lat: b.lat,
-                        lng: b.lng,
-                        hidden: b.hidden,
-                        stageId: stageId,
-                      },
-                    })
+                    updateBase.mutate({ baseId: b.id, dto: baseUpdate(b, { stageId }) })
                     setShowAddBaseDropdown(false)
                   }}
                   data-testid={`add-base-option-${b.id}`}
@@ -411,34 +369,19 @@ export default function StageDetail({
         {updateBase.isError && (
           <ErrorState className="mt-2 h-auto p-2" title={t('common.error')} />
         )}
-      </section>
+      </EditorSection>
 
-      {/* Save button */}
-      <section className="border-t border-border pt-4 mt-4 space-y-2">
-        <Button
-          onClick={handleSave}
-          loading={updateStage.isPending}
-          data-testid="stage-save-btn"
-          className="w-full min-h-11"
-        >
+      <DeleteRow onClick={() => setConfirmDeleteOpen(true)} data-testid="delete-stage-btn">
+        {t('build.stageEditor.delete')}
+      </DeleteRow>
+
+      <EditorFooter>
+        <Button onClick={handleSave} loading={updateStage.isPending} data-testid="stage-save-btn" className="min-h-11">
           {updateStage.isPending ? t('common.saving') : t('build.stageEditor.save')}
         </Button>
-        {updateStage.isError && (
-          <ErrorState className="h-auto p-2" title={t('build.stageEditor.saveError')} />
-        )}
-      </section>
-
-      {/* Delete */}
-      <div className="border-t border-border pt-4 mt-4">
-        <button
-          type="button"
-          onClick={() => setConfirmDeleteOpen(true)}
-          data-testid="delete-stage-btn"
-          className="min-h-11 text-sm text-destructive hover:underline cursor-pointer"
-        >
-          {t('build.stageEditor.delete')}
-        </button>
-      </div>
+        {updateStage.isError && <p role="alert" className="min-w-0 flex-1 text-xs text-destructive">{t('build.stageEditor.saveError')}</p>}
+      </EditorFooter>
+    </Editor>
 
       <ConfirmDeleteDialog
         open={confirmDeleteOpen}
@@ -450,6 +393,6 @@ export default function StageDetail({
         title={t('common.confirm.deleteStageTitle')}
         description={deleteDescription}
       />
-    </div>
+    </>
   )
 }

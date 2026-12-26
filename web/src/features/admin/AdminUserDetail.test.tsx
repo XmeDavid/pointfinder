@@ -38,7 +38,7 @@ function setup(initial = detail()) {
     }),
   )
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  render(<QueryClientProvider client={client}><MemoryRouter><AdminUserDetail userId="user-1" onBack={() => {}} /></MemoryRouter></QueryClientProvider>)
+  render(<QueryClientProvider client={client}><MemoryRouter><AdminUserDetail userId="user-1" /></MemoryRouter></QueryClientProvider>)
   return saved
 }
 
@@ -58,7 +58,7 @@ describe('AdminUserDetail limits', () => {
     await userEvent.clear(games)
     await userEvent.type(games, '5')
     await userEvent.selectOptions(screen.getByLabelText('Players per game limit'), 'unlimited')
-    await userEvent.click(screen.getByRole('button', { name: 'Save Overrides' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0].quotaOverrides).toEqual({ max_active_games: 5, max_players_per_game: null, location_check_in: true, legacy_flag: 'keep-me' })
   })
@@ -66,7 +66,7 @@ describe('AdminUserDetail limits', () => {
   it('clears the last override when every limit goes back to the tier default', async () => {
     const saved = setup(detail({ quotaOverrides: { max_active_games: 3 } }))
     await userEvent.selectOptions(await screen.findByLabelText('Active games limit'), 'default')
-    await userEvent.click(screen.getByRole('button', { name: 'Save Overrides' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(saved).toHaveLength(1))
     // The server reads null as "leave unchanged"; only an empty map clears it.
     expect(saved[0].quotaOverrides).toEqual({})
@@ -75,7 +75,7 @@ describe('AdminUserDetail limits', () => {
   it('saves byte limits unchanged when they are not whole gigabytes', async () => {
     const saved = setup(detail({ quotaOverrides: { max_file_size_bytes: 100 * 1024 * 1024, max_resource_storage_bytes: 1024 * 1024 } }))
     await screen.findByTestId('user-limits')
-    await userEvent.click(screen.getByRole('button', { name: 'Save Overrides' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0].quotaOverrides).toEqual({ max_file_size_bytes: 104857600, max_resource_storage_bytes: 1048576 })
   })
@@ -84,7 +84,7 @@ describe('AdminUserDetail limits', () => {
     const saved = setup(detail({ quotaOverrides: null }))
     await userEvent.selectOptions(await screen.findByLabelText('Bases per game limit'), 'value')
     await userEvent.type(screen.getByLabelText('Bases per game'), '0')
-    expect(screen.getByRole('button', { name: 'Save Overrides' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled()
     expect(saved).toHaveLength(0)
   })
 })

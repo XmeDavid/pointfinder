@@ -8,9 +8,9 @@ export function ResultsSummary({ children, className }: { children: ReactNode; c
 
 export function ResultsStat({ label, value, tone = 'default' }: { label: string; value: ReactNode; tone?: 'default' | 'pending' | 'success' }) {
   return (
-    <SurfacePanel padding="sm" className={cn(tone === 'pending' && 'border-warning/40', tone === 'success' && 'border-success/40')}>
-      <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className={cn('mt-1 text-2xl font-bold tabular-nums', tone === 'pending' && 'text-warning', tone === 'success' && 'text-success')}>{value}</div>
+    <SurfacePanel padding="sm" className="flex flex-col justify-between">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className={cn('mt-1 font-display text-2xl font-bold tabular-nums', tone === 'pending' && 'text-warning', tone === 'success' && 'text-success')}>{value}</div>
     </SurfacePanel>
   )
 }

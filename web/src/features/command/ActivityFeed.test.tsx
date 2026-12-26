@@ -66,14 +66,26 @@ beforeEach(() => {
 })
 
 describe('ActivityFeed', () => {
-  it('renders the Live Activity header', async () => {
+  it('renders the Live activity header', async () => {
     render(createElement(ActivityFeed, { gameId: 'game-1' }), {
       wrapper: createWrapper(),
     })
 
     await waitFor(() => {
-      expect(screen.getByText('Live Activity')).toBeInTheDocument()
+      expect(screen.getByText('Live activity')).toBeInTheDocument()
     })
+  })
+
+  it.each([
+    ['operator_override', 'Organizer action'],
+    ['team_join', 'Player joined'],
+    ['team_switch', 'Changed team'],
+    ['from_a_newer_server', 'Live activity'],
+  ])('shows a %s event', async (type, label) => {
+    server.use(http.get('/api/games/:gameId/monitoring/activity', () => HttpResponse.json([{ ...mockEvents[0], type, message: 'Something happened' }])))
+    render(createElement(ActivityFeed, { gameId: 'game-1' }), { wrapper: createWrapper() })
+    expect(await screen.findByText('Something happened')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: label })).toBeInTheDocument()
   })
 
   it('renders activity events from the API', async () => {
@@ -116,6 +128,7 @@ describe('ActivityFeed', () => {
       expect(screen.getByText('Team Alpha checked in at Base 1')).toBeInTheDocument()
     })
 
+    await user.click(screen.getByTestId('activity-filters-toggle'))
     // Click the "check in" type filter
     await user.click(screen.getByTestId('filter-check_in'))
 
@@ -136,6 +149,7 @@ describe('ActivityFeed', () => {
       expect(screen.getByText('Team Alpha checked in at Base 1')).toBeInTheDocument()
     })
 
+    await user.click(screen.getByTestId('activity-filters-toggle'))
     // Filter to check_in only
     await user.click(screen.getByTestId('filter-check_in'))
     expect(screen.queryByText('Team Beta submitted an answer')).not.toBeInTheDocument()
@@ -158,6 +172,7 @@ describe('ActivityFeed', () => {
       expect(screen.getAllByTestId('activity-event').length).toBe(3)
     })
 
+    await user.click(screen.getByTestId('activity-filters-toggle'))
     // Click 30m filter — event-3 (2h ago) should be hidden
     await user.click(screen.getByTestId('time-filter-30m'))
 
@@ -182,8 +197,9 @@ describe('ActivityFeed', () => {
     render(createElement(ActivityFeed, { gameId: 'game-1' }), {
       wrapper: createWrapper(),
     })
-    await screen.findByRole('option', { name: teamName })
     await screen.findByText(message)
+    await userEvent.click(screen.getByTestId('activity-filters-toggle'))
+    await screen.findByRole('option', { name: teamName })
     await userEvent.click(screen.getByTestId('export-csv'))
 
     expect(exportFile).toHaveBeenCalledWith(expect.any(Blob), 'activity-log.csv')

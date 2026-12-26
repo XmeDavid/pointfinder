@@ -195,4 +195,34 @@ describe('Join', () => {
     await waitFor(() => expect(services.account.session.current.kind).toBe('none'))
     expect(await screen.findByTestId('player-join-sign-in-link')).toBeInTheDocument()
   })
+
+  it.each([
+    [404, 'INVALID_JOIN_CODE', /doesn't match any team/],
+    [409, 'TEAM_FULL', /team is full/],
+    [409, 'GAME_ENDED', /game is over/],
+    [409, 'GAME_NOT_ACTIVE', /not open yet/],
+  ])('puts a %i %s refusal on the code, ready to be typed over', async (status, code, message) => {
+    server.use(http.post('/api/auth/player/join', () => HttpResponse.json({ code, message: 'server words' }, { status })))
+    await renderPlayer(<Join />, { auth: null, route: '/join' })
+    const input = await screen.findByTestId<HTMLInputElement>('player-join-code-input')
+    await userEvent.type(input, 'k7qf2mxa')
+    await userEvent.type(screen.getByTestId('player-join-name-input'), 'Ana')
+    await userEvent.click(screen.getByTestId('player-join-submit-btn'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(input).toHaveAccessibleDescription(message)
+    expect(input).toHaveFocus()
+    expect(input.selectionEnd! - input.selectionStart!).toBe(8)
+  })
+
+  it('keeps the code and the name when the connection drops, and does not blame the code', async () => {
+    server.use(http.post('/api/auth/player/join', () => HttpResponse.error()))
+    await renderPlayer(<Join />, { auth: null, route: '/join' })
+    await userEvent.type(await screen.findByTestId('player-join-code-input'), 'k7qf2mxa')
+    await userEvent.type(screen.getByTestId('player-join-name-input'), 'Ana')
+    await userEvent.click(screen.getByTestId('player-join-submit-btn'))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No connection/)
+    expect(screen.getByTestId('player-join-code-input')).toHaveValue('k7qf2mxa')
+    expect(screen.getByTestId('player-join-code-input')).not.toBeInvalid()
+    expect(screen.getByTestId('player-join-name-input')).toHaveValue('Ana')
+  })
 })

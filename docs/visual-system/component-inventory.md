@@ -3,9 +3,10 @@
 Component: Welcome (native anonymous home)
 Status: canonical
 Location: `web/src/features/auth/Welcome.tsx`
-Modes: Auth. The native shell's home for a visitor with no session: brand mark,
-Join a game (`/join`) and Sign in (`/login`). The browser home is the public
-landing page, whose every call to action goes to `/register`.
+Modes: Auth. The native shell's home for a visitor with no session: the guide in
+the `welcome` scene on the forest field, Join a game (`/join`), Sign in
+(`/login`) and the language. The browser home is the public landing page, whose
+every call to action goes to `/register`.
 Notes: The illustrated welcome world, its role choice, organizer gate, story
 chapters and the account `introduction` row were retired on 2026-09-12: people
 sign up, land on home, and learn the product from the guided tutorials and the
@@ -13,6 +14,17 @@ in-game player tour. `/welcome` redirects to `/register` for old links. The
 story stills' sources stay in `artifacts/onboarding-stories-v1/` for a possible
 "How it works" section of the landing page. Test ids: `welcome-join`,
 `welcome-sign-in`.
+
+Component: EntryFrame / EntryField / EntryWay / EntryLink / CodeField
+Status: canonical
+Location: `web/src/components/entry/`
+Modes: Auth, Join, Recover, Live code
+States: scene, back link, field hint, field error, caps-lock note, neighbouring ways, phone, open keyboard, both themes
+Notes: The one frame for every page between the website and the product: guide on
+the forest field, form on the paper sheet, neighbours under it. The field shrinks
+by viewport height so the form and its button stay visible above a phone
+keyboard. `CodeField` takes a typed code or a pasted link and leaves the letter
+case to its caller. Preview: Storybook `Core/Entry/EntryFrame`.
 
 Component: IntroductionPrompt
 Status: canonical
@@ -120,6 +132,20 @@ Location: `web/src/components/status/BaseProgressBadge.tsx`\
 Modes: Operator Command, Player Field  
 States: not visited, checked in, submitted, completed, rejected  
 Notes: Keeps checked-in as info/blue and submitted as warning/amber.
+
+Component: StageStateBadge  
+Status: canonical  
+Location: `web/src/components/status/StageStateBadge.tsx`\
+Modes: Operator Setup, Operator Command  
+States: open, closed  
+Notes: Whether teams can see the stage's bases now. Shown once the game leaves setup.
+
+Component: OpenStageButton  
+Status: canonical  
+Location: `web/src/features/build/OpenStageButton.tsx`\
+Modes: Operator Setup, Operator Command  
+States: idle, confirming, opening, failed (toast)  
+Notes: Opens a closed stage of a live game for every team. A stage cannot be closed again during the event, so it confirms first. Test ids: `open-stage-btn`, `stage-open-state`.
 
 Component: SyncStatusBadge  
 Status: canonical  
@@ -235,50 +261,64 @@ Component: StatsBar
 Status: canonical  
 Location: `web/src/features/command/StatsBar.tsx`\
 Modes: Operator Command  
-States: teams, pending, progress, elapsed, location visibility, notification action  
-Notes: Uses `OverlayPanel` for command stat tiles and semantic warning/destructive pending tones.
+States: teams, waiting, progress, time; actions for players on map, message, results and (phone) activity  
+Notes: One panel with exactly two rows, numbers then actions. Publishes its height as `--map-inset-bottom` so the map controls stay above it on a phone.
 
 Component: ActivityFeed  
 Status: canonical  
 Location: `web/src/features/command/ActivityFeed.tsx`\
 Modes: Operator Command  
-States: filtered, empty, export, pending review action, event types  
-Notes: Uses `OverlayPanel`, `EmptyState`, and centralized activity event badges.
+States: filters closed/open, empty, no match, export, inline approve/reject, failed decision  
+Notes: Plain section inside the live column or the phone sheet. Events use the colours and icons of the base pin in that state.
 
 Component: Leaderboard  
 Status: canonical  
 Location: `web/src/features/command/Leaderboard.tsx`\
 Modes: Operator Command  
-States: collapsed, expanded, empty, selected team, active, stale, no signal  
-Notes: Uses `OverlayPanel`, `EmptyState`, and centralized location signal semantics.
+States: collapsed, expanded, empty, viewed team, active, stale, no signal  
+Notes: Organizers only. A row shows the map as that team; `viewing-team` names it and leads back.
 
 Component: BaseInspector  
 Status: canonical  
 Location: `web/src/features/command/BaseInspector.tsx`\
 Modes: Operator Command  
-States: selected base, NFC linked/missing, challenge list, team progress, rescue action entry  
-Notes: Uses `InspectorPanel`, `BaseProgressBadge`, `NfcStatusBadge`, and `EmptyState`.
+States: tally, answers waiting, tag missing, teams by state, challenges, rescue entry  
+Notes: Fills the live column (phone: sheet above the bar). Rows lead to the team; waiting answers lead to Review.
 
 Component: TeamInspector  
 Status: canonical  
 Location: `web/src/features/command/TeamInspector.tsx`\
 Modes: Operator Command  
-States: selected team, rescue actions, success feedback, mobile sheet  
-Notes: Uses `InspectorPanel`, `OverrideBadge`, and shared button/status primitives.
+States: points and last seen, bases as a `Trail`, check-in proof, waiting answer, rescue forms (pending, done, failed), viewed on the map  
+Notes: A rescue is confirmed only once the server accepted it. Unlock shows only when a base is hidden.
 
 Component: BaseMarker  
-Status: needs refactor  
+Status: canonical  
 Location: `web/src/components/map/BaseMarkers.tsx`\
 Modes: Player Field, Operator Setup, Operator Command  
-States: not visited, checked in, submitted, completed, rejected, hidden, selected, NFC missing  
-Notes: Web marker colors now use semantic marker token classes in `components/map/markerStyles.ts`; full cross-platform marker parity remains future work.
+States: setup (ready, unlinked, hidden, route position), live tally with ring and answers waiting, one team's state, selected, crowded (small, no text)  
+Notes: Draws `BasePin` anchored at its tip. `components/map/mapLayout.ts` hides colliding names, never the selected one.
 
 Component: TeamMarker  
-Status: needs refactor  
+Status: canonical  
 Location: `web/src/components/map/TeamMarkers.tsx`\
 Modes: Operator Command  
-States: active, stale, no signal, selected, clustered  
-Notes: Web markers already cluster, support tap-to-zoom, and update stale states; remaining hardcoded map strokes and device parity need review (OW-12/15).
+States: named flag, old position with its age, several teams together (count disc), clustered  
+Notes: Draws `TeamFlag`, one per team at its freshest position. Bases are pins, teams are flags.
+
+Component: NeedsYou / NeedsYouStrip
+Status: canonical
+Location: `web/src/features/command/NeedsYou.tsx`
+Modes: Operator Command
+States: nothing needs you, answers waiting (oldest), uploads in trouble, teams at one base over 20 minutes without an answer, teams not located for over 10 minutes, more teams; one-line strip on a phone
+Notes: Rules live in `attention.ts` and use only data the monitor already loads. A team that never shared a position is not listed.
+
+Component: SubmissionDetail / MediaLightbox
+Status: canonical
+Location: `web/src/features/review/`
+Modes: Review
+States: photo, video, text, choices, loading, file failed with retry, sending, decision failed, reviewed, changing a decision, all reviewed, no answers yet
+Notes: Evidence uncropped on a quiet background, question and expected answer beside it, decision always in reach. Inline photos stay thumbnails (OW-22); the lightbox loads the original and zooms to 400%. `MediaLightbox` keeps Review's shortcuts from deciding while a photo is open.
 
 Component: PlayerFieldStatusBanner
 Status: canonical
@@ -420,10 +460,18 @@ Modes: Results, Billing, Administration
 States: neutral metric, success, pending attention, responsive two/four-column layout
 Notes: Shared operational metric hierarchy; result derivation, billing calculations, and admin queries remain feature-owned.
 
-Component: BroadcastPanel
+Component: Big screen (`LiveBroadcastPage`)
 Status: canonical
+Location: `web/src/features/broadcast/`
+Modes: Public live viewer, dark by design
+States: loading, setup, live, ended, tie, many teams, reconnecting, not found, projector, phone
+Notes: Named BasePins on the map and in the list, standings with `Trail`. Shows
+only what the broadcast contract returns.
+
+Component: BroadcastPanel
+Status: development preview only
 Location: `web/src/components/broadcast/BroadcastPanel.tsx`
-Modes: Public live viewer
+Modes: `/dev/visual-system`
 States: titled/untitled, map, podium, team list, base grid, empty, mobile/desktop
 Notes: Owns broadcast surface chrome and responsive containment while realtime, polling, privacy filtering, and map behavior remain feature-owned.
 
@@ -495,7 +543,7 @@ with an "All" radio), multi-select row (toggle chips), coloured tag chips (tag
 colour with WCAG-derived text when pressed; theme text plus a colour dot when
 not, since the palette is readable only as a background), nothing chosen (no
 Clear), something chosen (Clear resets every row and keeps focus on the row),
-long labels (chips truncate), 24 px minimum hit target
+long labels (chips truncate), 44 px targets on a phone
 Notes: Bases offers a Stage row only when the game has stages (ordered by
 `orderIndex`, membership from `Stage.baseIds`, plus "No stage" when a base
 belongs to none) and a Tags row when the game has tags; Challenges offers Tags.
@@ -544,16 +592,39 @@ repository root. Both browser and Tauri targets use these same components and
 `web/src/theme/theme.css`; generated variables come from
 `web/src/generated/design-tokens.css`. Product components live in the same
 frontend and should be reused across features.
-## Phone drawer list/detail (2026-09-05)
+## Working panel beside the map
 
-Component: ListDetailLayout
+Component: SlideDrawer / ListDetailLayout
 Status: canonical
-Location: `web/src/components/layout/ListDetailLayout.tsx`
+Location: `web/src/components/layout/SlideDrawer.tsx`, `web/src/components/layout/ListDetailLayout.tsx`
+Modes: Operator Setup, Operator Command (game settings)
+States: docked beside the map from `md`, full-height sheet on a phone, lowered sheet
+(`peekable`, `sheet-peek`); list, selected item with a named way back (`detail-back`), heading and one action
+Notes: Not a dialog: the map stays bright and clickable, and the panel carries
+`data-map-cover`. One pane at every width. Selection and mutations remain
+feature-owned. Used by bases, challenges, teams, stages and settings.
+Story: `Core/Layout/WorkspacePanel`. Preview: `/dev/visual-system`.
+
+Component: ContentList / ContentRow / SetupPin
+Status: canonical
+Location: `web/src/features/build/ContentList.tsx`, `web/src/features/build/SetupPin.tsx`
 Modes: Operator Setup
-States: list, selected detail, empty/loading/error list content, desktop split view
-Notes: Phones show one pane at a time with a localized Back action. Desktop keeps
-the list beside the detail. Selection and mutations remain feature-owned. Used
-by bases, challenges, teams, and stages. Preview: `/dev/visual-system`.
+States: loading, failed with retry, empty with a hint; row with pin or icon, name, what is missing in the warning colour, selected
+Notes: Every list in the content panel. A row says what the thing still needs before anything else about it.
+
+Component: Editor, EditorSection, FoldedSection, Field, Choices, SwitchRow, EditorFooter, DeleteRow
+Status: canonical
+Location: `web/src/features/build/EditorParts.tsx`
+Modes: Operator Setup
+States: group with title and hint, folded group with a summary that opens by itself once configured, toggle buttons incl. locked by plan, footer that stays in reach
+Notes: The one-column form of base, challenge, team, stage and game settings.
+
+Component: PlaceBaseCard
+Status: canonical
+Location: `web/src/features/build/PlaceBaseCard.tsx`
+Modes: Operator Setup
+States: first base (scene `first-base`), another base with cancel, finding the location, location refused or unavailable, text not understood, short link, spot found and waiting for confirmation
+Notes: Nothing is created before `place-confirm`; tapping the map still places a base directly. Pasted text is read on the device (`parsePlace`), and no place search service is asked. Story: `Features/Build/PlaceBaseCard`.
 
 ## Check-in methods (2026-09-05)
 
@@ -609,6 +680,11 @@ States: no radius, radius ring, unplaced base (no ring)
 Notes: The check-in radius is drawn as a faint info-toned fill and line from a
 GeoJSON polygon approximation. Geometry is a pure, tested function; the map
 component stays a thin renderer.
+MapLibre paints take literal colours from `generated/colorValues`, never CSS variables.
+
+Map credit: every map names who drew it. Organizer maps and the big screen use
+MapLibre's compact credit, restyled in `index.css`; the player map, whose lower edge
+belongs to the card, lists `getMapCredits()` in its legend (test id `map-credits`).
 
 ## Player check-in methods (2026-09-05)
 
@@ -688,12 +764,13 @@ re-runs the step's `prepare`, which is what brings the anchor back. Test ids
 `tour-pill`, `tour-pill-resume`. Preview: Storybook `Tutorials/TourPill` and
 `/dev/visual-system`.
 
-## Public homepage (2026-09-08)
+## Public homepage (redesigned 2026-12-26)
 
 Mode: Public / Marketing. Route `/` on the browser build (native builds open
-the welcome world instead). Source: `web/src/features/public/LandingPage.tsx`
+the welcome screen instead). Source: `web/src/features/public/LandingPage.tsx`
 with `web/src/features/public/landing/`. Scoped styles live in the "Public
-website" block of `web/src/index.css`.
+website" block of `web/src/index.css`. The page uses the app's own paper and
+forest themes; bands marked `dark` stay night forest in both.
 
 Component: LandingHeader
 Status: canonical (public site only)
@@ -703,53 +780,48 @@ States: desktop nav, phone menu (closed / open, Escape returns focus to the
 toggle, closes on link click and when the viewport crosses `md`), language
 select, theme toggle (writes the same `pointfinder-theme` preference as the
 app), login, Get started
-Notes: Always evergreen so it sits on the forest hero. Test ids
-`landing-menu-toggle`, `landing-menu`, `landing-language`,
-`landing-theme-toggle`. Exports `BrandMark`, `LanguageSelect`, `ThemeToggle`.
+Notes: Test ids `landing-menu-toggle`, `landing-menu`, `landing-language`,
+`landing-theme-toggle`.
+
+Component: Hero (the board)
+Status: canonical (public site only)
+Location: `web/src/features/public/landing/Hero.tsx`, stops in `board.ts`
+Modes: Public / Marketing
+States: picture loading / shown / missing, open stop, right and wrong answer,
+all four done, both themes (a day and a night picture), phone
+Notes: The page opens with a small game: four bases on a landscape, each with a
+question the picture answers. Nothing depends on playing it. Pins are `BasePin`;
+their places in `board.ts` belong to the rendered pictures and change with them.
 
 Component: Artwork
 Status: canonical (public site only)
 Location: `web/src/features/public/landing/Artwork.tsx`
 Modes: Public / Marketing
-States: loaded, missing/failed (optional artwork is omitted with no placeholder
-or description panel; section copy remains). The former
-`landing-artwork-fallback` test id is retired; tests assert its absence.
+States: loaded, missing/failed (optional artwork is omitted with no placeholder;
+section copy remains)
 Notes: Every homepage picture goes through it with explicit dimensions and a
-usable alt. Only the hero is eager / high priority; the rest is lazy.
+usable alt. Only the board is eager / high priority; the rest is lazy.
 
-Page structure and palette:
+Page structure:
 
+- Board, how it works (`HowItWorks.tsx`), what you need (phone, tags, map), the
+  organizer band with the real live view, pricing, and the campfire with the
+  last call to action and the footer.
 - Personal pricing opens on Monthly (€3.99/month), with Monthly first in the
   billing toggle and an annual-savings offer. Selecting Yearly shows €30/year
   and the saving against twelve monthly payments; all copy is localized. The
   toggle is the canonical `BillingCycleToggle`, and both amounts come from
-  `web/src/lib/pricing.ts`, so the operator billing tab offers exactly the same
+  `web/src/lib/pricing.ts`, so the organizer billing tab offers exactly the same
   two prices. The club card quotes no price: it links to the shared contact
   address in `web/src/lib/contact.ts`.
-- Five bands: forest hero (`.landing-dark`), cream three-step explanation
-  (`.landing-cream`), evergreen organizer band with the pointing guide and the
-  real Command workspace as independent layers, compact pricing (theme-aware),
-  and the forest call to action whose feet hold the footer.
-- Below `md`, hero actions sit at the bottom with space after the introduction
-  to keep the scouts' faces clear. A bottom scrim supports the action note;
-  translated copy and wrapping buttons expand the hero without clipping.
-- `.landing-page` re-maps the semantic surface tokens to the marketing palette
-  (`dataColor.atlasCream*`, `atlasEvergreen*`, `atlasInk`, `atlasMist`,
-  `atlasMint`) so canonical buttons, badges and cards keep their shape. The
-  evergreen and cream bands are the same in both themes; only the pricing band
-  follows the app theme. See `design-system/decisions.md`.
-- Mascot clothing artwork is owned by `artifacts/landing-mascot-v2/`; original scenery
-  and workspace assets remain in `artifacts/landing-illustrated-v1/`. Artwork is imported to
-  `web/public/landing/illustrated/`. The workspace screenshot shows a fictional
-  game in Costa de Lavos, Portugal, and carries an OpenStreetMap / CARTO
-  attribution caption (test id `landing-map-attribution`).
+- Pictures are rendered from `artifacts/mascot-3d/` into `web/public/landing/`.
+  The workspace screenshot shows a fictional game in Costa de Lavos, Portugal,
+  and carries an OpenStreetMap / CARTO attribution caption (test id
+  `landing-map-attribution`).
 - Get started and the free/personal pricing cards are plain links to
   `/register`; the club card, login, store, FAQ and privacy routes are unchanged.
 - Coverage: `web/src/features/public/LandingPage.test.tsx` and
-  `web/e2e/homepage.spec.ts` (phone menu from the keyboard, three languages,
-  both themes, 320–1600 px without horizontal overflow, reduced motion, images
-  blocked, hero crop keeps the whole scene, every illustration is the imported
-  file).
+  `web/e2e/homepage.spec.ts`.
 
 Component: OrgSettingsSection  
 Status: canonical  
@@ -884,13 +956,13 @@ Admin panel and club detail:
 The existing DashboardPage now contains Home, Play and Organize. OrganizePanel
 preserves the original workspace-aware dashboard controls. ProfilePage includes
 ExplorerProfile using real XP/history APIs. ExperienceMap and DiscoveryCard
-compose canonical GameMap/StatusMarker/overlay surfaces for Home discovery.
+compose canonical GameMap/BasePin/overlay surfaces for Home discovery.
 PlayerMap remains the real player route; its contextual PlayerTour reuses
 Spotlight/CoachBubble with existing character poses. MapLegend collapses after
 initial reading and can be recalled. GameResultCard uses finalized team rewards.
 
 Map placement creates a base and opens BaseDetail. BaseAssignmentSection presents
-Challenge first, with blank challenge creation through existing mutations. RuleSection
+Challenge first, with blank challenge creation through existing mutations. FoldedSection
 uses compact summaries for larger optional editors; single fields remain visible.
 ReadinessIndicator links to the affected editor and only changes operating mode
 after successful Go Live. Existing libraries, grid and per-team variants remain.
@@ -934,7 +1006,8 @@ Component: ReadinessPanel
 Status: canonical
 Location: `web/src/features/build/ReadinessPanel.tsx`
 Modes: Operator Setup
-States: loading, error/retry, actionable blockers, ready with Go live only, launching, launch error, optional legacy-method notice; reduced motion. `ReadinessIndicator` supplies queries and mutations. Preview: `/dev/visual-system`, `harness-readiness`.
+States: loading, error/retry, outdated, five steps (places, challenges, teams, tags, rules and route) as a `Trail` ending in Go live with the findings under each, summary, one line under an open editor (`compact`), ready with Go live only, launching, launch error, optional legacy-method notice; reduced motion.
+Notes: `readinessSteps` sorts the server's issue codes into the steps. A step with nothing in it is not done, even when the server has nothing to complain about. `ReadinessIndicator` supplies queries and mutations. Story: `Features/Build/ReadinessPanel`. Preview: `/dev/visual-system`, `harness-readiness`.
 
 Component: ContinueOrganizingCard
 Status: canonical
@@ -953,7 +1026,7 @@ Component: ChoiceAnswer / ChoiceReview
 Status: canonical
 Location: `web/src/features/player/components/ChoiceAnswer.tsx`, `web/src/features/review/ChoiceReview.tsx`
 Modes: Player Field (picker), Review (operator reading)
-States: single and multiple choice, nothing chosen (send disabled), sending, presence confirmation, no options; review marks chosen and correct options in option order and notes options removed after the answer. `SubmissionResult` with `finalAttempt` says a wrong answer closed the question.
+States: single and multiple choice, nothing chosen (send disabled), sending, presence confirmation, no options; review marks chosen and correct options in option order and notes options removed after the answer. `SubmissionResult` with `finalAttempt` says a wrong answer closed the question. It shows `sending` while a phone with a connection makes its first try, and `queued` ("Saved offline") without a connection or once a try has failed.
 Notes: Players never receive the answer key; the selection queues offline and the server grades it once. Test ids: `player-choice-answer`, `player-choice-option-<id>`, `player-choice-submit-btn`, `player-choice-one-attempt`, `choice-review`.
 
 Component: AnswerTypeBadge
@@ -969,18 +1042,18 @@ Modes: Account Home discovery, Operator Setup publication, Player settings
 States: named language in the interface language, uncommon code (falls back to the code), not specified (only where `showUnknown`). Screen readers hear "Content language: …".
 Notes: OW-33. Metadata about user-written content; it never implies translation.
 
-Component: BuildShortcuts / SectionChooser
+Component: SectionChooser
 Status: canonical
-Location: `web/src/features/build/BuildShortcuts.tsx`, `web/src/features/build/SectionChooser.tsx` (sections in `contentSections.ts`)
+Location: `web/src/features/build/SectionChooser.tsx` (sections in `contentSections.ts`)
 Modes: Operator Setup
-States: every content section with icon and label (scrolls sideways on a phone); chooser closed with the active section, open list with the active entry pressed. Test ids: `build-shortcuts`, `build-shortcut-<section>`, `drawer-section-chooser`; list entries keep `tab-<section>` and the wrapper keeps `drawer-tabs`.
-Notes: OW-36. Phones replace the drawer's tab strip with the chooser; wider screens keep tabs, now with the same icons. Icons are registered in `design-system/icons.json` (challenge, stage, codes, document).
+States: closed with the active section, open list with the active entry pressed. Test ids: `drawer-section-chooser`; list entries keep `tab-<section>` and the wrapper keeps `drawer-tabs`.
+Notes: OW-36. One button, `open-content-panel`, leads into the content. Phones replace the drawer's tab strip with the chooser; wider screens keep tabs, now with the same icons. Icons are registered in `design-system/icons.json` (challenge, stage, codes, document).
 
 Component: Operator mode navigation
 Status: canonical
 Location: `web/src/components/layout/workspaceModes.ts`, `IconRail.tsx`, `features/workspace/TopBar.tsx`
 Modes: Operator Setup, Operator Command, Review, Results
-States: Build, Monitor, Review; Monitor stays marked while Results show. Results open from the Monitor stats bar (`mode-results`) and return with `results-back-to-monitor`. Internal mode ids (`build`, `command`, `review`, `results`) are unchanged.
+States: Build, Monitor, Review; Monitor stays marked while Results show. Results open from the Monitor stats bar (`mode-results`) and return with `results-back-to-monitor`. Internal mode ids (`build`, `command`, `review`, `results`) are unchanged. A game opens on Build before it starts, on Monitor while it is live and on Results once it has ended; a phone that restores its saved workspace keeps that place.
 Notes: OW-32. Icons follow the semantic catalog (setup, command, review, results).
 
 Component: SyncBanner upload rows

@@ -28,7 +28,8 @@ test.describe('Monitoring pages via web UI', () => {
     // Page should not show an error state
     await expect(page.locator('text=/error|failed to load/i')).not.toBeVisible();
 
-    // Leaderboard entries are <button> elements with data-testid="leaderboard-entry"
+    // The standings are folded over the map until they are asked for.
+    await page.getByTestId('leaderboard-toggle').click();
     const teamEntry = page.getByTestId('leaderboard-entry').first();
     await expect(teamEntry).toBeVisible({ timeout: 15_000 });
   });
@@ -41,8 +42,7 @@ test.describe('Monitoring pages via web UI', () => {
     await expect(page.locator('text=/error|failed to load/i')).not.toBeVisible();
 
     // Activity feed toggle or feed should be visible
-    const activityFeed = page.getByTestId('activity-feed-toggle').or(page.getByTestId('activity-feed'));
-    await expect(activityFeed.first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('activity-feed')).toBeVisible({ timeout: 10_000 });
   });
 
   // P17: Submissions renders in review mode
@@ -62,10 +62,13 @@ test.describe('Monitoring pages via web UI', () => {
     await loginAsOperator(page);
     await navigateToGameWorkspace(page, gameId);
 
-    // Default is build mode — verify map is visible
-    await expect(page.getByTestId('map-wrapper')).toBeVisible({ timeout: 10_000 });
+    // A live game opens on Monitor
+    await expect(page.getByTestId('stats-bar')).toBeVisible({ timeout: 10_000 });
 
-    // Switch to command mode — leaderboard should appear
+    await switchWorkspaceMode(page, 'build');
+    await expect(page.getByTestId('stats-bar')).toHaveCount(0);
+
+    // Back to Monitor — leaderboard should appear
     await switchWorkspaceMode(page, 'command');
     const leaderboard = page.getByTestId('leaderboard').or(page.getByTestId('leaderboard-toggle'));
     await expect(leaderboard.first()).toBeVisible({ timeout: 10_000 });

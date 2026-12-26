@@ -24,7 +24,7 @@ function renderPanel() {
 }
 
 async function openNewClub(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('tab', { name: 'Organizations' }))
+  await user.click(screen.getByRole('tab', { name: 'Clubs' }))
   await user.click(await screen.findByTestId('admin-new-club'))
   return screen.findByTestId('new-club-dialog')
 }
@@ -151,7 +151,7 @@ describe('Admin list pagination', () => {
     const user = userEvent.setup()
     renderPanel()
 
-    await user.click(screen.getByRole('tab', { name: 'Organizations' }))
+    await user.click(screen.getByRole('tab', { name: 'Clubs' }))
     expect(await screen.findByTestId('admin-orgs-pagination-range')).toHaveTextContent('1–50 of 120')
     expect(screen.getByTestId('admin-orgs-pagination-prev')).toBeDisabled()
 
@@ -177,7 +177,7 @@ describe('Admin list pagination', () => {
     const user = userEvent.setup()
     renderPanel()
 
-    await user.click(screen.getByRole('tab', { name: 'Organizations' }))
+    await user.click(screen.getByRole('tab', { name: 'Clubs' }))
     await screen.findByTestId('admin-orgs-pagination-next')
     await user.click(screen.getByTestId('admin-orgs-pagination-next'))
     await waitFor(() =>

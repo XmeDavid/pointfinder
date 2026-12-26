@@ -29,6 +29,29 @@ export interface CreateBaseDto {
   checkInRadiusM?: number | null;
 }
 
+/**
+ * An update replaces the base: a fixed challenge that is left out is cleared, not kept.
+ * Every field is required here so that leaving one out does not compile.
+ */
+export type UpdateBaseDto = Required<Omit<CreateBaseDto, 'fixedChallengeId'>> & { fixedChallengeId: string | null };
+
+/** The base as it stands, with only the given fields changed. */
+export function baseUpdate(base: Base, changes: Partial<UpdateBaseDto>): UpdateBaseDto {
+  return {
+    name: base.name,
+    description: base.description ?? '',
+    lat: base.lat,
+    lng: base.lng,
+    hidden: base.hidden,
+    tagIds: base.tagIds ?? [],
+    stageId: base.stageId ?? null,
+    fixedChallengeId: base.fixedChallengeId ?? null,
+    checkInMethod: base.checkInMethod,
+    checkInRadiusM: base.checkInRadiusM ?? null,
+    ...changes,
+  };
+}
+
 export const basesApi = {
   listByGame: async (gameId: string): Promise<Base[]> => {
     const { data } = await apiClient.get<Base[]>(`/games/${gameId}/bases`);
@@ -41,7 +64,7 @@ export const basesApi = {
     return normalizeBase(result);
   },
 
-  update: async (id: string, data: Partial<CreateBaseDto> & { nfcLinked?: boolean; hidden?: boolean; gameId: string }): Promise<Base> => {
+  update: async (id: string, data: UpdateBaseDto & { gameId: string }): Promise<Base> => {
     const { gameId, ...body } = data;
     const { data: result } = await apiClient.put<Base>(`/games/${gameId}/bases/${id}`, body);
     return normalizeBase(result);

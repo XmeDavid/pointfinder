@@ -8,12 +8,17 @@ import { useWorkspaceContext } from '@/stores/workspaceContext'
 import { useDeleteAssignment } from '@/hooks/mutations/useAssignmentMutations'
 import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
 import { useLaunchGame } from '@/hooks/mutations/useGameMutations'
-import { useWorkspaceStore } from '@/stores/workspace'
+import { useWorkspaceStore, type DrawerTab } from '@/stores/workspace'
+import { useBases } from '@/hooks/queries/useBases'
+import { useChallenges } from '@/hooks/queries/useChallenges'
+import { useTeams } from '@/hooks/queries/useTeams'
+import { resolveCheckInMethod } from '@/types/checkIn'
+import { readinessSteps, type ReadinessStepId } from './readinessSteps'
 import { ReadinessPanel } from './ReadinessPanel'
 import { useReadinessChecks, type ReadinessCheck } from './useReadinessChecks'
 
 /**
- * Wires the go-live pill to the workspace: the readiness queries, the
+ * Wires the launch checklist to the workspace: the readiness queries, the
  * expanded flag in the store, the editors a blocker opens, and the status
  * mutation. The server stays the authority on going live; the workspace only
  * switches to command mode once the mutation succeeded.
@@ -21,17 +26,30 @@ import { useReadinessChecks, type ReadinessCheck } from './useReadinessChecks'
 export default function ReadinessIndicator({
   gameId,
   gameStatus,
+  compact = false,
 }: {
   gameId: string
   gameStatus?: string
+  /** One line under an open editor; its button leads back to the whole checklist. */
+  compact?: boolean
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const { checks, total, legacyNote, legacyChoiceNote, status, retry } = useReadinessChecks(!gameStatus || gameStatus === 'setup' ? gameId : '')
+  const { checks, legacyNote, legacyChoiceNote, status, retry } = useReadinessChecks(!gameStatus || gameStatus === 'setup' ? gameId : '')
+  const { data: bases = [] } = useBases(gameId)
+  const { data: challenges = [] } = useChallenges(gameId)
+  const { data: teams = [] } = useTeams(gameId)
+  const steps = readinessSteps(checks, {
+    bases: bases.length,
+    challenges: challenges.length,
+    teams: teams.length,
+    tags: bases.filter((base) => resolveCheckInMethod(base.checkInMethod) === 'NFC').length,
+  })
   const expanded = useWorkspaceStore((s) => s.readinessExpanded)
   const setReadinessExpanded = useWorkspaceStore((s) => s.setReadinessExpanded)
   const setMode = useWorkspaceStore((s) => s.setMode)
+  const drawerOpen = useWorkspaceStore((s) => s.drawerOpen)
   const updateStatus = useLaunchGame(gameId)
   const deleteAssignment = useDeleteAssignment(gameId)
   const [invalidLink, setInvalidLink] = useState<string | null>(null)
@@ -66,23 +84,42 @@ export default function ReadinessIndicator({
     }
   }
 
+  function openStep(step: ReadinessStepId) {
+    const workspace = useWorkspaceStore.getState()
+    if (step === 'rules') return workspace.setSettingsPanelOpen(true)
+    const tab: DrawerTab = step === 'places' ? 'bases' : step === 'tags' ? 'nfc' : step
+    // The step stands for the whole list, not for the item opened last.
+    workspace.selectBase(null)
+    workspace.openDrawer(tab)
+  }
+
+  function toggle(open: boolean) {
+    setReadinessExpanded(open)
+    if (compact) useWorkspaceStore.getState().closeDrawer()
+  }
+
   const goLive = useCallback(() => {
-    updateStatus.mutate(undefined, { onSuccess: () => setMode('command') })
+    // Opening an editor meanwhile replaces this checklist; the promise still settles, a mutate callback would not.
+    updateStatus.mutateAsync().then(() => setMode('command'), () => undefined)
   }, [updateStatus, setMode])
 
   // Only show in setup mode -- hide when game is live or ended
   if (gameStatus && gameStatus !== 'setup') return null
+  // While the panel slides away the full checklist is already back beside the map.
+  if (compact && !drawerOpen) return null
 
   return (
     <>
       <ReadinessPanel
         status={status}
+        steps={steps}
         blockers={checks}
-        total={total}
         legacyNote={legacyNote}
         legacyChoiceNote={legacyChoiceNote}
         expanded={expanded}
-        onToggle={setReadinessExpanded}
+        onToggle={toggle}
+        onOpenStep={openStep}
+        compact={compact}
         onOpenCheck={openCheck}
         onRetry={retry}
         onGoLive={goLive}

@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, CheckCircle2 } from 'lucide-react'
 import { ApiError } from '@pointfinder/api'
 import { useAccountSession, useAuth, useServices } from '@/app/player/services'
 import { getDeviceId } from '@/app/player/device'
 import { describeError } from '@/app/player/errors'
-import { Alert, Button, ConfirmDeleteDialog } from '@/components'
+import { Button, ConfirmDeleteDialog, Scene } from '@/components'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import { LoadingState } from '@/components/feedback/LoadingState'
+import { Notice } from '@/features/player/components/Notice'
 import { Screen } from '@/features/player/components/Screen'
 import { AccountCredentialsForm } from '@/features/player/components/AccountCredentialsForm'
 import { usePlayerGame } from '@/features/player/usePlayerGame'
@@ -87,35 +87,32 @@ export default function AccountScreen() {
   if (auth.kind !== 'player') return null
 
   return (
-    <Screen>
-      <Link to="/settings" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ChevronLeft className="h-4 w-4" aria-hidden /> {t('account.back')}</Link>
-      <h1 className="text-2xl font-semibold leading-tight text-balance">{t('account.title')}</h1>
-
+    <Screen back={{ to: '/settings', label: t('settings.title') }} title={link.data?.linked ? t('account.linked') : t('account.title')}>
       {link.isLoading && <LoadingState label={t('common.loading')} />}
       {link.isError && <ErrorState title={describeError(link.error, t)} retryLabel={t('common.retry')} onRetry={() => void link.refetch()} />}
 
       {link.data?.linked && (
-        <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4" data-testid="account-linked">
-          <p className="flex items-center gap-2 font-medium"><CheckCircle2 className="h-5 w-5 text-success" aria-hidden />{t('account.linked')}</p>
-          <p className="text-sm text-muted-foreground">{t('account.linkedHint')} <span className="font-medium text-foreground">{link.data.email}</span>.</p>
-          {!link.data.emailVerified && <p className="text-xs text-muted-foreground" data-testid="account-unverified">{t('settings.emailUnverified')}</p>}
-          <Button type="button" variant="outline" onClick={() => navigate('/settings')}>{t('common.done')}</Button>
+        <div className="flex flex-col gap-4" data-testid="account-linked">
+          <Scene name="approved" size={180} className="self-center" />
+          <p className="text-lg text-muted-foreground">{t('account.linkedHint')} <span className="font-medium text-foreground">{link.data.email}</span>.</p>
+          {!link.data.emailVerified && <p className="text-base text-muted-foreground" data-testid="account-unverified">{t('settings.emailUnverified')}</p>}
+          <Button type="button" size="lg" className="h-12 text-base" onClick={() => navigate('/map')}>{t('result.backToMap')}</Button>
         </div>
       )}
 
       {link.data && !link.data.linked && signedInEmail && (
-        <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4" data-testid="account-save-to">
-          <p className="text-sm"><span className="text-muted-foreground">{t('account.signedInAs')}</span> <span className="font-medium">{signedInEmail}</span></p>
-          <p className="text-sm text-muted-foreground">{t('account.saveToAccountHint')}</p>
-          {error && <Alert variant="destructive" role="alert">{error}</Alert>}
-          <Button size="lg" type="button" className="text-base" disabled={busy} onClick={() => void save()} data-testid="account-save">{t('account.saveToAccount', { email: signedInEmail })}</Button>
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => void accountServices.signOut()} data-testid="account-not-you">{t('account.notYou')}</Button>
+        <div className="flex flex-col gap-4" data-testid="account-save-to">
+          <p className="text-lg"><span className="text-muted-foreground">{t('account.signedInAs')}</span> <span className="font-medium">{signedInEmail}</span></p>
+          <p className="text-base text-muted-foreground">{t('account.saveToAccountHint')}</p>
+          {error && <Notice tone="destructive">{error}</Notice>}
+          <Button type="button" className="h-auto min-h-12 whitespace-normal text-base" disabled={busy} onClick={() => void save()} data-testid="account-save">{t('account.saveToAccount', { email: signedInEmail })}</Button>
+          <Button type="button" size="lg" variant="ghost" className="text-base" disabled={busy} onClick={() => void accountServices.signOut()} data-testid="account-not-you">{t('account.notYou')}</Button>
         </div>
       )}
 
       {link.data && !link.data.linked && !signedInEmail && (
         <>
-          <p className="text-muted-foreground">{t('account.subtitle')}</p>
+          <p className="-mt-1 text-lg text-muted-foreground">{t('account.subtitle')}</p>
           <AccountCredentialsForm initialName={auth.displayName} onDone={save} />
         </>
       )}

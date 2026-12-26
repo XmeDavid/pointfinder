@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { PageRow } from '@/components/layout/PageSection'
+import { Button } from '@/components/ui/button'
 import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
+import { Input } from '@/components/ui/input'
 import { useDeleteOrg, useUpdateOrg } from '../../hooks/mutations/useOrgMutations'
 import { useWorkspaceContext } from '../../stores/workspaceContext'
 
@@ -13,7 +16,7 @@ interface Props {
 }
 
 /**
- * Rename and delete for the active club, on the members page so every
+ * Rows to rename and delete the active club, on the members page so every
  * membership decision lives on one surface. Both actions are audited
  * server-side; the client only guards the obvious mistakes.
  */
@@ -47,64 +50,31 @@ export function OrgSettingsSection({ orgId, orgName, canDelete }: Props) {
   }
 
   return (
-    <section className="mt-10 max-w-lg" data-testid="org-settings">
-      <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-        {t('org.settings')}
-      </h2>
-
-      <div className="rounded-lg border border-border p-4">
-        <label htmlFor="org-name" className="block text-sm font-medium text-foreground mb-1">
-          {t('workspace.orgName', 'Organization name')}
-        </label>
-        <div className="flex gap-2">
-          <input
-            id="org-name"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleRename()}
-            data-testid="org-name-input"
-            className="flex-1 px-3 py-2 rounded-lg border border-border bg-background text-sm"
-          />
-          <button
-            onClick={handleRename}
-            disabled={!canSave}
-            data-testid="org-rename-save"
-            className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {rename.isPending ? t('common.saving', 'Saving...') : t('common.save')}
-          </button>
-        </div>
-        {rename.isError && (
-          <p className="mt-2 text-sm text-destructive" role="alert">
-            {t('common.serverError')}
-          </p>
-        )}
+    <div data-testid="org-settings" className="divide-y divide-border">
+      <PageRow label={<label htmlFor="org-name">{t('workspace.orgName')}</label>}>
+        <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); handleRename() }}>
+          <Input id="org-name" value={name} onChange={(event) => setName(event.target.value)} data-testid="org-name-input" className="h-11 min-w-48 flex-1" />
+          <Button type="submit" className="h-11" disabled={!canSave} loading={rename.isPending} data-testid="org-rename-save">{t('common.save')}</Button>
+        </form>
+        {rename.isError && <p className="mt-2 text-destructive" role="alert">{t('common.serverError')}</p>}
         {rename.isSuccess && trimmed === rename.variables && (
-          <p className="mt-2 text-sm text-muted-foreground" data-testid="org-rename-saved">
-            {t('org.renamed')}
-          </p>
+          <p className="mt-2 font-normal text-muted-foreground" role="status" data-testid="org-rename-saved">{t('org.renamed')}</p>
         )}
-      </div>
+      </PageRow>
 
       {canDelete && (
-        <div className="mt-4 rounded-lg border border-destructive/40 p-4" data-testid="org-danger-zone">
-          <p className="text-sm font-medium text-foreground">{t('org.deleteTitle')}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{t('org.deleteDesc')}</p>
-          <button
-            onClick={() => setConfirmingDelete(true)}
-            disabled={deleteOrg.isPending}
-            data-testid="org-delete-btn"
-            className="mt-3 px-4 py-2 rounded-lg border border-destructive text-destructive text-sm font-medium disabled:opacity-50"
-          >
-            {t('org.deleteAction')}
-          </button>
-          {deleteOrg.isError && (
-            <p className="mt-2 text-sm text-destructive" role="alert">
-              {t('common.serverError')}
-            </p>
-          )}
-        </div>
+        <PageRow
+          label={t('org.deleteTitle')}
+          data-testid="org-danger-zone"
+          action={
+            <Button variant="outline" className="h-11 border-destructive text-destructive" onClick={() => setConfirmingDelete(true)} disabled={deleteOrg.isPending} data-testid="org-delete-btn">
+              {t('org.deleteAction')}
+            </Button>
+          }
+        >
+          <p className="font-normal text-muted-foreground">{t('org.deleteDesc')}</p>
+          {deleteOrg.isError && <p className="mt-2 text-destructive" role="alert">{t('common.serverError')}</p>}
+        </PageRow>
       )}
 
       <ConfirmDeleteDialog
@@ -115,6 +85,6 @@ export function OrgSettingsSection({ orgId, orgName, canDelete }: Props) {
         description={t('org.deleteConfirm', { name: orgName })}
         confirmLabel={t('org.deleteAction')}
       />
-    </section>
+    </div>
   )
 }

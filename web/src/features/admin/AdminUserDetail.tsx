@@ -1,14 +1,17 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { adminApi } from '@/lib/api/admin'
 import type { AdminUserDetail as AdminUserDetailModel } from '@/types/admin'
-import { Spinner } from '@/components/feedback/Spinner'
+import { formatBytes } from '@/lib/utils/formatBytes'
+import { ErrorState } from '@/components/feedback/ErrorState'
+import { LoadingState } from '@/components/feedback/LoadingState'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { PageRow, PageSection } from '@/components/layout/PageSection'
 import { Button } from '@/components/ui/button'
-import { SurfacePanel } from '@/components/layout/SurfacePanel'
-import { ResultsStat, ResultsSummary } from '@/components/results/ResultsSummary'
-import { EmptyState } from '@/components/feedback/EmptyState'
+import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
+import { AdminGames, PlanLabel } from './AdminRows'
 import { ClubLimitsFields } from './ClubLimitsFields'
 import { Textarea } from '@/components/ui/textarea'
 import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
@@ -26,15 +29,13 @@ const SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period', 'frozen', '
 
 interface Props {
   userId: string
-  onBack: () => void
 }
 
-export function AdminUserDetail({ userId, onBack }: Props) {
+export function AdminUserDetail({ userId }: Props) {
   const { t, i18n } = useTranslation()
-  const navigate = useNavigate()
   const queryClient = useQueryClient()
 
-  const { data: user, isLoading } = useQuery({
+  const { data: user, isLoading, refetch } = useQuery({
     queryKey: ['admin', 'user', userId],
     queryFn: () => adminApi.getUserDetail(userId),
   })
@@ -94,99 +95,53 @@ export function AdminUserDetail({ userId, onBack }: Props) {
     override.mutate({ tier, status, quotaOverrides: merged, adminNote: adminNote || null })
   }
 
-  const formatBytes = (bytes: number) => {
-    if (bytes < 1024) return `${bytes} B`
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-    if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
-    return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
+  const back = { to: '/admin?tab=users', label: t('admin.users') }
+  if (isLoading) return <LoadingState label={t('common.loading')} />
+  if (!user) {
+    return (
+      <>
+        <PageHeader title={t('admin.users')} back={back} />
+        <ErrorState title={t('admin.listError')} retryLabel={t('common.retry')} onRetry={() => void refetch()} />
+      </>
+    )
   }
-
-  if (isLoading) return <div className="p-6"><Spinner /></div>
-  if (!user) return null
+  const day = (iso: string) => new Date(iso).toLocaleDateString(i18n.language, { dateStyle: 'long' })
 
   return (
-    <div>
-      <Button
-        onClick={onBack}
-        variant="ghost"
-        className="mb-6"
-      >
-        ← {t('common.back', 'Back')}
-      </Button>
+    <>
+      <PageHeader title={user.name} intro={user.email} back={back} />
 
-      <h2 className="text-xl font-bold text-foreground mb-1">{user.name}</h2>
-      <p className="text-sm text-muted-foreground mb-6">{user.email}</p>
+      <PageSection title={t('admin.about')}>
+        <PageRow label={t('admin.subscription')}><span className="flex flex-wrap items-center gap-2"><PlanLabel tier={user.subscriptionTier} status={user.subscriptionStatus} /></span></PageRow>
+        {user.billingCycle && <PageRow label={t('admin.billingCycle')}>{t(`billingProgress.cycle.${user.billingCycle}`, user.billingCycle)}</PageRow>}
+        {user.currentPeriodEnd && <PageRow label={t('admin.periodEnd')}>{day(user.currentPeriodEnd)}</PageRow>}
+        {user.gracePeriodEnd && <PageRow label={t('admin.gracePeriodEnd')}>{day(user.gracePeriodEnd)}</PageRow>}
+        <PageRow label={t('profile.role')}>{t(`profile.roles.${user.role}`, user.role)}</PageRow>
+        <PageRow label={t('admin.joined')}>{day(user.createdAt)}</PageRow>
+        <PageRow label={t('admin.games')}>{user.gameCount}</PageRow>
+        <PageRow label={t('admin.organizations')}>{user.orgCount}</PageRow>
+        <PageRow label={t('admin.storage')}>{formatBytes(user.resourceStorageBytes, i18n.language)}</PageRow>
+      </PageSection>
 
-      {/* Info row */}
-      <ResultsSummary className="mb-8">
-        <ResultsStat label="Role" value={user.role} />
-        <ResultsStat label={t('admin.games', 'Games')} value={user.gameCount} />
-        <ResultsStat label={t('admin.organizations', 'Organizations')} value={user.orgCount} />
-        <ResultsStat label={t('admin.storage', 'Storage')} value={formatBytes(user.resourceStorageBytes)} />
-      </ResultsSummary>
-
-      {/* Subscription section */}
-      <SurfacePanel padding="lg" className="mb-6">
-        <h3 className="font-semibold text-foreground mb-4">{t('admin.subscription', 'Subscription')}</h3>
-        <div className="grid grid-cols-2 gap-4 text-sm mb-4">
-          {user.billingCycle && (
-            <div>
-              <p className="text-muted-foreground">{t('admin.billingCycle')}</p>
-              <p className="text-foreground">{t(`billingProgress.cycle.${user.billingCycle}`, { defaultValue: user.billingCycle })}</p>
+      <PageSection title={t('admin.overrides')}>
+        <div className="grid gap-5 py-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="admin-user-tier">{t('admin.tier')}</Label>
+              <Select id="admin-user-tier" value={tier} onChange={(e) => setTier(e.target.value)} className="h-11">
+                {USER_TIERS.map((value) => <option key={value} value={value}>{t(`club.tier.${value}`)}</option>)}
+              </Select>
             </div>
-          )}
-          {user.currentPeriodEnd && (
-            <div>
-              <p className="text-muted-foreground">{t('admin.periodEnd')}</p>
-              <p className="text-foreground">{new Date(user.currentPeriodEnd).toLocaleDateString(i18n.language)}</p>
-            </div>
-          )}
-          {user.gracePeriodEnd && (
-            <div>
-              <p className="text-muted-foreground">{t('admin.gracePeriodEnd')}</p>
-              <p className="text-foreground">{new Date(user.gracePeriodEnd).toLocaleDateString(i18n.language)}</p>
-            </div>
-          )}
-          <div>
-            <p className="text-muted-foreground">{t('admin.joined')}</p>
-            <p className="text-foreground">{new Date(user.createdAt).toLocaleDateString(i18n.language)}</p>
-          </div>
-        </div>
-      </SurfacePanel>
-
-      {/* Override form */}
-      <SurfacePanel padding="lg" className="mb-6">
-        <h3 className="font-semibold text-foreground mb-4">{t('admin.overrides', 'Overrides')}</h3>
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">{t('admin.tier', 'Tier')}</label>
-              <select
-                value={tier}
-                onChange={e => setTier(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-              >
-                {USER_TIERS.map(t => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-1">{t('admin.status', 'Status')}</label>
-              <select
-                value={status}
-                onChange={e => setStatus(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-              >
-                {SUBSCRIPTION_STATUSES.map(s => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
+            <div className="grid gap-1.5">
+              <Label htmlFor="admin-user-status">{t('admin.status')}</Label>
+              <Select id="admin-user-status" value={status} onChange={(e) => setStatus(e.target.value)} className="h-11">
+                {SUBSCRIPTION_STATUSES.map((value) => <option key={value} value={value}>{t(`club.status.${value}`)}</option>)}
+              </Select>
             </div>
           </div>
 
           <div>
-            <p className="block text-sm font-medium text-foreground mb-2">{t('admin.limits.title')}</p>
+            <h3 className="mb-3 font-semibold">{t('admin.limits.title')}</h3>
             <ClubLimitsFields
               value={limits}
               onChange={setLimits}
@@ -197,20 +152,14 @@ export function AdminUserDetail({ userId, onBack }: Props) {
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-1">
-              {t('admin.adminNote', 'Admin Note')}
-            </label>
-            <textarea
-              value={adminNote}
-              onChange={e => setAdminNote(e.target.value)}
-              rows={2}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none"
-            />
+          <div className="grid gap-1.5">
+            <Label htmlFor="admin-user-note">{t('admin.adminNote')}</Label>
+            <Textarea id="admin-user-note" value={adminNote} onChange={(e) => setAdminNote(e.target.value)} rows={2} className="min-h-0" />
           </div>
 
           <div className="flex items-center gap-3">
             <Button
+              className="h-11"
               onClick={handleSave}
               disabled={override.isPending || invalidLimits.length > 0}
               loading={override.isPending}
@@ -225,11 +174,11 @@ export function AdminUserDetail({ userId, onBack }: Props) {
             )}
           </div>
         </div>
-      </SurfacePanel>
+      </PageSection>
 
-      {/* Account access: blocking (owner decision 2026-09-24) */}
-      <SurfacePanel padding="lg" className="mb-6">
-        <h3 className="font-semibold text-foreground mb-2">{t('admin.block.title')}</h3>
+      {/* Blocking (owner decision 2026-09-24) */}
+      <PageSection title={t('admin.block.title')}>
+        <div className="py-5">
         {user.role === 'admin' ? (
           <p className="text-sm text-muted-foreground">{t('admin.block.notForAdmins')}</p>
         ) : user.blockedAt ? (
@@ -285,33 +234,10 @@ export function AdminUserDetail({ userId, onBack }: Props) {
             block.mutate(blockReason.trim())
           }}
         />
-      </SurfacePanel>
+        </div>
+      </PageSection>
 
-      {/* Games list */}
-      <SurfacePanel padding="lg">
-        <h3 className="font-semibold text-foreground mb-4">{t('admin.games', 'Games')}</h3>
-        {!games || games.length === 0 ? (
-          <EmptyState density="compact" title={t('admin.noGames', 'No games')} />
-        ) : (
-          <ul className="space-y-2">
-            {games.map(g => (
-              <li key={g.id} className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
-                <div>
-                  <p className="text-sm font-medium text-foreground">{g.name}</p>
-                  <p className="text-xs text-muted-foreground capitalize">{g.status}</p>
-                </div>
-                <Button
-                  onClick={() => navigate(`/game/${g.id}`)}
-                  variant="link"
-                  size="sm"
-                >
-                  {t('admin.enterGame', 'Enter game')} →
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </SurfacePanel>
-    </div>
+      <AdminGames games={games} />
+    </>
   )
 }

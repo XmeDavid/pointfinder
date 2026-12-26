@@ -13,7 +13,8 @@ export type DrawerTab = 'bases' | 'challenges' | 'teams' | 'stages';
 
 /**
  * Navigate to the game workspace and optionally switch to a specific mode.
- * The workspace defaults to build mode on load.
+ * Without one the game opens where the work is: Build in setup, Monitor while
+ * it is live, the results once it has ended.
  */
 export async function navigateToGameWorkspace(
   page: Page,
@@ -23,9 +24,7 @@ export async function navigateToGameWorkspace(
   await page.goto(`/game/${gameId}`);
   await expect(page.getByTestId('map-wrapper')).toBeVisible({ timeout: 15_000 });
 
-  if (mode && mode !== 'build') {
-    await switchWorkspaceMode(page, mode);
-  }
+  if (mode) await switchWorkspaceMode(page, mode);
 }
 
 /**
@@ -47,11 +46,11 @@ export async function switchWorkspaceMode(page: Page, mode: WorkspaceMode) {
  * Open the content drawer in build mode and switch to a specific tab.
  */
 export async function openDrawerTab(page: Page, tab: DrawerTab) {
-  // Ensure we're in build mode and drawer is open
-  const openPanelBtn = page.getByTestId('open-content-panel');
-  if (await openPanelBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
-    await openPanelBtn.click();
-  }
+  // Building shows either the open drawer or the button that opens it.
+  const openPanelBtn = page.locator('[data-testid="open-content-panel"]:visible').first();
+  const tabs = page.locator('[data-testid="drawer-tabs"]:visible').first();
+  await expect(openPanelBtn.or(tabs).first()).toBeVisible({ timeout: 15_000 });
+  if (await openPanelBtn.isVisible()) await openPanelBtn.click();
   // Wait for drawer to be visible
   await expect(page.getByTestId('drawer-tabs')).toBeVisible({ timeout: 5_000 });
   // Phones show one section chooser whose list carries the tab ids.
@@ -76,12 +75,25 @@ export async function navigateToBuildTab(
 }
 
 /**
+ * Give a new base its place by coordinates, the way the "Where does the base go?"
+ * card offers, and wait for its editor. The bases section must be open.
+ */
+export async function placeBase(page: Page, coordinates: string) {
+  await page.getByTestId('new-entity-btn').click();
+  await page.getByTestId('place-paste').fill(coordinates);
+  await page.getByTestId('place-find').click();
+  await page.getByTestId('place-confirm').click();
+  await expect(page.getByTestId('base-name-input')).toBeVisible({ timeout: 15_000 });
+}
+
+/**
  * Open the settings panel in the game workspace.
  * Replaces old route /games/:id/settings.
  */
 export async function openSettingsPanel(page: Page, gameId: string) {
   await navigateToGameWorkspace(page, gameId);
-  const settingsBtn = page.getByTestId('settings-btn');
+  // The desktop rail and the phone bar both carry the button; only one is laid out.
+  const settingsBtn = page.locator('[data-testid="settings-btn"]:visible').first();
   await expect(settingsBtn).toBeVisible({ timeout: 5_000 });
   await settingsBtn.click();
   await expect(page.getByTestId('game-settings-panel')).toBeVisible({ timeout: 5_000 });
@@ -311,54 +323,4 @@ export async function loginAsOperator(page: Page) {
     await syncSessionFromBrowser(page);
     operatorSessionBootstrapped = true;
   }
-}
-
-export async function dismissErrorAlerts(page: Page) {
-  const dismissBtn = page.locator('button', { hasText: /dismiss/i }).first();
-
-  while (await dismissBtn.isVisible({ timeout: 500 }).catch(() => false)) {
-    await dismissBtn.click();
-  }
-}
-
-export async function waitForVisibleWithReload(
-  page: Page,
-  locator: Locator,
-  options: { attempts?: number; timeout?: number } = {},
-): Promise<boolean> {
-  const attempts = options.attempts ?? 2;
-  const timeout = options.timeout ?? 5_000;
-
-  for (let attempt = 0; attempt <= attempts; attempt += 1) {
-    if (await locator.first().isVisible({ timeout }).catch(() => false)) {
-      return true;
-    }
-
-    await dismissErrorAlerts(page);
-
-    if (attempt < attempts) {
-      await page.reload();
-      await page.waitForLoadState('domcontentloaded').catch(() => {});
-    }
-  }
-
-  return locator.first().isVisible({ timeout }).catch(() => false);
-}
-
-export async function waitForUrlOrAlert(
-  page: Page,
-  urlPattern: RegExp,
-  timeout = 20_000,
-): Promise<'url' | 'alert' | 'timeout'> {
-  const navigated = await page.waitForURL(urlPattern, { timeout }).then(() => true).catch(() => false);
-  if (navigated) {
-    return 'url';
-  }
-
-  const alert = page.getByRole('alert').filter({ hasText: /503|request failed|service unavailable/i }).first();
-  if (await alert.isVisible({ timeout: 1_000 }).catch(() => false)) {
-    return 'alert';
-  }
-
-  return 'timeout';
 }

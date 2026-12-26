@@ -9,7 +9,6 @@ import { QuizResult } from '@/features/player/components/QuizResult'
 import { SubmissionResult } from '@/features/player/components/SubmissionResult'
 import { ChoiceReview } from '@/features/review/ChoiceReview'
 import { DiscoveryCard } from '@/features/user-home/DiscoveryCard'
-import { BuildShortcuts } from '@/features/build/BuildShortcuts'
 import { SectionChooser } from '@/features/build/SectionChooser'
 import { ReportListingForm } from '@/features/user-home/ReportListingForm'
 import { AdminReports } from '@/features/admin/AdminReports'
@@ -101,15 +100,11 @@ export function ContentLanguageFixtures() {
   )
 }
 
-/** OW-36 fixtures: Build shortcuts and the phone section chooser. */
+/** OW-36 fixture: the phone section chooser. */
 export function ContentSectionFixtures() {
   const [section, setSection] = useState<DrawerTab>('challenges')
   return (
-    <div className="grid gap-4 md:grid-cols-2" data-testid="harness-content-sections">
-      <div className="rounded-md border border-border bg-card p-3">
-        <Label>Build shortcuts</Label>
-        <BuildShortcuts />
-      </div>
+    <div data-testid="harness-content-sections">
       <div className="max-w-xs rounded-md border border-border bg-card p-3">
         <Label>Phone section chooser</Label>
         <SectionChooser active={section} onSelect={setSection} />

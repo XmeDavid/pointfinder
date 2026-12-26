@@ -12,7 +12,24 @@ const CHECK_IN_CODES = new Set([
 ])
 
 /** Refusals the player can understand without the server's English wording. */
-const ANSWER_CODES = new Set(['CHOICE_ALREADY_ANSWERED', 'CHOICE_SELECTION_INVALID', 'ACCOUNT_BLOCKED', 'QUIZ_CLOSED', 'QUIZ_KEY_REUSED', 'QUIZ_REVISION_STALE', 'QUIZ_RUN_STALE', 'QUIZ_SLOT_STALE'])
+const EXPLAINED_CODES = new Set([
+  'CHOICE_ALREADY_ANSWERED',
+  'CHOICE_SELECTION_INVALID',
+  'ACCOUNT_BLOCKED',
+  'GAME_ENDED',
+  'GAME_NOT_ACTIVE',
+  'RATE_LIMITED',
+  'QUOTA_PLAYERS_PER_GAME_EXCEEDED',
+  'QUOTA_FILE_SIZE_EXCEEDED',
+  'UPLOAD_FILE_TOO_LARGE',
+  'UPLOAD_GAME_CAPACITY',
+  'UPLOAD_SESSION_EXPIRED',
+  'QUIZ_CLOSED',
+  'QUIZ_KEY_REUSED',
+  'QUIZ_REVISION_STALE',
+  'QUIZ_RUN_STALE',
+  'QUIZ_SLOT_STALE',
+])
 
 function rounded(value: string | undefined): string {
   const n = Number(value)
@@ -28,15 +45,12 @@ export function describeError(err: unknown, t: TFunction): string {
         allowed: rounded(err.fieldErrors.allowedM),
       })
     }
-    if (err.code && ANSWER_CODES.has(err.code)) return t(`errors.${err.code}`)
+    if (err.code && EXPLAINED_CODES.has(err.code)) return t(`errors.${err.code}`)
     switch (err.code) {
       case 'REJOIN_CODE_INVALID_OR_EXPIRED': return t('join.rejoinExpired')
       case 'GUEST_RESUME_INVALID': return t('join.resumeUnavailable')
       case 'INVALID_JOIN_CODE':
-      case 'TEAM_NOT_FOUND':
         return t('join.invalidCode')
-      case 'GAME_NOT_ACTIVE':
-        return t('join.gameNotActive')
       case 'DEVICE_ALREADY_IN_DIFFERENT_TEAM':
         return t('join.deviceInOtherTeam')
       case 'NO_PARTICIPATION_FOUND':
@@ -73,6 +87,6 @@ export function describeFailedAction(
   if (code && CHECK_IN_CODES.has(code)) {
     return t(`errors.${code}`, { distance: rounded(details?.distanceM), allowed: rounded(details?.allowedM) })
   }
-  if (code && ANSWER_CODES.has(code)) return t(`errors.${code}`)
+  if (code && EXPLAINED_CODES.has(code)) return t(`errors.${code}`)
   return fallback || t('common.unknownError')
 }

@@ -9,18 +9,24 @@ import BaseScreen from './BaseScreen'
 import * as platform from '@/platform'
 import * as nfc from '@/platform/nfc'
 import * as geolocation from '@/platform/geolocation'
+import { clearArrivalNotices, getArrivalNotices } from '@/app/player/arrivalNotices'
+
+afterEach(() => clearArrivalNotices())
 
 const NOT_VISITED = { baseId: 'b1', challengeTitle: 'The old mill', lat: 40.09, lng: -8.87, nfcLinked: true, checkInMethod: 'NFC', checkInRadiusM: 15, status: 'not_visited', checkedInAt: null, challengeId: 'c1', submissionStatus: null }
 
 /** Stateful fixture: a check-in moves the base to checked_in, like the real server. */
 function progressOverride(initial: Array<Record<string, unknown>>, gameStatus: 'setup' | 'live' | 'ended' = 'live', answerType = 'text', presence = false) {
   let progress = initial
+  let acceptCheckIn!: () => void
+  const checkedIn = new Promise<void>(resolve => { acceptCheckIn = resolve })
   server.use(
     http.post('/api/player/games/:gameId/bases/:baseId/check-in', async ({ params, request }) => {
       const body = (await request.json()) as { method?: string; token?: string }
       if (body.method !== 'nfc') return HttpResponse.json({ status: 400, message: 'Wrong method', code: 'CHECK_IN_METHOD_MISMATCH' }, { status: 400 })
       if (body.token === 'wrong') return HttpResponse.json({ status: 400, message: 'Invalid check-in token', code: 'CHECK_IN_TOKEN_INVALID' }, { status: 400 })
       progress = progress.map((p) => (p.baseId === params.baseId ? { ...p, status: 'checked_in', checkedInAt: '2026-09-05T10:45:00Z' } : p))
+      acceptCheckIn()
       return HttpResponse.json({ checkInId: 'ci-1', baseId: params.baseId, checkedInAt: '2026-09-05T10:45:00Z' })
     }),
     http.get('/api/player/games/:gameId/data', () => HttpResponse.json({
@@ -37,16 +43,18 @@ function progressOverride(initial: Array<Record<string, unknown>>, gameStatus: '
       stateVersion: 1, serverTime: '2026-09-05T10:30:00Z', game: { id: 'g1', name: 'Serra da Estrela', status: gameStatus }, team: { id: 'team1', name: 'Falcons', memberCount: 4 }, progress, submissions: [], uploadSessions: [],
     })),
   )
+  return checkedIn
 }
 
 describe('BaseScreen', () => {
-  it('checks in straight from a tag tap and shows the challenge', async () => {
-    progressOverride([NOT_VISITED])
+  it('checks in straight from a tag tap and shows the challenge', { timeout: 15_000 }, async () => {
+    const checkedIn = progressOverride([NOT_VISITED])
     await renderPlayer(<BaseScreen />, { route: '/base/b1?token=secret', path: '/base/:baseId' })
-    expect(await screen.findByRole('status')).toHaveTextContent("You're in!")
+    await waitFor(() => checkedIn, { timeout: 10_000 })
+    await waitFor(() => expect(getArrivalNotices()).toMatchObject([{ baseId: 'b1', title: 'The old mill', state: 'synced' }]))
     // The snapshot refetch re-renders the challenge content; re-query rather than hold a node.
     await waitFor(() => expect(screen.getByText('How many wheels?')).toBeInTheDocument())
-    await waitFor(() => expect(screen.getByText('Checked in')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/^Checked in \d/)).toBeInTheDocument())
   })
 
   it('rejects a foreign tag with the server reason', async () => {
@@ -62,12 +70,13 @@ describe('BaseScreen', () => {
     await renderPlayer(<BaseScreen />, { route: '/base/b1', path: '/base/:baseId' })
     await userEvent.type(await screen.findByLabelText('Your answer'), '3')
     await userEvent.click(screen.getByRole('button', { name: 'Send answer' }))
-    expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Rejected')
-    expect(screen.getByText('Feedback: Count only the wheels inside the circle.')).toBeInTheDocument()
+    expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Try this one again')
+    expect(screen.getByRole('figure')).toHaveTextContent('From the organizerCount only the wheels inside the circle.')
+    expect(screen.getByText('Count only the wheels inside the circle.')).toBeInTheDocument()
     await userEvent.clear(screen.getByLabelText('Your answer'))
     await userEvent.type(screen.getByLabelText('Your answer'), '7')
     await userEvent.click(screen.getByRole('button', { name: 'Send answer' }))
-    await waitFor(() => expect(screen.getByTestId('player-submission-status')).toHaveTextContent('Correct!'))
+    await waitFor(() => expect(screen.getByTestId('player-submission-status')).toHaveTextContent('Correct'))
   })
 
   it('celebrates a correct answer with the unlocked information', async () => {
@@ -75,10 +84,10 @@ describe('BaseScreen', () => {
     await renderPlayer(<BaseScreen />, { route: '/base/b1', path: '/base/:baseId' })
     await userEvent.type(await screen.findByLabelText('Your answer'), '7')
     await userEvent.click(screen.getByRole('button', { name: 'Send answer' }))
-    expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Correct!')
-    expect(screen.getByText('Unlocked Information')).toBeInTheDocument()
+    expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Correct')
+    expect(screen.getByText('You unlocked this')).toBeInTheDocument()
     expect(screen.getByText('Well done, the mill dates from 1850.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to Map' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to map' })).toHaveAttribute('href', '/map')
   })
 
   it('sends a photo answer through the media service and reports it as pending', { timeout: 15_000 }, async () => {
@@ -96,7 +105,7 @@ describe('BaseScreen', () => {
     await userEvent.click(libraryBtn)
     expect(await screen.findByText('1 of 5 selected')).toBeInTheDocument()
     await userEvent.click(screen.getByTestId('player-media-submit-btn'))
-    expect(await screen.findByTestId('player-submission-status', {}, { timeout: 8000 })).toHaveTextContent('Submitted')
+    expect(await screen.findByTestId('player-submission-status', {}, { timeout: 8000 })).toHaveTextContent('Answer sent')
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ baseId: 'b2', challengeId: 'c2', files: [file] }))
   })
 
@@ -110,10 +119,28 @@ describe('BaseScreen', () => {
     await waitFor(async () => expect(await services.queue.pendingCount()).toBe(1))
   })
 
+  it('says an answer is being sent, not saved offline, while the phone has a connection', async () => {
+    progressOverride([{ ...NOT_VISITED, status: 'checked_in', checkedInAt: '2026-09-05T10:00:00Z' }])
+    let respond = () => {}
+    const answered = new Promise<void>((resolve) => { respond = resolve })
+    server.use(http.post('/api/player/games/:gameId/submissions', async ({ request }) => {
+      const answer = await request.json() as object
+      await answered
+      return HttpResponse.json({ ...answer, id: 's', teamId: 'team1', status: 'pending', submittedAt: '2026-09-05T10:01:00Z' })
+    }))
+    await renderPlayer(<BaseScreen />, { route: '/base/b1', path: '/base/:baseId' })
+    await userEvent.type(await screen.findByLabelText('Your answer'), '7')
+    await userEvent.click(screen.getByRole('button', { name: 'Send answer' }))
+    expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Sending your answer')
+    expect(screen.queryByText('Saved offline')).not.toBeInTheDocument()
+    respond()
+    await waitFor(() => expect(screen.getByTestId('player-submission-status')).toHaveTextContent('Answer sent'))
+  })
+
   it('blocks answering while the game is not live', async () => {
     progressOverride([{ ...NOT_VISITED, status: 'checked_in', checkedInAt: '2026-09-05T10:00:00Z' }], 'ended')
     await renderPlayer(<BaseScreen />, { route: '/base/b1', path: '/base/:baseId' })
-    expect(await screen.findByTestId('player-game-not-live')).toHaveTextContent('This game is not currently active')
+    expect(await screen.findByTestId('player-game-not-live')).toHaveTextContent("The game isn't running")
     expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument()
   })
 
@@ -141,7 +168,7 @@ describe('BaseScreen', () => {
     progressOverride([{ ...NOT_VISITED, status: 'checked_in' }])
     const { services, queryClient } = await renderPlayer(<BaseScreen />, {
       route: '/base/b1', path: '/base/:baseId',
-      pending: [{ type: 'submission', id: 'q', gameId: 'g1', baseId: 'b1', challengeId: 'c1', answer: '7', createdAt: '', state: 'pending', attempts: 0, nextAttemptAt: Date.now() + 60_000 }],
+      pending: [{ type: 'submission', id: 'q', gameId: 'g1', baseId: 'b1', challengeId: 'c1', answer: '7', createdAt: '', state: 'pending', attempts: 1, nextAttemptAt: Date.now() + 60_000 }],
     })
     expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Saved offline')
     await act(async () => {
@@ -151,7 +178,7 @@ describe('BaseScreen', () => {
         submissions: [{ id: 's', baseId: 'b1', status: 'approved' }], uploadSessions: [],
       })
     })
-    await waitFor(() => expect(screen.getByTestId('player-submission-status')).toHaveTextContent('Approved'))
+    await waitFor(() => expect(screen.getByTestId('player-submission-status')).toHaveTextContent('Accepted'))
     expect(screen.queryByText('Saved offline')).not.toBeInTheDocument()
   })
 
@@ -175,15 +202,15 @@ describe('BaseScreen', () => {
     const { queryClient } = await renderPlayer(<BaseScreen />, { route: '/base/b1', path: '/base/:baseId' })
     await userEvent.type(await screen.findByLabelText('Your answer'), '3')
     await userEvent.click(screen.getByRole('button', { name: 'Send answer' }))
-    await waitFor(() => expect(screen.getByTestId('player-submission-status')).toHaveTextContent('Rejected'))
+    await waitFor(() => expect(screen.getByTestId('player-submission-status')).toHaveTextContent('Try this one again'))
     await act(async () => {
       queryClient.setQueryData(['snapshot', 'g1', 'p1'], {
         game: { id: 'g1', status: 'live' }, progress: [{ ...NOT_VISITED, status: 'completed' }],
         submissions: [{ id: 'teammate', baseId: 'b1', status: 'approved', submittedAt: '2099-01-01T00:00:00Z' }], uploadSessions: [],
       })
     })
-    await waitFor(() => expect(screen.getByTestId('player-submission-status')).toHaveTextContent('Approved'))
-    expect(screen.queryByText(/Feedback: Count only/)).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('player-submission-status')).toHaveTextContent('Accepted'))
+    expect(screen.queryByText(/Count only/)).not.toBeInTheDocument()
   })
 
   it('requires the correct base tag before queuing presence-bound photos', async () => {
@@ -327,7 +354,7 @@ it('accepts a fresh scan of the same tag after a teammate visits the missing bas
   await renderPlayer(<Journey />, { route: '/base/b2?token=proof', path: '/base/:baseId' })
   await screen.findByText('Visit the required base, then return and scan this tag again.')
   await userEvent.click(screen.getByRole('button', { name: 'Scan again' }))
-  await waitFor(() => expect(screen.getAllByRole('status').some((s) => s.textContent?.includes("You're in!"))).toBe(true))
+  await waitFor(() => expect(getArrivalNotices()).toMatchObject([{ baseId: 'b2', state: 'synced' }]))
 })
 
 it('keeps accepted check-in evidence when refreshing the snapshot goes offline', async () => {
@@ -349,7 +376,7 @@ it('keeps accepted check-in evidence when refreshing the snapshot goes offline',
     return <><button onClick={() => navigate('/base/b2?token=proof2')}>Scan next</button><BaseScreen /></>
   }
   const { services } = await renderPlayer(<Journey />, { route: '/base/b1?token=proof1', path: '/base/:baseId' })
-  await waitFor(() => expect(screen.getAllByRole('status').some((s) => s.textContent?.includes("You're in!"))).toBe(true))
+  await waitFor(() => expect(getArrivalNotices()).toMatchObject([{ baseId: 'b1', state: 'synced' }]))
   await userEvent.click(screen.getByRole('button', { name: 'Scan next' }))
   await waitFor(async () => expect(await services.queue.list()).toMatchObject([{ type: 'check_in', baseId: 'b2', state: 'pending' }]))
   expect(screen.queryByText('Visit Base 1 first')).not.toBeInTheDocument()
@@ -368,7 +395,7 @@ it('allows a fresh route check-in even when its answer is already queued', async
       { type: 'submission', id: 'answer', gameId: 'g1', baseId: 'b1', challengeId: 'c1', answer: '7', createdAt: '', state: 'pending', attempts: 0, nextAttemptAt: Date.now() + 60_000 },
     ],
   })
-  await waitFor(() => expect(screen.getAllByRole('status').some((s) => s.textContent?.includes("You're in!"))).toBe(true))
+  await waitFor(() => expect(getArrivalNotices()).toMatchObject([{ baseId: 'b1', state: 'synced' }]))
   expect((await services.queue.list()).filter((a) => a.type === 'check_in')).toEqual([])
 })
 
@@ -540,7 +567,7 @@ describe('BaseScreen choice questions', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Oak' }))
     expect(screen.getByRole('radio', { name: 'Pine' })).not.toBeChecked()
     await userEvent.click(send)
-    expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Correct!')
+    expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Correct')
     expect(bodies).toEqual([expect.objectContaining({ baseId: 'b1', challengeId: 'c1', selectedOptionIds: ['o-oak'] })])
   })
 
@@ -551,7 +578,7 @@ describe('BaseScreen choice questions', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Fir' }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'Oak' }))
     await userEvent.click(screen.getByTestId('player-choice-submit-btn'))
-    expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Not correct')
+    expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Not this time')
     expect(screen.getByText(/closed for your team/)).toBeInTheDocument()
     // Sent in the organizer's option order, whatever order they were tapped in.
     expect(bodies[0]).toMatchObject({ selectedOptionIds: ['o-oak', 'o-fir'] })
@@ -561,7 +588,7 @@ describe('BaseScreen choice questions', () => {
   it('shows an already answered question as closed when the team comes back', async () => {
     choiceOverride('single_choice', [{ ...CHECKED_IN, status: 'rejected' }], [{ id: 's-old', baseId: 'b1', challengeId: 'c1', status: 'rejected', submittedAt: '2026-09-05T10:40:00Z' }])
     await renderPlayer(<BaseScreen />, { route: '/base/b1', path: '/base/:baseId' })
-    expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Not correct')
+    expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Not this time')
     expect(screen.queryByTestId('player-choice-answer')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Your answer')).not.toBeInTheDocument()
   })
@@ -572,7 +599,7 @@ describe('BaseScreen choice questions', () => {
       { id: 'newer', baseId: 'b1', status: 'correct', submittedAt: '2026-09-05T10:40:00.100001Z' },
     ])
     await renderPlayer(<BaseScreen />, { route: '/base/b1', path: '/base/:baseId' })
-    expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Correct!')
+    expect(await screen.findByTestId('player-submission-status')).toHaveTextContent('Correct')
   })
 
   it('explains in the player’s language that a teammate already answered', async () => {

@@ -11,13 +11,14 @@ export interface BroadcastEnvelope {
 }
 
 interface WsClientOptions {
+  /** An operator's token. */
   token?: string;
   broadcastCode?: string;
 }
 
 /**
  * Connect to the STOMP broker at /ws/websocket and subscribe to
- * /topic/games/{gameId}.  Returns helpers to wait for specific
+ * /topic/games/{gameId}, plus the operator topics when `token` is given.  Returns helpers to wait for specific
  * broadcast types and to disconnect cleanly.
  */
 export async function connectToGameTopic(
@@ -53,7 +54,7 @@ export async function connectToGameTopic(
     });
 
     client.onConnect = () => {
-      client.subscribe(`/topic/games/${gameId}`, (message: IMessage) => {
+      const handle = (message: IMessage) => {
         try {
           const envelope: BroadcastEnvelope = JSON.parse(message.body);
           messages.push(envelope);
@@ -68,7 +69,13 @@ export async function connectToGameTopic(
         } catch {
           // ignore malformed messages
         }
-      });
+      };
+      client.subscribe(`/topic/games/${gameId}`, handle);
+      // Scores and reviews travel on operator-only topics the server guards.
+      if (opts.token) {
+        client.subscribe(`/topic/games/${gameId}/operator/submission_status`, handle);
+        client.subscribe(`/topic/games/${gameId}/operator/leaderboard`, handle);
+      }
 
       resolve({
         messages,

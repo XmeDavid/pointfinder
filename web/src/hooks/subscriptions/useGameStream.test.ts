@@ -170,7 +170,7 @@ describe('useGameStream', () => {
     expect(cached).toEqual([{ id: 'first' }])
   })
 
-  it('activity also invalidates submissions and dashboard', () => {
+  it('activity also invalidates submissions, dashboard and progress', () => {
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
     renderHook(() => useGameStream('game-1'), { wrapper })
     const { onMessage } = getConnectArgs()
@@ -184,6 +184,9 @@ describe('useGameStream', () => {
     })
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: ['monitoring', 'dashboard', 'game-1'],
+    })
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: ['monitoring', 'progress', 'game-1'],
     })
   })
 

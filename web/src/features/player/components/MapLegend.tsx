@@ -1,86 +1,43 @@
-import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Info, X } from "lucide-react";
-import { Button, StatusMarker, baseStatusMarkerTone } from "@/components";
-const statuses = [
-  "not_visited",
-  "checked_in",
-  "submitted",
-  "completed",
-] as const;
-/** Initially explains the markers, then yields the map back to the player. */
-export function MapLegend() {
-  const { t } = useTranslation(undefined, { keyPrefix: "playerApp" });
-  const [open, setOpen] = useState(true);
-  const [pinned, setPinned] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const reduced = useReducedMotion();
-  useEffect(() => {
-    if (!open || pinned || hovered || focused) return;
-    const timer = window.setTimeout(() => setOpen(false), 6500);
-    return () => clearTimeout(timer);
-  }, [open, pinned, hovered, focused]);
+import { useState, type MouseEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Info, X } from 'lucide-react'
+import { BasePin, Button } from '@/components'
+import type { MapCredit } from '@/components/map/tileSources'
+import { openExternal } from '@/platform/navigation'
+import { isNative } from '@/platform/runtime'
+
+const statuses = ['not_visited', 'checked_in', 'submitted', 'completed', 'rejected'] as const
+
+/** The app has no browser tabs of its own, so there the link opens in the phone's browser. */
+function openCredit(event: MouseEvent, url: string) {
+  if (!isNative()) return
+  event.preventDefault()
+  void openExternal(url).catch(() => {})
+}
+
+/** What the pins mean and who drew the map, one tap away. It never opens by itself: the map comes first. */
+export function MapLegend({ credits }: { credits: MapCredit[] }) {
+  const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
+  const [open, setOpen] = useState(false)
   return (
-    <div
-      data-tour="player-legend"
-      className="min-w-0"
-      onFocusCapture={() => setFocused(true)}
-      onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
-      }}
-      onPointerEnter={() => setHovered(true)}
-      onPointerLeave={() => setHovered(false)}
-    >
-      <AnimatePresence initial={false} mode="wait">
-        {open ? (
-          <motion.div
-            key="legend"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reduced ? 0 : 0.3 }}
-            className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 shadow-overlay"
-          >
-            <ul
-              className="flex flex-wrap gap-x-3 gap-y-1 text-xs"
-              aria-label={t("map.legend")}
-            >
-              {statuses.map((s) => (
-                <li key={s} className="flex items-center gap-1">
-                  <StatusMarker tone={baseStatusMarkerTone[s]} size={8} />
-                  <span>{t(`status.${s}`)}</span>
-                </li>
-              ))}
+    <div data-tour="player-legend" className="pointer-events-auto min-w-0">
+      {open ? (
+        <div className="flex items-start gap-1 rounded-lg border border-border bg-card py-1 pl-3 pr-1 shadow-overlay">
+          <div className="min-w-0 flex-1 py-1.5">
+            <ul className="grid grid-cols-[auto_auto] gap-x-3 gap-y-1 text-sm" aria-label={t('map.legend')}>
+              {statuses.map((s) => <li key={s} className="flex items-center gap-1.5 whitespace-nowrap"><BasePin state={s} size="sm" />{t(`status.${s}`)}</li>)}
             </ul>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="shrink-0"
-              aria-label={t("map.hideLegend")}
-              onClick={() => { setOpen(false); setPinned(false); }}
-            >
-              <X size={16} />
-            </Button>
-          </motion.div>
-        ) : (
-          <Button
-            key="toggle"
-            variant="outline"
-            size="sm"
-            className="min-h-11 gap-2"
-            aria-expanded={false}
-            onClick={() => {
-              setPinned(true);
-              setOpen(true);
-            }}
-          >
-            <Info size={16} />
-            {t("map.legend")}
-          </Button>
-        )}
-      </AnimatePresence>
+            <p className="mt-1.5 flex flex-wrap gap-x-2 border-t border-border pt-1.5 text-xs text-muted-foreground" data-testid="map-credits">
+              {credits.map(({ name, url }) => (
+                <a key={name} href={url} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline focus-visible:underline" onClick={(event) => openCredit(event, url)}>© {name}</a>
+              ))}
+            </p>
+          </div>
+          <Button variant="ghost" className="h-11 w-11 shrink-0 p-0" aria-label={t('map.hideLegend')} onClick={() => setOpen(false)}><X size={18} /></Button>
+        </div>
+      ) : (
+        <Button variant="outline" size="lg" className="bg-card px-3 shadow-overlay" aria-expanded={false} onClick={() => setOpen(true)}><Info size={16} aria-hidden />{t('map.legend')}</Button>
+      )}
     </div>
-  );
+  )
 }

@@ -14,7 +14,7 @@ Canonical scenarios come from `design-system/scenarios.json`: default, selected,
 | Continue organizing: setup/live/ended and long game name | yes | n/a | n/a |
 | Player field banners and submission states | pending | yes | yes |
 | Player QR scanner chrome | partial | n/a | n/a |
-| Public homepage: forest hero, cream steps, organizer guide + workspace, pricing, forest call to action; phone menu, three languages, both themes, reduced motion, images blocked, 320–1600 px | no (Playwright `web/e2e/homepage.spec.ts`, Vitest `LandingPage.test.tsx`) | n/a | n/a |
+| Public homepage: playable board by day and night, three steps, what to pack, organizer workspace, pricing, closing call to action; phone menu, three languages, both themes, reduced motion, images blocked, 320–1600 px | no (Playwright `web/e2e/homepage.spec.ts`, Vitest `LandingPage.test.tsx`) | n/a | n/a |
 | Native welcome home (join / sign in) and the player map prompt after joining | pending | n/a | n/a |
 | Brand mark alone (16–96 px), mark with wordmark, reversed on the brand tile and on an inverse surface, both themes; favicon at 16/32 px | yes (also Storybook `Brand/BrandMark`) | n/a (launcher assets only) | n/a (launcher assets only) |
 | Player location check-in panel: locating, denied, far, near, arrived, claim gating | pending | n/a | n/a |

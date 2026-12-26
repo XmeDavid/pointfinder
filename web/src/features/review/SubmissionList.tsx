@@ -1,57 +1,31 @@
-import { useState, useMemo } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { FileText, Image, Video } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSubmissions } from '@/hooks/queries/useSubmissions'
 import { useTeams } from '@/hooks/queries/useTeams'
 import { useChallenges } from '@/hooks/queries/useChallenges'
+import { useNow } from '@/hooks/ui/useNow'
 import { useWorkspaceStore } from '@/stores/workspace'
-import { Spinner } from '@/components/feedback/Spinner'
-import { relativeTime } from '@/lib/utils/dates'
-import type { Submission, SubmissionStatus } from '@/types'
+import { ErrorState } from '@/components/feedback/ErrorState'
+import { LoadingState } from '@/components/feedback/LoadingState'
+import { StatusBadge } from '@/components/status'
+import { shortAge } from '@/components/status/shortAge'
+import { Select } from '@/components/ui/select'
+import { cn } from '@/lib/utils'
+import type { Submission } from '@/types'
+import { filesOf, isVideoUrl } from './media'
+import { isTyping, newestFirst } from './queue'
 
-type FilterOption = 'pending' | 'all' | 'approved' | 'rejected'
+const filters = ['pending', 'all', 'approved', 'rejected'] as const
+type Filter = (typeof filters)[number]
 
-function filterColor(filter: FilterOption, active: boolean): string {
-  if (!active) return 'text-muted-foreground hover:text-foreground'
-  switch (filter) {
-    case 'pending':
-      return 'bg-warning/20 text-warning'
-    case 'approved':
-      return 'bg-success/20 text-success'
-    case 'rejected':
-      return 'bg-destructive/20 text-destructive'
-    case 'all':
-      return 'bg-info/20 text-info'
-  }
-}
-
-function statusBorderClass(status: SubmissionStatus): string {
-  switch (status) {
-    case 'pending':
-      return 'border-l-2 border-warning'
-    case 'approved':
-    case 'correct':
-      return 'border-l-2 border-success'
-    case 'rejected':
-      return 'border-l-2 border-destructive'
-  }
-}
-
-function SubmissionTypeIcon({ submission }: { submission: Submission }) {
-  const urls = submission.fileUrls?.length
-    ? submission.fileUrls
-    : submission.fileUrl
-      ? [submission.fileUrl]
-      : []
-  const hasVideo = urls.some((u) => /\.(mp4|mov)$/i.test(u))
-  const hasImage = urls.some((u) => /\.(jpg|jpeg|png|webp|heic|heif)$/i.test(u))
-  const hasText = !!submission.answer
-
+function AnswerIcons({ submission }: { submission: Submission }) {
+  const files = filesOf(submission)
   return (
-    <span className="inline-flex items-center gap-1 text-muted-foreground">
-      {hasText && <FileText className="h-3 w-3" />}
-      {hasImage && <Image className="h-3 w-3" />}
-      {hasVideo && <Video className="h-3 w-3" />}
+    <span className="inline-flex items-center gap-1" aria-hidden>
+      {submission.answer && <FileText size={14} />}
+      {files.some((url) => /\.(jpg|jpeg|png|webp|heic|heif)$/i.test(url)) && <Image size={14} />}
+      {files.some(isVideoUrl) && <Video size={14} />}
     </span>
   )
 }
@@ -59,164 +33,115 @@ function SubmissionTypeIcon({ submission }: { submission: Submission }) {
 interface SubmissionListProps {
   gameId: string
   onSelect?: () => void
+  /** Shown instead of one line when nothing waits, where the list has the screen to itself. */
+  finish?: ReactNode
+  /** Arrow keys walk the list; off while something else has the detail. */
+  keys?: boolean
 }
 
-export default function SubmissionList({ gameId, onSelect }: SubmissionListProps) {
-  const { t } = useTranslation()
-  const {
-    data: submissions = [],
-    isLoading,
-    isError,
-    refetch,
-  } = useSubmissions(gameId)
+export default function SubmissionList({ gameId, onSelect, finish, keys = true }: SubmissionListProps) {
+  const { t, i18n } = useTranslation()
+  const now = useNow()
+  const { data: submissions, isLoading, isError, refetch } = useSubmissions(gameId)
   const { data: teams = [] } = useTeams(gameId)
   const { data: challenges = [] } = useChallenges(gameId)
   const selectedSubmissionId = useWorkspaceStore((s) => s.selectedSubmissionId)
   const selectSubmission = useWorkspaceStore((s) => s.selectSubmission)
 
-  const [filter, setFilter] = useState<FilterOption>('pending')
-  const [teamFilter, setTeamFilter] = useState<string>('')
+  const [filter, setFilter] = useState<Filter>('pending')
+  const [teamFilter, setTeamFilter] = useState('')
 
-  const filterOptions: Array<{ value: FilterOption; label: string }> = useMemo(
-    () => [
-      { value: 'pending', label: t('review.filters.pending') },
-      { value: 'all', label: t('review.filters.all') },
-      { value: 'approved', label: t('review.filters.approved') },
-      { value: 'rejected', label: t('review.filters.rejected') },
-    ],
-    [t],
-  )
+  const waiting = submissions?.filter((s) => s.status === 'pending').length ?? 0
+  const shown = useMemo(() => newestFirst((submissions ?? []).filter((s) =>
+    (filter === 'all' || s.status === filter || (filter === 'approved' && s.status === 'correct')) && (!teamFilter || s.teamId === teamFilter),
+  )), [submissions, filter, teamFilter])
 
-  const filteredSubmissions = useMemo(() => {
-    let subs = [...submissions]
-    if (filter !== 'all') {
-      subs = subs.filter((s) => s.status === filter)
+  useEffect(() => {
+    if (!keys) return
+    function onKey(e: KeyboardEvent) {
+      const step = { ArrowUp: -1, ArrowDown: 1, ArrowRight: 1 }[e.key]
+      if (!step || shown.length === 0 || e.ctrlKey || e.metaKey || e.altKey || isTyping(e)) return
+      e.preventDefault()
+      const at = shown.findIndex((s) => s.id === selectedSubmissionId)
+      // Skipping past the end starts over; the up and down keys stop there.
+      const next = at < 0 ? 0 : e.key === 'ArrowRight' ? (at + 1) % shown.length : Math.min(shown.length - 1, Math.max(0, at + step))
+      selectSubmission(shown[next].id)
     }
-    if (teamFilter) {
-      subs = subs.filter((s) => s.teamId === teamFilter)
-    }
-    // newest first
-    return subs.sort(
-      (a, b) =>
-        new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime(),
-    )
-  }, [submissions, filter, teamFilter])
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [keys, shown, selectedSubmissionId, selectSubmission])
 
   return (
-    <div className="w-full md:w-[280px] h-full min-h-0 border-r border-border flex flex-col">
-      {/* Header */}
-      <div className="px-3 py-3 border-b border-border">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-semibold text-foreground">
-            {t('review.title')}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            {filteredSubmissions.length}
-          </span>
-        </div>
-
-        {/* Filter pills */}
-        <div className="flex gap-1 mb-2">
-          {filterOptions.map(({ value, label }) => (
+    <div className="flex h-full min-h-0 w-full flex-col">
+      <div className="space-y-2.5 border-b border-border p-3">
+        <h2 className="font-display text-lg font-bold leading-6">{t('review.title')}</h2>
+        <div className="flex flex-wrap gap-1.5">
+          {filters.map((value) => (
             <button
               key={value}
+              type="button"
+              aria-pressed={filter === value}
               onClick={() => setFilter(value)}
               data-testid={`filter-${value}`}
-              className={`px-2 py-0.5 text-[11px] rounded-full transition-colors cursor-pointer ${filterColor(value, filter === value)}`}
+              className={cn(
+                'min-h-11 cursor-pointer rounded-full border px-3 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring md:min-h-8 md:px-2.5',
+                filter === value ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:text-foreground',
+              )}
             >
-              {label}
+              {t(`review.filters.${value}`)}{value === 'pending' && waiting > 0 && ` ${waiting}`}
             </button>
           ))}
         </div>
-
-        {/* Team filter */}
-        <select
-          value={teamFilter}
-          onChange={(e) => setTeamFilter(e.target.value)}
-          data-testid="team-filter"
-          className="w-full px-2 py-1 text-xs bg-muted border border-border rounded text-foreground"
-        >
+        <Select value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)} data-testid="team-filter" aria-label={t('command.rescue.teamLabel')} className="h-11 md:h-9">
           <option value="">{t('review.allTeams')}</option>
-          {teams.map((team) => (
-            <option key={team.id} value={team.id}>
-              {team.name}
-            </option>
-          ))}
-        </select>
+          {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+        </Select>
       </div>
 
-      {/* Scrollable list */}
-      <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
-        {isLoading && (
-          <div className="py-6">
-            <Spinner />
-          </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        {isLoading && <LoadingState label={t('common.loading')} />}
+        {isError && !submissions && <ErrorState title={t('review.loadError')} onRetry={() => void refetch()} retryLabel={t('common.retry')} />}
+        {submissions && shown.length === 0 && (
+          filter === 'pending' && !teamFilter && finish
+            ? finish
+            : <p className="px-3 py-8 text-center text-sm text-muted-foreground">{t(filter === 'pending' ? 'review.emptyPending' : 'review.emptyFilter')}</p>
         )}
-
-        {!isLoading && isError && (
-          <div className="text-center text-destructive text-xs py-8 space-y-2">
-            <p>{t('review.loadError')}</p>
-            <button
-              onClick={() => refetch()}
-              className="text-xs text-primary hover:underline cursor-pointer"
-            >
-              {t('review.retry')}
-            </button>
-          </div>
-        )}
-
-        {!isLoading && !isError && filteredSubmissions.length === 0 && (
-          <div className="text-center text-muted-foreground text-xs py-8">
-            {filter === 'pending'
-              ? t('review.emptyPending')
-              : t('review.emptyFilter')}
-          </div>
-        )}
-
-        {filteredSubmissions.map((sub) => {
-          const team = teams.find((t) => t.id === sub.teamId)
-          const challenge = challenges.find((c) => c.id === sub.challengeId)
-          const isSelected = selectedSubmissionId === sub.id
-
-          return (
-            <button
-              key={sub.id}
-              onClick={() => { selectSubmission(sub.id); onSelect?.() }}
-              data-testid={`submission-card-${sub.id}`}
-              className={`w-full text-left px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${statusBorderClass(sub.status)} ${
-                isSelected
-                  ? 'bg-primary/10 border border-primary/30'
-                  : 'hover:bg-muted/50'
-              }`}
-            >
-              {/* Team row */}
-              <div className="flex items-center gap-1.5 mb-1">
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: team?.color ?? '#888' }}
-                />
-                <span className="text-xs font-medium text-foreground truncate">
-                  {team?.name ?? t('review.unknownTeam')}
-                </span>
-              </div>
-
-              {/* Challenge name */}
-              <div className="flex items-center gap-1.5 mb-1">
-                <span className="text-[11px] text-muted-foreground truncate">
-                  {challenge?.title ?? t('review.unknownChallenge')}
-                </span>
-              </div>
-
-              {/* Type + Timestamp */}
-              <div className="flex items-center gap-1.5">
-                <SubmissionTypeIcon submission={sub} />
-                <span className="text-[10px] text-muted-foreground">
-                  {relativeTime(sub.submittedAt)}
-                </span>
-              </div>
-            </button>
-          )
-        })}
+        <ul className="space-y-0.5">
+          {shown.map((submission) => {
+            const team = teams.find((item) => item.id === submission.teamId)
+            const challenge = challenges.find((c) => c.id === submission.challengeId)
+            const selected = selectedSubmissionId === submission.id
+            return (
+              <li key={submission.id}>
+                <button
+                  type="button"
+                  aria-current={selected || undefined}
+                  onClick={() => { selectSubmission(submission.id); onSelect?.() }}
+                  data-testid={`submission-card-${submission.id}`}
+                  className={cn(
+                    'flex w-full cursor-pointer gap-2.5 rounded-md px-2.5 py-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                    selected ? 'bg-primary/10' : 'hover:bg-muted/60',
+                  )}
+                >
+                  <span className="mt-1 h-3 w-3 shrink-0 rounded-full bg-muted-foreground" style={{ backgroundColor: team?.color }} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline gap-2">
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{team?.name ?? t('review.unknownTeam')}</span>
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{shortAge(now - new Date(submission.submittedAt).getTime(), i18n.language)}</span>
+                    </span>
+                    <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <span className="min-w-0 flex-1 truncate">{challenge?.title ?? t('review.unknownChallenge')}</span>
+                      <AnswerIcons submission={submission} />
+                    </span>
+                    {filter === 'all' && submission.status !== 'pending' && (
+                      <StatusBadge size="sm" className="mt-1" tone={submission.status === 'rejected' ? 'destructive' : 'success'} label={t(submission.status === 'rejected' ? 'review.filters.rejected' : 'review.filters.approved')} />
+                    )}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
       </div>
     </div>
   )

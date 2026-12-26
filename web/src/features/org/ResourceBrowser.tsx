@@ -11,7 +11,9 @@ import {
   Pencil,
   X,
 } from 'lucide-react'
+import { EmptyState } from '@/components/feedback/EmptyState'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Select } from '@/components/ui/select'
 import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
@@ -63,23 +65,19 @@ export function ResourceBrowser({
 
   const scope = { orgId, gameId }
 
-  const { data: orgResources = [], refetch: reloadOrg } = useOrgResources(orgId, {
+  const orgList = useOrgResources(orgId, {
     folderId: currentFolderId ?? undefined,
     search: searchQuery || undefined,
   })
-  const {
-    data: gameResources = [],
-    isPending: gameLoading,
-    isError: gameError,
-    refetch: reloadGame,
-  } = useGameResources(gameId, {
+  const gameList = useGameResources(gameId, {
     folderId: currentFolderId ?? undefined,
     search: searchQuery || undefined,
   })
   const { data: orgFolders = [] } = useOrgFolders(orgId)
   const { data: gameFolders = [] } = useGameFolders(gameId)
 
-  const resources: Resource[] = orgId ? orgResources : gameResources
+  const list = orgId ? orgList : gameList
+  const resources: Resource[] = list.data ?? []
   const folders: ResourceFolder[] = orgId ? orgFolders : gameFolders
 
   const createOrgResource = useCreateOrgResource(orgId ?? '')
@@ -184,7 +182,7 @@ export function ResourceBrowser({
 
   // Presigned links expire; the list endpoint signs them afresh.
   const freshDownloadUrl = (id: string) => async () => {
-    const result = orgId ? await reloadOrg() : await reloadGame()
+    const result = await list.refetch()
     return result.data?.find((r) => r.id === id)?.downloadUrl ?? null
   }
 
@@ -203,35 +201,51 @@ export function ResourceBrowser({
     ? folders.filter((f) => f.parentId === currentFolderId)
     : folders.filter((f) => f.parentId === null)
 
+  const newFolder = newFolderMode ? (
+    <div className="flex gap-1">
+      <Input
+        autoFocus
+        value={newFolderName}
+        onChange={(e) => setNewFolderName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') handleCreateFolder()
+          if (e.key === 'Escape') setNewFolderMode(false)
+        }}
+        placeholder={t('resources.folderName')}
+        aria-label={t('resources.folderName')}
+        className="h-11"
+      />
+      <Button size="icon" className="size-11 shrink-0" onClick={handleCreateFolder} aria-label={t('resources.newFolder')}>
+        <Plus className="h-4 w-4" aria-hidden />
+      </Button>
+    </div>
+  ) : (
+    <Button variant="ghost" className="h-11 justify-start px-2 text-muted-foreground" onClick={() => setNewFolderMode(true)}>
+      <FolderPlus className="h-4 w-4" aria-hidden />
+      {t('resources.newFolder')}
+    </Button>
+  )
+
   const viewedResource = viewing ? resources.find((r) => r.id === viewing.id) : undefined
 
   return (
-    <div className="flex h-full min-w-0 w-full" data-testid="resource-browser">
-      {/* Left sidebar: folder tree */}
-      <div
-        className={cn(
-          'w-48 shrink-0 border-r border-border bg-muted/30 flex flex-col',
-          gameId && 'hidden',
-        )}
-      >
-        <div className="p-3 border-b border-border">
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            {t('resources.folders', 'Folders')}
-          </span>
-        </div>
-        <div className="flex-1 overflow-y-auto p-2">
+    <div className={cn('flex min-w-0 w-full', gameId ? 'h-full' : 'gap-8')} data-testid="resource-browser">
+      {/* A club's folders, beside the list where there is room; a list to choose from elsewhere. */}
+      <div className={cn('w-56 shrink-0 flex-col gap-1', gameId ? 'hidden' : 'hidden md:flex')}>
+        <h2 className="mb-1 font-display text-xl font-bold">{t('resources.folders')}</h2>
+        <div className="grid gap-0.5">
           {/* All files */}
           <button
             onClick={() => setCurrentFolderId(null)}
             className={cn(
-              'w-full text-left px-2 py-1.5 rounded-md text-sm transition-colors cursor-pointer flex items-center gap-2',
+              'w-full min-h-10 text-left px-2 py-1.5 rounded-md text-sm transition-colors cursor-pointer flex items-center gap-2',
               currentFolderId === null
-                ? 'bg-primary/10 text-primary'
+                ? 'bg-muted font-semibold text-foreground'
                 : 'text-muted-foreground hover:text-foreground hover:bg-accent',
             )}
           >
-            <File className="h-3.5 w-3.5 shrink-0" />
-            {t('common.all', 'All')}
+            <File className="h-4 w-4 shrink-0" aria-hidden />
+            {t('common.all')}
           </button>
 
           {/* Folder list */}
@@ -242,7 +256,7 @@ export function ResourceBrowser({
                 'flex items-center gap-1 rounded-md group',
                 folder.parentId ? 'pl-3' : '',
                 currentFolderId === folder.id
-                  ? 'bg-primary/10 text-primary'
+                  ? 'bg-muted font-semibold text-foreground'
                   : 'text-muted-foreground hover:text-foreground hover:bg-accent',
               )}
             >
@@ -250,58 +264,24 @@ export function ResourceBrowser({
                 type="button"
                 onClick={() => setCurrentFolderId(folder.id)}
                 aria-pressed={currentFolderId === folder.id}
-                className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm cursor-pointer"
+                className="flex min-h-10 min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm cursor-pointer"
               >
-                <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                <Folder className="h-4 w-4 shrink-0" aria-hidden />
                 <span className="flex-1 truncate">{folder.name}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmDelete({ kind: 'folder', id: folder.id, name: folder.name })}
                 aria-label={t('resources.deleteFolder', { name: folder.name })}
-                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1 rounded hover:text-destructive transition-all cursor-pointer"
+                className="grid size-8 shrink-0 place-items-center rounded text-muted-foreground hover:text-destructive cursor-pointer"
               >
-                <X className="h-3 w-3" aria-hidden />
+                <X className="h-3.5 w-3.5" aria-hidden />
               </button>
             </div>
           ))}
         </div>
 
-        {/* New folder */}
-        <div className="p-2 border-t border-border">
-          {newFolderMode ? (
-            <div className="flex gap-1">
-              <input
-                autoFocus
-                value={newFolderName}
-                onChange={(e) => setNewFolderName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleCreateFolder()
-                  if (e.key === 'Escape') setNewFolderMode(false)
-                }}
-                placeholder={t('resources.folderName')}
-                aria-label={t('resources.folderName')}
-                className="flex-1 text-xs px-2 py-1 rounded border border-input bg-background focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-              <button
-                type="button"
-                onClick={handleCreateFolder}
-                aria-label={t('resources.newFolder')}
-                className="p-1 rounded bg-primary text-primary-foreground cursor-pointer hover:opacity-90"
-              >
-                <Plus className="h-3 w-3" aria-hidden />
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => setNewFolderMode(true)}
-              className="w-full flex items-center gap-1.5 px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground rounded-md hover:bg-accent transition-colors cursor-pointer"
-            >
-              <FolderPlus className="h-3.5 w-3.5" />
-              {t('resources.newFolder', 'New folder')}
-            </button>
-          )}
-        </div>
+        {newFolder}
       </div>
 
       {/* Main area */}
@@ -321,25 +301,25 @@ export function ResourceBrowser({
             {getApiErrorMessage(error, t('common.unknownError'))}
           </p>
         )}
-        {gameId && gameError && (
+        {list.isError && (
           <div role="alert" className="p-3">
             <p>{t('resources.loadError')}</p>
-            <Button variant="outline" onClick={() => void reloadGame()}>
+            <Button variant="outline" onClick={() => void list.refetch()}>
               {t('common.retry')}
             </Button>
           </div>
         )}
         {/* Toolbar */}
-        <div className="flex flex-wrap items-center gap-2 p-3 border-b border-border">
+        <div className={cn('flex flex-wrap items-center gap-2', gameId ? 'border-b border-border p-3' : 'pb-3')}>
           {/* Search */}
-          <div className={cn('relative flex-1', gameId && 'basis-full')}>
+          <div className={cn('relative flex-1', gameId ? 'basis-full' : 'basis-full sm:basis-48')}>
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label={t('resources.search')}
               placeholder={t('resources.search', 'Search resources...')}
-              className="w-full pl-8 pr-3 py-1.5 text-sm rounded-md border border-input bg-background focus:outline-none focus:ring-1 focus:ring-primary"
+              className="w-full min-h-11 pl-8 pr-3 py-1.5 text-sm rounded-md border border-input bg-background focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
 
@@ -373,9 +353,11 @@ export function ResourceBrowser({
           />
         </div>
 
-        {gameId && folders.length > 0 && (
-          <div className="px-3 pb-2">
+        {orgId && <div className="mb-2 md:hidden">{newFolder}</div>}
+        {folders.length > 0 && (
+          <div className={cn('pb-2', gameId ? 'px-3' : 'md:hidden')}>
             <Select
+              className="h-11"
               aria-label={t('resources.folders')}
               value={currentFolderId ?? ''}
               onChange={(e) => setCurrentFolderId(e.target.value || null)}
@@ -389,13 +371,13 @@ export function ResourceBrowser({
             </Select>
           </div>
         )}
-        {gameId && gameLoading && (
+        {list.isPending && (
           <p role="status" className="p-3 text-sm">
             {t('common.loading')}
           </p>
         )}
         {/* Resource list */}
-        <div className="flex-1 overflow-y-auto p-3">
+        <div className={gameId ? 'flex-1 overflow-y-auto p-3' : 'rounded-lg border border-border bg-card p-2 empty:hidden'}>
           {/* Sub-folders in current folder */}
           {visibleFolders.map((folder) => (
             <div
@@ -414,7 +396,7 @@ export function ResourceBrowser({
                 type="button"
                 onClick={() => setConfirmDelete({ kind: 'folder', id: folder.id, name: folder.name })}
                 aria-label={t('resources.deleteFolder', { name: folder.name })}
-                className="min-h-11 min-w-11 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-2 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-all cursor-pointer"
+                className="grid min-h-11 min-w-11 place-items-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden />
               </button>
@@ -423,11 +405,14 @@ export function ResourceBrowser({
 
           {resources.length === 0 &&
             visibleFolders.length === 0 &&
-            (!gameId || (!gameLoading && !gameError)) && (
-              <div className="flex flex-col items-center justify-center h-40 text-muted-foreground text-sm gap-2">
-                <File className="h-8 w-8 opacity-40" />
-                <span>{t('resources.noResources', 'No resources yet')}</span>
-              </div>
+            list.isSuccess && (
+              <EmptyState
+                density="compact"
+                className="min-h-40"
+                icon={<File className="h-8 w-8" aria-hidden />}
+                title={t(searchQuery ? 'resources.noMatch' : 'resources.noResources')}
+                description={orgId && !searchQuery ? t('resources.noResourcesHint') : undefined}
+              />
             )}
 
           {resources.map((resource) => (
@@ -460,7 +445,7 @@ export function ResourceBrowser({
                     </button>
                   )}
                   <div className="text-xs text-muted-foreground flex flex-wrap gap-x-2">
-                    <span>{formatBytes(resource.sizeBytes)}</span>
+                    <span>{formatBytes(resource.sizeBytes, i18n.language)}</span>
                     <span aria-hidden>·</span>
                     <span>{resource.createdByName}</span>
                     <span aria-hidden>·</span>

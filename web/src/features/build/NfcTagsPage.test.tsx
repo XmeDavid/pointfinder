@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -28,7 +28,7 @@ function renderPage() {
 const QR_BASE_ID = '0d2f1c9e-0000-4000-8000-000000000002'
 
 describe('NfcTagsPage', () => {
-  it('lists unlinked bases first and filters by link state', async () => {
+  it('lists what still needs a tag first, and how many are linked', async () => {
     resetBaseCounter()
     const linked = createMockBase({ name: 'Chapel', nfcLinked: true })
     const missing = createMockBase({ name: 'Old mill', nfcLinked: false })
@@ -41,9 +41,7 @@ describe('NfcTagsPage', () => {
     const items = await screen.findAllByRole('listitem')
     expect(items[0]).toHaveTextContent('Old mill')
     expect(items[1]).toHaveTextContent('Chapel')
-    await userEvent.click(screen.getByRole('tab', { name: 'Linked' }))
-    expect(screen.getAllByRole('listitem')).toHaveLength(1)
-    expect(screen.getByRole('listitem')).toHaveTextContent('Chapel')
+    expect(screen.getByText('1 of 2 linked')).toBeInTheDocument()
   })
 
   it('explains that writing needs the phone app when running in a browser', async () => {
@@ -56,7 +54,7 @@ describe('NfcTagsPage', () => {
     )
     renderPage()
     expect(
-      await screen.findByText('NFC writing needs the phone app.'),
+      await screen.findByText(/open this game in the PointFinder app/),
     ).toBeInTheDocument()
     expect(screen.queryByTestId(/nfc-write-/)).not.toBeInTheDocument()
   })
@@ -67,7 +65,7 @@ describe('NfcTagsPage', () => {
     )
     renderPage()
     expect(
-      await screen.findByText('This game has no bases yet.'),
+      await screen.findByText('No bases yet'),
     ).toBeInTheDocument()
   })
 
@@ -103,13 +101,11 @@ describe('NfcTagsPage', () => {
       'NFC linked',
     )
     expect(screen.getByTestId(`codes-qr-${QR_BASE_ID}`)).toBeInTheDocument()
-    expect(screen.getByTestId('nfc-base-b3')).toHaveTextContent(
-      'No tag needed — this base unlocks by location.',
-    )
-    expect(screen.getByTestId('nfc-base-b3')).toHaveTextContent('40')
+    expect(screen.getByText(/Nothing to bring/)).toBeInTheDocument()
+    expect(screen.getByTestId('nfc-base-b3')).toHaveTextContent('Within 40 m')
   })
 
-  it('filters the list by check-in method', async () => {
+  it('keeps each check-in method in its own list', async () => {
     resetBaseCounter()
     server.use(
       http.get('/api/games/:gameId/bases', () =>
@@ -122,10 +118,10 @@ describe('NfcTagsPage', () => {
     renderPage()
 
     await screen.findByTestId('nfc-base-b1')
-    await userEvent.click(screen.getByTestId('codes-method-qr'))
-
-    expect(screen.queryByTestId('nfc-base-b1')).not.toBeInTheDocument()
-    expect(screen.getByTestId('nfc-base-b2')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'NFC tags' })).getByTestId('nfc-base-b1')).toBeInTheDocument()
+    const codes = within(screen.getByRole('list', { name: 'QR codes' }))
+    expect(codes.getByTestId('nfc-base-b2')).toBeInTheDocument()
+    expect(codes.queryByTestId('nfc-base-b1')).not.toBeInTheDocument()
   })
 
   it('prints one page per QR base with the base and game name', async () => {
@@ -165,7 +161,7 @@ describe('NfcTagsPage', () => {
     vi.unstubAllGlobals()
   })
 
-  it('disables print-all when no base uses a QR code', async () => {
+  it('offers no printing when no base uses a QR code', async () => {
     resetBaseCounter()
     server.use(
       http.get('/api/games/:gameId/bases', () =>
@@ -176,7 +172,8 @@ describe('NfcTagsPage', () => {
     )
     renderPage()
 
-    expect(await screen.findByTestId('codes-print-all')).toBeDisabled()
+    expect(await screen.findByText('Chapel')).toBeInTheDocument()
+    expect(screen.queryByTestId('codes-print-all')).not.toBeInTheDocument()
   })
 
   it('renders rows from a backend that predates check-in methods as NFC bases', async () => {

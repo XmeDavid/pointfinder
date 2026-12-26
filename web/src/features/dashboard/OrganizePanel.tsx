@@ -1,169 +1,177 @@
-import { useMemo, useState } from "react";
-import { WorkspaceSwitcher } from "@/components/layout/WorkspaceSwitcher";
-import { useNavigate } from "react-router-dom";
-import { useGames } from "@/hooks/queries/useGames";
-import { SearchInput } from "@/components/data/SearchInput";
-import { GameCard } from "./GameCard";
-import { CreateGameDialog } from "./CreateGameDialog";
-import { ImportGameDialog } from "./ImportGameDialog";
-import { Spinner } from "@/components/feedback/Spinner";
-import { EmptyState } from "@/components/feedback/EmptyState";
-import { useWorkspaceContext } from "@/stores/workspaceContext";
-import { useQuota } from "@/hooks/queries/useQuota";
-import { useTranslation } from "react-i18next";
-import { Tooltip } from "@/components/ui/tooltip";
-import { PendingOrgInvites } from "./PendingOrgInvites";
-import { PendingGameInvites } from "./PendingGameInvites";
-import { WelcomeCard } from "@/features/tutorials/WelcomeCard";
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { Plus, Upload } from 'lucide-react'
+import { SearchInput } from '@/components/data/SearchInput'
+import { EmptyState } from '@/components/feedback/EmptyState'
+import { ErrorState } from '@/components/feedback/ErrorState'
+import { FrozenBlocker } from '@/components/feedback/FrozenBlocker'
+import { ClubNav } from '@/components/layout/ClubNav'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { SurfacePanel } from '@/components/layout/SurfacePanel'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { WelcomeCard } from '@/features/tutorials/WelcomeCard'
+import { useWelcomeOffer } from '@/features/tutorials/useWelcomeOffer'
+import { useLibraryGames } from '@/hooks/queries/useGames'
+import { useQuota } from '@/hooks/queries/useQuota'
+import { useWorkspaceContext } from '@/stores/workspaceContext'
+import type { Game } from '@/types'
+import { CreateGameDialog } from './CreateGameDialog'
+import { EndedGameRow, LiveGameCard, SetupGameCard } from './GameCard'
+import { groupGames } from './gameFacts'
+import { ImportGameDialog } from './ImportGameDialog'
+import { whatNeedsMe } from './libraryPrompt'
+import { PendingGameInvites } from './PendingGameInvites'
+import { PendingOrgInvites } from './PendingOrgInvites'
+
+const SEARCH_FROM = 6
+const ENDED_SHOWN = 5
+
+/** The organizer's library: running games on top, games in the making below, finished ones out of the way. */
 export function OrganizePanel() {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const { data: games, isLoading, isError, error } = useGames();
-  const [search, setSearch] = useState("");
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
-  const { active } = useWorkspaceContext();
-  const { data: quota } = useQuota();
+  const { t } = useTranslation()
+  const active = useWorkspaceContext((s) => s.active)
+  const { data: games, isLoading, isError, isPaused, isFetching, refetch } = useLibraryGames()
+  const { data: quota } = useQuota()
+  const [search, setSearch] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const welcome = useWelcomeOffer(games)
+  const empty = games?.length === 0
 
   // The personal active-game limit is a personal-workspace rule: an org game
   // is bounded by the org plan's live-game limit at go-live instead, so
-  // creating one here is never blocked by the operator's own quota.
+  // creating one here is never blocked by the organizer's own quota.
   const atGameLimit =
-    active.type === "personal" &&
+    active.type === 'personal' &&
     quota != null &&
     quota.limits.maxActiveGames !== null &&
-    quota.usage.currentActiveGames >= quota.limits.maxActiveGames;
+    quota.usage.currentActiveGames >= quota.limits.maxActiveGames
 
-  // The server already returns just the active workspace's games; only the
-  // search box narrows further.
-  const filtered = useMemo(() => {
-    if (!games) return [];
-    if (!search.trim()) return games;
-    const q = search.toLowerCase();
-    return games.filter((g) => g.name.toLowerCase().includes(q));
-  }, [games, search]);
+  const query = search.trim().toLowerCase()
+  const found = games?.filter((game) => game.name.toLowerCase().includes(query)) ?? []
 
+  const actions = (
+    <>
+      <Button variant="outline" className="h-11" data-testid="import-game-btn" onClick={() => setImporting(true)}>
+        <Upload size={16} aria-hidden />
+        {t('dashboard.importBtn')}
+      </Button>
+      <Button variant={welcome ? 'outline' : 'default'} className="h-11" data-testid="create-game-btn" disabled={atGameLimit} aria-describedby={atGameLimit ? 'game-limit' : undefined} onClick={() => setCreating(true)}>
+        <Plus size={17} aria-hidden />
+        {t('games.newGame')}
+      </Button>
+    </>
+  )
   return (
-    <div className="bg-background">
-      {/* Pending invites */}
-      <PendingOrgInvites />
-      <PendingGameInvites />
-
-      {/* First-run tutorial offer */}
-      <WelcomeCard games={games} />
-
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div>
-          <h1 className="text-2xl font-semibold" tabIndex={-1}>
-            {t("experience.nav.organize")}
-          </h1>
-          <WorkspaceSwitcher compact />
-          <p className="text-sm text-muted-foreground mt-1">
-            {t("dashboard.yourGames")}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setImportOpen(true)}
-            data-testid="import-game-btn"
-            className="px-4 py-2 border border-border text-foreground rounded-lg text-sm font-medium whitespace-nowrap hover:bg-muted transition-colors"
-          >
-            {t("dashboard.importBtn")}
-          </button>
-          <Tooltip
-            content={
-              atGameLimit
-                ? t("quota.gameLimit", "Game limit reached. Upgrade your plan.")
-                : null
-            }
-          >
-            <button
-              onClick={() => !atGameLimit && setDialogOpen(true)}
-              data-testid="create-game-btn"
-              disabled={atGameLimit}
-              className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium whitespace-nowrap hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {t("games.newGame")}
-            </button>
-          </Tooltip>
-        </div>
-      </div>
-
-      {/* Search — only show when there are games */}
-      {!isLoading && !isError && games && games.length > 0 && (
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder={t("dashboard.searchPlaceholder")}
-          className="mb-6 max-w-sm"
+    <>
+      <ClubNav />
+      <FrozenBlocker>
+        <PageHeader
+          title={t(active.type === 'org' ? 'dashboard.clubGames' : 'dashboard.yourGames')}
+          intro={games && !empty ? whatNeedsMe(games, t) : undefined}
+          actions={empty ? undefined : actions}
         />
-      )}
-
-      {/* Loading */}
-      {isLoading && <Spinner />}
-
-      {/* Error */}
-      {isError && (
-        <p className="text-sm text-destructive">
-          {t("dashboard.loadFailed", {
-            err: (error as Error)?.message ?? t("common.unknownError"),
-          })}
-        </p>
-      )}
-
-      {/* Empty state */}
-      {!isLoading && !isError && games && games.length === 0 && (
-        <EmptyState
-          data-testid="dashboard-empty-state"
-          title={t("dashboard.noGamesYet")}
-          description={t("dashboard.createYourFirst")}
-          action={
-            <button
-              onClick={() => setDialogOpen(true)}
-              className="mt-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
-            >
-              {t("games.newGame")}
-            </button>
-          }
-        />
-      )}
-
-      {/* No search results */}
-      {!isLoading &&
-        !isError &&
-        games &&
-        games.length > 0 &&
-        filtered.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            {t("dashboard.noMatches", { query: search })}
+        <PendingOrgInvites />
+        <PendingGameInvites />
+        {atGameLimit && (
+          <p id="game-limit" className="mb-6 rounded-lg border border-border bg-muted px-4 py-3 text-sm">
+            {t('quota.gameLimit')} <Link to="/billing" className="font-semibold text-primary underline underline-offset-4">{t('dashboard.seePlan')}</Link>
           </p>
         )}
 
-      {/* Game grid */}
-      {filtered.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((game) => (
-            <GameCard
-              key={game.id}
-              game={game}
-              onClick={() => navigate(`/game/${game.id}`)}
-            />
-          ))}
-        </div>
+        {isLoading && (
+          <div role="status" aria-label={t('common.loading')} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Skeleton className="h-52 sm:col-span-2 lg:col-span-3" />
+            {[1, 2, 3].map((n) => <Skeleton key={n} className="h-64" />)}
+          </div>
+        )}
+        {(isError || isPaused) && !games && (
+          <SurfacePanel>
+            <ErrorState title={t('dashboard.loadFailed')} description={t('dashboard.loadFailedHint')} retryLabel={t('experience.retry')} onRetry={() => void refetch()} retrying={isFetching} />
+          </SurfacePanel>
+        )}
+
+        {welcome && (
+          <>
+            <WelcomeCard games={games} />
+            <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <p className="text-sm text-muted-foreground">{t('dashboard.onYourOwn')}</p>
+              <div className="flex flex-wrap justify-center gap-2">{actions}</div>
+            </div>
+          </>
+        )}
+        {empty && !welcome && (
+          <EmptyState
+            data-testid="dashboard-empty-state"
+            scene="empty-games"
+            title={active.type === 'org' ? t('dashboard.clubNoGames', { club: active.orgName }) : t('dashboard.noGamesYet')}
+            description={t('dashboard.createYourFirst')}
+            action={<div className="mt-2 flex flex-wrap justify-center gap-2">{actions}</div>}
+          />
+        )}
+
+        {games && games.length >= SEARCH_FROM && (
+          <SearchInput value={search} onChange={setSearch} placeholder={t('dashboard.searchPlaceholder')} className="mb-8 max-w-sm [&_input]:min-h-11 [&_input]:bg-card" />
+        )}
+        {!!games?.length && !found.length && (
+          <EmptyState scene="no-results" title={t('dashboard.noMatches', { query: search.trim() })} action={<Button variant="outline" className="mt-2 h-11" onClick={() => setSearch('')}>{t('dashboard.showAllGames')}</Button>} />
+        )}
+        {!!found.length && <Library games={found} searching={!!query} />}
+
+        {active.type === 'personal' && !welcome && !!games && (
+          <p className="mt-10 border-t border-border pt-5 text-sm text-muted-foreground">
+            {t('dashboard.clubPrompt')}{' '}
+            <Link to="/org/create" className="font-semibold text-foreground underline underline-offset-4 hover:text-primary">{t('workspace.createOrg')}</Link>
+          </p>
+        )}
+      </FrozenBlocker>
+
+      <CreateGameDialog open={creating} onClose={() => setCreating(false)} />
+      <ImportGameDialog open={importing} onClose={() => setImporting(false)} />
+    </>
+  )
+}
+
+function Library({ games, searching }: { games: Game[]; searching: boolean }) {
+  const { t } = useTranslation()
+  const [allEnded, setAllEnded] = useState(false)
+  const { live, setup, ended } = groupGames(games)
+  const shownEnded = allEnded || searching ? ended : ended.slice(0, ENDED_SHOWN)
+  return (
+    <div className="flex flex-col gap-10">
+      {!!live.length && (
+        <Group title={t('dashboard.groups.live')}>
+          <div className="flex flex-col gap-4">{live.map((game) => <LiveGameCard key={game.id} game={game} />)}</div>
+        </Group>
       )}
-
-      {/* Create dialog */}
-      <CreateGameDialog
-        open={dialogOpen}
-        onClose={() => setDialogOpen(false)}
-      />
-
-      {/* Import dialog */}
-      <ImportGameDialog
-        open={importOpen}
-        onClose={() => setImportOpen(false)}
-      />
+      {!!setup.length && (
+        <Group title={t('dashboard.groups.setup')}>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{setup.map((game) => <SetupGameCard key={game.id} game={game} />)}</div>
+        </Group>
+      )}
+      {!!ended.length && (
+        <Group title={t('dashboard.groups.ended')}>
+          <SurfacePanel padding="none" className="divide-y divide-border overflow-hidden">
+            {shownEnded.map((game) => <EndedGameRow key={game.id} game={game} />)}
+            {shownEnded.length < ended.length && (
+              <button type="button" onClick={() => setAllEnded(true)} className="min-h-12 w-full cursor-pointer px-4 text-left text-sm font-semibold text-primary hover:bg-muted">
+                {t('dashboard.showEnded', { count: ended.length })}
+              </button>
+            )}
+          </SurfacePanel>
+        </Group>
+      )}
     </div>
-  );
+  )
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title}>
+      <h2 className="mb-3 font-display text-xl font-bold">{title}</h2>
+      {children}
+    </section>
+  )
 }

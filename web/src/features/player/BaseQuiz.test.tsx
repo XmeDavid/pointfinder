@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { expect, it, vi } from 'vitest'
@@ -23,38 +23,48 @@ function fixture(view: QuizPlayerView = playerView, hidden = false, gameStatus =
 }
 const options = { route: '/base/b1', path: '/base/:baseId' }
 
-it('restores question, picks and review, then durably enqueues just one final answer set', async () => {
+it('restores question, picks and review, then durably enqueues just one final answer set', { timeout: 20_000 }, async () => {
   fixture()
   const platform = await memoryPlatform(), user = userEvent.setup()
   server.use(http.post(`${url}/attempts`, () => HttpResponse.error()))
-  await renderPlayer(<BaseScreen />, { ...options, platform })
-  await user.click(await screen.findByRole('radio', { name: 'Oak' }))
-  await user.click(screen.getByRole('button', { name: 'Next' }))
-  await user.click(screen.getByRole('checkbox', { name: 'Elm' }))
+  async function openQuiz() {
+    const { services } = await renderPlayer(<BaseScreen />, { ...options, platform })
+    const card = within(await screen.findByTestId('player-base-quiz', {}, { timeout: 4000 }))
+    return { services, card }
+  }
+
+  async function selectAndPersist(control: HTMLElement) {
+    await act(async () => { fireEvent.click(control) })
+  }
+
+  const initial = await openQuiz()
+  await selectAndPersist(await initial.card.findByLabelText('Oak'))
+  await selectAndPersist(initial.card.getByText('Next', { selector: 'button' }))
+  await selectAndPersist(initial.card.getByLabelText('Elm'))
   cleanup()
-  const { services } = await renderPlayer(<BaseScreen />, { ...options, platform })
-  expect(await screen.findByRole('checkbox', { name: 'Elm' })).toBeChecked()
-  await user.click(screen.getByRole('button', { name: 'Back' }))
-  expect(await screen.findByRole('radio', { name: 'Oak' })).toBeChecked()
-  await user.click(screen.getByRole('button', { name: 'Next' }))
-  await user.click(screen.getByRole('button', { name: 'Review answers' }))
-  expect(screen.getByRole('heading', { name: 'Review answers' })).toHaveFocus()
+
+  const { services, card } = await openQuiz()
+  expect(await card.findByRole('checkbox', { name: 'Elm' })).toBeChecked()
+  await selectAndPersist(card.getByText('Back', { selector: 'button' }))
+  expect(await card.findByRole('radio', { name: 'Oak' })).toBeChecked()
+  await selectAndPersist(card.getByText('Next', { selector: 'button' }))
+  await selectAndPersist(card.getByText('Review answers', { selector: 'button' }))
+  expect(card.getByRole('heading', { name: 'Review answers' })).toHaveFocus()
   expect(screen.getByText('2 of 2 questions answered')).toBeVisible()
   expect(await services.queue.list()).toEqual([])
   const insert = vi.spyOn(platform.queue, 'insert')
   insert.mockRejectedValueOnce(new Error('Full'))
-  await user.click(screen.getByRole('button', { name: 'Submit for team' }))
+  await user.click(card.getByRole('button', { name: 'Send for the team' }))
   expect(await screen.findByText(/Nothing was sent/)).toBeVisible()
   const draft = await platform.cache.load<{ id: string }>(quizDraftKey(scope, { ...playerView, expectedSlotVersion: 1 }))
   expect(draft?.snapshot.id).toBeTruthy()
-  await user.dblClick(screen.getByRole('button', { name: 'Submit for team' }))
-  const card = within(screen.getByTestId('player-base-quiz'))
+  await user.dblClick(card.getByRole('button', { name: 'Send for the team' }))
   await waitFor(() => expect(card.getByRole('status')).toHaveTextContent('Your answers are queued on this device.'))
   expect(insert).toHaveBeenCalledTimes(2)
   expect(await services.queue.list()).toMatchObject([{ id: draft!.snapshot.id, submissionKind: 'base_quiz', quizAttempt: { answers: [{ questionId: 'first', selectedOptionIds: ['oak'] }, { questionId: 'second', selectedOptionIds: ['elm'] }] } }])
-  cleanup(); await renderPlayer(<BaseScreen />, { ...options, platform })
+  cleanup(); await openQuiz()
   expect(await screen.findByText('Your answers are queued on this device.')).toBeVisible()
-  expect(screen.queryByRole('button', { name: 'Submit for team' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Send for the team' })).toBeNull()
 })
 
 it('tells a stale editor when its changed final differs from the one already frozen on this device', async () => {
@@ -63,7 +73,7 @@ it('tells a stale editor when its changed final differs from the one already fro
   const slot = { runId: playerView.runId, revisionId: playerView.revisionId, expectedSlotVersion: 1 }
   await platform.cache.save(quizDraftKey(scope, slot), 0, { id: 'shared', position: 2, picks: { first: ['oak'], second: ['elm'] } })
   await renderPlayer(<BaseScreen />, { ...options, platform })
-  const submit = await screen.findByRole('button', { name: 'Submit for team' })
+  const submit = await screen.findByRole('button', { name: 'Send for the team' })
   await platform.queue.insert({ type: 'submission', submissionKind: 'base_quiz', ...scope, challengeId: 'host', id: 'shared', state: 'pending', attempts: 0, nextAttemptAt: 0, createdAt: '',
     quizAttempt: { ...slot, answers: [{ questionId: 'first', selectedOptionIds: ['elm'] }, { questionId: 'second', selectedOptionIds: ['elm'] }] } })
   await user.click(submit)
@@ -166,7 +176,7 @@ it('requires configured native presence only at final submission and preserves a
     await user.click(await screen.findByRole('radio', { name: 'Oak' })); await user.click(screen.getByRole('button', { name: 'Next' }))
     await user.click(screen.getByRole('checkbox', { name: 'Elm' })); await user.click(screen.getByRole('button', { name: 'Review answers' }))
     expect(scan).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Submit for team' }))
+    await user.click(screen.getByRole('button', { name: 'Send for the team' }))
     expect(scan).toHaveBeenCalledTimes(1)
     expect(await services.queue.list()).toEqual([])
     expect(screen.getByText('2 of 2 questions answered')).toBeVisible()

@@ -42,7 +42,7 @@ describe('ReviewOverlay', () => {
     expect(screen.getByTestId('review-overlay')).toBeInTheDocument()
     // The submission list header should appear
     await waitFor(() => {
-      expect(screen.getByText('Submissions')).toBeInTheDocument()
+      expect(screen.getByText('Answers')).toBeInTheDocument()
     })
   })
 
@@ -198,7 +198,7 @@ describe('SubmissionList', () => {
 
     // Wait for initial load
     await waitFor(() => {
-      expect(screen.getByText('Submissions')).toBeInTheDocument()
+      expect(screen.getByText('Answers')).toBeInTheDocument()
     })
 
     // Switch to approved filter -- only sub-2 is approved
@@ -431,5 +431,92 @@ describe('SubmissionDetail', () => {
     expect(
       screen.queryByTestId('resolved-expected-answer'),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('Deciding', () => {
+  const decided = vi.fn()
+  const waiting = createMockSubmission({ id: 'one', challengeId: 'challenge-1', status: 'pending', submittedAt: '2026-06-01T10:00:00Z' })
+
+  function show(submissions = [waiting], status = 200) {
+    decided.mockClear()
+    server.use(
+      http.get('/api/games/:gameId/submissions', () => HttpResponse.json(submissions)),
+      http.get('/api/games/:gameId/challenges', () => HttpResponse.json([createMockChallenge({ id: 'challenge-1', points: 50 })])),
+      http.patch('/api/games/:gameId/submissions/:id/review', async ({ request, params }) => {
+        decided(params.id, await request.json())
+        return HttpResponse.json(status === 200 ? { ...submissions[0], status: 'approved' } : {}, { status })
+      }),
+    )
+    return render(<Wrapper><ReviewOverlay gameId="game-1" /></Wrapper>)
+  }
+
+  it('sends the typed points and feedback when approving with the keyboard', async () => {
+    show()
+    const points = await screen.findByTestId('points-input')
+    await waitFor(() => expect(points).toHaveValue(50))
+    fireEvent.change(points, { target: { value: '35' } })
+    fireEvent.change(screen.getByTestId('feedback-input'), { target: { value: 'Nice one' } })
+    fireEvent.keyDown(document.body, { key: 'a' })
+    await waitFor(() => expect(decided).toHaveBeenCalledExactlyOnceWith('one', expect.objectContaining({ status: 'approved', points: 35, feedback: 'Nice one' })))
+  })
+
+  it('leaves browser shortcuts and held keys alone', async () => {
+    show()
+    await screen.findByTestId('approve-btn')
+    fireEvent.keyDown(document.body, { key: 'r', ctrlKey: true })
+    fireEvent.keyDown(document.body, { key: 'a', metaKey: true })
+    fireEvent.keyDown(document.body, { key: 'a', repeat: true })
+    expect(screen.getByTestId('approve-btn')).toBeEnabled()
+    expect(decided).not.toHaveBeenCalled()
+  })
+
+  it('keeps the answer and what was typed when the decision fails', async () => {
+    show([waiting], 400)
+    fireEvent.change(await screen.findByTestId('feedback-input'), { target: { value: 'Try again' } })
+    await userEvent.click(screen.getByTestId('reject-btn'))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByTestId('feedback-input')).toHaveValue('Try again')
+    expect(useWorkspaceStore.getState().selectedSubmissionId).toBe('one')
+  })
+
+  it('says what comes next when everything is reviewed', async () => {
+    show([{ ...waiting, status: 'approved' }])
+    expect(await screen.findByText('All answers reviewed')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Back to the map' }))
+    expect(useWorkspaceStore.getState().mode).toBe('command')
+  })
+
+  it('opens the photo that was tapped, and no key decides while it is open', async () => {
+    const get = apiClient.get.bind(apiClient)
+    const requested: string[] = []
+    vi.spyOn(apiClient, 'get').mockImplementation(((path: string, config?: { responseType?: string }) => {
+      if (config?.responseType !== 'blob') return get(path, config)
+      requested.push(path)
+      return Promise.resolve({ data: new Blob(['jpeg']) })
+    }) as typeof apiClient.get)
+    const objectUrls = { create: URL.createObjectURL, revoke: URL.revokeObjectURL }
+    URL.createObjectURL = vi.fn(() => 'blob:preview')
+    URL.revokeObjectURL = vi.fn()
+    try {
+      show([{ ...waiting, answer: '', fileUrls: ['clip.mp4', 'first.jpg', 'second.jpg'].map((name) => `/api/games/game-1/files/${name}`) }])
+      const photos = await screen.findAllByTestId('submission-image')
+      await userEvent.click(photos[1])
+      const lightbox = await screen.findByRole('dialog')
+      await waitFor(() => expect(requested).toContain('/games/game-1/files/second.jpg'))
+      expect(requested).not.toContain('/games/game-1/files/first.jpg')
+      fireEvent.keyDown(lightbox, { key: 'a' })
+      fireEvent.keyDown(lightbox, { key: 'ArrowRight' })
+      expect(screen.getByTestId('approve-btn')).toBeEnabled()
+      await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+      expect(screen.getByText('150%')).toBeInTheDocument()
+      await userEvent.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(decided).not.toHaveBeenCalled()
+    } finally {
+      URL.createObjectURL = objectUrls.create
+      URL.revokeObjectURL = objectUrls.revoke
+      vi.restoreAllMocks()
+    }
   })
 })

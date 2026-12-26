@@ -1,57 +1,63 @@
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
-import { CheckCircle2, Clock, CloudOff, XCircle } from 'lucide-react'
-import { Alert, buttonVariants, cn } from '@/components'
+import { LockOpen } from 'lucide-react'
+import { Scene, cn } from '@/components'
+import type { SceneName } from '@/components/illustration/scenes'
 import { RichContent } from '@/features/player/components/RichContent'
 
-export type SubmissionOutcome = 'correct' | 'approved' | 'pending' | 'rejected' | 'queued'
+export type SubmissionOutcome = 'correct' | 'approved' | 'pending' | 'rejected' | 'sending' | 'queued'
 
 export interface SubmissionResultProps {
   outcome: SubmissionOutcome
   feedback?: string | null
-  /** Shown only for correct/approved outcomes, like the old app's "Unlocked information". */
+  /** Shown only for correct/approved outcomes. */
   completionContent?: string | null
   unlockedCount?: number
   /** A choice question: a wrong answer closes it instead of inviting another try. */
   finalAttempt?: boolean
+  /** Checking in was the whole task, so nothing was answered or reviewed. */
+  checkInOnly?: boolean
 }
 
-const TONE: Record<SubmissionOutcome, { variant: 'info' | 'warning' | 'destructive'; className?: string; icon: typeof CheckCircle2 }> = {
-  correct: { variant: 'info', className: 'bg-success/10 text-success border-success/30', icon: CheckCircle2 },
-  approved: { variant: 'info', className: 'bg-success/10 text-success border-success/30', icon: CheckCircle2 },
-  pending: { variant: 'info', icon: Clock },
-  rejected: { variant: 'destructive', icon: XCircle },
-  queued: { variant: 'warning', icon: CloudOff },
+const LOOK: Record<SubmissionOutcome, { scene: SceneName; title: string; message: string }> = {
+  correct: { scene: 'approved', title: 'result.correct', message: 'result.correctMsg' },
+  approved: { scene: 'approved', title: 'result.approved', message: 'result.approvedMsg' },
+  pending: { scene: 'sent', title: 'result.submitted', message: 'result.submittedMsg' },
+  rejected: { scene: 'try-again', title: 'result.rejected', message: 'result.rejectedMsg' },
+  sending: { scene: 'sent', title: 'result.sending', message: 'result.sendingMsg' },
+  queued: { scene: 'offline', title: 'result.queued', message: 'result.queuedMsg' },
 }
 
-const TITLE: Record<SubmissionOutcome, string> = { correct: 'result.correct', approved: 'result.approved', pending: 'result.submitted', rejected: 'result.rejected', queued: 'result.queued' }
-const MESSAGE: Record<SubmissionOutcome, string> = { correct: 'result.correctMsg', approved: 'result.approvedMsg', pending: 'result.submittedMsg', rejected: 'result.rejectedMsg', queued: 'result.queuedMsg' }
-
-/** What happened to the answer, in the words the old app used, plus the way back to the map. */
-export function SubmissionResult({ outcome, feedback, completionContent, unlockedCount = 0, finalAttempt = false }: SubmissionResultProps) {
+/** Did it count? What happened to the answer, the organizer's own words first, then whatever it unlocked. */
+export function SubmissionResult({ outcome, feedback, completionContent, unlockedCount = 0, finalAttempt = false, checkInOnly = false }: SubmissionResultProps) {
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
-  const tone = TONE[outcome]
-  const Icon = tone.icon
-  const showUnlocked = (outcome === 'correct' || outcome === 'approved') && !!completionContent?.trim()
-  const closed = finalAttempt && outcome === 'rejected'
+  const accepted = outcome === 'correct' || outcome === 'approved'
+  const look = finalAttempt && outcome === 'rejected' ? { scene: 'try-again' as const, title: 'result.incorrect', message: 'result.incorrectFinalMsg' }
+    : accepted && checkInOnly ? { scene: 'approved' as const, title: 'result.visited', message: 'result.visitedMsg' }
+      : LOOK[outcome]
+  // An answer that can be changed keeps its picture small: the task and the answer field follow right below.
+  const again = outcome === 'rejected' && !finalAttempt
   return (
-    <section className="flex flex-col gap-3" role="status" aria-live="polite" data-testid="player-submission-result">
-      <Alert variant={tone.variant} className={cn('flex items-start gap-3', tone.className)}>
-        <Icon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
-        <div className="flex flex-col gap-1">
-          <p className="font-semibold" data-testid="player-submission-status">{t(closed ? 'result.incorrect' : TITLE[outcome])}</p>
-          <p className="text-sm">{t(closed ? 'result.incorrectFinalMsg' : MESSAGE[outcome])}</p>
-          {feedback && <p className="text-sm">{t('result.feedback', { feedback })}</p>}
+    <section className={cn('flex flex-col gap-4', !again && 'max-md:my-auto')} role="status" aria-live="polite" data-testid="player-submission-result">
+      {feedback && (
+        <figure className="rounded-xl border-2 border-foreground/20 bg-card p-4">
+          <figcaption className="text-sm font-medium text-muted-foreground">{t('result.feedback')}</figcaption>
+          <blockquote className="mt-1 whitespace-pre-wrap text-lg font-medium leading-snug [overflow-wrap:anywhere]">{feedback}</blockquote>
+        </figure>
+      )}
+      <div className={cn('flex items-center', again ? 'gap-4' : 'flex-col gap-2 text-center')}>
+        <Scene name={look.scene} size={again ? 128 : 200} eager className={again ? '-my-1 h-28 w-28 shrink-0' : 'max-h-[28vh] w-auto'} />
+        <div className="min-w-0">
+          <p className={cn('text-balance font-display font-bold leading-tight', again ? 'text-2xl' : 'text-3xl')} data-testid="player-submission-status">{t(look.title)}</p>
+          <p className={cn('mt-1 text-balance text-muted-foreground', again ? 'text-base' : 'mx-auto max-w-sm text-lg')}>{t(look.message)}</p>
         </div>
-      </Alert>
-      {unlockedCount > 0 && <Alert variant="info" className="bg-success/10 text-success border-success/30">{t('base.unlocked', { count: unlockedCount })}</Alert>}
-      {showUnlocked && (
-        <div className="rounded-lg border border-border bg-card p-4">
-          <h3 className="mb-2 text-sm font-semibold">{t('result.unlockedInformation')}</h3>
-          <RichContent html={completionContent ?? ''} className="prose prose-sm max-w-none text-foreground dark:prose-invert" />
+      </div>
+      {unlockedCount > 0 && <p className="flex items-center justify-center gap-2 text-base font-semibold text-success"><LockOpen className="h-5 w-5 shrink-0" aria-hidden />{t('base.unlocked', { count: unlockedCount })}</p>}
+      {accepted && !!completionContent?.trim() && (
+        <div className="overflow-hidden rounded-xl border-2 border-success bg-card">
+          <h2 className="flex items-center gap-2 bg-success px-4 py-2.5 text-lg font-bold text-success-foreground"><LockOpen className="h-5 w-5 shrink-0" aria-hidden />{t('result.unlockedInformation')}</h2>
+          <RichContent html={completionContent} className="prose max-w-none p-4 text-foreground dark:prose-invert" />
         </div>
       )}
-      <Link to="/map" className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full')}>{t('result.backToMap')}</Link>
     </section>
   )
 }

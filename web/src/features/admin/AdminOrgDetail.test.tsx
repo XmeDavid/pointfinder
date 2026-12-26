@@ -23,7 +23,7 @@ function renderDetail() {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <AdminOrgDetail orgId="org-1" onBack={() => {}} />
+        <AdminOrgDetail orgId="org-1" />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -109,12 +109,13 @@ describe('Admin club detail', () => {
       usage: { ...quota.usage, currentMembers: 14, currentLiveGames: 4 } })
     renderDetail()
 
-    const panel = await screen.findByRole('region', { name: 'Usage & Limits' })
+    const panel = await screen.findByRole('region', { name: 'Plan and usage' })
     expect(await within(panel).findByText('14 of 15 used')).toBeVisible()
     expect(within(panel).getByText('Near limit')).toBeVisible()
     expect(within(panel).getByText('4 of 3 used')).toBeVisible()
     expect(within(panel).getByText('Over limit')).toBeVisible()
-    expect(panel).toHaveTextContent('Paid until July 31, 2027')
+    expect(within(panel).getByText('Paid until')).toBeVisible()
+    expect(within(panel).getByText('July 31, 2027')).toBeVisible()
     expect(panel.querySelector('pre')).toBeNull()
 
     const editor = screen.getByTestId('club-limit-max_members-value')

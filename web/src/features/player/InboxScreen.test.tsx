@@ -24,14 +24,14 @@ describe('InboxScreen', () => {
       http.post('/api/player/notifications/mark-seen', () => { seen(); return new HttpResponse(null, { status: 204 }) }),
     )
     await renderPlayer(<InboxScreen />)
-    expect(await screen.findByText('No notifications yet')).toBeInTheDocument()
+    expect(await screen.findByText('No messages yet')).toBeInTheDocument()
     expect(seen).not.toHaveBeenCalled()
   })
 
   it('offers a retry when loading fails', async () => {
     server.use(http.get('/api/player/notifications', () => HttpResponse.json({ message: 'down' }, { status: 500 })))
     await renderPlayer(<InboxScreen />)
-    expect(await screen.findByText("Couldn't load notifications.")).toBeInTheDocument()
+    expect(await screen.findByText("Couldn't load messages.")).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
 

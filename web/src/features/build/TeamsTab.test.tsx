@@ -110,13 +110,10 @@ describe('TeamsTab', () => {
     })
   })
 
-  it('shows empty detail state when no team selected', async () => {
+  it('counts the teams and shows no editor until one is chosen', async () => {
     render(<TeamsTab gameId={gameId} />, { wrapper: createWrapper() })
 
-    await waitFor(() => {
-      expect(
-        screen.getByText('Select a team to view details'),
-      ).toBeInTheDocument()
-    })
+    expect(await screen.findByRole('heading', { name: '2 teams' })).toBeInTheDocument()
+    expect(screen.queryByTestId('detail-back')).not.toBeInTheDocument()
   })
 })
