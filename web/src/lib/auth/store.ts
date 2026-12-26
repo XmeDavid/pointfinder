@@ -139,7 +139,7 @@ export const useAuthStore = create<AuthState>()(
         const ended = takeOperatorRefreshBody().then((body) =>
           axios.post(`${API_URL}/auth/logout`, body, { withCredentials: true, timeout: 10_000 })
         ).then(
-          ({ data }): SignOutResult => ({ logoutUrl: typeof data?.logoutUrl === 'string' ? data.logoutUrl : null, reached: true }),
+          (res): SignOutResult => ({ logoutUrl: typeof res?.data?.logoutUrl === 'string' ? res.data.logoutUrl : null, reached: true }),
           (error): SignOutResult => ({ logoutUrl: null, reached: axios.isAxiosError(error) && !!error.response }),
         );
         // An explicit sign-out is never resumed into.
