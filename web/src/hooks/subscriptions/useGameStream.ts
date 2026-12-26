@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { connectWebSocket, disconnectWebSocket } from '@/lib/api/websocket'
 import { getValidAccessToken } from '@/lib/api/client'
+import type { TeamLocation } from '@/types'
 
 /**
  * Main game WebSocket subscription hook.
@@ -50,11 +51,12 @@ export function useGameStream(gameId: string | undefined): string | null {
         }
 
         case 'location':
-          // Replace locations cache wholesale
-          queryClient.setQueryData(
-            ['monitoring', 'locations', gid],
-            payload.data
-          )
+          // One player's newest position; everyone else keeps theirs. Before the
+          // list has loaded there is nothing to update, and the load brings it.
+          queryClient.setQueryData<TeamLocation[]>(['monitoring', 'locations', gid], (old) => {
+            const moved = payload.data as TeamLocation
+            return old && [...old.filter((row) => row.playerId !== moved.playerId), moved]
+          })
           break
 
         case 'leaderboard':
