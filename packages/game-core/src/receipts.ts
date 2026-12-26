@@ -43,7 +43,8 @@ function isJavaWhitespace(character: string) {
  */
 export function decidingSubmission<S extends PlayerSnapshotSubmissionSummary>(submissions: S[], baseId: string): S | undefined {
   const newestFirst = submissions.filter(s => s.baseId === baseId).sort((a, b) => compareInstants(b.submittedAt, a.submittedAt))
-  return newestFirst.find(s => s.challengeId === newestFirst[0].challengeId && isCompletion(s.status)) ?? newestFirst[0]
+  const newest = newestFirst[0]
+  return newestFirst.find(s => s.challengeId === newest?.challengeId && isCompletion(s.status)) ?? newest
 }
 
 export const isCompletion = (status?: string | null): boolean => status === 'approved' || status === 'correct'
