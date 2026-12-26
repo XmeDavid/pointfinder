@@ -1,5 +1,5 @@
 import { useAuth } from '@/app/player/services';
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuthStore } from "@/lib/auth/store";
 
 /**
@@ -18,6 +18,7 @@ export function AuthGuard({ children }: { children?: React.ReactNode }) {
   const player = useAuth();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const hasHydrated = useAuthStore((s) => s.hasHydrated);
+  const { pathname, search } = useLocation();
 
   if (player.kind === "player" && !isAuthenticated) return <Navigate to="/" replace />;
 
@@ -30,7 +31,7 @@ export function AuthGuard({ children }: { children?: React.ReactNode }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ next: pathname + search }} />;
   }
 
   return <>{children ?? <Outlet />}</>;

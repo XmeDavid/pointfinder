@@ -186,6 +186,28 @@ export interface OperatorAuthResponse {
   user: UserResponse
 }
 
+export interface LogoutResponse {
+  logoutUrl: string
+}
+
+export interface OidcExchangeRequest {
+  handoff: string
+  /** Stayed with whoever started the sign-in; the code opens nothing without it. */
+  verifier: string
+}
+
+export interface OidcExchangeResponse extends OperatorAuthResponse {
+  next: string
+}
+
+/** An account from before the login service, connected once on proof of its password. */
+export interface ConnectOlderAccountRequest {
+  email: string
+  password: string
+  /** True when the caller holds an organizer session, so a browser gets its cookie renewed. */
+  organizer: boolean
+}
+
 export interface PushTokenRequest {
   pushToken: string
   platform?: PushPlatform

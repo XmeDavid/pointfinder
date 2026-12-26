@@ -10,8 +10,33 @@ import axios from "@/platform/axios";
 import { API_URL } from "@/lib/api/config";
 import { authErrorMessage } from "./authErrors";
 import { InboxPage } from "./InboxPage";
+import { InvitePage } from "./InvitePage";
+import { SignInGate } from "./SignInGate";
+import { SsoEntry } from "./SsoEntry";
 
+/** Becoming an organizer: at the login service, or with the forms where there is none. */
 export function RegisterPage() {
+  const { t } = useTranslation();
+  const { token } = useParams<{ token: string }>();
+  return (
+    <SignInGate password={<PasswordRegisterPage />}>
+      {token ? <InvitePage token={token} /> : (
+        <SsoEntry
+          title={t("auth.createYourAccount")}
+          request={{ intent: "register_operator", next: "/dashboard" }}
+          failure={null}
+          ways={
+            <EntryWay ask={t("auth.playing")}>
+              <EntryLink to="/join">{t("auth.haveTeamCode")}</EntryLink>
+            </EntryWay>
+          }
+        />
+      )}
+    </SignInGate>
+  );
+}
+
+function PasswordRegisterPage() {
   const { t } = useTranslation();
   const { token } = useParams<{ token: string }>();
   const [name, setName] = useState("");

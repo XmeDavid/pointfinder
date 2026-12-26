@@ -10,6 +10,7 @@ import { EntryFrame, EntryLink, EntryWay } from '@/components/entry/EntryFrame'
 import { EmptyState } from '@/components/feedback/EmptyState'
 import { ErrorState } from '@/components/feedback/ErrorState'
 import { LoadingState } from '@/components/feedback/LoadingState'
+import { useSignOut } from '@/lib/auth/useSignOut'
 import { GameStatusBadge } from '@/components/status'
 
 /** PF-01: the signed-in account's games, each one a tap away on this phone. */
@@ -17,6 +18,7 @@ export default function RecoverScreen() {
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
   const session = useAccountSession()
   const { client, account } = useServices()
+  const { signOutAccount } = useSignOut()
   const navigate = useNavigate()
   const me = useQuery({ queryKey: ['account', 'me'], queryFn: () => account.api.account.me(), enabled: session.kind === 'operator' })
   const [busy, setBusy] = useState<string | null>(null)
@@ -72,7 +74,7 @@ export default function RecoverScreen() {
             </ul>
           )}
           {error && <Alert variant="destructive" role="alert">{error}</Alert>}
-          <Button type="button" variant="ghost" className="h-11" onClick={() => void account.signOut()} data-testid="recover-sign-out">{t('account.notYou')}</Button>
+          <Button type="button" variant="ghost" className="h-11" onClick={() => void signOutAccount()} data-testid="recover-sign-out">{t('account.notYou')}</Button>
         </>
       )}
     </EntryFrame>

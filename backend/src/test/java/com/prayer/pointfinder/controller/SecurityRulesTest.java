@@ -45,7 +45,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     AdminPublicationController.class
 })
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class, com.prayer.pointfinder.security.FrozenAccountFilter.class,
-        com.prayer.pointfinder.security.RefreshTokenCookies.class})
+        com.prayer.pointfinder.security.RefreshTokenCookies.class, com.prayer.pointfinder.security.CookieOrigin.class,
+        com.prayer.pointfinder.service.EmailLinks.class})
 @TestPropertySource(properties = {
     "app.cors.allowed-origins=http://localhost:5173",
     "management.endpoints.web.exposure.include=health,info,metrics,prometheus"
@@ -70,6 +71,10 @@ class SecurityRulesTest {
     private com.prayer.pointfinder.service.PlayerAccountService playerAccountService;
     @MockitoBean
     private com.prayer.pointfinder.service.AccountService accountService;
+    @MockitoBean
+    private com.prayer.pointfinder.oidc.OidcAccounts oidcAccounts;
+    @MockitoBean
+    private com.prayer.pointfinder.oidc.OidcSessions oidcSessions;
     @MockitoBean
     private com.prayer.pointfinder.xp.XpService xpService;
 

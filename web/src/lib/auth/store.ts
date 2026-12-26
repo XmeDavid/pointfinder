@@ -7,6 +7,12 @@ import { API_URL } from "@/lib/api/config";
 import { isNative } from '@/platform/runtime';
 import { saveOperatorSession, clearOperatorSession, takeOperatorRefreshBody, loadOperatorSession } from '@/platform/operatorSession';
 import { clearResumeLocation } from '@/app/resume';
+import { stopJumping } from './oidc';
+
+/** What the server hands out for every kind of sign-in. A browser gets the refresh token as a cookie instead. */
+export interface OrganizerSession { user: User; accessToken: string; refreshToken?: string }
+/** `reached` is false when the server never heard of the sign-out. */
+export interface SignOutResult { logoutUrl: string | null; reached: boolean }
 
 interface AuthState {
   user: User | null;
@@ -23,7 +29,12 @@ interface AuthState {
    * account or player token is ever copied into this store.
    */
   adoptOrganizerSession: (accountAccessToken: string, expectedAccountId?: string, isAccountCurrent?: () => boolean) => Promise<void>;
-  logout: () => void;
+  /** Keep a session that the server already opened, e.g. for the code a phone came back with. */
+  adoptSession: (session: OrganizerSession) => Promise<void>;
+  /** The callback of the login service left the refresh cookie; this turns it into a session. */
+  openCookieSession: () => Promise<void>;
+  /** Signs out here at once. A sign-in from the login service also has to end there, at `logoutUrl`. */
+  logout: () => Promise<SignOutResult>;
   /** Called by the API client when tokens are refreshed successfully */
   setTokens: (accessToken: string, user: User) => void;
   /** Clear in-memory access token (e.g. after a 401, before retrying via refresh) */
@@ -107,11 +118,30 @@ export const useAuthStore = create<AuthState>()(
         });
       },
 
+      adoptSession: async (session) => {
+        const version = get().sessionVersion + 1;
+        set({ sessionVersion: version });
+        const current = () => get().sessionVersion === version;
+        await saveOperatorSession(session, current);
+        if (!current()) throw new Error('Operator session changed');
+        set({ user: session.user, accessToken: session.accessToken, isAuthenticated: true });
+      },
+
+      openCookieSession: async () => {
+        const { data } = await axios.post(`${API_URL}/auth/refresh`, {}, { withCredentials: true, timeout: 10_000 });
+        if (!data?.accessToken || !data.user) throw new Error('Invalid refresh response');
+        await get().adoptSession(data);
+      },
+
       logout: () => {
-        // Fire-and-forget logout on the server; the HttpOnly cookie is sent automatically
-        void takeOperatorRefreshBody().then((body) =>
-          axios.post(`${API_URL}/auth/logout`, body, { withCredentials: true })
-        ).catch(() => {});
+        stopJumping();
+        // Nobody has to wait for the server; the HttpOnly cookie is sent automatically
+        const ended = takeOperatorRefreshBody().then((body) =>
+          axios.post(`${API_URL}/auth/logout`, body, { withCredentials: true, timeout: 10_000 })
+        ).then(
+          (res): SignOutResult => ({ logoutUrl: typeof res?.data?.logoutUrl === 'string' ? res.data.logoutUrl : null, reached: true }),
+          (error): SignOutResult => ({ logoutUrl: null, reached: axios.isAxiosError(error) && !!error.response }),
+        );
         // An explicit sign-out is never resumed into.
         clearResumeLocation();
         set({
@@ -120,6 +150,7 @@ export const useAuthStore = create<AuthState>()(
           accessToken: null,
           isAuthenticated: false,
         });
+        return ended;
       },
 
       setTokens: (accessToken: string, user: User) => {
@@ -204,6 +235,8 @@ if (typeof window !== 'undefined' && !isNative()) {
             isAuthenticated: true,
           });
         } else if (!state?.isAuthenticated) {
+          // Signed out in the other tab: this one must not sign the person back in.
+          stopJumping();
           useAuthStore.getState().handleAuthFailure();
         }
       } catch { /* ignore parse errors */ }

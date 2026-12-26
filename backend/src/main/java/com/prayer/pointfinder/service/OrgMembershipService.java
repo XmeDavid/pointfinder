@@ -139,7 +139,7 @@ public class OrgMembershipService {
             membership.getId(),
             user.getId(),
             user.getName(),
-            user.getEmail(),
+            user.contactEmail(),
             membership.getPermissions(),
             membership.getJoinedAt()
         );

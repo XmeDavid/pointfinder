@@ -1,18 +1,47 @@
 import { useEffect, useState } from "react";
 import axios from "@/platform/axios";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { EntryField, EntryFrame, EntryLink, EntryWay } from "@/components/entry/EntryFrame";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { useAuthStore } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
+import { SignInGate } from "./SignInGate";
+import { SsoEntry } from "./SsoEntry";
 
 function hasParticipantSession(): boolean {
   const state = useAuthStore.getState();
   return state.isAuthenticated && state.user?.role === "participant";
 }
 
+/** `/login` leads straight to the login service, or shows the password form where there is none. */
 export function LoginPage() {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const from = (useLocation().state as { next?: string } | null)?.next;
+  const next = params.get("next") ?? from;
+  return (
+    <SignInGate password={<PasswordLoginPage />}>
+      <SsoEntry
+        title={t("auth.signIn")}
+        request={{ intent: "login", next: next ?? undefined }}
+        failure={params.get("authError")}
+        ways={
+          <>
+            <EntryWay ask={t("auth.newHere")}>
+              <EntryLink to="/register">{t("auth.createAccount")}</EntryLink>
+            </EntryWay>
+            <EntryWay ask={t("auth.playing")}>
+              <EntryLink to="/join">{t("auth.haveTeamCode")}</EntryLink>
+            </EntryWay>
+          </>
+        }
+      />
+    </SignInGate>
+  );
+}
+
+function PasswordLoginPage() {
   const { t } = useTranslation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

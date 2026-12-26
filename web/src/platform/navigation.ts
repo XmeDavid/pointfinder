@@ -8,6 +8,12 @@ export async function openExternal(url: string): Promise<void> {
   else window.location.href = target.href
 }
 
+/** Take this tab somewhere else. `replace` leaves no entry for the Back button to return to. */
+export function leaveFor(url: string, replace = false): void {
+  if (replace) window.location.replace(url)
+  else window.location.assign(url)
+}
+
 /**
  * Open an empty browser tab during a user gesture, to be pointed at a URL that is
  * still being fetched. `noopener` would make `window.open` return null even when the

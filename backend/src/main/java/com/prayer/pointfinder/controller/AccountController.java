@@ -2,11 +2,15 @@ package com.prayer.pointfinder.controller;
 
 import com.prayer.pointfinder.dto.request.AccountJoinRequest;
 import com.prayer.pointfinder.dto.request.AccountRecoverRequest;
+import com.prayer.pointfinder.dto.request.ConnectOlderAccountRequest;
 import com.prayer.pointfinder.dto.response.AccountMeResponse;
 import com.prayer.pointfinder.dto.response.AuthResponse;
 import com.prayer.pointfinder.dto.response.MessageResponse;
 import com.prayer.pointfinder.dto.response.PlayerAuthResponse;
 import com.prayer.pointfinder.exception.RateLimitExceededException;
+import com.prayer.pointfinder.entity.UserRole;
+import com.prayer.pointfinder.oidc.OidcAccounts;
+import com.prayer.pointfinder.security.JwtTokenProvider;
 import com.prayer.pointfinder.security.RateLimitClientAddress;
 import com.prayer.pointfinder.security.RefreshTokenCookies;
 import com.prayer.pointfinder.security.SecurityUtils;
@@ -48,6 +52,8 @@ public class AccountController {
     private final PlayerJoinRateLimiter playerJoinRateLimiter;
     private final com.prayer.pointfinder.xp.XpService xpService;
     private final RefreshTokenCookies refreshTokenCookies;
+    private final JwtTokenProvider tokenProvider;
+    private final OidcAccounts oidcAccounts;
 
     @GetMapping("/me")
     public ResponseEntity<AccountMeResponse> me() {
@@ -81,11 +87,31 @@ public class AccountController {
      * {@code ORGANIZER_ROLE_REQUIRED}. The account's own refresh token is untouched.
      */
     @PostMapping("/organizer-session")
-    public ResponseEntity<AuthResponse> organizerSession() {
-        AuthResponse response = authService.exchangeForOrganizerSession(SecurityUtils.getCurrentUser());
+    public ResponseEntity<AuthResponse> organizerSession(HttpServletRequest httpRequest) {
+        AuthResponse response = authService.exchangeForOrganizerSession(SecurityUtils.getCurrentUser(), oidcSessionId(httpRequest));
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, refreshTokenCookies.build(response.refreshToken()).toString())
                 .body(response);
+    }
+
+    /**
+     * Connects an account from before the login service to the person who is signed in, once, on
+     * proof of its password. Answers with a session of the older account.
+     */
+    @PostMapping("/link-legacy")
+    public ResponseEntity<AuthResponse> connectOlderAccount(@Valid @RequestBody ConnectOlderAccountRequest request, HttpServletRequest httpRequest) {
+        limit(httpRequest, SecurityUtils.getCurrentUser().getId().toString(), "linkLegacy", playerJoinRateLimiter::tryAcquire);
+        AuthResponse response = oidcAccounts.connectOlderAccount(SecurityUtils.getCurrentUser(), oidcSessionId(httpRequest), request.email().trim(), request.password());
+        ResponseEntity.BodyBuilder answer = ResponseEntity.ok();
+        if (request.organizer() && !UserRole.participant.name().equals(response.user().role())) {
+            answer.header(HttpHeaders.SET_COOKIE, refreshTokenCookies.build(response.refreshToken()).toString());
+        }
+        return answer.body(response);
+    }
+
+    /** The sign-in at the login service behind the caller's bearer token, or null. */
+    private UUID oidcSessionId(HttpServletRequest request) {
+        return tokenProvider.getOidcSessionId(request.getHeader(HttpHeaders.AUTHORIZATION).substring("Bearer ".length()));
     }
 
     @PostMapping("/resend-verification")

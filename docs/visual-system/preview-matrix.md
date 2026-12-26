@@ -23,6 +23,7 @@ Canonical scenarios come from `design-system/scenarios.json`: default, selected,
 | Player map chrome and detail states | pending | yes | yes |
 | Player documents: list, empty, error, cached offline, file vs document rows, inline document | pending | n/a | n/a |
 | Player account: signed-in join, create / sign in before joining, save this game to the account, linked with resend / unlink / sign out / delete, conflict switch dialog, switch blocked, my games list, unverified map notice | pending | n/a | n/a |
+| Login service: opening, failed, offline, waiting for the browser, invitation, signed out, connect an older account, back in the app | no (Vitest `features/auth/sso.test.tsx`) | n/a | n/a |
 | Operator stats, review cards, and rescue actions | partial | yes | yes |
 | Operator setup readiness, resources, and launch | partial | yes | yes |
 | Operator game library and workspace switching | partial | yes | yes |

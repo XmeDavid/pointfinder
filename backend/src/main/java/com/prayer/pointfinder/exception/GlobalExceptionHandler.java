@@ -96,6 +96,16 @@ public class GlobalExceptionHandler {
         return jsonError(HttpStatus.SERVICE_UNAVAILABLE, "Service temporarily unavailable. Please try again shortly.");
     }
 
+    @ExceptionHandler(com.prayer.pointfinder.oidc.OidcSessions.SessionEndedException.class)
+    public ResponseEntity<ErrorResponse> handleSessionEnded(com.prayer.pointfinder.oidc.OidcSessions.SessionEndedException ex) {
+        return jsonError(HttpStatus.UNAUTHORIZED, ex.getMessage());
+    }
+
+    @ExceptionHandler(com.prayer.pointfinder.oidc.OidcSessions.UnconfirmedException.class)
+    public ResponseEntity<ErrorResponse> handleUnconfirmedSession(com.prayer.pointfinder.oidc.OidcSessions.UnconfirmedException ex) {
+        return jsonError(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), null, null, ex.code().name(), Boolean.TRUE);
+    }
+
     @ExceptionHandler(RateLimitExceededException.class)
     public ResponseEntity<ErrorResponse> handleRateLimit(RateLimitExceededException ex, HttpServletResponse response) {
         if (ex.getRetryAfterSeconds() != null) {

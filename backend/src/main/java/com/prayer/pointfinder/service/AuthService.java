@@ -74,7 +74,7 @@ public class AuthService {
                     return new BadCredentialsException("Invalid credentials");
                 });
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+        if (user.getPasswordHash() == null || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             loginAttemptService.recordFailure(request.getEmail());
             throw new BadCredentialsException("Invalid credentials");
         }
@@ -255,7 +255,7 @@ public class AuthService {
         storedToken.setExpiresAt(earlier(storedToken.getExpiresAt(), earlier(now.plus(ROTATION_GRACE), deadline)));
         refreshTokenRepository.save(storedToken);
 
-        return generateAuthResponse(storedToken.getUser(), sessionStart);
+        return generateAuthResponse(storedToken.getUser(), sessionStart, storedToken.getOidcSessionId());
     }
 
     /**
@@ -263,17 +263,18 @@ public class AuthService {
      * gets a second, independent session for the operator surface, so the app
      * never copies the account's refresh token between its two stores. The
      * caller's own refresh token stays valid. The role is re-read so a
-     * demotion since the access token was minted is honoured.
+     * demotion since the access token was minted is honoured. Both sessions
+     * belong to the same sign-in at the login service, if there is one.
      */
     @Transactional(timeout = 10)
-    public AuthResponse exchangeForOrganizerSession(User authUser) {
+    public AuthResponse exchangeForOrganizerSession(User authUser, UUID oidcSessionId) {
         User user = userRepository.findById(authUser.getId())
                 .orElseThrow(() -> new BadRequestException("User not found"));
         ensureNotBlocked(user);
         if (user.getRole() == UserRole.participant) {
             throw new ForbiddenException("Organizer role required", ErrorCode.ORGANIZER_ROLE_REQUIRED);
         }
-        return generateAuthResponse(user);
+        return generateAuthResponse(user, Instant.now(), oidcSessionId);
     }
 
     @Transactional(timeout = 10)
@@ -348,7 +349,7 @@ public class AuthService {
      * default) to a fresh counter of 1.
      */
     /** A platform admin blocked this account: no sign-in and no refreshed session. */
-    static void ensureNotBlocked(User user) {
+    public static void ensureNotBlocked(User user) {
         if (user.isBlocked()) {
             throw new ForbiddenException("This account has been blocked", ErrorCode.ACCOUNT_BLOCKED);
         }
@@ -363,7 +364,7 @@ public class AuthService {
     public void changePassword(ChangePasswordRequest request) {
         User user = SecurityUtils.getCurrentUser();
 
-        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
+        if (user.getPasswordHash() == null || !passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
             throw new BadRequestException("Current password is incorrect", ErrorCode.INVALID_CURRENT_PASSWORD);
         }
 
@@ -537,18 +538,25 @@ public class AuthService {
     }
 
     private AuthResponse generateAuthResponse(User user) {
-        return generateAuthResponse(user, Instant.now());
+        return generateAuthResponse(user, Instant.now(), null);
+    }
+
+    /** A new PointFinder session for somebody the login service just vouched for. */
+    @Transactional(timeout = 10)
+    public AuthResponse openSession(User user, UUID oidcSessionId) {
+        ensureNotBlocked(user);
+        return generateAuthResponse(user, Instant.now(), oidcSessionId);
     }
 
     private static Instant earlier(Instant first, Instant second) {
         return first.isBefore(second) ? first : second;
     }
 
-    private AuthResponse generateAuthResponse(User user, Instant sessionStart) {
+    private AuthResponse generateAuthResponse(User user, Instant sessionStart, UUID oidcSessionId) {
         Instant deadline = sessionStart.plus(ABSOLUTE_SESSION_LIFETIME);
         int tokenVersion = user.getTokenVersion() != null ? user.getTokenVersion() : 0;
         String accessToken = tokenProvider.generateAccessToken(
-                user.getId(), user.getEmail(), user.getRole().name(), tokenVersion, deadline);
+                user.getId(), user.getEmail(), user.getRole().name(), tokenVersion, deadline, oidcSessionId);
 
         String refreshTokenStr = tokenProvider.generateRefreshTokenString();
 
@@ -556,6 +564,7 @@ public class AuthService {
                 .user(user)
                 .token(refreshTokenStr)
                 .sessionStartedAt(sessionStart)
+                .oidcSessionId(oidcSessionId)
                 .expiresAt(earlier(Instant.now().plusMillis(tokenProvider.getRefreshTokenExpirationMs()), deadline))
                 .build();
         refreshTokenRepository.save(refreshToken);
@@ -565,7 +574,7 @@ public class AuthService {
 
         UserResponse userResponse = UserResponse.builder()
                 .id(user.getId())
-                .email(user.getEmail())
+                .email(user.contactEmail())
                 .name(user.getName())
                 .role(user.getRole().name())
                 .createdAt(user.getCreatedAt())

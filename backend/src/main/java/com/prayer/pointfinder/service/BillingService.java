@@ -78,7 +78,7 @@ public class BillingService {
             if (customerId != null) {
                 builder.setCustomer(customerId);
             } else {
-                builder.setCustomerEmail(currentUser.getEmail());
+                builder.setCustomerEmail(currentUser.contactEmail());
             }
 
             Session session = Session.create(builder.build());

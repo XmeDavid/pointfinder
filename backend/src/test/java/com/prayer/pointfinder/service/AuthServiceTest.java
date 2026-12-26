@@ -37,6 +37,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -77,7 +78,7 @@ class AuthServiceTest {
     // --- Helper methods ---
 
     private void stubTokenGeneration() {
-        when(tokenProvider.generateAccessToken(any(), anyString(), anyString(), anyInt(), any(Instant.class))).thenReturn("access-token");
+        when(tokenProvider.generateAccessToken(any(), anyString(), anyString(), anyInt(), any(Instant.class), isNull())).thenReturn("access-token");
         when(tokenProvider.generateRefreshTokenString()).thenReturn("refresh-token");
         when(tokenProvider.getRefreshTokenExpirationMs()).thenReturn(604800000L);
         when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -369,7 +370,7 @@ class AuthServiceTest {
             authService.refreshToken("parent");
 
             assertEquals(deadline, parent.getExpiresAt());
-            verify(tokenProvider).generateAccessToken(testUser.getId(), testUser.getEmail(), testUser.getRole().name(), 0, deadline);
+            verify(tokenProvider).generateAccessToken(testUser.getId(), testUser.getEmail(), testUser.getRole().name(), 0, deadline, null);
             verify(refreshTokenRepository).save(argThat(row -> row != parent && start.equals(row.getSessionStartedAt())
                     && deadline.equals(row.getExpiresAt())));
         }
@@ -400,7 +401,7 @@ class AuthServiceTest {
                     .build();
 
             when(refreshTokenRepository.findByToken("current-token")).thenReturn(Optional.of(storedToken));
-            when(tokenProvider.generateAccessToken(any(), anyString(), anyString(), anyInt(), any(Instant.class))).thenReturn("access");
+            when(tokenProvider.generateAccessToken(any(), anyString(), anyString(), anyInt(), any(Instant.class), isNull())).thenReturn("access");
             when(tokenProvider.generateRefreshTokenString()).thenReturn("new-refresh");
             when(tokenProvider.getRefreshTokenExpirationMs()).thenReturn(604800000L);
             when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -423,7 +424,7 @@ class AuthServiceTest {
             when(passwordEncoder.encode("Secret123")).thenReturn("hash");
             when(userRepository.saveAndFlush(any(com.prayer.pointfinder.entity.User.class))).thenAnswer(inv -> { var u = (com.prayer.pointfinder.entity.User) inv.getArgument(0); if (u.getId() == null) u.setId(java.util.UUID.randomUUID()); return u; });
             when(emailChangeTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            when(tokenProvider.generateAccessToken(any(), any(), any(), anyInt(), any(Instant.class))).thenReturn("access");
+            when(tokenProvider.generateAccessToken(any(), any(), any(), anyInt(), any(Instant.class), isNull())).thenReturn("access");
             when(tokenProvider.generateRefreshTokenString()).thenReturn("refresh");
 
             var response = authService.registerParticipant("ana@example.com", "Ana", "Secret123", "app.example.test");
@@ -451,7 +452,7 @@ class AuthServiceTest {
             when(passwordEncoder.encode("Owner123")).thenReturn("new-hash");
             when(userRepository.save(any(com.prayer.pointfinder.entity.User.class))).thenAnswer(inv -> inv.getArgument(0));
             when(inviteRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-            when(tokenProvider.generateAccessToken(any(), any(), any(), anyInt(), any(Instant.class))).thenReturn("access");
+            when(tokenProvider.generateAccessToken(any(), any(), any(), anyInt(), any(Instant.class), isNull())).thenReturn("access");
             when(tokenProvider.generateRefreshTokenString()).thenReturn("refresh");
             com.prayer.pointfinder.dto.request.RegisterRequest request = new com.prayer.pointfinder.dto.request.RegisterRequest();
             request.setEmail("owner@club.test"); request.setName("Owner"); request.setPassword("Owner123");

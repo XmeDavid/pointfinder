@@ -10,6 +10,7 @@ import { GameStatusBadge } from '@/components/status'
 import { useAccountSession, useAuth, useServices } from '@/app/player/services'
 import { getDeviceId } from '@/app/player/device'
 import { describeError } from '@/app/player/errors'
+import { useSignOut } from '@/lib/auth/useSignOut'
 import { getThemePreference, setThemePreference, type ThemePreference } from '@/lib/theme'
 import { onPushPermissionChange, pushPermission, requestPushPermission } from '@/platform/push'
 import { usePlayerGame } from '@/features/player/usePlayerGame'
@@ -43,6 +44,7 @@ export default function SettingsScreen() {
   const { t, i18n } = useTranslation(undefined, { keyPrefix: 'playerApp' })
   const auth = useAuth()
   const { client, account: accountServices, guestResume } = useServices()
+  const { signOutAccount } = useSignOut()
   const navigate = useNavigate()
   const game = usePlayerGame()
   const [theme, setTheme] = useState<ThemePreference>(() => getThemePreference())
@@ -208,7 +210,7 @@ export default function SettingsScreen() {
       <ConfirmDeleteDialog
         open={accountAction === 'signOut'}
         onCancel={() => setAccountAction(null)}
-        onConfirm={() => { setAccountAction(null); void accountServices.signOut() }}
+        onConfirm={() => { setAccountAction(null); void signOutAccount() }}
         title={t('account.signOutConfirmTitle')}
         description={t('account.signOutConfirm')}
         confirmLabel={t('account.signOut')}

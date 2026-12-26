@@ -4,6 +4,7 @@ import './index.css'
 import './styles/variable-tag.css'
 import i18n, { isLoadingCatalog, languageReady } from './i18n'
 import { restoreNativeOperator } from './lib/auth/store'
+import { knownSignInConfig } from './lib/auth/oidc'
 import { getServices } from './app/player/client'
 import { isNative, kv } from './platform'
 import { OfflineUpgradeBlocked } from './platform/contracts'
@@ -23,6 +24,8 @@ dark.addEventListener('change', applyTheme)
 window.addEventListener('storage', (event) => { if (event.key === THEME_STORAGE_KEY) applyTheme() })
 // A tab from before a deploy reloads once when the server no longer has its lazy chunks.
 if (!isNative()) recoverFromStaleBundle(window, isLoadingCatalog)
+// Back can bring a page out of the browser's memory with a session that has ended since. Load it afresh.
+window.addEventListener('pageshow', (event) => { if (event.persisted && knownSignInConfig()?.enabled) window.location.reload() })
 const applyDocumentLanguage = () => { document.documentElement.lang = i18n.resolvedLanguage ?? 'en' }
 i18n.on('languageChanged', applyDocumentLanguage)
 const root = createRoot(document.getElementById('root')!)

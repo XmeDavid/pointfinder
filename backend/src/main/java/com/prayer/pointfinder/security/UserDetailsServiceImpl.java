@@ -24,7 +24,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
         return new org.springframework.security.core.userdetails.User(
                 user.getId().toString(),
-                user.getPasswordHash(),
+                // No password matches an account that only signs in through the login service.
+                user.getPasswordHash() != null ? user.getPasswordHash() : "",
                 List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name().toUpperCase()))
         );
     }

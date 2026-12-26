@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@pointfinder/api'
 import { useAccountSession, useAuth, useServices } from '@/app/player/services'
@@ -12,7 +12,10 @@ import { LoadingState } from '@/components/feedback/LoadingState'
 import { Notice } from '@/features/player/components/Notice'
 import { Screen } from '@/features/player/components/Screen'
 import { AccountCredentialsForm } from '@/features/player/components/AccountCredentialsForm'
-import { usePlayerGame } from '@/features/player/usePlayerGame'
+import { SsoButton } from '@/features/auth/SsoButton'
+import { ssoFailure } from '@/features/auth/ssoFailure'
+import { takeGuestToSave, useSignInMode } from '@/lib/auth/oidc'
+import { useSignOut } from '@/lib/auth/useSignOut'
 
 type Conflict = { teamName: string; sameTeam: boolean }
 
@@ -24,18 +27,25 @@ type Conflict = { teamName: string; sameTeam: boolean }
  */
 export default function AccountScreen() {
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
+  const { t: tAuth } = useTranslation(undefined, { keyPrefix: 'auth' })
+  const { t: tAll } = useTranslation()
   const auth = useAuth()
   const session = useAccountSession()
-  const { client, account: accountServices } = useServices()
-  const game = usePlayerGame()
+  const { client, queue, account: accountServices } = useServices()
   const queries = useQueryClient()
   const navigate = useNavigate()
   const link = useQuery({ queryKey: ['account', 'link'], queryFn: () => client.api.player.account(), enabled: auth.kind === 'player' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [conflict, setConflict] = useState<Conflict | null>(null)
+  const { mode, retry, retrying } = useSignInMode()
+  const { signOutAccount } = useSignOut()
+  const failure = useSearchParams()[0].get('authError')
 
   const signedInEmail = session.kind === 'operator' ? session.email : null
+
+  /** Read at the moment it matters: right after a page load the screen does not know its queue yet. */
+  const unsynced = async () => (auth.kind === 'player' ? (await queue.view(auth.gameId)).pending.length : 0)
 
   /** Link the current row to the phone's account, by session token. */
   async function save() {
@@ -55,7 +65,9 @@ export default function AccountScreen() {
     } catch (err) {
       if (err instanceof ApiError && err.code === 'ACCOUNT_ALREADY_IN_GAME') {
         // Switching phones replaces the session, which would orphan anything still queued here.
-        if (game.pending.length > 0) setError(t('account.switchBlocked', { count: game.pending.length }))
+        const waiting = await unsynced().catch(() => null)
+        if (waiting === null) setError(t('common.unknownError'))
+        else if (waiting > 0) setError(t('account.switchBlocked', { count: waiting }))
         else setConflict({ teamName: err.fieldErrors.teamName ?? '', sameTeam: err.fieldErrors.sameTeam === 'true' })
       } else if (err instanceof ApiError && err.code === 'PLAYER_ALREADY_LINKED') {
         setError(t('account.alreadyLinked'))
@@ -67,6 +79,17 @@ export default function AccountScreen() {
     }
   }
 
+  // Back from the login service: the person asked to save this game before they left, so it happens
+  // without a second tap. Only for that guest, and only once.
+  const playerId = auth.kind === 'player' ? auth.playerId : null
+  const saveNow = useRef(save)
+  useEffect(() => { saveNow.current = save })
+  const ready = !!playerId && link.data?.linked === false && signedInEmail !== null
+  useEffect(() => {
+    if (!ready) return
+    void takeGuestToSave(playerId).then((wanted) => { if (wanted) return saveNow.current() })
+  }, [ready, playerId])
+
   /** Replace this phone's guest session with the account's existing participation. */
   async function switchDevice() {
     if (auth.kind !== 'player') return
@@ -74,6 +97,8 @@ export default function AccountScreen() {
     setBusy(true)
     setError(null)
     try {
+      const waiting = await unsynced()
+      if (waiting > 0) return setError(t('account.switchBlocked', { count: waiting }))
       const recovered = await accountServices.api.account.recover(auth.gameId, await getDeviceId(), auth.token)
       await client.session.setPlayer(recovered)
       navigate('/map', { replace: true })
@@ -106,14 +131,23 @@ export default function AccountScreen() {
           <p className="text-base text-muted-foreground">{t('account.saveToAccountHint')}</p>
           {error && <Notice tone="destructive">{error}</Notice>}
           <Button type="button" className="h-auto min-h-12 whitespace-normal text-base" disabled={busy} onClick={() => void save()} data-testid="account-save">{t('account.saveToAccount', { email: signedInEmail })}</Button>
-          <Button type="button" size="lg" variant="ghost" className="text-base" disabled={busy} onClick={() => void accountServices.signOut()} data-testid="account-not-you">{t('account.notYou')}</Button>
+          <Button type="button" size="lg" variant="ghost" className="text-base" disabled={busy} onClick={() => void signOutAccount()} data-testid="account-not-you">{t('account.notYou')}</Button>
         </div>
       )}
 
       {link.data && !link.data.linked && !signedInEmail && (
         <>
           <p className="-mt-1 text-lg text-muted-foreground">{t('account.subtitle')}</p>
-          <AccountCredentialsForm initialName={auth.displayName} onDone={save} />
+          {mode === 'password' && <AccountCredentialsForm initialName={auth.displayName} onDone={save} />}
+          {mode === 'loading' && <LoadingState label={t('common.loading')} />}
+          {mode === 'unreachable' && <ErrorState title={t('common.offline')} retryLabel={t('common.retry')} retrying={retrying} onRetry={retry} />}
+          {mode === 'oidc' && (
+            <div className="flex flex-col gap-3" data-testid="account-sso">
+              {failure && <Notice tone="destructive">{tAll(ssoFailure(failure))}</Notice>}
+              <SsoButton request={{ intent: 'account', next: '/account', guest: auth.playerId, anotherAccount: failure === 'blocked' }} data-testid="account-sso-continue">{tAuth('sso.accountButton')}</SsoButton>
+              <p className="text-base text-muted-foreground">{tAuth('sso.accountHint')}</p>
+            </div>
+          )}
         </>
       )}
 

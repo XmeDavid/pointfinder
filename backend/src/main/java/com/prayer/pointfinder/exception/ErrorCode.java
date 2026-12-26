@@ -68,6 +68,18 @@ public enum ErrorCode {
     ORGANIZER_ROLE_REQUIRED,
     /** A platform admin blocked this account; it cannot sign in or refresh a session. */
     ACCOUNT_BLOCKED,
+    /** Accounts sign in through the login service; the password endpoints are switched off. */
+    PASSWORD_LOGIN_DISABLED,
+    /** Name and address belong to the login service and are changed there. */
+    PROFILE_MANAGED_BY_LOGIN,
+    /** The login service could not be reached for longer than a session may go unconfirmed. */
+    LOGIN_SERVICE_UNAVAILABLE,
+    /** A one-time sign-in code is unknown, used, too old, or belongs to another browser or phone. */
+    HANDOFF_INVALID,
+    /** The older account is already connected to somebody at the login service. */
+    OLDER_ACCOUNT_ALREADY_CONNECTED,
+    /** This account already owns things, so it cannot be folded into an older one. */
+    ACCOUNT_NOT_EMPTY,
 
     // ── Billing / account state ──────────────────────────────────────────
     /** The operator's account is frozen; they must update their payment method. */

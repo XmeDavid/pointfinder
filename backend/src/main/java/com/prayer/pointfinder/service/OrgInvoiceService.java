@@ -134,12 +134,12 @@ public class OrgInvoiceService {
         UUID creatorId = org.getCreatedBy().getId();
         return memberships.stream()
             .filter(m -> m.getUser().getId().equals(creatorId))
-            .map(m -> m.getUser().getEmail())
+            .map(m -> m.getUser().contactEmail())
             .findFirst()
             .or(() -> memberships.stream()
                 .filter(m -> m.hasPermission(OrgPermission.MANAGE_BILLING))
                 .min(Comparator.comparing(OrgMembership::getJoinedAt))
-                .map(m -> m.getUser().getEmail()))
+                .map(m -> m.getUser().contactEmail()))
             .or(() -> orgInviteRepository
                 .findByOrganizationIdAndStatus(org.getId(), InviteStatus.pending).stream()
                 .filter(OrgInvite::isTransferOwnership)

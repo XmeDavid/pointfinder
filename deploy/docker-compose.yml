@@ -46,6 +46,10 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,https://pointfinder.pt,https://pointfinder.ch}
       FRONTEND_URL: ${FRONTEND_URL:-https://pointfinder.pt}
       FRONTEND_ALLOWED_ORIGINS: ${FRONTEND_ALLOWED_ORIGINS:-https://pointfinder.pt,https://pointfinder.ch}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_LEGACY_PASSWORD_LOGIN_ENABLED: ${OIDC_LEGACY_PASSWORD_LOGIN_ENABLED:-false}
       MAIL_HOST: ${MAIL_HOST:-smtp.resend.com}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USERNAME: ${MAIL_USERNAME:-resend}

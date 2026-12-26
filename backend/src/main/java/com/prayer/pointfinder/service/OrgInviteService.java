@@ -142,7 +142,7 @@ public class OrgInviteService {
     @Transactional(readOnly = true)
     public List<OrgInviteResponse> getMyOrgInvites() {
         User currentUser = SecurityUtils.getCurrentUser();
-        return orgInviteRepository.findByEmailIgnoreCaseAndStatus(currentUser.getEmail(), InviteStatus.pending)
+        return orgInviteRepository.findByEmailIgnoreCaseAndStatus(currentUser.contactEmail(), InviteStatus.pending)
                 .stream()
                 .map(this::toResponse)
                 .toList();
@@ -157,7 +157,7 @@ public class OrgInviteService {
         OrgInvite invite = orgInviteRepository.findById(inviteId)
                 .orElseThrow(() -> new ResourceNotFoundException("OrgInvite", inviteId));
 
-        if (!invite.getEmail().equalsIgnoreCase(currentUser.getEmail())) {
+        if (!invite.getEmail().equalsIgnoreCase(currentUser.contactEmail())) {
             throw new BadRequestException("This invitation is not for you.");
         }
 
@@ -208,7 +208,7 @@ public class OrgInviteService {
         OrgInvite invite = orgInviteRepository.findById(inviteId)
                 .orElseThrow(() -> new ResourceNotFoundException("OrgInvite", inviteId));
 
-        if (!invite.getEmail().equalsIgnoreCase(currentUser.getEmail())) {
+        if (!invite.getEmail().equalsIgnoreCase(currentUser.contactEmail())) {
             throw new ForbiddenException("This invitation is not for you.");
         }
 
@@ -237,7 +237,7 @@ public class OrgInviteService {
         OrgInvite invite = orgInviteRepository.findByToken(token)
                 .orElseThrow(() -> new ResourceNotFoundException("Invalid invite token"));
 
-        if (!invite.getEmail().equalsIgnoreCase(user.getEmail())) {
+        if (!invite.getEmail().equalsIgnoreCase(user.contactEmail())) {
             throw new BadRequestException("This invitation is not for you.");
         }
 
@@ -378,7 +378,7 @@ public class OrgInviteService {
                 membership.getId(),
                 user.getId(),
                 user.getName(),
-                user.getEmail(),
+                user.contactEmail(),
                 membership.getPermissions(),
                 membership.getJoinedAt()
         );

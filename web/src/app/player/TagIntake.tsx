@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { parseTagUrl, type TagPayload } from '@pointfinder/game-core'
 import { useAuth, useServices } from './services'
 import { captureTag, tagNavigation } from './tagVisit'
+import { failurePath, pendingSignIn } from '@/lib/auth/oidc'
 import { useAuthStore } from '@/lib/auth/store'
 import { listenForTags } from '@/platform/nfc'
 import { listenForLinks } from '@/platform/deepLinks'
@@ -47,6 +48,10 @@ export function TagIntake() {
     void listenForLinks((link) => {
       if (link.kind === 'tag') void open(link.tag).catch(console.error)
       if (link.kind === 'dashboard' && !disposed) navigate('/dashboard')
+      if (link.kind === 'signIn' && !disposed) {
+        if (link.handoff) navigate(`/auth/oidc-complete#handoff=${encodeURIComponent(link.handoff)}`, { replace: true })
+        else void pendingSignIn().then((pending) => { if (!disposed) navigate(failurePath(link.error ?? '1', pending), { replace: true }) }).catch(console.error)
+      }
     }, { signal: controller.signal }).then(register).catch(console.error)
     if (location.pathname.startsWith('/tag/')) {
       const tag = parseTagUrl(`https://pointfinder.pt${location.pathname}${location.search}`)

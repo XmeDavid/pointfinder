@@ -6,6 +6,8 @@ import { createNativeIntake } from '../intake'
 export type IncomingLink =
   | { kind: 'tag'; tag: TagPayload; url: string }
   | { kind: 'dashboard'; url: string }
+  /** The browser is done with the login service: a one-time code, or why there is none. */
+  | { kind: 'signIn'; handoff: string | null; error: string | null; url: string }
   | { kind: 'unknown'; url: string }
 
 export function classifyLink(url: string): IncomingLink {
@@ -13,7 +15,10 @@ export function classifyLink(url: string): IncomingLink {
   if (tag) return { kind: 'tag', tag, url }
   try {
     const parsed = new URL(url)
-    if (['https:', 'http:'].includes(parsed.protocol) && ['pointfinder.pt', 'pointfinder.ch'].includes(parsed.hostname) && /^\/dashboard(?:\/|$)/.test(parsed.pathname)) return { kind: 'dashboard', url }
+    if (['https:', 'http:'].includes(parsed.protocol) && ['pointfinder.pt', 'pointfinder.ch'].includes(parsed.hostname)) {
+      if (/^\/dashboard(?:\/|$)/.test(parsed.pathname)) return { kind: 'dashboard', url }
+      if (parsed.pathname === '/auth/native-callback') return { kind: 'signIn', handoff: parsed.searchParams.get('handoff'), error: parsed.searchParams.get('error'), url }
+    }
   } catch {
     /* not a URL */
   }
