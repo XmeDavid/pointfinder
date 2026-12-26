@@ -187,18 +187,24 @@ describe('useGameStream', () => {
     })
   })
 
-  it('replaces locations cache on location message', () => {
+  it('moves one player on a location message and keeps the others', () => {
     renderHook(() => useGameStream('game-1'), { wrapper })
     const { onMessage } = getConnectArgs()
+    const key = ['monitoring', 'locations', 'game-1']
+    const ana = { teamId: 't1', playerId: 'ana', lat: 1, lng: 2 }
+    const rui = { teamId: 't2', playerId: 'rui', lat: 3, lng: 4 }
 
-    const locations = [{ teamId: 't1', lat: 1, lng: 2 }]
-    act(() => {
-      onMessage({ type: 'location', data: locations })
-    })
+    // Nothing to update before the list has loaded.
+    act(() => onMessage({ type: 'location', data: ana }))
+    expect(queryClient.getQueryData(key)).toBeUndefined()
 
-    expect(
-      queryClient.getQueryData(['monitoring', 'locations', 'game-1'])
-    ).toEqual(locations)
+    // The server sends one player, never the list.
+    queryClient.setQueryData(key, [ana, rui])
+    act(() => onMessage({ type: 'location', data: { ...ana, lat: 5 } }))
+    expect(queryClient.getQueryData(key)).toEqual([rui, { ...ana, lat: 5 }])
+
+    act(() => onMessage({ type: 'location', data: { teamId: 't1', playerId: 'eva', lat: 7, lng: 8 } }))
+    expect(queryClient.getQueryData(key)).toHaveLength(3)
   })
 
   it('replaces leaderboard cache on leaderboard message', () => {
