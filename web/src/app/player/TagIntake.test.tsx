@@ -1,32 +1,30 @@
-import 'fake-indexeddb/auto'
 import { act, waitFor } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import { memoryPlatform, playerAuth, renderPlayer } from '@/features/player/test/renderPlayer'
-import { bindTagJoin, joinIntent, startTagJoin } from './tagJoin'
+import type { TagPayload } from '@pointfinder/game-core'
+import { renderPlayer } from '@/features/player/test/renderPlayer'
+import { startTagJoin, takeFreshTag } from './tagJoin'
 import { TagIntake } from './TagIntake'
+import * as runtime from '@/platform/runtime'
 
-it('captures both scoped joins even when another tab finishes before the first navigation commits', async () => {
-  const platform = await memoryPlatform()
-  const first = await startTagJoin({ baseId: 'first', token: 'one', format: 'url' })
-  await bindTagJoin(first, playerAuth)
-  const intent = await joinIntent(first)
-  let release!: () => void
-  const hold = new Promise<void>(resolve => { release = resolve })
-  const insert = platform.queue.insert.bind(platform.queue)
-  vi.spyOn(platform.queue, 'insert').mockImplementation(async row => {
-    await insert(row)
-    if (row.baseId === 'first') await hold
-  })
-  try {
-    const { services } = await renderPlayer(<TagIntake />, { platform, route: { pathname: '/join', state: first } })
-    await waitFor(async () => expect(await services.queue.list()).toMatchObject([{ id: intent!.intentId, baseId: 'first', createdAt: new Date(intent!.capturedAt).toISOString() }]))
-    const second = await startTagJoin({ baseId: 'second', token: 'two', format: 'url' })
-    await bindTagJoin(second, playerAuth)
-    await renderPlayer(<TagIntake />, { platform, route: { pathname: '/join', state: second } })
-    await waitFor(async () => expect(await joinIntent(second)).toBeNull())
-    expect(await joinIntent(first)).not.toBeNull()
-    await act(async () => release())
-    await waitFor(async () => expect((await services.queue.list()).map(row => row.baseId)).toEqual(['first', 'second']))
-    await waitFor(async () => expect(await joinIntent(first)).toBeNull())
-  } finally { release() }
+const native = vi.hoisted(() => ({ scan: undefined as ((tag: TagPayload) => void) | undefined }))
+vi.mock('@/platform/nfc', () => ({ listenForTags: async (handler: (tag: TagPayload) => void) => { native.scan = handler; return () => {} } }))
+
+it('queues a fresh native event, not a tag URL restored from history', async () => {
+  vi.spyOn(runtime, 'isNativeEntry').mockReturnValue(true)
+  const { services } = await renderPlayer(<TagIntake />, { route: '/tag/12345678-1111-2222-3333-123456789abc?t=old' })
+  expect(await services.queue.list()).toEqual([])
+  act(() => native.scan!({ baseId: 'base', token: 'fresh', format: 'url' }))
+  await waitFor(async () => expect(await services.queue.list()).toMatchObject([{ baseId: 'base', proof: { token: 'fresh' } }]))
+})
+
+it('lets only the live explicit join take its scan, once, within the capture window', () => {
+  const tag = { baseId: 'base', token: 'fresh', format: 'url' as const }
+  const abandoned = startTagJoin(tag)
+  const current = startTagJoin(tag)
+  expect(takeFreshTag(abandoned)).toBeNull()
+  expect(takeFreshTag(current)?.tag).toEqual(tag)
+  expect(takeFreshTag(current)).toBeNull()
+  const expired = startTagJoin(tag)
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 30 * 60_000)
+  try { expect(takeFreshTag(expired)).toBeNull() } finally { clock.mockRestore() }
 })

@@ -1,4 +1,5 @@
 export * from './tags'
+export * from './joinLinks'
 export * from './proof'
 export * from './queue'
 export * from './receipts'

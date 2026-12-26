@@ -1965,6 +1965,20 @@
     "declined": "Invitation declined."
   },
   "playerApp": {
+    "handoff": {
+      "title": "Play in the PointFinder app",
+      "description": "Open the app on your phone to join your team and play.",
+      "rescan": "Open the app and scan the base again to check in.",
+      "invalid": "This link is not valid. Ask the organizer for a team code.",
+      "manual": "Or enter this team code in the app:",
+      "ask": "Joining a team? Ask the organizer for the code to enter in the app.",
+      "open": "Open PointFinder",
+      "install": "Need the app? Install it here.",
+      "notOpened": "If the app didn’t open, install it below and try again.",
+      "ios": "Download on the App Store",
+      "android": "Get it on Google Play",
+      "continue": "Continue my current game in this browser"
+    },
     "quiz": {
       "title": "Team quiz",
       "questionOf": "Question {{number}} of {{total}}",

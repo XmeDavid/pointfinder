@@ -12,6 +12,7 @@ import type {
 } from "@pointfinder/api";
 import { useAccountSession, useServices } from "@/app/player/services";
 import { getDeviceId } from "@/app/player/device";
+import { isNativeEntry } from "@/platform/runtime";
 import { useAuthStore } from "@/lib/auth/store";
 import apiClient from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
@@ -103,6 +104,11 @@ export function DiscoverySection() {
     }
   }
   async function joinGame(game: ExploreGameResponse) {
+    if (!isNativeEntry()) {
+      const player = services.client.session.current;
+      navigate(player.kind === "player" && player.gameId === game.gameId ? "/map" : "/join?v=1");
+      return;
+    }
     setOpening(true);
     setJoinError(null);
     try {

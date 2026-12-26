@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct WelcomeView: View {
+    @Environment(AppState.self) private var appState
     @Environment(LocaleManager.self) private var locale
     @State private var showPlayerJoin = false
     @State private var showOperatorLogin = false
@@ -62,6 +63,9 @@ struct WelcomeView: View {
             .background(PFColorToken.surfaceCanvas)
         }
         .preferredColorScheme(.dark)
+        .onChange(of: appState.pendingJoinLink, initial: true) { _, link in
+            if link != nil { showPlayerJoin = true }
+        }
     }
 }
 

@@ -11,6 +11,10 @@ describe('parseJoinCode', () => {
     expect(parseJoinCode('https://pointfinder.ch/join/ABC123')).toBe('ABC123')
   })
   it('rejects unrelated content', () => {
+    expect(parseJoinCode('https://pointfinder.pt/join?v=2&code=ABC123')).toBeNull()
+    expect(parseJoinCode('https://example.com/join?code=ABC123')).toBeNull()
+    expect(parseJoinCode('https://pointfinder.pt/join/account')).toBeNull()
+    expect(parseJoinCode('https://pointfinder.pt/join')).toBeNull()
     expect(parseJoinCode('https://example.com/tag/1234')).toBeNull()
     expect(parseJoinCode('hi!')).toBeNull()
     expect(parseJoinCode('')).toBeNull()

@@ -2,6 +2,7 @@ import SwiftUI
 import AVFoundation
 
 struct PlayerJoinView: View {
+    @Environment(AppState.self) private var appState
     @Environment(LocaleManager.self) private var locale
 
     @State private var joinCode = ""
@@ -15,8 +16,8 @@ struct PlayerJoinView: View {
             ZStack {
                 if cameraPermission == .authorized {
                     QRScannerView { code in
-                        joinCode = code
-                        showNameScreen = true
+                        joinCode = URL(string: code).flatMap(JoinLink.parse)?.code ?? JoinLink.normalized(code) ?? ""
+                        showNameScreen = canProceed
                     }
                 } else if cameraPermission == .notDetermined {
                     ProgressView()
@@ -60,7 +61,7 @@ struct PlayerJoinView: View {
                 .autocorrectionDisabled()
                 .onChange(of: joinCode) { _, newValue in
                     // Enforce uppercase and alphanumeric only [A-Z0-9]
-                    let filtered = newValue.filter { $0.isUppercase || $0.isNumber }
+                    let filtered = URL(string: newValue).flatMap(JoinLink.parse)?.code ?? newValue.filter { $0.isUppercase || $0.isNumber }
                     if filtered != newValue {
                         joinCode = filtered
                     }
@@ -105,6 +106,13 @@ struct PlayerJoinView: View {
             Spacer()
         }
         .navigationTitle(locale.t("join.joinGame"))
+        .onChange(of: appState.pendingJoinLink, initial: true) { _, link in
+            if let link {
+                joinCode = link.code ?? ""
+                showNameScreen = false
+                appState.pendingJoinLink = nil
+            }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $showNameScreen) {
             PlayerNameView(joinCode: joinCode.trimmingCharacters(in: .whitespacesAndNewlines))

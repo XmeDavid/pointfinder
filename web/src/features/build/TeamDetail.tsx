@@ -3,6 +3,7 @@ import { exportFile } from '@/lib/exportFile'
 import { Copy, Check, Trash2, Save, QrCode, Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import QRCode from 'qrcode'
+import { buildJoinLink } from '@pointfinder/game-core'
 import { TeamVariablesEditor } from '@/components/data/TeamVariablesEditor'
 import { useTeams, useTeamPlayers } from '@/hooks/queries/useTeams'
 import { useAssignments } from '@/hooks/queries/useAssignments'
@@ -75,14 +76,14 @@ export function TeamDetail({ teamId, gameId }: TeamDetailProps) {
 
   const handleShowQr = useCallback(async () => {
     if (!team) return
-    const url = await QRCode.toDataURL(team.joinCode, { width: 300, margin: 1 })
+    const url = await QRCode.toDataURL(buildJoinLink(team.joinCode), { width: 300, margin: 1 })
     setQrUrl(url)
     setQrDialogOpen(true)
   }, [team])
 
   const handleDownloadQr = useCallback(async () => {
     if (!team) return
-    const url = qrUrl ?? await QRCode.toDataURL(team.joinCode, { width: 300, margin: 1 })
+    const url = qrUrl ?? await QRCode.toDataURL(buildJoinLink(team.joinCode), { width: 300, margin: 1 })
     const bytes = Uint8Array.from(atob(url.split(',')[1] ?? ''), (char) => char.charCodeAt(0))
     await exportFile(new Blob([bytes], { type: 'image/png' }), `${team.name}-qr.png`)
   }, [team, qrUrl])

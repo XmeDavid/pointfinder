@@ -52,6 +52,7 @@ final class AppState {
     // MARK: - Deep Link
 
     var pendingDeepLinkBaseId: UUID?
+    var pendingJoinLink: JoinLink?
 
     /// Set to `true` when the app was opened via a `/dashboard` universal
     /// link (e.g. an email invite). The operator home view consumes this

@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/feedback/ErrorState'
 import { LoadingState } from '@/components/feedback/LoadingState'
 import { GameStatusBadge } from '@/components/status'
 import { Screen } from '@/features/player/components/Screen'
+import { isNativeEntry } from '@/platform/runtime'
 
 /** PF-01: the signed-in account's games, each one a tap away on this phone. */
 export default function RecoverScreen() {
@@ -24,6 +25,10 @@ export default function RecoverScreen() {
   const [error, setError] = useState<string | null>(null)
 
   async function recover(gameId: string) {
+    if (!isNativeEntry()) {
+      const player = client.session.current
+      return navigate(player.kind === 'player' && player.gameId === gameId ? '/map' : '/join?v=1')
+    }
     setBusy(gameId)
     setError(null)
     try {

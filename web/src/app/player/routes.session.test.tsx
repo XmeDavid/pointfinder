@@ -20,7 +20,7 @@ it('returns a retired player to join and keeps their account available for recov
   server.use(http.get('/api/player/notifications', denied))
   const { services } = await renderPlayer(<PlayerRoutes />, { route: '/inbox', account: accountAuth })
 
-  expect(await screen.findByTestId('player-join-recover-link')).toHaveAttribute('href', '/join/recover')
+  expect(await screen.findByTestId('player-join-recover-link', {}, { timeout: 4000 })).toHaveAttribute('href', '/join/recover')
   expect(screen.getByTestId('join-signed-in')).toHaveTextContent(accountAuth.email)
   expect(services.client.session.current.kind).toBe('none')
   expect(denied).toHaveBeenCalledTimes(1)

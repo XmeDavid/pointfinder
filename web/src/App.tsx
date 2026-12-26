@@ -214,7 +214,6 @@ const router = createBrowserRouter([{ errorElement: <AppErrorFallback />, elemen
   { path: '/explore', element: <Navigate to='/home' replace/> },
   ...Object.entries({'/home':'/dashboard','/play':'/dashboard?view=play','/organize':'/dashboard?view=organize','/me':'/profile'}).map(([path,to]) => ({path,element:<Navigate to={to} replace/>})),
   ...playerRoutes,
-  { path: "/tag/*", element: null },
   // ── Public routes ──────────────────────────────────────────────────────
   {
     path: "/",

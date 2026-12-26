@@ -97,6 +97,8 @@ internal fun PlayerRootScreen(
     isDeletingAccount: Boolean,
     sessionErrorMessage: String?,
     showPermissionDisclosure: Boolean = false,
+    previewBase: String? = null,
+    onPreviewHandled: () -> Unit = {},
 ) {
     val viewModel: PlayerViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -175,6 +177,12 @@ internal fun PlayerRootScreen(
 
     // Deep link: auto check-in when a /tag/ URL opens the app
     val deepLinkBaseId by viewModel.deepLinkBaseId.collectAsStateWithLifecycle()
+    LaunchedEffect(previewBase, state.progress) {
+        if (previewBase != null && state.progress.isNotEmpty()) {
+            state.progress.firstOrNull { it.baseId.equals(previewBase, ignoreCase = true) }?.let { viewModel.selectBase(auth, it) }
+            onPreviewHandled()
+        }
+    }
     LaunchedEffect(deepLinkBaseId) {
         val baseId = deepLinkBaseId ?: return@LaunchedEffect
         viewModel.consumeDeepLinkBaseId()

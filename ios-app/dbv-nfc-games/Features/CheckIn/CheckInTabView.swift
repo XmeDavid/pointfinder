@@ -163,6 +163,12 @@ struct CheckInTabView: View {
                 consumeDeepLink()
             }
             .onChange(of: appState.pendingDeepLinkBaseId) { consumeDeepLink() }
+            .onChange(of: appState.pendingJoinLink, initial: true) { _, link in
+                if let id = link?.baseId {
+                    appState.pendingJoinLink = nil
+                    navigationPath.append(id)
+                }
+            }
             .alert(locale.t("common.error"), isPresented: Binding(
                 get: { appState.showError },
                 set: { if !$0 { appState.showError = false } }

@@ -11,6 +11,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import com.prayer.pointfinder.core.model.JoinLink
 import com.prayer.pointfinder.core.model.ThemeMode
 import com.prayer.pointfinder.core.platform.NfcEventBus
 import com.prayer.pointfinder.core.platform.NfcPayloadCodec
@@ -30,6 +32,7 @@ class MainActivity : AppCompatActivity() {
     lateinit var nfcEventBus: NfcEventBus
 
     private val sessionViewModel: AppSessionViewModel by viewModels()
+    private val pendingJoin = mutableStateOf<JoinLink?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,7 +46,7 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.DARK -> true
             }
             PointFinderTheme(darkTheme = darkTheme) {
-                AppNavigation()
+                AppNavigation(joinLink = pendingJoin.value, onJoinLinkHandled = { pendingJoin.value = null })
             }
         }
     }
@@ -85,6 +88,10 @@ class MainActivity : AppCompatActivity() {
 
         when (intent.action) {
             Intent.ACTION_VIEW -> {
+                JoinLink.parse(intent.dataString.orEmpty())?.let {
+                    pendingJoin.value = it
+                    return
+                }
                 // Dashboard deep link (email invite landing page) takes
                 // priority: /dashboard isn't an NFC tag URL, so the base-id
                 // extractor would have rejected it anyway. We still need to

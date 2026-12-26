@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import { expect, test, type Route } from '@playwright/test'
 
 const player = { kind: 'player', token: 'header.eyJ0ZWFtSWQiOiJ0In0.signature', playerId: 'p', teamId: 't', gameId: 'g', displayName: 'Scout', teamName: 'Falcons', teamColor: '#22c55e', gameName: 'Forest game', gameStatus: 'live' }
 const snapshot = { stateVersion: 1, serverTime: '2026-09-05T00:00:00Z', game: { id: 'g', name: 'Forest game', status: 'live' }, team: { id: 't', name: 'Falcons' }, progress: [{ baseId: 'b', status: 'checked_in', challengeTitle: 'Oak tree', lat: 40, lng: -8, nfcLinked: true }], submissions: [], uploadSessions: [] }
@@ -34,12 +34,12 @@ for (const [language, guidance] of Object.entries({ en: 'Close other PointFinder
     await expect(alert.getByRole('button')).toHaveAttribute('aria-busy', 'true')
     await expect(alert).toContainText(guidance)
     await page.close()
-    await expect(app.locator('form input').first()).toBeVisible()
+    await expect(app.getByTestId('player-app-handoff')).toBeVisible()
     await app.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated')
   })
 }
 
-test('both targets expose the same operator login and player join screens', async ({ page }, info) => {
+test('both targets keep operator login while only the native shell admits new players', async ({ page }, info) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/')
@@ -49,12 +49,17 @@ test('both targets expose the same operator login and player join screens', asyn
   await expect(page.getByTestId('login-email')).toBeVisible()
   await expect(page.getByTestId('login-password')).toBeVisible()
   await page.goto('/join?code=FOREST')
-  await expect(page.getByRole('heading', { name: 'Join your team' })).toBeVisible()
-  await expect(page.getByLabel('Team code')).toHaveValue('FOREST')
+  if (info.project.name === 'browser') {
+    await expect(page.getByTestId('player-app-handoff')).toBeVisible()
+    await expect(page.getByText('FOREST', { exact: true })).toBeVisible()
+  } else {
+    await expect(page.getByRole('heading', { name: 'Join your team' })).toBeVisible()
+    await expect(page.getByLabel('Team code')).toHaveValue('FOREST')
+  }
   await page.screenshot({ path: `test-results/${info.project.name}-join-light.png`, fullPage: true })
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
   await expect(page.locator('html')).toHaveClass(/dark/)
-  await expect(page.getByRole('button', { name: 'Join', exact: true })).toBeDisabled()
+  if (info.project.name !== 'browser') await expect(page.getByRole('button', { name: 'Join', exact: true })).toBeDisabled()
   await page.screenshot({ path: `test-results/${info.project.name}-join.png`, fullPage: true })
   if (info.project.name === 'browser') {
     for (const width of [390, 768, 1600]) {
@@ -67,7 +72,7 @@ test('both targets expose the same operator login and player join screens', asyn
       await page.setViewportSize({ width: 390, height: 844 })
       await page.reload()
       await expect(page.locator('html')).toHaveAttribute('lang', language)
-      await expect(page.locator('form input').first()).toBeVisible()
+      await expect(page.getByTestId('player-app-handoff')).toBeVisible()
       await page.screenshot({ path: `test-results/player-join-${language}.png`, fullPage: true })
     }
   }
@@ -152,30 +157,14 @@ test('operator login opens the shared dashboard and workspace, including the for
   await expect(page.getByTestId('workspace-error')).toHaveCount(0)
 })
 
-async function openTagJoin(page: Page, baseId: string, scout: string, proof: string) {
-  await page.route('**/api/**', async (route) => {
-    if (route.request().url().endsWith('/auth/player/join')) return route.fulfill({ json: {
-      token: player.token, player: { id: scout, displayName: scout }, team: { id: 't', name: 'Falcons', color: '#22c55e' }, game: { id: 'g', name: 'Forest game', status: 'live' },
-    } })
-    return playerResponse(route, { ...data, bases: [{ ...data.bases[0], id: baseId }] }, { ...snapshot, progress: [{ ...snapshot.progress[0], baseId }] })
-  })
-  await page.goto(`/tag/${baseId}?t=${proof}`)
-  await expect(page).toHaveURL(/\/join$/)
+test('a saved tag URL is not a fresh scan', async ({ page }, info) => {
+  await page.goto('/tag/00000000-0000-0000-0000-000000000001?t=old-proof')
   await page.reload()
-  await page.getByLabel('Team code').fill('FOREST')
-  await page.getByLabel('Your name').fill(scout)
-}
-
-test('a tag link survives joining and leads to its base', async ({ page, context }) => {
-  const baseId = '00000000-0000-0000-0000-000000000001'
-  const otherBase = '00000000-0000-0000-0000-000000000002'
-  const otherTab = await context.newPage()
-  await openTagJoin(page, baseId, 'Scout', 'tag-proof')
-  await openTagJoin(otherTab, otherBase, 'Ranger', 'other-proof')
-  await page.getByRole('button', { name: 'Join', exact: true }).click()
-  await expect(page).toHaveURL(new RegExp(`/base/${baseId}\\?token=tag-proof$`))
-  await expect(page.getByRole('heading', { name: 'Find the clue' })).toBeVisible()
-  await otherTab.getByRole('button', { name: 'Join', exact: true }).click()
-  await expect(otherTab).toHaveURL(new RegExp(`/base/${otherBase}\\?token=other-proof$`))
-  await expect(otherTab.getByRole('heading', { name: 'Find the clue' })).toBeVisible()
+  if (info.project.name === 'browser') {
+    await expect(page.getByRole('link', { name: 'Open PointFinder' })).toHaveAttribute('href', 'https://pointfinder.pt/join?v=1&base=00000000-0000-0000-0000-000000000001')
+    await expect(page.getByText('Open the app and scan the base again to check in.')).toBeVisible()
+  } else {
+    await expect(page.getByRole('heading', { name: 'Join your team' })).toBeVisible()
+    await expect(page).toHaveURL(/\/join$/)
+  }
 })

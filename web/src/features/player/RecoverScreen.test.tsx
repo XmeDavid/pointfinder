@@ -6,9 +6,11 @@ import { server } from '@/test/msw/server'
 import { accountAuth, renderPlayer } from '@/features/player/test/renderPlayer'
 import RecoverScreen from './RecoverScreen'
 import Join from './Join'
+import * as runtime from '@/platform/runtime'
 
 describe('RecoverScreen', () => {
   it('lists the signed-in account\'s games and brings one back on this phone', async () => {
+    vi.spyOn(runtime, 'isNativeEntry').mockReturnValueOnce(true)
     const body = vi.fn()
     server.use(http.post('/api/account/participations/:gameId/recover', async ({ request, params }) => {
       body({ gameId: params.gameId, ...(await request.json() as object) })
