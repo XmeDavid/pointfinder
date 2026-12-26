@@ -318,6 +318,7 @@ jobs:
           # web/Dockerfile expects the repository root as its context.
           context: .
           file: web/Dockerfile
+          build-args: REVISION=${{ github.sha }}
           platforms: linux/amd64
           push: true
           provenance: false
