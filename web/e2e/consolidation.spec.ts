@@ -39,7 +39,26 @@ for (const [language, guidance] of Object.entries({ en: 'Close other PointFinder
   })
 }
 
+const signInConfig = (page: Page, enabled: boolean) => page.route('**/api/auth/oidc/config', (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { enabled, passwordLogin: !enabled, accountUrl: enabled ? 'https://auth.example.test/' : null } }))
+
+test('with the login service an organizer goes straight there, once, and a player gets a button', async ({ page }, info) => {
+  test.skip(info.project.name === 'native-shell', 'The installed app opens the system browser')
+  await signInConfig(page, true)
+  const starts: string[] = []
+  await page.route('**/api/auth/oidc/start?*', (route) => { starts.push(route.request().url()); return route.fulfill({ contentType: 'text/html', body: '<h1>Login service</h1>' }) })
+  await page.goto('/login?next=/game/g')
+  await expect(page.getByRole('heading', { name: 'Login service' })).toBeVisible()
+  expect(Object.fromEntries(new URL(starts[0]).searchParams)).toMatchObject({ intent: 'login', next: '/game/g', locale: 'en' })
+  await page.goto('/login')
+  await expect(page.getByTestId('sso-continue')).toBeVisible()
+  expect(starts).toHaveLength(1)
+  await page.goto('/join/account')
+  await expect(page.getByTestId('account-sso-continue')).toBeVisible()
+  await expect(page.locator('input[type=password]')).toHaveCount(0)
+})
+
 test('both targets expose the same operator login and player join screens', async ({ page }, info) => {
+  await signInConfig(page, false)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/')

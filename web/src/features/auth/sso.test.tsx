@@ -301,6 +301,15 @@ describe('an account from before', () => {
 })
 
 describe('the signed-out page', () => {
+  it('warns a player whose sign-out never reached the server, and keeps the game', async () => {
+    server.use(http.post('/api/auth/logout', () => HttpResponse.error()))
+    const services = await open('/account', { auth: playerAuth, account: accountAuth })
+    await userEvent.click(await screen.findByTestId('account-not-you'))
+    expect(await screen.findByText(/We could not reach PointFinder/)).toBeInTheDocument()
+    expect(services.account.session.current.kind).toBe('none')
+    expect(services.client.session.current).toMatchObject({ kind: 'player', playerId: 'p1' })
+  })
+
   it('signs nobody in by itself and offers a way back in', async () => {
     await open('/signed-out')
     expect(await screen.findByRole('heading', { name: 'You are signed out' })).toBeInTheDocument()

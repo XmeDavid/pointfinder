@@ -46,10 +46,12 @@ export function useSignOut() {
       const organizers = useAuthStore.getState()
       if (signedIn.kind === 'operator' && organizers.user?.id === signedIn.userId) organizers.handleAuthFailure()
       await endThere(result.logoutUrl)
+    } else if (!result.reached && knownSignInConfig()?.enabled && !isNative()) {
+      navigate('/signed-out', { state: { unreachable: true } })
     }
     if (isNative()) resumeJumping()
     return result
-  }, [account])
+  }, [account, navigate])
 
   return { signOutOrganizer, signOutAccount }
 }
