@@ -1,120 +1,114 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAccountSession, useServices } from '@/app/player/services'
+import { Button } from '@/components/ui/button'
+import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { PageSection } from '@/components/layout/PageSection'
 import { useAuthStore } from '@/lib/auth/store'
 import { useDeleteAccount } from '@/hooks/mutations/useProfileMutations'
 import { useToast } from '@/hooks/useToast'
 
+/** Deleting an organizer's account: asks for the email, because their games go with it. */
 export function DangerZoneTab() {
   const { t } = useTranslation()
   const toast = useToast()
   const user = useAuthStore((s) => s.user)
   const deleteAccount = useDeleteAccount()
+  const [asking, setAsking] = useState(false)
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const matches = email.trim().toLowerCase() === (user?.email ?? '').toLowerCase()
 
-  const [showConfirm, setShowConfirm] = useState(false)
-  const [emailInput, setEmailInput] = useState('')
-  const [serverError, setServerError] = useState<string | null>(null)
-
-  const isConfirmEnabled =
-    emailInput.trim().toLowerCase() === (user?.email ?? '').toLowerCase() &&
-    !deleteAccount.isPending
-
-  function handleCancel() {
-    setShowConfirm(false)
-    setEmailInput('')
-    setServerError(null)
+  function close() {
+    setAsking(false)
+    setEmail('')
+    setError(null)
   }
 
   function handleConfirm() {
-    setServerError(null)
+    setError(null)
     deleteAccount.mutate(undefined, {
-      onSuccess: () => {
-        toast.success(t('profile.dangerZone.deleted'))
-      },
+      onSuccess: () => toast.success(t('profile.dangerZone.deleted')),
       onError: (err: unknown) => {
-        const message =
-          (err as { response?: { data?: { message?: string } } })?.response?.data
-            ?.message ?? ''
-        if (message.toLowerCase().includes('active games')) {
-          setServerError(t('profile.dangerZone.activeGamesBlock'))
-        } else {
-          setServerError(message || t('profile.dangerZone.activeGamesBlock'))
-        }
+        const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? ''
+        setError(!message || message.toLowerCase().includes('active games') ? t('profile.dangerZone.activeGamesBlock') : message)
       },
     })
   }
 
   return (
-    <div className="rounded-xl border-2 border-destructive/30 p-6 max-w-md">
-      <h2 className="text-lg font-semibold text-foreground mb-2">
-        {t('profile.dangerZone.title')}
-      </h2>
-      <p className="text-sm text-muted-foreground mb-4">
-        {t('profile.dangerZone.warning')}
-      </p>
-
-      {!showConfirm ? (
-        <button
-          type="button"
-          data-testid="delete-account-btn"
-          onClick={() => setShowConfirm(true)}
-          className="px-4 py-2 rounded-lg text-sm font-medium border border-destructive text-destructive hover:bg-destructive/10 transition-colors"
-        >
+    <PageSection title={t('profile.dangerZone.title')} hint={t('profile.dangerZone.warning')} sheet={false}>
+      {!asking ? (
+        <Button variant="outline" className="h-11 border-destructive text-destructive" data-testid="delete-account-btn" onClick={() => setAsking(true)}>
           {t('profile.dangerZone.deleteButton')}
-        </button>
+        </Button>
       ) : (
-        <div className="space-y-4">
-          <div>
-            <label
-              htmlFor="confirm-delete-email"
-              className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block"
-            >
-              {t('profile.dangerZone.confirmEmail')}
-            </label>
-            <input
-              id="confirm-delete-email"
-              type="email"
-              data-testid="confirm-delete-email"
-              value={emailInput}
-              onChange={(e) => {
-                setEmailInput(e.target.value)
-                setServerError(null)
-              }}
-              autoComplete="off"
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-destructive/50"
-            />
+        <form className="grid max-w-md gap-3" onSubmit={(event) => { event.preventDefault(); if (matches) handleConfirm() }}>
+          <Label htmlFor="confirm-delete-email">{t('profile.dangerZone.confirmEmail')}</Label>
+          <Input
+            id="confirm-delete-email"
+            type="email"
+            data-testid="confirm-delete-email"
+            value={email}
+            onChange={(event) => { setEmail(event.target.value); setError(null) }}
+            autoComplete="off"
+            autoFocus
+            className="h-11"
+          />
+          {error && <p role="alert" data-testid="delete-error" className="text-sm text-destructive">{error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="destructive" className="h-11" data-testid="confirm-delete-btn" disabled={!matches} loading={deleteAccount.isPending}>
+              {t('profile.dangerZone.deleteButton')}
+            </Button>
+            <Button variant="outline" className="h-11" onClick={close}>{t('profile.cancel')}</Button>
           </div>
-
-          {serverError && (
-            <p
-              data-testid="delete-error"
-              className="text-sm text-destructive"
-            >
-              {serverError}
-            </p>
-          )}
-
-          <div className="flex gap-3">
-            <button
-              type="button"
-              data-testid="confirm-delete-btn"
-              disabled={!isConfirmEnabled}
-              onClick={handleConfirm}
-              className="px-4 py-2 rounded-lg text-sm font-medium bg-destructive text-destructive-foreground disabled:opacity-50 hover:opacity-90 transition-opacity"
-            >
-              {deleteAccount.isPending
-                ? '…'
-                : t('profile.dangerZone.deleteButton')}
-            </button>
-            <button
-              type="button"
-              onClick={handleCancel}
-              className="px-4 py-2 rounded-lg text-sm font-medium border border-border text-foreground hover:bg-muted transition-colors"
-            >
-              {t('profile.cancel')}
-            </button>
-          </div>
-        </div>
+        </form>
       )}
-    </div>
+    </PageSection>
+  )
+}
+
+/** Deleting an account that only plays. */
+export function DeletePlayerAccount() {
+  const { t } = useTranslation()
+  const services = useServices()
+  const account = useAccountSession()
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  async function remove() {
+    setAsking(false)
+    setBusy(true)
+    setFailed(false)
+    try {
+      await services.account.api.account.delete()
+      await services.account.signOut()
+      window.location.assign('/dashboard')
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (account.kind !== 'operator') return null
+  return (
+    <PageSection title={t('playerApp.account.deleteAccount')} hint={t('playerApp.account.deleteAccountConfirm')} sheet={false}>
+      <Button variant="outline" className="h-11 border-destructive text-destructive" loading={busy} onClick={() => setAsking(true)}>
+        {t('playerApp.account.deleteAccount')}
+      </Button>
+      {failed && <p role="alert" className="mt-3 text-sm text-destructive">{t('experience.connectionError')}</p>}
+      <ConfirmDeleteDialog
+        open={asking}
+        title={t('playerApp.account.deleteAccountTitle')}
+        description={t('playerApp.account.deleteAccountConfirm')}
+        confirmLabel={t('playerApp.account.deleteAccount')}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => void remove()}
+      />
+    </PageSection>
   )
 }

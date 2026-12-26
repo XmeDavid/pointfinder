@@ -49,7 +49,7 @@ export function AssignmentList({ ctx }: { ctx: GridContext }) {
               type="button"
               onClick={() => setOpenBaseId(base.id)}
               data-testid={`assignment-base-${base.id}`}
-              className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-muted/50 cursor-pointer"
+              className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 cursor-pointer"
             >
               <span className="w-5 shrink-0 text-xs text-muted-foreground">{base.sequenceNumber ?? index + 1}</span>
               <span className="min-w-0 flex-1">
@@ -85,7 +85,7 @@ export function AssignmentList({ ctx }: { ctx: GridContext }) {
                 const pinnedAll = column.id === ALL_TEAMS && !!openBase.fixedChallengeId
                 return (
                   <div key={column.id} className="space-y-1">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
                       {column.color && <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: column.color }} aria-hidden="true" />}
                       {column.label}
                     </span>
@@ -103,7 +103,7 @@ export function AssignmentList({ ctx }: { ctx: GridContext }) {
             </div>
 
             <div className="shrink-0 border-t border-border p-3">
-              <Button variant="outline" size="sm" className="w-full" onClick={() => setOpenBaseId(null)} data-testid="assignment-base-done">
+              <Button variant="outline" className="min-h-11 w-full" onClick={() => setOpenBaseId(null)} data-testid="assignment-base-done">
                 {t('build.assignments.close')}
               </Button>
             </div>

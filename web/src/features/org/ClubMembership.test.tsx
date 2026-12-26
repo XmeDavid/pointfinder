@@ -7,7 +7,7 @@ import i18n from '@/i18n'
 import { useAuthStore } from '@/lib/auth/store'
 import { useWorkspaceContext } from '@/stores/workspaceContext'
 import { createOrgMember, orgsStore } from '@/test/msw/handlers/orgs'
-import { workspacesStore } from '@/test/msw/handlers/workspaces'
+import { createOrgWorkspace, workspacesStore } from '@/test/msw/handlers/workspaces'
 import { OrgMembersPage } from './OrgMembersPage'
 
 const mockNavigate = vi.fn()
@@ -40,6 +40,7 @@ beforeEach(async () => {
   mockNavigate.mockClear()
   orgsStore.reset()
   workspacesStore.reset()
+  workspacesStore.seedOrganizations([createOrgWorkspace()])
   useWorkspaceContext.setState({
     active: { type: 'org', orgId: 'org-1', orgName: 'Scout Group 42' },
   })
@@ -68,7 +69,7 @@ describe('Club term on the members page', () => {
     orgsStore.seedOrganization({ termEnd: null, subscriptionStatus: 'grace_period' })
     renderPage()
     const term = await screen.findByTestId('org-members-term')
-    expect(term).toHaveTextContent('In grace period')
+    expect(term).toHaveTextContent('Payment needed soon')
     expect(term).toHaveTextContent('No paid term')
   })
 })

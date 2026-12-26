@@ -1,153 +1,105 @@
 import { useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { X, Send } from 'lucide-react'
-import { GlassPanel } from '@/components/layout/GlassPanel'
+import { Send } from 'lucide-react'
+import { InspectorPanel } from '@/components/layout/InspectorPanel'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useIsMobile } from '@/hooks/ui/useMediaQuery'
+import { useNow } from '@/hooks/ui/useNow'
 import { useTeams } from '@/hooks/queries/useTeams'
 import { useNotifications } from '@/hooks/queries/useNotifications'
 import { useSendNotification } from '@/hooks/mutations/useNotificationMutations'
-import { relativeTime } from '@/lib/utils/dates'
+import { getApiErrorMessage } from '@/lib/api/errors'
+import { cn } from '@/lib/utils'
+import { relativeTime } from '@/features/player/relativeTime'
 import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { StatusBadge } from '@/components/status'
+import { Textarea } from '@/components/ui/textarea'
+import { sidePanelClass } from './sidePanel'
 
+/** A message to every team, or to the one the organizer is looking at. */
 export function NotificationSender({ gameId }: { gameId: string }) {
-  const toggleNotificationSender = useWorkspaceStore(
-    (s) => s.toggleNotificationSender,
-  )
+  const toggleNotificationSender = useWorkspaceStore((s) => s.toggleNotificationSender)
+  const inspectedTeamId = useWorkspaceStore((s) => s.inspectedTeamId)
   const isMobile = useIsMobile()
+  const now = useNow()
 
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { data: teams = [] } = useTeams(gameId)
   const { data: notifications = [] } = useNotifications(gameId)
   const sendMutation = useSendNotification(gameId)
 
-  const [recipientMode, setRecipientMode] = useState<'all' | 'specific'>('all')
-  const [selectedTeamId, setSelectedTeamId] = useState('')
+  const [recipientMode, setRecipientMode] = useState<'all' | 'specific'>(inspectedTeamId ? 'specific' : 'all')
+  const [selectedTeamId, setSelectedTeamId] = useState(inspectedTeamId ?? '')
   const [message, setMessage] = useState('')
-  const [sentFeedback, setSentFeedback] = useState(false)
 
-  const recentNotifications = useMemo(() => {
-    return [...notifications].reverse().slice(0, 3)
-  }, [notifications])
+  const recentNotifications = useMemo(() => [...notifications].reverse().slice(0, 3), [notifications])
+  // "One team" without a team would reach everyone, so it has to be chosen first.
+  const missingTeam = recipientMode === 'specific' && !selectedTeamId
 
   function handleSend() {
-    if (!message.trim()) return
-    const targetTeamId =
-      recipientMode === 'specific' && selectedTeamId
-        ? selectedTeamId
-        : undefined
+    if (!message.trim() || missingTeam) return
     sendMutation.mutate(
-      { message: message.trim(), targetTeamId },
-      {
-        onSuccess: () => {
-          setMessage('')
-          setSentFeedback(true)
-          setTimeout(() => setSentFeedback(false), 1500)
-        },
-      },
+      { message: message.trim(), targetTeamId: recipientMode === 'specific' ? selectedTeamId : undefined },
+      { onSuccess: () => setMessage('') },
     )
   }
 
   return (
-    <GlassPanel
+    <InspectorPanel
       data-testid="notification-sender"
-      className={
-        isMobile
-          ? 'absolute bottom-16 left-0 right-0 z-30 p-4 rounded-t-xl rounded-b-none max-h-[70vh] overflow-y-auto'
-          : 'absolute bottom-16 left-3 z-30 p-4 w-[340px]'
-      }
+      title={t('command.notify.title')}
+      onClose={toggleNotificationSender}
+      closeButtonTestId="notif-close"
+      shape={isMobile ? 'sheet' : 'default'}
+      className={cn(sidePanelClass(isMobile), 'z-40 md:bottom-auto md:max-h-[calc(100%-var(--workspace-top)-0.75rem)]')}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-sm font-semibold">Send Notification</span>
-        <Button
-          data-testid="notif-close"
-          onClick={toggleNotificationSender}
-          variant="ghost"
-          size="icon"
-          aria-label="Close notifications"
-        >
-          <X size={16} />
+      <div className="space-y-3">
+        <Tabs value={recipientMode} onValueChange={(value) => setRecipientMode(value as 'all' | 'specific')}>
+          <TabsList className="h-11 w-full md:h-10">
+            <TabsTrigger value="all" data-testid="recipient-all" className="h-full flex-1">{t('command.feed.allTeams')}</TabsTrigger>
+            <TabsTrigger value="specific" data-testid="recipient-specific" className="h-full flex-1">{t('command.notify.oneTeam')}</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        {recipientMode === 'specific' && (
+          <Select data-testid="notif-team-select" aria-label={t('command.rescue.teamLabel')} className="h-11 md:h-10" value={selectedTeamId} onChange={(e) => setSelectedTeamId(e.target.value)}>
+            <option value="">{t('command.notify.selectTeam')}</option>
+            {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+          </Select>
+        )}
+        <Textarea
+          data-testid="notif-message"
+          aria-label={t('command.notify.placeholder')}
+          value={message}
+          onChange={(e) => { setMessage(e.target.value); sendMutation.reset() }}
+          placeholder={t('command.notify.placeholder')}
+          rows={3}
+        />
+        <Button data-testid="notif-send" onClick={handleSend} disabled={!message.trim() || missingTeam} loading={sendMutation.isPending} className="h-11 w-full md:h-10">
+          {!sendMutation.isPending && <Send size={16} aria-hidden />}
+          {t('command.notify.send')}
         </Button>
+        <p role="status" className="text-sm text-success empty:hidden">{sendMutation.isSuccess && t('command.notify.sent')}</p>
+        {sendMutation.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(sendMutation.error, t('common.serverError'))}</p>}
+
+        {recentNotifications.length > 0 && (
+          <section aria-labelledby="recent-messages" className="border-t border-border pt-3">
+            <h3 id="recent-messages" className="text-sm font-semibold">{t('command.notify.recent')}</h3>
+            <ul className="mt-1.5 space-y-2">
+              {recentNotifications.map((n) => (
+                <li key={n.id} data-testid="recent-notification" className="text-sm">
+                  <p className="[overflow-wrap:anywhere]">{n.message}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {(n.targetTeamId && teams.find((team) => team.id === n.targetTeamId)?.name) || t('command.feed.allTeams')}
+                    {' · '}
+                    {relativeTime(n.sentAt, now, i18n.language, t('command.feed.justNow'))}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
-
-      {/* Recipient toggle */}
-      <Tabs value={recipientMode} onValueChange={(value) => setRecipientMode(value as 'all' | 'specific')} className="mb-3">
-        <TabsList className="w-full">
-          <TabsTrigger value="all" data-testid="recipient-all" className="flex-1">All Teams</TabsTrigger>
-          <TabsTrigger value="specific" data-testid="recipient-specific" className="flex-1">Specific Team</TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      {/* Team dropdown */}
-      {recipientMode === 'specific' && (
-        <select
-          data-testid="notif-team-select"
-          value={selectedTeamId}
-          onChange={(e) => setSelectedTeamId(e.target.value)}
-          className="w-full bg-muted border border-border/50 rounded px-2 py-1.5 text-xs mb-3"
-        >
-          <option value="">{t('command.notify.selectTeam')}</option>
-          {teams.map((team) => (
-            <option key={team.id} value={team.id}>
-              {team.name}
-            </option>
-          ))}
-        </select>
-      )}
-
-      {/* Message textarea */}
-      <textarea
-        data-testid="notif-message"
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        placeholder={t('command.notify.placeholder')}
-        rows={3}
-        className="w-full bg-muted border border-border/50 rounded px-2 py-1.5 text-sm resize-none mb-2 placeholder:text-muted-foreground"
-      />
-
-      {/* Send button */}
-      <Button
-        data-testid="notif-send"
-        onClick={handleSend}
-        disabled={!message.trim() || sendMutation.isPending}
-        className="w-full"
-        loading={sendMutation.isPending}
-      >
-        <Send size={14} />
-        {sentFeedback ? t('command.notify.sent') : t('command.notify.send')}
-      </Button>
-
-      {/* Recent notifications */}
-      {recentNotifications.length > 0 && (
-        <div className="mt-3 border-t border-border/30 pt-2">
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            Recent
-          </span>
-          <div className="mt-1 space-y-1.5">
-            {recentNotifications.map((n) => {
-              const recipientTeam = n.targetTeamId
-                ? teams.find((t) => t.id === n.targetTeamId)
-                : null
-              return (
-                <div
-                  key={n.id}
-                  data-testid="recent-notification"
-                  className="text-xs text-muted-foreground"
-                >
-                  <div className="flex items-center gap-1">
-                    <StatusBadge size="sm" tone="info" label={recipientTeam ? recipientTeam.name : 'All Teams'} />
-                    <span>{relativeTime(n.sentAt)}</span>
-                  </div>
-                  <p className="truncate">{n.message}</p>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
-    </GlassPanel>
+    </InspectorPanel>
   )
 }

@@ -98,9 +98,10 @@ describe('BasesTab', () => {
     expect(mockStore.selectBase).toHaveBeenCalledWith('base-1')
   })
 
-  it('shows empty state when no base is selected', async () => {
+  it('counts the bases and shows no editor until one is chosen', async () => {
     renderBasesTab()
-    expect(screen.getByText('Select a base to view details')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '3 bases' })).toBeInTheDocument()
+    expect(screen.queryByTestId('detail-back')).not.toBeInTheDocument()
   })
 
   it('shows base detail when a base is selected', async () => {

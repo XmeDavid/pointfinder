@@ -33,9 +33,9 @@ Check off completed tasks here. Each reference opens the detailed scope below. I
 - [x] Make base order configurable per stage, preserving existing games. [OW-40](#ow-40)
 - [x] Make trigger-based stages actually activate from gameplay. [OW-21](#ow-21)
 - [x] Define multiple-choice grading, retries and feedback; add the challenge type. [OW-34](#ow-34)
-- [ ] Define quiz attempts, team answers, passing thresholds and rewards. [OW-35](#ow-35)
-- [ ] Build quizzes with multiple rich questions and per-question points. [OW-35](#ow-35)
-- [ ] Allow a quiz to be the challenge at a base. [OW-35](#ow-35)
+- [x] Define quiz attempts, team answers, passing thresholds and rewards. [OW-35](#ow-35)
+- [x] Build quizzes with multiple rich questions and per-question points. [OW-35](#ow-35)
+- [x] Allow a quiz to be the challenge at a base. [OW-35](#ow-35)
 - [ ] Allow game-wide quizzes that unlock after completing a base. [OW-35](#ow-35)
 - [ ] Define AI reviewer thresholds, audit and data handling; add it as an optional Pro feature for text answers. [OW-41](#ow-41)
 
@@ -59,7 +59,7 @@ Check off completed tasks here. Each reference opens the detailed scope below. I
 ### Field use, media and release checks
 
 - [ ] Make playing app-only: direct browser visitors who try to play to the app. [OW-03](#ow-03)
-- [ ] Support HEIC photos (convert when they cannot be used as they are); define camera-only challenges. [OW-10](#ow-10)
+- [ ] Convert HEIC photos on Android too (iOS does); define camera-only challenges. [OW-10](#ow-10)
 - [x] Show upload progress for each file. [OW-10](#ow-10)
 - [ ] Decide whether to support arrival detection while the app is in the background. [OW-11](#ow-11)
 - [x] Complete missing visual previews for the September features. [OW-12](#ow-12)
@@ -192,7 +192,9 @@ Shipped 2026-09-23: the player sync banner lists each pending upload with its ow
 
 Owner decision 2026-09-24: support HEIC; where a HEIC photo cannot be used as it is, convert it. Since playing is app-only (OW-03), conversion can happen in the app before upload, where the platform decoders exist; the server cannot decode HEIC or WebP today (OW-22).
 
-Status: Per-file progress implemented (component tests). HEIC support is decided, not started; camera-only challenges remain Decision.
+Shipped 2026-12-25: `web/src/platform/photo.ts` turns picked photos into upright JPEGs of at most 1920 pixels before they are queued, matching the Android app, and converts formats reviewers may not be able to open. It relies on the web view's own decoder, which reads HEIC on iOS but not on Android; a photo it cannot decode is sent unchanged.
+
+Status: Per-file progress and photo preparation implemented (component and unit tests). HEIC on Android needs a native decoder; camera-only challenges remain Decision.
 
 ### OW-11
 
@@ -211,6 +213,8 @@ Status: Partial / Verify (styling review of the advisory audit remains).
 ### OW-13
 
 **Finish brand rollout.** The retained store feature graphic still uses the old compass mark and NFC-only wording. Refresh it from the approved mark/current product, then validate current store requirements. Printable signs, social previews and exports need deliberate brand adoption; native icons need device/store inspection. Legacy iOS dark/tinted icon variants remain a design decision. See [brand](../visual-system/brand.md) and [release checklist](../store-submission/release-checklist.md).
+
+Shipped 2026-12-25: links to the site show a title, description and picture (`web/public/landing/share-card.jpg`) made from the landing page.
 
 Status: Partial / Verify.
 
@@ -262,7 +266,9 @@ Status: Implemented (backend, component and browser/native-artifact smoke tests)
 
 **Quizzes (PF-15).** A collection of rich questions using text/multiple choice and images, with organizer-defined question points and a minimum passing score. A quiz can be a base's challenge or a game-wide objective, initially hidden and unlocked by completing a base. Reuse question authoring/grading instead of constructing artificial bases/assignments for every question. Define attempts/resume, team-shared answers versus an individual's draft, retries, optional manual review and threshold finalization. Distinguish quiz pass scoring, game-point awards and platform XP; passing must not accidentally award a base multiple times. Build multiple choice → base-bound quiz → game-wide availability (PF-12) and completion unlocks. Question/result visibility must not leak answer keys or hidden content.
 
-Status: Missing / Decision.
+Shipped 2026-12-04, switched off: base-bound quizzes (V90) with organizer setup, offline player answering and operator review. Authoring stays hidden until `QUIZ_AUTHORING_ENABLED` is set to `true` on the server. Game-wide quizzes and completion unlocks have not been started.
+
+Status: Partial / Decision (when to switch base quizzes on).
 
 ### OW-36
 
@@ -371,13 +377,17 @@ Status: Verify / Decision.
 
 Shipped 2026-09-16: `StageService.openTriggeredStagesAfterCommit` activates trigger stages after the unlocking commit, from approved/correct submissions, mark-completed, or check-in when the game unlocks on check-in. Activation is idempotent.
 
-Status: Implemented.
+Manual stages, the default kind, had the same gap: no operator control ever opened one. An operator can now open the next stage while the game is live, from the stage strip or the stage editor, and `stages.opened_at` (V92) records when a stage first opened. A base placed on the map now joins the stage selected there; before, the server ignored the stage of a new base. Erasing progress closes the later stages again, and deleting the open first stage opens the one that takes its place. Scheduled opening times are saved in the operator's own time zone.
+
+Status: Implemented (backend and component tests).
 
 ### OW-22
 
 **Use generated thumbnails.** `service/ThumbnailService.java` produces `_thumb.jpg` objects, but no current frontend/API consumer was found. Serve authorized thumbnails in media/review lists or stop generating unused assets; preserve original files.
 
 Shipped 2026-09-23: `GET /api/games/{id}/files/{name}/thumbnail` is authorized on the original file and serves the thumbnail when it exists, else the original. Review's inline photo previews use it; opening a photo shows the original. The JDK decoders cover JPEG and PNG only, so HEIC and WebP photos get no thumbnail and preview from the original (browsers other than Safari cannot show HEIC); that belongs to the OW-10 media-format decision.
+
+Thumbnails are turned upright using the photo's EXIF orientation, read at reduced resolution, skipped above 64 megapixels, and rendered two at a time, so uploads cannot exhaust the server's memory.
 
 Status: Implemented for operator review (controller and component tests). The player app does not load submitted photos from the server, so no player thumbnail route was added.
 
@@ -400,6 +410,8 @@ Status: Implemented (scope labelled; controller tests).
 ### OW-25
 
 **Conditional snapshot responses.** The proposed `snapshot?lastSeenVersion=N` → 204 optimization is not implemented in `GameSnapshotController`. Optional bandwidth work; current full snapshots already provide correctness. Specify client/version semantics before adding it.
+
+The player's `GET /data` download is the larger cost. Pictures added in the challenge editor are embedded in the challenge text, and the app downloads everything again after each check-in and answer: ten pictures measured 2.5 MB per download (2026-12-25). Serving them as separate files that the app keeps for offline use would fix it, but changes the editor, import/export and offline storage together.
 
 Status: Missing / Decision.
 

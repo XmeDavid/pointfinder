@@ -139,7 +139,7 @@ test('a different path: both routes are built in the grid', async ({ page }) => 
   const title = page.getByTestId('tour-bubble-title')
   await expect(title).toHaveText('Same bases, opposite starts')
   await page.getByTestId('tour-next').click()
-  await expect(title).toHaveText('Open Assignments')
+  await expect(title).toHaveText('Open Who gets what')
   await page.locator('[data-testid="assignment-grid-btn"]:visible').click()
   await expect(title).toHaveText('Falcons: A→1, B→2, C→3')
 
@@ -182,7 +182,7 @@ test('a variable outcome: a team variable used in the completion text', async ({
   await page.getByTestId('tour-next').click()
   await expect(title).toHaveText('Open the pinned challenge')
   await page.locator('[data-testid="challenge-item-c1"]:visible').click()
-  await expect(title).toHaveText('Name the variable')
+  await expect(title).toHaveText('Name the value')
   await page.getByTestId('variable-key-input').fill('next')
   await expect(title).toHaveText('Add it')
   await page.getByTestId('add-variable-btn').click()

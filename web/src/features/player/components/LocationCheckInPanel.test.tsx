@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocationStore } from '@/app/player/locationStore'
+import * as platform from '@/platform'
 import { LocationCheckInPanel } from './LocationCheckInPanel'
 
 const BASE = { lat: 40.09, lng: -8.87, radiusM: 20 }
@@ -26,6 +27,7 @@ describe('LocationCheckInPanel', () => {
   it('offers the settings screen when permission was denied', async () => {
     const geolocation = await import('@/platform/geolocation')
     const open = vi.spyOn(geolocation, 'openLocationSettings').mockResolvedValue()
+    vi.spyOn(platform, 'isNative').mockReturnValue(true)
     setLocation({ status: 'denied' })
     renderPanel()
     expect(screen.getByTestId('player-location-panel')).toHaveTextContent("Location is off, so this base can't unlock.")
@@ -61,7 +63,7 @@ describe('LocationCheckInPanel', () => {
     setLocation({ fix: { lat: 40.0903, lng: -8.87, accuracy: 90, capturedAt: Date.now() } })
     renderPanel({ claimable: false })
     expect(screen.getByTestId('player-im-here-btn')).toBeDisabled()
-    expect(screen.getByText('Stay near the base for a minute to enable this.')).toBeInTheDocument()
+    expect(screen.getByText('It opens by itself when you arrive. The button works after a minute close by.')).toBeInTheDocument()
   })
 
   it('claims presence once the dwell rule is met', async () => {

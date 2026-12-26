@@ -1,7 +1,6 @@
 {
   "common": {
     "appName": "PointFinder",
-    "missionControl": "PointFinder",
     "save": "Guardar",
     "cancel": "Cancelar",
     "create": "Criar",
@@ -36,7 +35,6 @@
     "allTypes": "Todos os Tipos",
     "allBases": "Todas as Bases",
     "noSubmissions": "Sem submissões ainda",
-    "totalSubmissions": "Total de Submissões",
     "pendingInvitations": "Convites Pendentes",
     "inviteOperator": "Convidar Operador",
     "unknown": "Desconhecido",
@@ -65,10 +63,10 @@
       "deleteChallengeDescription": "Esta ação não pode ser anulada.",
       "deleteChallengeCascade_one": "Também será removida {{count}} atribuição.",
       "deleteChallengeCascade_other": "Também serão removidas {{count}} atribuições.",
-      "deleteStageTitle": "Eliminar esta fase?",
-      "deleteStageDescription": "As bases nesta fase serão retiradas dela. Esta ação não pode ser anulada.",
-      "deleteStageCascade_one": "Esta fase contém {{count}} base.",
-      "deleteStageCascade_other": "Esta fase contém {{count}} bases.",
+      "deleteStageTitle": "Eliminar esta etapa?",
+      "deleteStageDescription": "As bases nesta etapa serão retiradas dela. Esta ação não pode ser anulada.",
+      "deleteStageCascade_one": "Esta etapa contém {{count}} base.",
+      "deleteStageCascade_other": "Esta etapa contém {{count}} bases.",
       "deleteTeamTitle": "Eliminar esta equipa?",
       "deleteTeamDescription": "Todos os jogadores e atribuições ligados a esta equipa serão afetados. Esta ação não pode ser anulada.",
       "deleteTeamMembers_one": "Esta equipa tem {{count}} membro.",
@@ -82,61 +80,70 @@
       "editing": "A editar {{value}}",
       "remove": "Remover {{value}}",
       "suggestions": "Valores da equipa"
-    }
+    },
+    "clearSearch": "Limpar pesquisa",
+    "searchPlaceholder": "Pesquisar..."
   },
   "auth": {
-    "signIn": "Entrar",
-    "signingIn": "A entrar...",
-    "signInDescription": "Inicie sessão para gerir os seus jogos PointFinder",
+    "signIn": "Iniciar sessão",
+    "signingIn": "A iniciar sessão…",
+    "signInDescription": "Para quem cria e orienta jogos.",
     "email": "Email",
     "password": "Palavra-passe",
-    "enterPassword": "Introduza a palavra-passe",
     "invalidCredentials": "Email ou palavra-passe inválidos",
-    "tooManyAttempts": "Demasiadas tentativas de login. Aguarde um momento e tente novamente.",
-    "serverError": "Erro no servidor. Tente novamente mais tarde.",
-    "joinTitle": "Junte-se ao PointFinder",
-    "joinDescription": "Foi convidado para ser operador de jogo. Crie a sua conta para começar.",
+    "tooManyAttempts": "Demasiadas tentativas. Espera um minuto e tenta de novo.",
+    "serverError": "Algo falhou do nosso lado. Tenta de novo daqui a pouco.",
+    "joinDescription": "Último passo: um nome e uma palavra-passe, e já podes criar jogos.",
     "fullName": "Nome",
-    "yourName": "O seu nome",
-    "confirmPassword": "Confirmar Palavra-passe",
-    "createAccount": "Criar Conta",
-    "creatingAccount": "A criar conta...",
+    "confirmPassword": "Confirmar palavra-passe",
+    "createAccount": "Criar conta",
+    "creatingAccount": "A criar conta…",
     "passwordsNoMatch": "As palavras-passe não coincidem",
-    "nameRequired": "Por favor, insira o seu nome",
+    "nameRequired": "Escreve o teu nome",
     "passwordTooShort": "A palavra-passe deve ter pelo menos 8 caracteres",
-    "registrationFailed": "Registo falhou. O convite pode ter expirado.",
-    "forgotPassword": "Esqueceu a palavra-passe?",
-    "forgotPasswordTitle": "Recuperar Palavra-passe",
-    "forgotPasswordDescription": "Introduza o seu email e enviaremos um link para redefinir a sua palavra-passe.",
-    "forgotPasswordSuccess": "Se existir uma conta com esse email, enviámos um link de recuperação. Verifique a sua caixa de entrada.",
-    "forgotPasswordError": "Algo correu mal. Tente novamente.",
-    "sendResetLink": "Enviar Link de Recuperação",
-    "backToSignIn": "Voltar ao início de sessão",
-    "resetPassword": "Redefinir Palavra-passe",
-    "resetPasswordDescription": "Introduza a sua nova palavra-passe abaixo.",
-    "newPassword": "Nova Palavra-passe",
-    "resettingPassword": "A redefinir...",
-    "resetPasswordSuccess": "A sua palavra-passe foi redefinida com sucesso. Pode agora iniciar sessão com a nova palavra-passe.",
-    "resetPasswordError": "Falha ao redefinir a palavra-passe. O link pode ser inválido ou ter expirado.",
-    "registerDescription": "Introduza o seu email para começar.",
-    "registrationEmailSent": "Enviámos-lhe um email com um link para continuar o registo. Verifique a sua caixa de entrada.",
+    "registrationFailed": "Não foi possível criar a conta. O convite pode ter expirado.",
+    "forgotPassword": "Esqueceste a palavra-passe?",
+    "forgotPasswordTitle": "Esqueceste a palavra-passe?",
+    "forgotPasswordDescription": "Escreve o teu email e enviamos-te um link para escolheres outra.",
+    "forgotPasswordSuccess": "Se este endereço tiver conta, já vai a caminho um link para escolheres uma nova palavra-passe.",
+    "forgotPasswordError": "Algo correu mal. Tenta de novo.",
+    "sendResetLink": "Enviar link",
+    "resetPassword": "Guardar palavra-passe",
+    "resetPasswordDescription": "Vais usá-la a partir da próxima vez que entrares.",
+    "newPassword": "Nova palavra-passe",
+    "resettingPassword": "A guardar…",
+    "resetPasswordSuccess": "Já podes iniciar sessão com a nova.",
+    "resetPasswordError": "Não foi possível alterar a palavra-passe. O link pode ter expirado.",
+    "registerDescription": "Para quem cria e orienta jogos. Para jogar basta o código da equipa.",
+    "registrationEmailSent": "Abre o link no nosso email para concluir a tua conta.",
     "sendRegistrationLink": "Continuar",
-    "registrationRequestFailed": "Algo correu mal. Por favor, tente novamente.",
-    "emailPlaceholder": "email@exemplo.com",
-    "resetPasswordParticipant": "Feito. Abre a app PointFinder no telemóvel e inicia sessão com a nova palavra-passe."
+    "registrationRequestFailed": "Algo correu mal. Tenta de novo.",
+    "resetPasswordParticipant": "Feito. Abre a app PointFinder no telemóvel e inicia sessão com a nova palavra-passe.",
+    "offline": "Sem ligação. Verifica a internet e tenta de novo.",
+    "newHere": "Primeira vez aqui?",
+    "playing": "Vais jogar?",
+    "haveTeamCode": "Tenho um código de equipa",
+    "haveAccount": "Já tens conta?",
+    "createYourAccount": "Cria a tua conta",
+    "passwordHint": "Pelo menos 8 caracteres, uma maiúscula e um algarismo.",
+    "rememberedIt": "Já te lembraste?",
+    "checkInbox": "Vê a tua caixa de entrada",
+    "nothingArrived": "Não chegou nada passados uns minutos? Procura no spam ou confirma o endereço.",
+    "otherAddress": "Usar outro endereço",
+    "chooseNewPassword": "Escolhe uma nova palavra-passe",
+    "passwordChanged": "Palavra-passe alterada",
+    "linkExpired": "O link não funciona?",
+    "getNewLink": "Enviar outro"
   },
   "nav": {
     "games": "Jogos",
     "admin": "Admin",
     "operators": "Operadores",
-    "overview": "Vista Geral",
-    "basesAndChallenges": "Bases & Desafios",
     "bases": "Bases",
     "challenges": "Desafios",
     "assignments": "Atribuições",
     "teams": "Equipas",
     "notifications": "Notificações",
-    "gameSetup": "Configuração do Jogo",
     "monitor": "Monitorização",
     "dashboard": "Painel",
     "map": "Mapa",
@@ -147,30 +154,24 @@
     "results": "Resultados"
   },
   "admin": {
-    "title": "Painel de Administração",
+    "title": "Administração",
     "users": "Utilizadores",
-    "organizations": "Organizações",
+    "organizations": "Clubes",
     "searchUsers": "Pesquisar por nome ou email...",
     "searchOrgs": "Pesquisar por nome...",
     "noUsers": "Nenhum utilizador encontrado",
-    "noOrgs": "Nenhuma organização encontrada",
-    "userDetail": "Detalhes do Utilizador",
-    "orgDetail": "Detalhes da Organização",
+    "noOrgs": "Nenhum clube encontrado",
     "subscription": "Subscrição",
-    "overrides": "Substituições",
-    "quotaOverrides": "Substituições de Quota (JSON)",
-    "adminNote": "Nota de Administrador",
-    "saveOverrides": "Guardar Substituições",
-    "overridesSaved": "Substituições guardadas",
+    "overrides": "Ajustar plano",
+    "adminNote": "Nota de administração",
+    "saveOverrides": "Guardar alterações",
+    "overridesSaved": "Alterações guardadas",
     "games": "Jogos",
     "noGames": "Sem jogos",
     "storage": "Armazenamento",
-    "enterGame": "Entrar no jogo",
     "tier": "Plano",
     "status": "Estado",
-    "member": "membro",
-    "members": "membros",
-    "stripeCustomerId": "ID de cliente Stripe",
+    "stripeCustomerId": "Cliente Stripe",
     "gracePeriodEnd": "Fim do período de tolerância",
     "joined": "Registo",
     "billingCycle": "Ciclo de faturação",
@@ -181,31 +182,29 @@
     "club": {
       "newAction": "Novo clube",
       "newTitle": "Novo clube",
-      "newDesc": "Criar um clube depois de fechado o acordo. O administrador do clube entra de imediato ou recebe um convite para se registar.",
+      "newDesc": "Cria um clube depois de fechado o acordo. Quem o administra entra de imediato ou recebe um convite para se registar.",
       "name": "Nome do clube",
       "adminEmail": "E-mail do administrador do clube",
       "adminEmailHint": "Um endereço que já tenha conta entra já no clube. Qualquer outro recebe um convite de registo.",
       "termEnd": "Pago até",
-      "termEndHint": "Deixe vazio para que a primeira fatura paga defina o período.",
+      "termEndHint": "Deixa vazio para que a primeira fatura paga defina a data.",
       "note": "Nota interna",
       "createAction": "Criar clube",
       "created": "{{name}} criado",
       "adminAttached": "{{email}} já tinha conta e passa a administrar o clube.",
       "adminInvited": "Foi enviado um convite de registo para {{email}}. Ao aceitá-lo passa a proprietário.",
       "openClub": "Abrir clube",
-      "dealTitle": "O acordo",
-      "advancedJson": "Avançado: o JSON resultante",
-      "advancedJsonHint": "O que os limites acima enviam como quota overrides. Apenas leitura."
+      "dealTitle": "O acordo"
     },
     "limits": {
       "title": "Limites",
-      "newClubHint": "Pré-preenchido com o acordo padrão de clube. Altere o que este acordo definir de outra forma.",
+      "newClubHint": "Pré-preenchido com o acordo padrão de clube. Altera o que este acordo definir de outra forma.",
       "hint": "\"Padrão do plano\" deixa o limite ao plano. \"Ilimitado\" remove-o.",
       "members": "Membros",
       "liveGames": "Jogos em direto",
       "playersPerGame": "Jogadores por jogo",
       "basesPerGame": "Bases por jogo",
-      "operatorsPerGame": "Operadores por jogo",
+      "operatorsPerGame": "Organizadores por jogo",
       "fileSize": "Tamanho máximo de ficheiro",
       "storage": "Armazenamento de recursos",
       "locationCheckIn": "Check-in por localização",
@@ -215,7 +214,7 @@
       "tierDefault": "Padrão do plano",
       "on": "Ligado",
       "off": "Desligado",
-      "invalid": "Introduza um número acima de zero.",
+      "invalid": "Introduz um número acima de zero.",
       "modeFor": "Limite de {{limit}}",
       "activeGames": "Jogos ativos"
     },
@@ -233,7 +232,6 @@
       "confirm": "Envia {{amount}}, com vencimento em {{days}} dias, comprando {{months}} meses de período.",
       "sendAction": "Emitir e enviar"
     },
-    "backToGames": "Voltar aos jogos",
     "publications": {
       "tab": "Publicações",
       "intro": "Os jogos listados aparecem no Explorar. Destaca os que queres realçar, ou remove uma listagem que não deva ser pública; a organização mantém o jogo e o rascunho do resumo.",
@@ -281,14 +279,21 @@
       "badge": "Bloqueada"
     },
     "realtime": {
-      "tab": "Tempo real",
-      "intro": "Eventos em tempo real que um servidor não conseguiu entregar antes de expirarem. Jogadores e operadores recuperaram com o snapshot seguinte, por isso nada precisa de ser reenviado; um fluxo constante indica um problema de servidor ou de rede.",
-      "empty": "Não há eventos em tempo real falhados.",
+      "tab": "Atualizações",
+      "intro": "Atualizações em direto que um servidor não entregou a tempo. Jogadores e organizadores recuperaram na atualização seguinte, por isso nada precisa de ser reenviado; um fluxo constante indica um problema de servidor ou de rede.",
+      "empty": "Todas as atualizações chegaram.",
       "loadError": "Não foi possível carregar os eventos em tempo real falhados.",
       "total_one": "{{count}} evento falhado guardado",
       "total_other": "{{count}} eventos falhados guardados",
       "meta": "Servidor {{instance}}, jogo {{game}}, {{attempts}} tentativas, {{when}}"
-    }
+    },
+    "listError": "Não foi possível carregar.",
+    "about": "Sobre",
+    "address": "Endereço",
+    "memberCount_one": "{{count}} membro",
+    "memberCount_other": "{{count}} membros",
+    "noMembers": "Ainda sem membros",
+    "joinedOn": "Entrou a {{date}}"
   },
   "game": {
     "export": "Exportar Jogo",
@@ -307,28 +312,7 @@
     "selectedFile": "Ficheiro selecionado"
   },
   "games": {
-    "description": "Gerir os seus jogos e eventos PointFinder",
-    "newGame": "Novo Jogo",
-    "createGame": "Criar Jogo",
-    "noGames": "Ainda não há jogos. Crie o primeiro!",
-    "createTitle": "Criar Novo Jogo",
-    "createDescription": "Configure o básico. Pode configurar bases, desafios e equipas depois de criar.",
-    "gameName": "Nome do Jogo",
-    "gameNamePlaceholder": "ACREG 2026",
-    "gameDescriptionPlaceholder": "Descreva o jogo...",
-    "startDate": "Data de Início",
-    "endDate": "Data de Fim",
-    "dateFormatPlaceholder": "dd/mm/aaaa HH:mm",
-    "dateFormatHint": "Use o formato dd/mm/aaaa HH:mm (24 horas)",
-    "invalidDateFormat": "Formato de data inválido. Use dd/mm/aaaa HH:mm (24 horas).",
-    "creating": "A criar...",
-    "backToGames": "Voltar aos Jogos",
-    "operator_one": "{{count}} operador",
-    "operator_other": "{{count}} operadores",
-    "searchPlaceholder": "Pesquisar jogos...",
-    "myGames": "Os Meus Jogos",
-    "allGames": "Todos os Jogos",
-    "noMatchingGames": "Nenhum jogo corresponde aos filtros."
+    "newGame": "Novo jogo"
   },
   "status": {
     "setup": "Configuração",
@@ -337,7 +321,7 @@
     "baseProgress": {
       "not_visited": "Não visitada",
       "checked_in": "Check-in feito",
-      "submitted": "Submetido",
+      "submitted": "Resposta enviada",
       "completed": "Concluída",
       "rejected": "Rejeitado"
     },
@@ -351,9 +335,12 @@
     "syncAria": "Estado da ligação: {{label}}",
     "activity": {
       "check_in": "Check-in",
-      "submission": "Submissão",
+      "submission": "Resposta",
       "approval": "Aprovação",
-      "rejection": "Rejeição"
+      "rejection": "Rejeição",
+      "operator_override": "Ação do organizador",
+      "team_join": "Jogador entrou",
+      "team_switch": "Mudou de equipa"
     },
     "activityAria": "Evento de atividade: {{label}}",
     "locationSignal": {
@@ -383,7 +370,11 @@
       "linked": "NFC associado",
       "missing": "NFC em falta"
     },
-    "nfcAria": "Estado NFC: {{label}}"
+    "nfcAria": "Estado NFC: {{label}}",
+    "stage": {
+      "open": "Aberta",
+      "closed": "Fechada"
+    }
   },
   "lifecycle": {
     "goLive": "Iniciar Jogo",
@@ -391,28 +382,27 @@
     "goLiveConfirmDescription": "Isto tornará o jogo visível para as {{teams}} equipas. {{bases}} bases e {{challenges}} desafios estão prontos. Tens a certeza?",
     "endGame": "Terminar Jogo",
     "endGameConfirmTitle": "Terminar Jogo?",
-    "endGameConfirmDescription": "Isto terminará o jogo para as {{teams}} equipas. Os jogadores não poderão mais digitalizar bases ou enviar respostas.",
+    "endGameConfirmDescription": "O jogo termina para as {{teams}} equipas. Os jogadores deixam de poder fazer check-in nas bases ou enviar respostas.",
     "revert": {
       "sectionTitle": "Estado do jogo",
-      "currentStatus": "Estado atual:",
-      "toLive": "Voltar a decorrer",
-      "toLiveHint": "Retomar o jogo. Todo o progresso é mantido.",
-      "toSetup": "Voltar à configuração",
+      "toLive": "Retomar o jogo",
+      "toLiveHint": "As equipas podem voltar a jogar. Todo o progresso é mantido.",
+      "toSetup": "Voltar à preparação",
       "toSetupHint": "Devolver o jogo à configuração para poderes editá-lo.",
-      "confirmToLive": "Voltar a decorrer?",
-      "confirmToSetup": "Voltar à configuração?",
+      "confirmToLive": "Retomar o jogo?",
+      "confirmToSetup": "Voltar à preparação?",
       "progressQuestion": "O que deve acontecer ao progresso dos jogadores?",
       "keep": "Manter progresso",
-      "keepHint": "Submissões, check-ins e pontuações ficam exatamente como estão.",
+      "keepHint": "As respostas, os check-ins e as pontuações ficam exatamente como estão.",
       "erase": "Apagar progresso",
-      "eraseHint": "Submissões, check-ins e eventos são arquivados fora do jogo. Nada desaparece — o registo de auditoria guarda tudo.",
+      "eraseHint": "As respostas, os check-ins e os eventos são arquivados fora do jogo. Nada se perde: o registo de auditoria guarda tudo.",
       "resumeHint": "O jogo vai retomar. Todo o progresso é mantido.",
       "confirm": "Confirmar",
       "reverting": "A reverter…"
     },
-    "endFreezes": "Terminar congela os resultados. As submissões ainda por rever ficam sem revisão e não podem ser pontuadas depois.",
-    "endPendingReviews_one": "{{count}} submissão ainda está à espera de revisão.",
-    "endPendingReviews_other": "{{count}} submissões ainda estão à espera de revisão.",
+    "endFreezes": "Terminar congela os resultados. As respostas ainda por rever ficam sem revisão e não podem ser pontuadas depois.",
+    "endPendingReviews_one": "{{count}} resposta ainda está à espera de revisão.",
+    "endPendingReviews_other": "{{count}} respostas ainda estão à espera de revisão.",
     "endNoPending": "Nada está à espera de revisão.",
     "endSummaryFailed": "Não foi possível verificar as revisões pendentes. Ainda podes terminar o jogo."
   },
@@ -447,15 +437,17 @@
     "challengeVariables": "Variáveis do Desafio",
     "challengeVariablesDescription": "Variáveis específicas deste desafio, únicas por equipa. Use {{variableName}} no conteúdo, conteúdo de conclusão ou respostas corretas.",
     "saveFirstToAddChallengeVariables": "Guarde o desafio primeiro para adicionar variáveis específicas.",
-    "addVariable": "Adicionar Variável",
+    "addVariable": "Adicionar",
     "variableKeyPlaceholder": "ex. proximasCoordenadas",
-    "variableKeyHint": "Deve começar com uma letra, apenas letras, dígitos e underscores",
-    "duplicateKey": "Nome da variável já existe",
+    "variableKeyHint": "Começa por uma letra. Usa só letras, algarismos e _.",
+    "duplicateKey": "Esse nome já existe.",
     "valuePlaceholder": "Valor para esta equipa...",
     "previewAsTeam": "Pré-visualizar como Equipa",
     "selectTeamPreview": "Selecione uma equipa para pré-visualizar...",
-    "noTeams": "Crie equipas primeiro para definir variáveis",
-    "teamsFilledCount": "{{filled}}/{{total}} equipas"
+    "noTeams": "Cria primeiro uma equipa e depois dá a cada uma o seu valor.",
+    "teamsFilledCount": "{{filled}}/{{total}} equipas",
+    "save": "Guardar valores",
+    "remove": "Remover {{name}}"
   },
   "gameOperators": {
     "title": "Operadores do Jogo",
@@ -673,8 +665,7 @@
     "manualCheckInReasonLabel": "Motivo do operador (opcional)",
     "manualCheckInReasonPlaceholder": "ex. Falha de NFC, problema de GPS, avaria no dispositivo",
     "hasAccount": "Conta",
-    "identity": "Equipa",
-    "name": "Nome",
+    "name": "Nome da equipa",
     "color": "Cor",
     "joinCode": "Código de entrada",
     "copyJoinCode": "Copiar código de entrada",
@@ -687,13 +678,15 @@
     "maxPlayersInvalid": "Indica um número inteiro de 1 a 500, ou deixa vazio para não haver limite.",
     "overLimit": "Esta equipa já tem {{count}} jogadores. Novos jogadores são recusados até ter menos de {{max}}.",
     "full": "Cheia",
-    "journeyPreview": "Pré-visualização do percurso",
+    "journeyPreview": "O que esta equipa vai jogar",
     "noJourney": "Ainda não há atribuições",
     "ungrouped": "Sem etapa",
-    "variables": "Variáveis da equipa",
+    "variables": "Valores para cada equipa",
     "saveChanges": "Guardar alterações",
     "saveError": "Não foi possível guardar a equipa. As alterações continuam aqui; tenta novamente.",
-    "deleteTeam": "Eliminar equipa"
+    "deleteTeam": "Eliminar equipa",
+    "copied": "Copiado",
+    "joinCodeHint": "Os jogadores escrevem ou leem este código para entrar na equipa."
   },
   "notifications": {
     "description": "Enviar mensagens para as equipas no terreno",
@@ -716,7 +709,7 @@
       "failed": "Não passou",
       "passed": "Passou",
       "retryGranted": "Nova tentativa autorizada",
-      "rescued": "Conclusão registada pelo operador",
+      "rescued": "Marcada como concluída pela organização",
       "duplicate": "Recebida como duplicado",
       "duplicateCount": "Duplicados recebidos: {{count}}",
       "receivedAt": "Última receção: {{time}}",
@@ -738,7 +731,7 @@
       "answers": "Respostas e chave de correção",
       "grade": "{{earned}} / {{total}} na avaliação",
       "revisionMismatch": "A revisão original das perguntas não está disponível. A chave de correção não é apresentada.",
-      "audit": "Ações da operação",
+      "audit": "Ações da organização",
       "more": "Carregar mais tentativas"
     },
     "liveDashboard": "Painel em Direto",
@@ -756,15 +749,20 @@
     "viewingTeam": "A ver: {{team}}",
     "notVisited": "Não Visitado",
     "checkedIn": "Check-in",
-    "submitted": "Submetido",
+    "submitted": "Resposta enviada",
     "completed": "Concluído",
     "noChallenge": "Sem desafio atribuído",
     "latestPingBy": "Último ping: {{player}}",
-    "loadError": "Falha ao carregar dados do mapa. Algumas informações podem estar em falta."
+    "loadError": "Falha ao carregar dados do mapa. Algumas informações podem estar em falta.",
+    "ready": "Pronta",
+    "teamsDone": "{{done}} de {{total}} equipas concluíram",
+    "waiting_one": "{{count}} resposta à espera",
+    "waiting_other": "{{count}} respostas à espera",
+    "playersTogether_one": "{{count}} jogador: {{teams}}. Aproximar",
+    "playersTogether_other": "{{count}} jogadores próximos: {{teams}}. Aproximar"
   },
   "leaderboard": {
     "description": "Ranking das equipas por pontos",
-    "noScores": "Sem pontuações ainda. O jogo está a começar!",
     "challengesCompleted": "{{count}} desafios completados",
     "fullRankings": "Classificação Completa",
     "done": "feito"
@@ -818,9 +816,7 @@
     "noNotes": "Sem notas",
     "altVideo": "Vídeo da submissão",
     "altImage": "Imagem da submissão",
-    "altFile": "Ficheiro da submissão {{index}}",
-    "photoSubmission": "Submissão de foto",
-    "photoSubmissionCount": "Submissão de foto ({{current}}/{{total}})",
+    "altFile": "Ficheiro da resposta {{index}}",
     "feedbackLabel": "Feedback (opcional)",
     "feedbackPlaceholder": "Feedback opcional para a equipa...",
     "reject": "Rejeitar",
@@ -829,7 +825,7 @@
     "statusApproved": "Aprovado",
     "statusCorrect": "Correto",
     "actions": "Ações",
-    "override": "Substituir",
+    "override": "Alterar decisão",
     "correctAnswer": "Resposta Correta",
     "feedbackSent": "Feedback: {{feedback}}",
     "pointsLabelWithExpected": "Pontos ({{points}})",
@@ -844,9 +840,8 @@
     "reviewerHintLabel": "Dica para o revisor",
     "viewFullscreen": "Ver em ecrã inteiro",
     "openReview": "Rever submissão: {{team}} — {{challenge}}",
-    "expectedRaw": "Esperado (original)",
+    "expectedRaw": "Esperado, antes das variáveis",
     "expectedAnswer": "Resposta esperada",
-    "textAnswer": "Resposta em texto",
     "choiceAnswer": "Opções escolhidas",
     "chosen": "Escolhida",
     "correctOption": "Correta",
@@ -908,14 +903,15 @@
     "noBreakdown": "Ainda não há detalhes por equipa",
     "unstaged": "Sem etapa",
     "approvalRate": "Taxa de aprovação",
-    "pendingReviews": "Revisões pendentes",
     "noStatistics": "Ainda não há estatísticas",
     "noStatisticsHint": "Ainda não há desafios nem bases para apresentar.",
     "byChallenge": "Por desafio",
     "byBase": "Por base",
     "avgPoints": "Média de pontos",
     "teamsCheckedIn": "Equipas com check-in",
-    "challengesAttempted": "Desafios tentados"
+    "challengesAttempted": "Desafios tentados",
+    "soFar": "Resultados até agora",
+    "export": "Exportar"
   },
   "settings": {
     "title": "Definições",
@@ -975,7 +971,7 @@
   },
   "landing": {
     "nav": {
-      "operatorLogin": "Entrar",
+      "operatorLogin": "Iniciar sessão",
       "getStarted": "Começar",
       "howItWorks": "Como funciona",
       "forOrganizers": "Para organizadores",
@@ -986,72 +982,89 @@
       "language": "Idioma",
       "themeToDark": "Mudar para o tema escuro",
       "themeToLight": "Mudar para o tema claro",
-      "skipToContent": "Saltar para o conteúdo"
+      "skipToContent": "Saltar para o conteúdo",
+      "join": "Entrar num jogo"
     },
     "hero": {
       "title": "Transforma qualquer lugar numa aventura.",
-      "tagline": "Cria jogos ao ar livre. Explora em equipa. Faz cada paragem contar.",
-      "secondaryCta": "Ver como funciona",
-      "note": "Feito para jogar no mundo real",
-      "sceneAlt": "Três exploradores num trilho na floresta: dois a ler um mapa e a apontar em frente, um a ler um código QR num poste de madeira, com pinos verdes a marcar o percurso."
+      "tagline": "Coloca bases num mapa, esconde um desafio em cada uma e manda as tuas equipas à procura.",
+      "secondaryCta": "Ver como funciona"
     },
     "steps": {
-      "title": "Um pouco de planeamento. Muita aventura.",
-      "planTitle": "Constrói o teu jogo",
-      "planBody": "Coloca bases e adiciona desafios num mapa em minutos.",
-      "planAlt": "A mascote do PointFinder de T-shirt creme e boné verde, ajoelhada sobre um mapa a colocar um pino verde.",
-      "exploreTitle": "Explorem juntos",
-      "exploreBody": "Saiam para a rua, sigam o mapa e completem desafios em equipa.",
-      "exploreAlt": "Dois exploradores de T-shirts PointFinder a caminhar pela floresta com um telemóvel e um pino no mapa mais à frente.",
-      "checkInTitle": "Faz cada paragem contar",
-      "checkInBody": "Lê as bases, desbloqueia desafios e cria memórias que ficam.",
-      "checkInAlt": "A mascote do PointFinder a aproximar o telemóvel da placa NFC de um poste de madeira, com um novo cartão de desafio a aparecer."
+      "title": "Um pouco de planeamento.\nMuita aventura.",
+      "place": {
+        "title": "Coloca as tuas bases",
+        "body": "Toca no mapa onde queres que algo aconteça: uma fonte, uma ponte, o carvalho grande atrás da escola. Dá a cada base uma pergunta, uma fotografia para tirar ou algo para fazerem juntos.",
+        "alt": "O guia ajoelhado sobre um mapa de papel, a colocar um pino verde."
+      },
+      "leave": {
+        "title": "Deixa algo para encontrar",
+        "body": "Cola uma etiqueta NFC ou um código QR que imprimes a partir do jogo. Ou não deixes nada e usa a localização do telemóvel para o check-in da equipa.",
+        "alt": "Um poste de madeira junto a uma porta antiga da vila com uma etiqueta iluminada, e o guia a aproximar um telemóvel."
+      },
+      "send": {
+        "title": "Manda as equipas para a rua",
+        "body": "Entram com um código, escolhem uma base no mapa e põem-se a andar. Em cada paragem fazem o check-in, abrem o desafio e resolvem-no juntos.",
+        "alt": "Três amigos a caminhar num trilho da floresta até à próxima base, um deles a apontar em frente."
+      }
     },
     "organizers": {
-      "title": "No terreno. Sempre a par.",
-      "body": "Coloca bases, liga desafios e acompanha as tuas equipas a partir de um único espaço de trabalho.",
-      "guideAlt": "A mascote guia do PointFinder de mochila e T-shirt creme a apontar para o espaço de trabalho.",
-      "screenshotAlt": "O modo Acompanhar do PointFinder: um mapa em direto da Costa de Lavos com quatro bases numeradas, estatísticas das equipas, um feed de atividade em direto e uma classificação.",
-      "caption": "O modo Acompanhar em direto, com um jogo fictício na Costa de Lavos, Portugal.",
+      "title": "No terreno.\nSempre a par.",
+      "body": "Vê onde está cada equipa e o que envia, a partir de um portátil no acampamento ou do telemóvel no bolso.",
+      "screenshotAlt": "O espaço de trabalho em direto do PointFinder: um mapa da Costa de Lavos com bases identificadas pelo nome, a posição das equipas e respostas por rever.",
+      "caption": "O espaço de trabalho em direto com um jogo inventado na Costa de Lavos, Portugal.",
       "attribution": "Dados do mapa © colaboradores do {{osm}}, © {{carto}}",
-      "imageUnavailable": "Captura de ecrã indisponível"
+      "review": {
+        "title": "As respostas vêm ter contigo",
+        "body": "Fotografias e respostas escritas chegam assim que as equipas as enviam. Aprova-as ou devolve-as com uma nota."
+      },
+      "rescue": {
+        "title": "Ajuda uma equipa parada",
+        "body": "A etiqueta desapareceu? Faz tu o check-in da equipa, e o registo mostra que foste tu."
+      },
+      "screen": {
+        "title": "Um ecrã para os outros",
+        "body": "Partilha uma ligação pública para quem ficou poder acompanhar o jogo."
+      }
     },
     "cta": {
       "title": "A tua próxima aventura começa aqui.",
-      "getApp": "Vais jogar hoje? Instala a app",
-      "ios": "iOS",
-      "android": "Android"
+      "ios": "App Store",
+      "android": "Google Play",
+      "sceneAlt": "O guia e dois amigos à volta de uma fogueira ao anoitecer, com uma tenda e lanternas atrás.",
+      "playingTitle": "Vais jogar hoje?",
+      "playingBody": "Instala a app ou entra já aqui com o código da tua equipa."
     },
     "pricing": {
       "label": "Preços",
       "title": "Simples para pessoas, flexível para clubes.",
-      "description": "Comece grátis, faça upgrade pessoal quando precisar de mais, ou fale connosco sobre um pacote para muitos operadores do clube.",
+      "description": "Começa grátis, muda de plano quando precisares de mais ou fala connosco sobre um plano para todo o clube.",
       "personal": "Pessoal",
       "monthly": "Pessoal mensal",
-      "monthlyDesc": "Para um operador criar e gerir jogos quando precisa.",
+      "monthlyDesc": "Para um organizador que cria e conduz jogos.",
       "yearly": "Pessoal anual",
       "yearlyDesc": "O mesmo acesso pessoal, pago uma vez por ano.",
       "monthlyToggle": "Mensal",
       "yearlyToggle": "Anual",
       "clubs": "Acordo para clube",
-      "clubsDesc": "Para clubes, regiões e organizações com vários operadores.",
+      "clubsDesc": "Para clubes, regiões e escolas com vários organizadores.",
       "custom": "À medida",
       "perMonth": "/ mês",
       "perYear": "/ ano",
-      "yearlySavings": "Poupa €17.88 vs mensal",
+      "yearlySavings": "Poupa 17,88 € face ao mensal",
       "yearlyOfferSavings": "Poupa 17,88 € por ano com pagamento anual",
       "clubsSavings": "Mais barato em pacote",
       "personalFeatureGames": "Criar e gerir jogos PointFinder",
-      "personalFeatureOperator": "Conta pessoal de operador",
-      "personalFeatureUploads": "Mapas, check-ins por NFC, QR e localização, submissões e monitorização ao vivo",
-      "yearlyFeatureSavings": "Equivalente a €2.50 por mês",
+      "personalFeatureOperator": "A tua conta de organizador",
+      "personalFeatureUploads": "Mapas, check-ins por NFC, QR e localização, respostas em fotografia e vista em direto",
+      "yearlyFeatureSavings": "Equivale a 2,50 € por mês",
       "yearlyFeatureEquivalent": "Paga uma vez e poupa cerca de 37%",
-      "clubFeatureBundle": "Todos os operadores do clube num espaço de trabalho partilhado",
+      "clubFeatureBundle": "Todos os organizadores do clube num espaço partilhado",
       "clubFeatureVolume": "Limites de jogos, membros e armazenamento à medida do teu clube",
       "clubFeatureNoJuggling": "Uma única fatura para o clube, tratada e emitida por nós",
       "startPersonal": "Começar mensal",
       "startYearly": "Começar anual",
-      "contactUs": "Contacte-nos",
+      "contactUs": "Fala connosco",
       "free": "Grátis",
       "freeDesc": "Para experimentar o PointFinder ou gerir um primeiro jogo pequeno.",
       "freeFeatureGame": "Criar o primeiro jogo",
@@ -1063,8 +1076,72 @@
     "footer": {
       "tagline": "Explorem mais juntos.",
       "privacyPolicy": "Política de Privacidade",
-      "operatorLogin": "Entrar",
-      "copyright": "© {{year}} PointFinder. Todos os direitos reservados."
+      "operatorLogin": "Iniciar sessão",
+      "copyright": "© {{year}} PointFinder. Todos os direitos reservados.",
+      "navigation": "Mais sobre o PointFinder"
+    },
+    "board": {
+      "alt": "Um tabuleiro feito de peças de mapa. Uma vila antiga com seis telhados vermelhos, um bosque com um lago entre as árvores, um acampamento com duas tendas e uma fogueira, e uma montanha com neve e um monte de pedras no sopé.",
+      "bases": "Bases no tabuleiro",
+      "solvedBase": "{{base}}, resolvida",
+      "progress": "Base {{n}} de {{total}}",
+      "wrong": "Essa não. Olha outra vez para o mapa.",
+      "right": "Certo. Próxima paragem: {{base}}.",
+      "finishedTitle": "Encontraste as quatro bases",
+      "finishedBody": "A ideia é esta. As tuas bases podem estar em qualquer lugar aonde se chegue a pé.",
+      "makeYours": "Cria o teu jogo",
+      "again": "Jogar outra vez",
+      "town": {
+        "name": "Vila antiga",
+        "question": "Quantos telhados vermelhos consegues contar?",
+        "answers": [
+          "Cinco",
+          "Seis",
+          "Sete"
+        ]
+      },
+      "forest": {
+        "name": "Bosque",
+        "question": "O que se esconde entre as árvores?",
+        "answers": [
+          "Um lago",
+          "Uma gruta",
+          "Um poço"
+        ]
+      },
+      "camp": {
+        "name": "Acampamento",
+        "question": "Quantas tendas estão montadas?",
+        "answers": [
+          "Uma",
+          "Duas",
+          "Três"
+        ]
+      },
+      "summit": {
+        "name": "Cume",
+        "question": "O que mostra o caminho a quem passa?",
+        "answers": [
+          "Uma bandeira",
+          "Uma placa",
+          "Um monte de pedras"
+        ]
+      }
+    },
+    "kit": {
+      "title": "Leva pouco na mochila",
+      "phone": {
+        "title": "Um telemóvel por equipa",
+        "body": "iPhone ou Android. Todos entram com um código, sem criar conta."
+      },
+      "tags": {
+        "title": "Etiquetas ou papel",
+        "body": "Autocolantes NFC, códigos QR impressos ou apenas os próprios lugares."
+      },
+      "map": {
+        "title": "Funciona sem rede",
+        "body": "As respostas esperam no telemóvel e seguem sozinhas quando a ligação volta."
+      }
     }
   },
   "layout": {
@@ -1079,71 +1156,94 @@
     "reviewDesc": "Fila de submissões em painel dividido"
   },
   "live": {
-    "description": "Introduza um código de 6 caracteres para assistir ao jogo ao vivo",
-    "viewGame": "Ver Jogo",
-    "notFound": "Transmissão não encontrada",
-    "notFoundDescription": "Este código de transmissão é inválido ou a transmissão foi desativada.",
-    "backToEntry": "Voltar à introdução do código",
-    "codeInputPlaceholder": "ABC123"
+    "description": "Mostra o mapa e a classificação num ecrã grande. O organizador encontra o código nas definições do jogo.",
+    "viewGame": "Ver jogo",
+    "notFound": "Código ao vivo não encontrado. Confirma-o ou pergunta ao organizador se a página ainda está ligada.",
+    "entryTitle": "Ver um jogo ao vivo",
+    "codeLabel": "Código ao vivo",
+    "offline": "Sem ligação",
+    "offlineHint": "Esta página continua a tentar e abre o jogo sozinha.",
+    "live": "Ao vivo",
+    "reconnecting": "A religar",
+    "standings": "Classificação",
+    "finalStandings": "Classificação final",
+    "noTeams": "As equipas aparecem aqui assim que forem criadas.",
+    "basesDone": "{{done}} de {{total}} bases",
+    "baseTeams": "{{done}} de {{total}} equipas concluíram",
+    "baseLegend": "Em cada base: equipas que concluíram, de {{total}}",
+    "startingSoon": "Começa em breve",
+    "startingBody": "O mapa e a classificação abrem aqui quando o jogo começar.",
+    "gameOver": "Fim do jogo",
+    "winner": "Vitória",
+    "tie": "Primeiro lugar partilhado",
+    "thanks": "Obrigado por jogarem"
   },
   "faq": {
     "label": "FAQ",
-    "title": "Perguntas Frequentes",
-    "subtitle": "Tudo o que precisa de saber sobre como configurar e gerir jogos com o PointFinder.",
-    "backToHome": "Início",
+    "title": "Perguntas e respostas",
+    "subtitle": "Para quem está a pensar num jogo: um acampamento, uma escola, um clube, uma empresa, uma terra ou um grupo de amigos.",
     "categories": {
-      "gettingStarted": "Primeiros Passos",
-      "gameSetup": "Configuração do Jogo",
+      "gettingStarted": "Primeiros passos",
+      "gameSetup": "Criar um jogo",
       "playing": "Jogar",
-      "operator": "Operador e Monitorização",
-      "platform": "Plataforma"
+      "operator": "Orientar ao vivo",
+      "platform": "Telemóveis, mapas e idiomas"
     },
     "gettingStarted": {
       "whatIsQ": "O que é o PointFinder?",
-      "whatIsA": "O PointFinder é uma plataforma de jogos de aventura baseada em NFC, concebida para organizações de desbravadores, escutismo e jovens. Os organizadores colocam tags NFC físicas em locais exteriores (bases), criam desafios para as equipas completarem e monitorizam tudo em tempo real através de um painel web.",
+      "whatIsA": "Uma forma de transformar um lugar real num jogo. Pões bases num mapa e um desafio em cada uma. As equipas vão até lá, fazem check-in com o telemóvel e respondem, enquanto tu acompanhas tudo ao vivo.",
       "firstGameQ": "Como crio o meu primeiro jogo?",
-      "firstGameA": "Registe-se como operador e crie um novo jogo a partir do painel. Adicione bases com coordenadas GPS, escreva desafios (foto, texto ou quiz), organize os jogadores em equipas e inicie o jogo quando estiver pronto. A plataforma guia-o em cada passo com uma checklist de preparação.",
-      "equipmentQ": "Que equipamento preciso?",
-      "equipmentA": "Só precisa de tags NFC (autocolantes ou cartões baratos) e smartphones. Coloque tags NFC em cada base e as equipas usam a app iOS ou Android para as ler. O painel de administração web funciona em qualquer navegador."
+      "firstGameA": "Cria uma conta, começa um jogo novo e põe as bases no mapa. Depois escreve os desafios e adiciona as equipas. Uma lista mostra o que falta antes de abrires o jogo.",
+      "equipmentQ": "De que preciso?",
+      "equipmentA": "Um computador ou tablet para criar o jogo e pelo menos um telemóvel por equipa. Para as bases, usa autocolantes NFC baratos ou códigos QR impressos. Num plano pago basta a localização do telemóvel, sem nada para afixar.",
+      "whoQ": "Para quem é?",
+      "whoA": "Para qualquer grupo que goste de andar lá fora: acampamentos, escolas, clubes, empresas, terras, famílias e amigos. Funciona na floresta, na cidade e dentro de um edifício.",
+      "costQ": "Quanto custa?",
+      "costA": "Jogar é sempre grátis. Criar um primeiro jogo pequeno também; jogos maiores e check-in por localização precisam de um plano pago. Os preços estão na página inicial."
     },
     "gameSetup": {
-      "basesQ": "O que são bases?",
-      "basesA": "As bases são locais físicos onde se colocam tags NFC. Cada base é mapeada com coordenadas GPS e mostrada no mapa interativo. As equipas visitam as bases no terreno e leem a tag NFC para fazer check-in e receber o seu desafio.",
-      "challengesQ": "O que são desafios?",
-      "challengesA": "Os desafios são tarefas atribuídas em cada base. Podem exigir uma resposta em texto (com validação automática opcional), uma submissão de foto para revisão manual ou um quiz. Cada desafio tem uma pontuação que contribui para o resultado da equipa.",
-      "assignmentQ": "Como funciona a atribuição de desafios?",
-      "assignmentA": "Pode atribuir desafios às bases de duas formas: a atribuição uniforme dá a todas as equipas o mesmo desafio em cada base, enquanto a atribuição aleatória dá a cada equipa um desafio diferente por base. Também pode fixar desafios específicos a bases específicas para controlo total.",
-      "variablesQ": "O que são variáveis de equipa?",
-      "variablesA": "As variáveis de equipa são marcadores personalizados que define no texto do desafio e que são substituídos por valores únicos por equipa. Por exemplo, um desafio pode dizer \"Vai até {{nextCoordinates}}\" onde cada equipa recebe coordenadas diferentes, criando experiências personalizadas."
+      "basesQ": "O que é uma base?",
+      "basesA": "Um lugar a que as equipas têm de chegar: uma árvore, uma estátua, uma sala de aula. Tu escolhes como fazem check-in: encostar a uma tag NFC, ler um código QR ou estar perto o suficiente.",
+      "challengesQ": "Como pode ser um desafio?",
+      "challengesA": "Uma resposta escrita, uma foto ou vídeo, uma escolha entre opções, um quiz ou simplesmente chegar lá. Cada um vale os pontos que lhe deres.",
+      "assignmentQ": "Todas as equipas têm os mesmos desafios?",
+      "assignmentA": "Tu decides. Dá o mesmo a todas, liga um desafio a uma base ou baralha-os, para que equipas que se cruzam numa base não possam copiar.",
+      "variablesQ": "Cada equipa pode ter a sua pista?",
+      "variablesA": "Sim, com variáveis de equipa. Põe um marcador no texto do desafio e dá um valor diferente a cada equipa, como outro número, nome ou direção."
     },
     "playing": {
-      "joinQ": "Como é que as equipas aderem a um jogo?",
-      "joinA": "Os jogadores descarregam a app PointFinder (iOS ou Android), introduzem o código do jogo partilhado pelo organizador e juntam-se à sua equipa. Depois podem ver o mapa com as localizações das bases e começar a explorar.",
-      "nfcScanQ": "Como funciona a leitura NFC?",
-      "nfcScanA": "Quando uma equipa chega a uma base, encosta o telemóvel à tag NFC. A app lê a tag, verifica a base, faz o check-in da equipa e revela o desafio. Funciona com qualquer smartphone com NFC.",
-      "afterScanQ": "O que acontece após a leitura?",
-      "afterScanA": "Após a leitura, a equipa vê o seu desafio e submete uma resposta — texto ou foto. As respostas em texto podem ser validadas automaticamente, enquanto as submissões de foto vão para os operadores para revisão manual.",
-      "offlineQ": "Funciona offline?",
-      "offlineA": "Sim. As funcionalidades principais como leitura NFC e visualização de desafios funcionam sem ligação à internet. As submissões são guardadas localmente e sincronizadas automaticamente quando a ligação é restabelecida."
+      "joinQ": "Como entram as equipas?",
+      "joinA": "Cada equipa tem o seu código. Os jogadores leem-no ou escrevem-no, dizem o nome e estão dentro. Ninguém precisa de conta para jogar.",
+      "offlineQ": "E se não houver rede?",
+      "offlineA": "Continuem a jogar. Os check-ins e as respostas esperam no telemóvel e seguem quando a rede voltar. Abram o jogo uma vez com ligação antes de sair.",
+      "checkInQ": "O que acontece numa base?",
+      "checkInA": "A equipa faz check-in e o desafio abre. Responde no telemóvel e segue para a próxima base.",
+      "scoresQ": "Os jogadores veem a pontuação?",
+      "scoresA": "Não nos telemóveis. A classificação é do organizador, que a pode mostrar num ecrã grande ou guardar para o fim.",
+      "lostPhoneQ": "Um telemóvel avariou. Perdeu-se o progresso?",
+      "lostPhoneA": "O que foi enviado pertence à equipa e fica. O jogador volta a entrar noutro telemóvel com um código de regresso do organizador, ou com a sua conta, se lá guardou o jogo."
     },
     "operator": {
-      "monitorQ": "Como é que monitorizo um jogo ao vivo?",
-      "monitorA": "O admin web fornece um painel em tempo real com um mapa ao vivo com as posições das equipas, classificação com atualizações instantâneas, feed de atividade de todos os eventos e fila de revisão de submissões.",
-      "reviewQ": "Como funciona a revisão de submissões?",
-      "reviewA": "Quando as equipas submetem fotos, estas aparecem na fila de revisão do operador. Os operadores podem aprovar ou rejeitar cada submissão com feedback opcional. Submissões aprovadas atribuem pontos; rejeitadas notificam a equipa para tentar novamente.",
-      "broadcastQ": "Posso transmitir o jogo publicamente?",
-      "broadcastA": "Sim. Ative o modo de transmissão nas definições do jogo para gerar um link público. Espectadores podem assistir à classificação ao vivo, mapa e feed de atividade sem iniciar sessão — perfeito para projetar em eventos.",
-      "multipleQ": "Várias pessoas podem gerir um jogo?",
-      "multipleA": "Sim. O dono do jogo pode convidar outros operadores por email. Operadores convidados obtêm acesso total ao painel, revisão de submissões e ferramentas de monitorização."
+      "monitorQ": "O que vejo durante o jogo?",
+      "monitorA": "Um mapa com as equipas e as bases, as respostas à tua espera, o que acabou de acontecer e a classificação.",
+      "reviewQ": "Quem verifica as respostas?",
+      "reviewA": "Tu, ou o PointFinder quando deste a resposta certa com antecedência. Podes aprovar uma resposta ou devolvê-la com uma nota, e a equipa tenta de novo.",
+      "broadcastQ": "Os outros podem assistir?",
+      "broadcastA": "Sim. Liga a página ao vivo nas definições do jogo e abre o código num projetor ou telemóvel. Mostra o mapa e a classificação, e ninguém precisa de iniciar sessão.",
+      "multipleQ": "Podemos organizar em conjunto?",
+      "multipleA": "Sim. Convida os outros para o jogo por email. Podem criá-lo contigo e verificar respostas enquanto decorre."
     },
     "platform": {
-      "supportedQ": "Que plataformas são suportadas?",
-      "supportedA": "O PointFinder oferece aplicações nativas para iOS e Android (para jogadores e operadores no terreno) e um painel de administração web completo (para criação de jogos, gestão e monitorização ao vivo).",
-      "mapsQ": "Que opções de mapa existem?",
-      "mapsA": "Pode escolher entre vários fornecedores de mapas por jogo: OpenStreetMap, OpenStreetMap Clássico, CartoDB Voyager, CartoDB Positron e SwissTopo (incluindo vista satélite). A escolha do mapa aplica-se em todas as plataformas.",
-      "languagesQ": "Que idiomas são suportados?",
-      "languagesA": "O PointFinder está disponível em Inglês, Português e Alemão. A app deteta automaticamente o idioma do dispositivo e adapta-se."
-    }
+      "supportedQ": "Que telemóveis funcionam?",
+      "supportedA": "iPhone e Android, com a app PointFinder. As tags NFC precisam de um telemóvel que as leia; os códigos QR funcionam com qualquer câmara. Os jogos criam-se no navegador.",
+      "mapsQ": "Que mapas posso usar?",
+      "mapsA": "Mapas de ruas para o mundo inteiro, num estilo detalhado e noutro discreto, e os mapas oficiais da Suíça com fotografia aérea. Escolhes um por jogo.",
+      "languagesQ": "Que idiomas fala?",
+      "languagesA": "Inglês, português e alemão. Cada pessoa escolhe o seu. Os teus desafios ficam na língua em que os escreveres."
+    },
+    "back": "Voltar",
+    "stillAsking": "Falta alguma coisa?",
+    "stillAskingBody": "Escreve-nos e uma pessoa responde."
   },
   "errors": {
     "invalidUrl": "URL inválido",
@@ -1181,10 +1281,10 @@
     "INVOICE_NO_BILLING_CONTACT": "Este clube não tem contacto de faturação para faturar.",
     "INVOICE_STRIPE_CALL_FAILED": "O Stripe rejeitou a fatura. Verifique o valor e os dados de faturação.",
     "INVOICE_AMOUNT_INVALID": "Verifique o valor, os dias até ao vencimento e a duração do período.",
-    "TAG_MODIFIED_CONCURRENTLY": "Outro operador alterou esta etiqueta agora mesmo. Recarrega e tenta outra vez.",
-    "STAGE_NOT_FOUND": "Essa fase já não existe.",
-    "STAGE_GAME_MISMATCH": "Essa fase pertence a outro jogo.",
-    "STAGE_TRIGGER_BASE_NOT_FOUND": "A base que desbloqueia esta fase já não existe.",
+    "TAG_MODIFIED_CONCURRENTLY": "Outra pessoa da organização alterou esta etiqueta agora mesmo. Recarrega e tenta outra vez.",
+    "STAGE_NOT_FOUND": "Essa etapa já não existe.",
+    "STAGE_GAME_MISMATCH": "Essa etapa pertence a outro jogo.",
+    "STAGE_TRIGGER_BASE_NOT_FOUND": "A base que desbloqueia esta etapa já não existe.",
     "INVALID_CURRENT_PASSWORD": "A palavra-passe atual não está correta.",
     "INVALID_NEW_PASSWORD": "A nova palavra-passe não cumpre os requisitos.",
     "EMAIL_ALREADY_TAKEN": "Esse endereço de email já está a ser utilizado.",
@@ -1215,7 +1315,7 @@
     "PUBLICATION_ADMISSION_CLOSED": "Este jogo não está a aceitar novos jogadores.",
     "RATE_LIMITED": "Demasiadas tentativas. Espera um momento e tenta outra vez.",
     "QUOTA_BASES_PER_GAME_EXCEEDED": "Este jogo atingiu o limite de bases do teu plano.",
-    "QUOTA_OPERATORS_PER_GAME_EXCEEDED": "Este jogo atingiu o limite de operadores do teu plano.",
+    "QUOTA_OPERATORS_PER_GAME_EXCEEDED": "Este jogo atingiu o limite de organizadores do teu plano.",
     "QUOTA_ORG_MEMBERS_EXCEEDED": "A tua organização atingiu o limite de membros do plano.",
     "QUOTA_LIVE_GAMES_EXCEEDED": "A tua organização atingiu o limite de jogos ao vivo do plano.",
     "QUOTA_FILE_SIZE_EXCEEDED": "Esse ficheiro é maior do que o teu plano permite.",
@@ -1255,7 +1355,9 @@
     "GUEST_RESUME_INVALID": "$t(playerApp.join.resumeUnavailable)",
     "REJOIN_CODE_INVALID_OR_EXPIRED": "$t(playerApp.join.rejoinExpired)",
     "ACCOUNT_BLOCKED": "Esta conta foi bloqueada por um administrador. Contacta o suporte se achas que é um engano.",
-    "PUBLICATION_ON_HOLD": "Um administrador removeu este jogo do Explorar. Não pode voltar a ser listado até que o permita."
+    "PUBLICATION_ON_HOLD": "Um administrador removeu este jogo do Explorar. Não pode voltar a ser listado até que o permita.",
+    "INVALID_JOIN_CODE": "Esse código não corresponde a nenhuma equipa.",
+    "GAME_NOT_ACTIVE": "O jogo não está a decorrer."
   },
   "realtimeHealth": {
     "title": "Saúde em Tempo Real",
@@ -1327,8 +1429,8 @@
   },
   "workspace": {
     "personal": "Pessoal",
-    "createOrg": "Criar organização",
-    "orgName": "Nome da organização",
+    "createOrg": "Criar um clube",
+    "orgName": "Nome do clube",
     "modes": {
       "build": "Construir",
       "monitor": "Acompanhar",
@@ -1343,25 +1445,28 @@
     "settings": "Definições",
     "themeLight": "Mudar para modo claro",
     "themeDark": "Mudar para modo escuro",
-    "connectionIssue": "Problema de ligação: {{error}}"
+    "connectionIssue": "Problema de ligação: {{error}}",
+    "choose": "Escolher um espaço",
+    "allGames": "Jogos",
+    "panel": {
+      "seeMap": "Ver o mapa",
+      "raise": "Mostrar o painel todo"
+    }
   },
   "org": {
     "members": "Membros",
-    "inviteEmail": "operador@exemplo.com",
+    "inviteEmail": "nome@exemplo.com",
     "invite": "Convidar",
     "permissions": "Permissões",
-    "editPermissions": "Editar Permissões",
+    "editPermissions": "O que {{name}} pode fazer",
     "pendingInvites": "Convites pendentes",
     "inviteSent": "Convite enviado",
-    "invitedBy": "Convidado por",
     "revokeInvite": "Revogar",
-    "revoke": "Revogar",
-    "invitedToJoin": "Foste convidado para",
     "acceptInvite": "Aceitar",
     "clubTitle": "Os clubes são configurados por nós",
-    "clubIntro": "Um espaço de clube reúne os teus operadores, jogos e recursos num só sítio. Configuramo-lo contigo e acordamos os limites e o preço adequados ao teu clube.",
+    "clubIntro": "Um clube reúne os teus organizadores, jogos e recursos num só sítio. Configuramo-lo contigo e acordamos os limites e o preço certos para o teu clube.",
     "clubIncludesTitle": "O que inclui um clube",
-    "clubIncludesMembers": "Todos os operadores do clube num espaço de trabalho partilhado",
+    "clubIncludesMembers": "Todos os organizadores do clube num espaço partilhado",
     "clubIncludesResources": "Bases, desafios e uma biblioteca de recursos partilhados do clube",
     "clubIncludesLimits": "Limites de jogos, membros e armazenamento à medida do teu clube",
     "clubIncludesInvoice": "Uma única fatura para o clube, tratada e emitida por nós",
@@ -1381,7 +1486,7 @@
       "expired": "Expirado"
     },
     "perm": {
-      "operate": "Operar jogos",
+      "operate": "Conduzir jogos",
       "create": "Criar jogos",
       "delete": "Eliminar jogos",
       "invite": "Convidar membros",
@@ -1389,7 +1494,30 @@
       "billing": "Gerir faturação",
       "resources": "Gerir recursos"
     },
-    "declineInvite": "Recusar"
+    "declineInvite": "Recusar",
+    "games": "Jogos",
+    "inviteTitle": "Convidar alguém",
+    "inviteHint": "A pessoa recebe um email e entra no clube quando aceitar.",
+    "inviteLabel": "Endereço de email",
+    "memberLimit_one": "O teu clube chegou ao limite de {{count}} membro.",
+    "memberLimit_other": "O teu clube chegou ao limite de {{count}} membros.",
+    "people": "Pessoas",
+    "peopleHint": "Quem está no clube e o que cada pessoa pode fazer.",
+    "membersError": "Não foi possível carregar os membros.",
+    "allPermissions": "Pode fazer tudo",
+    "invitedByName": "Convite de {{name}}",
+    "standing": "Adesão",
+    "removeTitle": "Remover {{name}}?",
+    "removeConfirm": "Perde o acesso aos jogos e recursos de {{club}}. Podes voltar a convidar.",
+    "membersIntro": "Quem organiza jogos com {{club}}.",
+    "resourcesIntro": "Documentos e ficheiros para todos os jogos do clube.",
+    "chooseClub": "Qual clube?",
+    "chooseClubHint": "Tens o espaço pessoal aberto. Escolhe um clube para veres a página dele.",
+    "noClub": "Esta página é dos clubes",
+    "noClubHint": "Num clube, várias pessoas partilham jogos e recursos.",
+    "editPermissionsHint": "Todos os membros podem conduzir jogos.",
+    "invitation": "{{name}} convida-te para {{club}}.",
+    "invitationPlain": "Tens um convite para {{club}}."
   },
   "resources": {
     "title": "Recursos",
@@ -1397,17 +1525,14 @@
     "newDocument": "Novo documento",
     "search": "Pesquisar recursos...",
     "noResources": "Sem recursos",
-    "sharedWithPlayers": "Partilhado com jogadores",
     "folders": "Pastas",
     "newFolder": "Nova pasta",
     "rename": "Renomear",
     "deleteConfirm": "Tens a certeza que queres eliminar este recurso?",
     "deleteFolderConfirm": "Tens a certeza que queres eliminar esta pasta?",
-    "storageUsed": "Armazenamento utilizado",
-    "attachFile": "Anexar ficheiro",
     "pickResource": "Selecionar um recurso",
     "gameResources": "Recursos do jogo",
-    "orgResources": "Recursos da organização",
+    "orgResources": "Recursos do clube",
     "untitledDocument": "Documento sem título",
     "gameHelp": "Crie documentos ou carregue ficheiros para este jogo. Partilhe-os com os jogadores quando estiverem prontos.",
     "shareWithPlayers": "Partilhar com os jogadores",
@@ -1425,10 +1550,12 @@
     "deleteItem": "Eliminar {{name}}",
     "deleteFolder": "Eliminar pasta {{name}}",
     "deleteTitle": "Eliminar {{name}}?",
-    "deleteFolderTitle": "Eliminar a pasta {{name}}?"
+    "deleteFolderTitle": "Eliminar a pasta {{name}}?",
+    "noMatch": "Nada corresponde à pesquisa",
+    "noResourcesHint": "Junta regras, mapas ou notas de segurança uma vez e usa-os em todos os jogos."
   },
   "billing": {
-    "title": "Faturação & Plano",
+    "title": "Faturação e plano",
     "personal": "Espaço pessoal",
     "currentPlan": "Plano atual",
     "manageSub": "Gerir subscrição",
@@ -1444,9 +1571,9 @@
     "included": "Incluído",
     "notIncluded": "Não incluído",
     "monthly": "Mensal",
-    "successTitle": "Subscrição ativada!",
+    "successTitle": "A tua subscrição está ativa",
     "successDesc": "A tua subscrição está agora ativa.",
-    "goToDashboard": "Ir para o Dashboard",
+    "goToDashboard": "Ir para os teus jogos",
     "cancelledTitle": "Checkout cancelado",
     "cancelledDesc": "Não foram feitos cobranças. Podes tentar novamente.",
     "returnToBilling": "Voltar à faturação",
@@ -1456,14 +1583,14 @@
     "paymentFailed": "Pagamento falhou. Estamos a tentar novamente.",
     "gracePeriod": "A tua subscrição será congelada em breve. Atualiza o método de pagamento.",
     "resolve": "Resolver",
-    "operatorsPerGame": "Operadores por jogo",
+    "operatorsPerGame": "Organizadores por jogo",
     "basesPerGame": "Bases por jogo",
     "playersPerGame": "Jogadores por jogo",
     "maxFileSize": "Tamanho máximo de ficheiro",
     "resourceStorage": "Armazenamento de recursos",
     "billingPeriod": "Período de faturação",
     "renewsOn": "Renova em",
-    "history": "Histórico de Faturação",
+    "history": "Faturas",
     "noInvoices": "Ainda sem faturas",
     "loadMore": "Carregar mais",
     "invoiceStatus": {
@@ -1472,7 +1599,7 @@
       "failed": "Falhada",
       "void": "Anulada",
       "draft": "Rascunho",
-      "uncollectible": "Incobrável"
+      "uncollectible": "Não cobrada"
     },
     "tax": "Imposto",
     "refunded": "Reembolsado",
@@ -1481,57 +1608,69 @@
     "lineItemsLabel": "Itens",
     "paymentMethodLabel": "Método de pagamento",
     "proPlan": "Pro",
-    "proDesc": "Jogos ilimitados, mais operadores por jogo, uploads maiores e check-in por localização.",
+    "proDesc": "Jogos ilimitados, mais organizadores por jogo, ficheiros maiores e check-in por localização.",
     "perMonth": "/ mês",
     "perYear": "/ ano",
     "yearly": "Anual",
     "billingCycleLabel": "Ciclo de faturação",
     "yearlySavings": "Poupa 17,88 € face ao mensal",
     "yearlyOffer": "Poupa 17,88 € por ano com faturação anual",
-    "clubIncludesMembers": "Todos os operadores do clube num espaço de trabalho partilhado",
+    "clubIncludesMembers": "Todos os organizadores do clube num espaço partilhado",
     "clubIncludesResources": "Bases, desafios e uma biblioteca de recursos partilhados do clube",
     "clubIncludesInvoice": "Uma única fatura para o clube, tratada e emitida por nós",
-    "clubContact": "Fala connosco sobre um clube"
+    "clubContact": "Fala connosco sobre um clube",
+    "invoice": "Fatura",
+    "invoicesError": "Não foi possível carregar as faturas."
   },
   "profile": {
     "title": "Perfil",
     "tabs": {
       "general": "Geral",
-      "security": "Segurança",
+      "security": "Palavra-passe",
       "billing": "Faturação",
-      "dangerZone": "Zona de Perigo"
+      "dangerZone": "Eliminar conta"
     },
     "name": "Nome",
     "email": "Email",
-    "role": "Função",
-    "memberSince": "Membro desde",
+    "role": "És",
+    "memberSince": "Desde",
     "save": "Guardar",
     "cancel": "Cancelar",
-    "edit": "Editar",
-    "emailVerificationNote": "Um email de verificação será enviado para o novo endereço",
-    "emailVerificationSent": "Email de verificação enviado. Verifique a sua caixa de entrada.",
-    "emailConfirmed": "Endereço de email atualizado com sucesso.",
-    "nameUpdated": "Nome atualizado com sucesso.",
+    "edit": "Alterar",
+    "emailVerificationNote": "Enviamos uma confirmação para o novo endereço. Até a confirmares, fica o antigo.",
+    "emailVerificationSent": "Vê a tua caixa de entrada para confirmares o novo endereço.",
+    "emailConfirmed": "O teu novo endereço de email está confirmado.",
+    "nameUpdated": "Nome guardado.",
     "security": {
-      "currentPassword": "Password atual",
-      "newPassword": "Nova password",
-      "confirmPassword": "Confirmar nova password",
-      "changePassword": "Alterar password",
-      "passwordChanged": "Password alterada com sucesso. Outras sessões foram encerradas.",
-      "invalidCurrentPassword": "Password atual incorreta",
-      "passwordMismatch": "As passwords não coincidem"
+      "currentPassword": "Palavra-passe atual",
+      "newPassword": "Nova palavra-passe",
+      "confirmPassword": "Repetir a nova palavra-passe",
+      "changePassword": "Alterar palavra-passe",
+      "passwordChanged": "Palavra-passe alterada. A sessão terminou nos teus outros dispositivos.",
+      "invalidCurrentPassword": "Essa não é a tua palavra-passe atual.",
+      "passwordMismatch": "As duas palavras-passe são diferentes.",
+      "hint": "Ao alterá-la, a sessão termina nos teus outros dispositivos.",
+      "length": "Pelo menos 8 caracteres, uma maiúscula e um algarismo."
     },
     "dangerZone": {
-      "title": "Eliminar Conta",
-      "warning": "Esta ação é irreversível. Todos os seus dados serão permanentemente eliminados.",
-      "confirmEmail": "Escreva o seu email para confirmar",
+      "title": "Eliminar conta",
+      "warning": "A tua conta e todos os dados são eliminados de vez. Não é possível anular.",
+      "confirmEmail": "Escreve o teu email para confirmar",
       "deleteButton": "Eliminar a minha conta",
-      "activeGamesBlock": "Não é possível eliminar a conta enquanto tiver jogos ativos. Termine ou elimine-os primeiro.",
-      "deleted": "Conta eliminada com sucesso."
-    }
+      "activeGamesBlock": "Ainda tens jogos ativos. Termina-os ou elimina-os primeiro.",
+      "deleted": "A tua conta foi eliminada."
+    },
+    "account": "A tua conta",
+    "editField": "Alterar {{field}}",
+    "roles": {
+      "operator": "Organizador",
+      "admin": "Administrador",
+      "participant": "Jogador"
+    },
+    "appLanguage": "Idioma da aplicação"
   },
   "quota": {
-    "gameLimit": "Limite de jogos atingido. Atualiza o teu plano.",
+    "gameLimit": "Chegaste ao número de jogos ativos do teu plano. Termina um ou escolhe um plano maior.",
     "memberLimit": "Limite de membros atingido. Atualiza o teu plano."
   },
   "command": {
@@ -1545,7 +1684,7 @@
         "manualCheckIn": "Check-in manual",
         "manualCheckInDesc": "Contornar leitura NFC para esta equipa",
         "markCompleted": "Marcar como concluído",
-        "markCompletedDesc": "Atribuir pontos sem submissão",
+        "markCompletedDesc": "Atribuir pontos sem resposta",
         "unlockOverride": "Desbloquear base",
         "unlockOverrideDesc": "Tornar a base visível para a equipa"
       },
@@ -1558,30 +1697,49 @@
       "cancel": "Cancelar",
       "sending": "A enviar...",
       "confirm": "Confirmar",
-      "selectBase": "Seleciona a base..."
+      "selectBase": "Seleciona a base...",
+      "hint": "Para quando algo corre mal no terreno. Fica registado na atividade.",
+      "done": {
+        "checkIn": "Check-in feito",
+        "unlock": "Desbloqueada",
+        "completed": "Marcada como concluída"
+      }
     },
     "feed": {
-      "allTeams": "Todas as equipas"
+      "allTeams": "Todas as equipas",
+      "title": "Atividade em direto",
+      "filter": "Filtrar atividade",
+      "anyTime": "Qualquer hora",
+      "empty": "Ainda sem atividade. Os eventos aparecem aqui quando as equipas começarem a jogar.",
+      "emptyFilter": "Nenhuma atividade corresponde a este filtro.",
+      "justNow": "agora mesmo"
     },
     "notify": {
       "selectTeam": "Seleciona a equipa...",
       "placeholder": "Escreve a tua mensagem...",
       "send": "Enviar",
-      "sent": "Enviado!"
+      "sent": "Enviado!",
+      "title": "Mensagem às equipas",
+      "oneTeam": "Uma equipa",
+      "recent": "Recentes"
     },
     "leaderboard": {
       "noLocation": "Sem dados de localização",
       "lastSeenNow": "Visto agora mesmo",
       "lastSeen_one": "Visto há 1 min",
-      "lastSeen_other": "Visto há {{count}} min"
+      "lastSeen_other": "Visto há {{count}} min",
+      "title": "Classificação",
+      "empty": "Ainda sem pontos",
+      "viewAs": "Mostrar o mapa de {{team}}",
+      "viewAll": "Mostrar todas as equipas"
     },
     "stats": {
       "teams": "Equipas",
-      "pending": "Pendentes",
+      "pending": "À espera",
       "progress": "Progresso",
-      "elapsed": "Decorrido",
+      "elapsed": "Tempo",
       "players": "Jogadores",
-      "notify": "Notificar",
+      "notify": "Mensagem",
       "activity": "Atividade",
       "results": "Resultados",
       "label": "Resumo do jogo em direto"
@@ -1593,66 +1751,178 @@
       "unlinked": "{{file}} chegou, mas a resposta não foi enviada (há {{minutes}} min).",
       "unnamed": "Um ficheiro",
       "hint": "Os ficheiros estão seguros no telemóvel do jogador. Pede à equipa para abrir o PointFinder com ligação; o envio continua sozinho."
+    },
+    "attention": {
+      "title": "Precisa de ti",
+      "clear": "Nada precisa de ti agora.",
+      "oldest": "Mais antiga: {{age}}",
+      "atBase": "{{age}} em {{base}}, ainda sem resposta",
+      "lastSeen": "Vista há {{age}}",
+      "more_one": "Mais {{count}} equipa",
+      "more_other": "Mais {{count}} equipas",
+      "less": "Mostrar menos",
+      "toCheck_one": "{{count}} equipa a verificar",
+      "toCheck_other": "{{count}} equipas a verificar"
+    },
+    "base": {
+      "arrived": "chegou há {{age}}",
+      "challenges": "Desafios aqui",
+      "review_one": "Rever resposta",
+      "review_other": "Rever {{count}} respostas"
+    },
+    "team": {
+      "done_one": "{{count}} concluída",
+      "done_other": "{{count}} concluídas",
+      "bases": "Bases",
+      "underWay": "Em curso",
+      "view": "Ver o mapa dela",
+      "moreBases_one": "Mais {{count}} base",
+      "moreBases_other": "Mais {{count}} bases"
     }
   },
   "review": {
-    "title": "Submissões",
+    "title": "Respostas",
     "filters": {
-      "pending": "Pendentes",
+      "pending": "À espera",
       "all": "Tudo",
       "approved": "Aprovadas",
       "rejected": "Rejeitadas"
     },
     "allTeams": "Todas as equipas",
-    "emptyPending": "Tudo em dia! Sem submissões pendentes para rever.",
-    "emptyFilter": "Nenhuma submissão corresponde a este filtro.",
+    "emptyPending": "Nada à espera.",
+    "emptyFilter": "Nenhuma resposta corresponde a este filtro.",
     "unknownTeam": "Desconhecida",
     "unknownChallenge": "Desconhecido",
-    "backToSubmissions": "Voltar às submissões",
-    "selectOnePrompt": "Seleciona uma submissão da lista para a rever.",
-    "keyboardHintDesktop": "Usa ↑↓ para navegar, A para aprovar, R para rejeitar.",
+    "backToSubmissions": "Todas as respostas",
+    "selectOnePrompt": "Escolhe uma resposta da lista",
+    "keyboardHintDesktop": "Usa ↑↓ para navegar, A para aprovar e R para rejeitar.",
     "kbd": {
       "approve": "Aprovar",
       "reject": "Rejeitar",
       "navigate": "Navegar",
       "skip": "Saltar"
     },
-    "loading": "A carregar submissões...",
-    "loadError": "Não foi possível carregar submissões.",
-    "retry": "Tentar novamente"
+    "loadError": "Não foi possível carregar as respostas.",
+    "finish": {
+      "title": "Respostas todas revistas",
+      "hint": "As novas respostas aparecem aqui assim que uma equipa as enviar.",
+      "hintEnded": "O jogo terminou. Os resultados estão prontos.",
+      "noneTitle": "Ainda sem respostas",
+      "noneHint": "Quando uma equipa enviar uma resposta, ela fica aqui à tua espera.",
+      "back": "Voltar ao mapa",
+      "results": "Ver os resultados"
+    },
+    "position": "{{current}} de {{total}} à espera",
+    "points": "Pontos",
+    "notes": "Notas do organizador",
+    "resolvedFor": "Esperado para {{team}}",
+    "missingVariable": "\"{{key}}\" não tem valor para esta equipa.",
+    "gone": "Esta resposta já não está aqui.",
+    "fileError": "Não foi possível carregar este ficheiro.",
+    "photo": {
+      "zoomIn": "Aproximar",
+      "zoomOut": "Afastar",
+      "previous": "Foto anterior",
+      "next": "Foto seguinte"
+    }
   },
   "dashboard": {
-    "yourGames": "Os Teus Jogos",
-    "createYourFirst": "Cria o teu primeiro jogo para começar.",
-    "loadFailed": "Falha ao carregar jogos: {{err}}",
+    "yourGames": "Os teus jogos",
+    "createYourFirst": "Coloca algumas bases no mapa, escreve um desafio para cada uma e convida as equipas.",
+    "loadFailed": "Não foi possível carregar os teus jogos",
     "noMatches": "Nenhum jogo corresponde a \"{{query}}\".",
     "importBtn": "Importar",
     "searchPlaceholder": "Procurar jogos...",
-    "noGamesYet": "Ainda sem jogos"
+    "noGamesYet": "Ainda sem jogos",
+    "clubGames": "Jogos do clube",
+    "endsAt": "Termina {{when}}",
+    "liveSince": "Desde {{when}}",
+    "plannedFor": "Previsto para {{when}}",
+    "todo": {
+      "bases": "Adicionar bases",
+      "challenges": "Escrever desafios",
+      "tags_one": "Ligar {{count}} tag",
+      "tags_other": "Ligar {{count}} tags",
+      "teams": "Adicionar equipas",
+      "none": "Pronto para a última verificação"
+    },
+    "baseCount_one": "{{count}} base",
+    "baseCount_other": "{{count}} bases",
+    "teamCount_one": "{{count}} equipa",
+    "teamCount_other": "{{count}} equipas",
+    "answersWaiting_one": "resposta à espera",
+    "answersWaiting_other": "respostas à espera",
+    "nothingWaiting": "Sem respostas à espera",
+    "liveNow": "Em curso",
+    "openGame": "Abrir jogo",
+    "need": {
+      "answers_one": "{{count}} resposta espera por ti.",
+      "answers_other": "{{count}} respostas esperam por ti.",
+      "live_one": "{{count}} jogo em curso. Nada precisa de ti agora.",
+      "live_other": "{{count}} jogos em curso. Nada precisa de ti agora.",
+      "setup_one": "{{count}} jogo ainda em preparação.",
+      "setup_other": "{{count}} jogos ainda em preparação.",
+      "nothing": "Nada precisa de ti agora.",
+      "running_one": "{{count}} jogo em curso.",
+      "running_other": "{{count}} jogos em curso."
+    },
+    "seePlan": "Ver o teu plano",
+    "loadFailedHint": "Os teus jogos estão seguros. Verifica a ligação e tenta novamente.",
+    "onYourOwn": "Ou começa por tua conta:",
+    "clubNoGames": "{{club}} ainda não tem jogos",
+    "showAllGames": "Ver todos os jogos",
+    "clubPrompt": "Organizas com outras pessoas?",
+    "groups": {
+      "live": "Em curso",
+      "setup": "Em preparação",
+      "ended": "Terminados"
+    },
+    "showEnded": "Ver os {{count}} jogos terminados",
+    "firstGameTitle": "Cria o teu primeiro jogo",
+    "guided": "Mostra-me como",
+    "allYourGames": "Todos os teus jogos",
+    "libraryHint": "Tudo o que organizas está num só sítio.",
+    "openLibrary": "Abrir os teus jogos",
+    "lead": {
+      "live": "Em curso",
+      "setup": "Em preparação",
+      "ended": "Terminado"
+    },
+    "stillToDo": "Falta: {{list}}"
   },
   "import": {
-    "title": "Importar Jogo",
-    "description": "Carrega um ficheiro de exportação para criar um novo jogo com todas as bases, desafios e equipas.",
-    "invalidStructure": "Estrutura do ficheiro de exportação inválida",
-    "unsupportedVersion": "Esta versão do ficheiro de exportação não é suportada.",
-    "denied": "Não podes importar este jogo com as permissões ou definições atuais.",
-    "renameFailed": "Não foi possível alterar o nome do jogo importado.",
-    "failed": "Falha ao importar jogo. Tenta novamente.",
+    "title": "Importar um jogo",
+    "description": "Escolhe um ficheiro exportado do PointFinder. Ficas com um jogo novo com as mesmas bases, desafios e equipas.",
+    "invalidStructure": "Este não é um ficheiro de jogo do PointFinder.",
+    "failed": "Não foi possível importar o jogo. Tenta novamente.",
     "importing": "A importar...",
-    "importBtn": "Importar"
+    "importBtn": "Importar",
+    "chooseFile": "Ficheiro do jogo",
+    "counts": {
+      "bases_one": "{{count}} base",
+      "bases_other": "{{count}} bases",
+      "challenges_one": "{{count}} desafio",
+      "challenges_other": "{{count}} desafios",
+      "teams_one": "{{count}} equipa",
+      "teams_other": "{{count}} equipas",
+      "tags_one": "{{count}} etiqueta",
+      "tags_other": "{{count}} etiquetas",
+      "stages_one": "{{count}} etapa",
+      "stages_other": "{{count}} etapas"
+    }
   },
   "build": {
     "quiz": {
-      "capabilityError": "Não foi possível verificar se a edição está disponível",
+      "capabilityError": "Não conseguimos verificar se os questionários estão disponíveis.",
       "tooLarge": "O questionário excede 256 KiB. Encurte as perguntas ou as opções.",
-      "title": "Questionário com pontuação",
+      "title": "Questionário com pontos",
       "add": "Adicionar questionário com pontuação",
       "open": "Ver questionário",
-      "legacyNote": "Compatível: esta base tem um desafio fixo de texto com avaliação manual. Ao guardar, a resposta habitual passa a ser um questionário de equipa. Os pontos de jogo não mudam.",
-      "incompatible": "Use um desafio fixo de texto sem validação automática nem chave de respostas. Não pode estar noutra base nem ter atribuições incompatíveis.",
-      "setupOnly": "Após a configuração, o questionário fica disponível apenas para leitura.",
-      "disabled": "A edição de questionários não está ativa.",
-      "gamePoints": "Pontos de jogo em caso de aprovação",
+      "legacyNote": "As equipas respondem juntas a algumas perguntas em vez de escreverem uma resposta. Os pontos desta base não mudam.",
+      "incompatible": "Um questionário substitui uma resposta escrita avaliada por ti. Precisa de um desafio fixo igual para todas as equipas, usado só nesta base, sem verificação automática nem respostas aceites.",
+      "setupOnly": "Podes ler aqui o questionário. Só muda enquanto o jogo está a ser preparado.",
+      "disabled": "De momento não é possível editar questionários aqui.",
+      "gamePoints": "Pontos por passar",
       "minPassMarks": "Pontuação mínima para passar",
       "questionWeight": "Cotação da pergunta",
       "maximum": "Cotação máxima: {{count}}",
@@ -1672,14 +1942,15 @@
       "down": "Mover para baixo",
       "addQuestion": "Adicionar pergunta",
       "save": "Guardar questionário",
-      "revision": "Revisão no servidor: {{revision}}",
+      "revision": "Versão guardada: {{revision}}",
       "resolveDraft": "Rever o questionário por guardar na base {{base}}",
-      "retainedProgress": "Este questionário é só de leitura porque a base já tem progresso nesta edição do jogo.",
-      "localDraft": "Ver rascunho local do questionário",
-      "conflict": "A versão no servidor mudou. Verifique a versão mais recente antes de voltar a tentar.",
-      "compare": "Comparar com a versão do servidor",
-      "detach": "Desassociar questionário",
-      "detachWarning": "Desassociar o questionário desta base e repor as respostas habituais? As alterações não guardadas serão perdidas."
+      "retainedProgress": "Já houve equipas a jogar nesta base, por isso o questionário só pode ser lido.",
+      "localDraft": "Ver o teu questionário por guardar",
+      "conflict": "Outra pessoa guardou este questionário. Vê a versão dela antes de tentares de novo.",
+      "compare": "Comparar com a versão guardada",
+      "detach": "Remover questionário",
+      "detachWarning": "Remover este questionário e voltar à resposta escrita? As alterações por guardar perdem-se.",
+      "whyNot": "Preferes um quiz aqui?"
     },
     "filters": {
       "label": "Filtros rápidos",
@@ -1689,7 +1960,7 @@
       "noStage": "Sem etapa",
       "clear": "Limpar filtros"
     },
-    "openContent": "Abrir painel de conteúdo",
+    "openContent": "Bases, desafios e equipas",
     "mapLoading": "A carregar o mapa…",
     "mapUnavailable": "Não foi possível carregar o mapa. Verifica a ligação e tenta novamente.",
     "drawer": {
@@ -1702,18 +1973,15 @@
       "newChallenge": "Novo desafio",
       "newTeam": "Nova equipa",
       "newStage": "Nova etapa",
-      "autoAssign": "Ligar desafios automaticamente",
-      "documents": "Documentos"
+      "autoAssign": "Dar a cada base vazia um desafio ainda por usar",
+      "documents": "Documentos",
+      "autoAssignShort": "Preencher bases vazias"
     },
     "mapActions": "Ações do mapa",
     "placeBaseHere": "Colocar base aqui",
     "searchBases": "Procurar bases...",
     "searchBasesEmpty": "Nenhuma base corresponde à pesquisa",
     "noBasesYet": "Ainda sem bases",
-    "selectBasePrompt": "Seleciona uma base para ver os detalhes",
-    "selectChallengePrompt": "Seleciona um desafio para ver os detalhes",
-    "selectTeamPrompt": "Seleciona uma equipa para ver os detalhes",
-    "selectStagePrompt": "Seleciona uma fase para ver os detalhes",
     "baseNotFound": "Base não encontrada",
     "challengeNotFound": "Desafio não encontrado",
     "teamNotFound": "Equipa não encontrada",
@@ -1722,16 +1990,19 @@
     "searchChallengesEmpty": "Nenhum desafio corresponde à pesquisa",
     "noChallengesYet": "Ainda sem desafios",
     "noTeamsYet": "Ainda sem equipas",
-    "baseDescription": "Descrição da base...",
+    "baseDescription": "O que vale a pena saber sobre este lugar…",
     "correctAnswerPlaceholder": "Escreve uma resposta e prime Enter",
-    "operatorNotesPlaceholder": "Notas internas visíveis apenas para operadores...",
-    "completionPlaceholder": "O que as equipas veem após concluir este desafio...",
-    "challengeContentPlaceholder": "Conteúdo do desafio...",
+    "operatorNotesPlaceholder": "Só os organizadores veem isto. Os jogadores nunca.",
+    "completionPlaceholder": "Uma pista, uma história ou um parabéns, depois de resolvido…",
+    "challengeContentPlaceholder": "Diz às equipas o que fazer aqui…",
     "tagPlaceholder": "Nome da etiqueta...",
-    "variableKeyPlaceholder": "Chave da variável (p. ex. teamCode)",
-    "variableValuePlaceholder": "Valor...",
+    "variableKeyPlaceholder": "Nome, p. ex. nextPlace",
+    "variableValuePlaceholder": "Valor para esta equipa",
     "stage": {
-      "createFailed": "Falha ao criar fase: {{err}}"
+      "createFailed": "Falha ao criar etapa: {{err}}",
+      "bases_one": "{{count}} base",
+      "bases_other": "{{count}} bases",
+      "defaultName": "Etapa {{number}}"
     },
     "assignments": {
       "phoneHint": "Toca numa base para escolher o que cada equipa encontra lá.",
@@ -1746,7 +2017,7 @@
       "pickerPoints_one": "{{count}} pt",
       "pickerPoints_other": "{{count}} pts",
       "pickerLocationBound": "Ligado ao local",
-      "pickerPinned": "Fixado",
+      "pickerPinned": "Desafio fixo",
       "pickerAnswer": {
         "text": "Texto",
         "file": "Ficheiro",
@@ -1754,9 +2025,9 @@
         "single_choice": "Escolha única",
         "multiple_choice": "Escolha múltipla"
       },
-      "open": "Ligar desafios",
-      "title": "Ligar desafios",
-      "hint": "Um desafio por base. Todas as equipas partilham-no, ou cada equipa tem o seu — a grelha mantém um desafio numa base por equipa.",
+      "open": "Quem recebe o quê",
+      "title": "Quem recebe que desafio",
+      "hint": "Um desafio por base. Todas as equipas partilham-no, ou cada equipa tem o seu. Nenhuma equipa encontra o mesmo desafio duas vezes.",
       "close": "Concluído",
       "base": "Base",
       "allTeams": "Todas as equipas",
@@ -1784,10 +2055,10 @@
       "confirmMergeBody": "A escolha da primeira equipa passa a ser de todas; as escolhas das outras equipas desaparecem."
     },
     "unlocks": {
-      "title": "Revela bases",
+      "title": "Revela bases escondidas",
       "hint": "Quando uma equipa completa este desafio aqui, estas bases escondidas aparecem no seu mapa.",
-      "needsPinAndLocation": "Para revelar bases, fixa este desafio a uma base e torna-o preso ao local.",
-      "noHiddenBases": "Ainda não há bases escondidas para revelar. Esconde uma base na sua visibilidade primeiro.",
+      "needsPinAndLocation": "Para revelar bases, fixa este desafio a uma base e ativa “As equipas têm de estar na base”.",
+      "noHiddenBases": "Ainda não há bases escondidas. Abre uma base e esconde-a primeiro do mapa das equipas.",
       "claimedBy": "Já revelada por “{{challenge}}”"
     },
     "baseSubtitle": {
@@ -1796,16 +2067,15 @@
       "allTeams": "{{challenges}} · Todas as equipas",
       "teamSpecific": "{{challenges}} · {{count}} por equipa"
     },
-    "unavailablePin": "O desafio fixo não está disponível neste jogo.",
+    "unavailablePin": "O desafio fixo nesta base já não existe neste jogo.",
     "clearUnavailablePin": "Remover desafio fixo indisponível",
-    "fixedChallengeTitle": "Desafio fixo",
-    "fixedChallengeNote": "Impede a atribuição aleatória",
+    "fixedChallengeNote": "Fixo aqui: todas as equipas recebem exatamente este.",
     "previewNeedsTeam": "Cria pelo menos uma equipa para pré-visualizar",
     "selectTriggerBase": "Seleciona uma base...",
     "stageTransition": {
-      "scheduled": "Agendada {{time}}",
-      "trigger": "Gatilho: {{base}}",
-      "manual": "Manual"
+      "scheduled": "Abre às {{time}}",
+      "trigger": "Abre depois de {{base}}",
+      "manual": "És tu que abres"
     },
     "unknownBase": "Base desconhecida",
     "gameNotFound": "Jogo não encontrado",
@@ -1823,27 +2093,22 @@
       "partialFailure": "A base está guardada. Tenta novamente para concluir o desafio ou fecha para continuar a editá-la.",
       "failure": "Não foi possível guardar. O teu texto continua aqui.",
       "launching": "A iniciar…",
-      "goLive": "Iniciar jogo",
+      "goLive": "Começar o jogo",
       "launchFailed": "Não foi possível iniciar o jogo. Verifica a ligação e tenta novamente.",
       "firstBase": "Coloca a primeira base",
-      "firstBaseHint": "Aproxima o mapa do local do jogo e toca no mapa. Adiciona o desafio aí; fica disponível para todas as equipas."
+      "firstBaseHint": "Uma base é um lugar até onde as equipas caminham. Encontra a zona e toca no mapa."
     },
     "rules": {
-      "scoring": "Pontuação",
-      "notes": "Notas para os operadores",
-      "discovery": "Descoberta e localização",
-      "variables": "Respostas diferentes por equipa",
-      "afterCompletion": "Depois de concluir o desafio"
+      "variables": "Diferente para cada equipa"
     },
     "editor": {
-      "identity": "Desafio",
       "title": "Título",
-      "answerType": "Tipo de desafio",
+      "answerType": "O que as equipas enviam",
       "text": "Texto",
       "file": "Ficheiro",
       "none": "Nenhuma",
       "autoValidate": "Verificar respostas automaticamente",
-      "content": "Instruções para os jogadores",
+      "content": "O que os jogadores leem",
       "edit": "Editar",
       "preview": "Pré-visualizar",
       "editorMode": "Modo de edição",
@@ -1851,21 +2116,20 @@
       "answerConfiguration": "Respostas aceites",
       "correctAnswers": "Resposta(s) correta(s)",
       "noAnswers": "Ainda não há respostas definidas",
-      "unknownVariables": "Variáveis desconhecidas:",
-      "answerHint": "Quando a verificação automática está ativa, as respostas correspondentes são aprovadas. Podes usar valores diferentes para cada equipa.",
+      "unknownVariables": "Ainda por definir:",
+      "answerHint": "Uma resposta igual a uma destas é aceite logo; as outras vêm para ti. Também podes usar valores que mudam de equipa para equipa.",
       "points": "Pontos",
-      "notes": "Notas do organizador",
-      "location": "Requisitos de localização",
-      "physicalPresence": "Exigir presença no local",
+      "notes": "Notas para organizadores",
+      "location": "Onde as equipas têm de estar",
+      "physicalPresence": "As equipas têm de estar na base",
       "variables": "Valores da equipa para este desafio",
-      "afterCompletion": "Após a conclusão",
+      "afterCompletion": "O que as equipas veem depois",
       "delete": "Eliminar desafio",
       "tags": "Etiquetas",
       "name": "Nome",
-      "locationAndCheckIn": "Localização e entrada",
-      "moveBaseHint": "Toca no mapa para mover esta base.",
-      "preciseCoordinates": "Coordenadas exatas",
-      "visibility": "Visibilidade",
+      "moveBaseHint": "Toca neste mapa pequeno para mover a base.",
+      "preciseCoordinates": "Escrever coordenadas",
+      "visibility": "No mapa das equipas",
       "baseLocation": "Localização e entrada · {{method}}",
       "baseVisibility": "Visibilidade · {{visibility}}",
       "visible": "Visível",
@@ -1874,15 +2138,27 @@
       "newBase": "Nova base",
       "newChallenge": "Novo desafio",
       "createBaseError": "Não foi possível criar a base. Escolhe a posição para tentar novamente.",
-      "createEmptyChallenge": "Criar desafio vazio",
-      "challengeHere": "Desafio",
-      "chooseExistingChallenge": "Escolher um desafio existente",
-      "appearsAt": "Onde aparece este desafio",
+      "createEmptyChallenge": "Escrever um desafio",
+      "challengeHere": "O que as equipas fazem aqui",
+      "chooseExistingChallenge": "Usar um que já existe",
+      "appearsAt": "Onde as equipas o encontram",
       "single_choice": "Escolha única",
       "multiple_choice": "Escolha múltipla",
       "saveBaseFirst": "Não foi possível guardar a base. Corrija ou tente novamente antes de abrir o desafio.",
       "baseInvalid": "Corrija os dados da base antes de abrir o desafio.",
-      "resumingChallenge": "A concluir o desafio que começou…"
+      "resumingChallenge": "A concluir o desafio que começou…",
+      "checkInTitle": "Como as equipas dão entrada",
+      "checkInHint": "O que prova que uma equipa chegou a esta base.",
+      "moveTitle": "Onde fica",
+      "visibleHint": "As equipas veem esta base desde o início, ou quando a etapa dela abre.",
+      "hiddenHint": "As equipas só a veem quando um desafio a revela, ou quando a desbloqueias.",
+      "noTags": "Nenhuma",
+      "nothingYet": "Ainda nada",
+      "shortDescription": "Numa frase",
+      "physicalPresenceHint": "O desafio passa a pertencer a um lugar, por isso dá-lhe uma base.",
+      "presenceOn": "Na base",
+      "presenceOff": "Em qualquer lugar",
+      "unknownConfirm": "Estes valores de equipa ainda não existem: {{names}}\n\nAs equipas iam vê-los tal e qual. Guardar na mesma?"
     },
     "choice": {
       "options": "Opções",
@@ -1906,7 +2182,6 @@
       }
     },
     "stageEditor": {
-      "identity": "Etapa",
       "transition": "Quando esta etapa abre",
       "transitionType": {
         "scheduled": "Agendada",
@@ -1914,9 +2189,9 @@
         "manual": "Manual"
       },
       "scheduledAt": "Abre às",
-      "triggerBase": "Base de ativação (de etapas anteriores)",
+      "triggerBase": "Abre para todas quando a primeira equipa concluir",
       "noPreviousBases": "Não há bases de etapas anteriores",
-      "manualHint": "Ativada pelo organizador",
+      "manualHint": "Esta etapa fica fechada até a abrires durante o jogo.",
       "bases": "Bases nesta etapa ({{count}})",
       "noBases": "Ainda não há bases nesta etapa",
       "addExisting": "Adicionar base existente",
@@ -1925,8 +2200,87 @@
       "delete": "Eliminar etapa",
       "order": "Ordem das bases",
       "enforceOrder": "Visitar as bases desta etapa por ordem",
-      "enforceOrderHint": "As equipas fazem entrada nas bases desta etapa a partir da 1. As outras etapas mantêm a sua definição."
-    }
+      "enforceOrderHint": "As equipas fazem entrada nas bases desta etapa a partir da 1. As outras etapas mantêm a sua definição.",
+      "openNow": "Abrir etapa",
+      "openTitle": "Abrir {{stage}} para todas as equipas?",
+      "openDescription_zero": "Ainda não tem bases. Não podes voltar a fechar a etapa enquanto o jogo decorre.",
+      "openDescription_one": "A {{count}} base desta etapa aparece de imediato a todas as equipas. Não podes voltar a fechar a etapa enquanto o jogo decorre.",
+      "openDescription_other": "As {{count}} bases desta etapa aparecem de imediato a todas as equipas. Não podes voltar a fechar a etapa enquanto o jogo decorre.",
+      "openFailed": "Não foi possível abrir a etapa. Verifica a ligação e tenta novamente.",
+      "openFromStart": "Aberta desde o início: as equipas veem estas bases assim que o jogo começa."
+    },
+    "noStagesYet": "Ainda não há etapas",
+    "panel": {
+      "back": "Voltar a {{section}}"
+    },
+    "place": {
+      "title": "Onde fica a base?",
+      "hint": "Toca no mapa ou deixa-nos encontrar o lugar.",
+      "useLocation": "Usar a minha localização",
+      "locating": "A encontrar-te…",
+      "paste": "Ou cola coordenadas ou uma ligação de mapa",
+      "find": "Encontrar",
+      "notUnderstood": "Não conseguimos ler um lugar aí. Experimenta algo como 38.7223, -9.1393.",
+      "shortLink": "As ligações curtas escondem o lugar. Abre-a no navegador e copia o endereço completo, ou cola as coordenadas.",
+      "denied": "O PointFinder não pode usar a tua localização. Autoriza-a nas definições do dispositivo ou toca no mapa.",
+      "unavailable": "Não conseguimos encontrar-te. Tenta de novo ao ar livre ou toca no mapa.",
+      "confirmTitle": "É este o lugar?",
+      "confirmHint": "Toca no mapa se for noutro lugar.",
+      "accuracy": "O telemóvel sabe isto com cerca de {{count}} m de margem. Toca no mapa para ajustar.",
+      "confirm": "Colocar a base aqui",
+      "newSpot": "Nova base"
+    },
+    "list": {
+      "noTag": "Falta a etiqueta",
+      "noBase": "Ainda sem base",
+      "teams_one": "{{count}} equipa",
+      "teams_other": "{{count}} equipas",
+      "stages_one": "{{count}} etapa",
+      "stages_other": "{{count}} etapas",
+      "joinCode": "Código",
+      "basesHint": "Uma base é um lugar até onde as equipas caminham. Toca no mapa para criar uma.",
+      "challengesHint": "Um desafio é o que as equipas fazem quando chegam a uma base.",
+      "teamsHint": "Cada equipa recebe um código. Os jogadores usam-no para entrar.",
+      "stagesHint": "As etapas abrem grupos de bases, umas a seguir às outras. A maioria dos jogos não precisa."
+    },
+    "answerType": {
+      "text": "Resposta escrita",
+      "file": "Foto ou ficheiro",
+      "none": "Só dar entrada",
+      "single_choice": "Escolher uma",
+      "multiple_choice": "Escolher várias"
+    },
+    "answerHint": {
+      "text": "As equipas escrevem uma resposta. Avalias tu ou a aplicação verifica.",
+      "file": "As equipas enviam uma foto, um vídeo ou outro ficheiro, e tu avalias.",
+      "none": "Basta chegar à base. Não há nada para enviar.",
+      "single_choice": "As equipas escolhem uma opção. A aplicação verifica.",
+      "multiple_choice": "As equipas escolhem todas as opções certas. A aplicação verifica."
+    },
+    "tagsPage": {
+      "intro": "O que tens de levar a cada base antes de o jogo começar.",
+      "empty": "Ainda não há bases",
+      "emptyHint": "Coloca primeiro uma base no mapa. A etiqueta ou o código aparece aqui.",
+      "nfc": "Etiquetas NFC",
+      "linked": "{{done}} de {{count}} ligadas",
+      "needsPhone": "Para gravar uma etiqueta, abre este jogo na app PointFinder e encosta-lhe o telemóvel.",
+      "qr": "Códigos QR",
+      "qrHint": "Imprime-os e deixa um em cada base.",
+      "location": "Por localização",
+      "locationHint": "Nada a levar. As equipas fazem check-in quando estão perto.",
+      "within": "A menos de {{meters}} m"
+    },
+    "tagCreate": "Criar",
+    "tagNew": "Nova etiqueta",
+    "variableKeyRequired": "Dá-lhe primeiro um nome.",
+    "variableKeyInvalid": "Começa por uma letra. Usa só letras, algarismos e _.",
+    "variableKeyDuplicate": "Esse nome já existe.",
+    "createVariableTitle": "Novo valor por equipa",
+    "createVariableDescriptionChallenge": "Um nome neste desafio, com um valor diferente para cada equipa.",
+    "createVariableDescriptionGame": "Um nome em qualquer texto deste jogo, com um valor diferente para cada equipa.",
+    "variableKeyLabel": "Nome",
+    "variableValuesLabel": "O que cada equipa vê (podes preencher depois)",
+    "createVariableNoTeams": "Cria primeiro uma equipa e depois dá a cada uma o seu valor."
   },
   "command2": {
     "empty": {
@@ -1950,11 +2304,15 @@
     "over": "Limite ultrapassado",
     "empty": "Não há informação sobre os limites deste espaço de trabalho.",
     "error": "Não foi possível carregar os limites deste espaço de trabalho.",
-    "cycle": { "monthly": "Mensal", "annual": "Anual", "lifetime": "Vitalício" },
+    "cycle": {
+      "monthly": "Mensal",
+      "annual": "Anual",
+      "lifetime": "Vitalício"
+    },
     "used": "utilizado",
     "of": "de",
-    "unlimited": "ilimitado",
-    "usageTitle": "Utilização & Limites"
+    "unlimited": "Ilimitado",
+    "usageTitle": "Plano e utilização"
   },
   "invites": {
     "accept": "Aceitar",
@@ -1962,7 +2320,10 @@
     "declineConfirmTitle": "Recusar convite?",
     "declineConfirmDescription": "O convite será removido e não poderás entrar neste jogo através dele.",
     "declineFailed": "Falha ao recusar convite.",
-    "declined": "Convite recusado."
+    "declined": "Convite recusado.",
+    "invitation": "{{name}} convida-te para organizar {{game}}.",
+    "invitationPlain": "Tens um convite para organizar {{game}}.",
+    "aGame": "um jogo"
   },
   "playerApp": {
     "quiz": {
@@ -1978,9 +2339,9 @@
       "staleRevision": "O questionário mudou. Não é possível enviar respostas da versão anterior.",
       "staleRun": "Estas respostas pertencem a um jogo anterior e não podem ser usadas nesta partida.",
       "duplicateKept": "A tua equipa já respondeu. As tuas respostas ficaram guardadas para a organização.",
-      "localConflict": "Já foram entregues respostas diferentes neste dispositivo. As tuas alterações não foram enviadas.",
+      "localConflict": "Já foram enviadas respostas diferentes deste dispositivo. As tuas alterações não foram enviadas.",
       "cacheFailed": "Não foi possível guardar este questionário para uso offline. Mantém a ligação para o consultares.",
-      "oldContentUnavailable": "As perguntas desta versão já não estão disponíveis neste dispositivo. As respostas que entregaste não foram alteradas.",
+      "oldContentUnavailable": "As perguntas desta versão já não estão disponíveis neste dispositivo. As respostas que enviaste não foram alteradas.",
       "passed": "A tua equipa passou.",
       "failed": "A tua equipa não passou.",
       "exhausted": "Não restam tentativas. Pede uma nova tentativa à organização.",
@@ -2008,33 +2369,31 @@
       "loading": "A carregar…"
     },
     "welcome": {
-      "title": "PointFinder",
+      "title": "A tua próxima aventura começa aqui",
       "androidExpiredRecovery": "A tua sessão expirou. Para enviares o trabalho guardado, pede ao organizador um código de reentrada para o teu convidado original e escolhe Entrar num jogo. Um código de equipa cria um novo convidado e não recupera esse trabalho.",
       "androidLegacyQueue": "O trabalho offline antigo sem titular confirmado fica neste dispositivo. Não pode ser enviado automaticamente. Mantém a aplicação instalada e pede ajuda ao organizador.",
       "androidLeaveNotice": "Se saíres, os registos de chegada, as respostas e os ficheiros por enviar serão eliminados deste dispositivo. Para os manteres, fica no jogo e sincroniza primeiro.",
       "androidEraseNotice": "Eliminar a tua conta de jogador e o trabalho por enviar, incluindo os ficheiros em fila? Se a aplicação fechar durante a eliminação, terminará de remover o trabalho local na próxima abertura. Não é possível anular esta ação.",
-      "subtitle": "Explora, descobre e completa desafios com a tua equipa.",
+      "subtitle": "Encontra as bases, resolve os desafios e leva a tua equipa até ao fim.",
       "joinGame": "Entrar num jogo",
-      "operatorLogin": "Iniciar sessão"
+      "operatorLogin": "Iniciar sessão",
+      "joinHint": "Com o código do organizador",
+      "signInHint": "Para criar jogos ou encontrar os teus"
     },
     "join": {
       "title": "Entra na tua equipa",
-      "subtitle": "Lê o código QR do teu líder, ou escreve o código.",
+      "subtitle": "Lê o código QR do organizador ou escreve o código. Não precisas de conta.",
       "scanQr": "Ler código QR",
-      "enterCode": "Escrever o código",
       "codeLabel": "Código da equipa",
-      "nameTitle": "Como te devemos chamar?",
       "nameLabel": "O teu nome",
       "join": "Entrar",
-      "invalidCode": "Esse código não corresponde a nenhuma equipa.",
-      "gameNotActive": "Este jogo ainda não começou. Fala com o teu operador.",
+      "invalidCode": "Esse código não corresponde a nenhuma equipa. Confirma letra a letra ou pergunta ao organizador.",
       "deviceInOtherTeam": "Este telemóvel já pertence a outra equipa neste jogo.",
       "invalidQr": "Esse código QR não é um código de entrada do PointFinder.",
       "scanUnavailable": "Ler códigos QR precisa da app no telemóvel. Escreve o código.",
       "openSettings": "Abrir definições",
-      "orEnterCode": "Ou introduz o código manualmente",
       "cameraDisabled": "O acesso à câmara está desligado. Ativa-o nas definições para ler códigos.",
-      "rejoinHint": "Introduz o código da equipa para entrar ou um código de regresso do organizador para recuperar o teu progresso.",
+      "rejoinHint": "Tens um código de regresso do organizador? Também funciona aqui.",
       "signedInGuestCode": "Este código recupera o progresso de um convidado. Usa o código da equipa para jogar com a tua conta ou termina primeiro a sessão para regressares como convidado. O código não foi utilizado.",
       "savingGuestAccess": "Já entraste. Este dispositivo terminará de guardar o teu acesso de convidado quando jogares com ligação à internet.",
       "retryLocalSave": "Já entraste, mas este dispositivo não conseguiu guardar o teu acesso. Mantém este ecrã aberto e tenta novamente. Não precisas de outro código.",
@@ -2042,7 +2401,7 @@
       "resumeUnavailable": "Já não podes usar o acesso de convidado guardado. Entra na conta associada ou pede ao organizador um código de regresso.",
       "startFresh": "Esquecer o acesso guardado e entrar como novo jogador",
       "unlinkSignIn": "Entra na conta associada para a desvincular",
-      "issueCode": "Emitir código de regresso",
+      "issueCode": "Dar um código de regresso",
       "issueFor": "Código de regresso para {{name}}",
       "shareCode": "Entrega este código em privado ao jogador. Pode usá-lo em vez do código da equipa.",
       "expiresAt": "Utilização única. Expira às {{time}}.",
@@ -2050,15 +2409,25 @@
       "issueFailed": "Não foi possível emitir o código. Confirma que o jogador continua como convidado e tenta novamente.",
       "practiceFull": "Este jogo de treino já tem o seu único jogador.",
       "signedInHint": "Este telemóvel recupera o teu jogo se esta conta já o estiver a jogar.",
-      "teamFull": "Esta equipa está cheia. Pede à organização o código de outra equipa."
+      "teamFull": "Esta equipa está cheia. Pede à organização o código de outra equipa.",
+      "subtitleTyped": "Escreve o código do organizador e o teu nome. Não precisas de conta.",
+      "scan": "Ler QR",
+      "offline": "Sem ligação. O código e o nome ficam aqui: tenta de novo quando voltares a ter rede.",
+      "gameOver": "Este jogo já terminou. Pede ao organizador o código do próximo.",
+      "notOpenYet": "Este jogo ainda não abriu. Tenta de novo quando o organizador der a partida.",
+      "withAccount": "Jogar com uma conta",
+      "createOne": "Criar uma",
+      "playedBefore": "Já jogaste?",
+      "organizing": "Vais organizar um jogo?",
+      "organizerSignIn": "Entrada de organizadores"
     },
     "login": {
-      "title": "Entrar como operador",
+      "title": "Entrar como organizador",
       "email": "Email",
       "password": "Palavra-passe",
       "signIn": "Entrar",
       "invalid": "Email ou palavra-passe errados.",
-      "participantOnly": "Esta é uma conta de jogador. Abre a app PointFinder para jogar; os operadores precisam de uma conta de operador."
+      "participantOnly": "Esta é uma conta de jogador. Para jogar, entra com o código da equipa. Para criar jogos, cria uma conta de organizador com outro email."
     },
     "nfc": {
       "holdToRead": "Aproxima o telemóvel da etiqueta",
@@ -2072,7 +2441,7 @@
       "timeout": "Nenhuma etiqueta encontrada.",
       "invalid": "Esta etiqueta não tem dados legíveis.",
       "wrongBase": "Essa é a etiqueta de {{name}}, não desta base.",
-      "needsRewrite": "Esta etiqueta é de uma versão antiga. Pede a um operador para a regravar.",
+      "needsRewrite": "Esta etiqueta é de uma versão antiga. Pede ao organizador para a gravar de novo.",
       "notWritable": "Esta etiqueta é só de leitura.",
       "verifyMismatch": "A etiqueta não verificou. Tenta de novo."
     },
@@ -2080,17 +2449,17 @@
       "title": "Check-in",
       "tapTag": "Toca na etiqueta da base",
       "scanning": "À procura da etiqueta…",
-      "success": "Estás dentro!",
       "alreadyCheckedIn": "A tua equipa já fez check-in aqui.",
       "queuedOffline": "Guardado. Vai sincronizar quando voltares a ter ligação.",
       "scanQr": "Ler código",
       "wrongCode": "Esse código pertence a outra base.",
       "imHere": "Estou aqui",
-      "imHereHint": "Fica perto da base durante um minuto para ativar isto.",
+      "imHereHint": "Abre sozinha quando chegares. O botão funciona depois de um minuto por perto.",
       "arrived": "Chegaste a {{name}}",
       "found": "Encontraste {{name}}",
       "foundUnknown": "Encontraste uma base",
-      "claimed": "Check-in feito por proximidade. O teu operador consegue ver."
+      "claimed": "Check-in feito por proximidade. O organizador consegue ver.",
+      "scanQrHint": "Aponta a câmara para o código"
     },
     "location": {
       "locating": "A procurar a tua posição…",
@@ -2117,7 +2486,15 @@
       "QUIZ_RUN_STALE": "Esta tentativa pertence a uma sessão anterior do jogo.",
       "QUIZ_CLOSED": "O questionário não está aberto para esta ação.",
       "QUIZ_KEY_REUSED": "Este pedido já foi usado para outra ação.",
-      "ACCOUNT_BLOCKED": "Esta conta foi bloqueada por um administrador. Contacta o suporte se achas que é um engano."
+      "ACCOUNT_BLOCKED": "Esta conta foi bloqueada por um administrador. Contacta o suporte se achas que é um engano.",
+      "GAME_ENDED": "O jogo terminou.",
+      "GAME_NOT_ACTIVE": "O jogo não está a decorrer neste momento. Fala com o organizador.",
+      "RATE_LIMITED": "Demasiadas tentativas seguidas. Espera um minuto e tenta outra vez.",
+      "QUOTA_PLAYERS_PER_GAME_EXCEEDED": "Este jogo está cheio. Avisa o organizador.",
+      "QUOTA_FILE_SIZE_EXCEEDED": "Este ficheiro é demasiado grande para este jogo. Envia um mais pequeno.",
+      "UPLOAD_FILE_TOO_LARGE": "Este ficheiro é demasiado grande. Envia um mais pequeno.",
+      "UPLOAD_GAME_CAPACITY": "Este jogo já não tem espaço para mais ficheiros. Avisa o organizador.",
+      "UPLOAD_SESSION_EXPIRED": "O envio demorou demasiado. Envia o ficheiro outra vez."
     },
     "sync": {
       "pending_one": "{{count}} ação à espera de sincronizar",
@@ -2143,31 +2520,28 @@
     "status": {
       "not_visited": "Por visitar",
       "checked_in": "Check-in feito",
-      "submitted": "Enviado",
-      "completed": "Concluído",
-      "rejected": "Tenta de novo"
+      "submitted": "Respondida",
+      "completed": "Feita",
+      "rejected": "Tenta de novo",
+      "waiting": "guardado neste telemóvel"
     },
     "logbook": {
-      "progress": "{{done}} de {{total}} bases visíveis concluídas",
       "locked": "Bloqueada",
       "lockedHint": "Há algo aqui. Continua para desbloquear.",
-      "nextUp": "A seguir",
-      "empty": "Ainda não há bases. Fala com o teu operador.",
       "tapAny": "Toca numa etiqueta de base",
-      "notLive": "O jogo não está a decorrer neste momento.",
-      "ended": "Este jogo terminou. Obrigado por jogares!",
-      "leave": "Sair do jogo",
-      "leaveConfirm": "Sair deste jogo? Podes voltar a entrar com o código da equipa."
+      "ended": "Este jogo terminou. Obrigado por jogares.",
+      "title": "O teu percurso",
+      "doneOf": "{{done}} de {{total}}",
+      "ofTotal_one": "de {{count}} base feita",
+      "ofTotal_other": "de {{count}} bases feitas"
     },
     "base": {
       "checkedInAt": "Check-in às {{time}}",
-      "tapToCheckIn": "Toca na etiqueta desta base",
       "wrongTag": "Essa etiqueta é de outra base.",
       "unknownTag": "Essa etiqueta não faz parte do teu jogo.",
-      "noNfc": "Esta base não tem etiqueta. Pergunta ao operador como fazer check-in.",
-      "queued": "Guardado sem ligação. Vai sincronizar quando voltares a ter rede.",
-      "unlocked_one": "Desbloqueaste {{count}} base nova!",
-      "unlocked_other": "Desbloqueaste {{count}} bases novas!"
+      "noNfc": "Esta base ainda não tem etiqueta. Pergunta ao organizador como fazer check-in.",
+      "unlocked_one": "Desbloqueaste {{count}} base nova",
+      "unlocked_other": "Desbloqueaste {{count}} bases novas"
     },
     "challenge": {
       "answerLabel": "A tua resposta",
@@ -2176,13 +2550,11 @@
       "sendPhoto": "Enviar foto",
       "markDone": "Marcar como feito",
       "photoSoon": "As respostas com foto chegam na próxima atualização.",
-      "pending": "Enviado. À espera da revisão do operador.",
       "correct": "Certo!",
       "approved": "Aprovado!",
       "rejected": "Não aceite. Tenta de novo.",
       "rejectedWith": "Não aceite: {{reason}}",
-      "done": "Concluído",
-      "noChallenge": "Não há desafio aqui. Já fizeste check-in."
+      "noChallenge": "Aqui não há nada para resolver. A tua visita conta."
     },
     "operator": {
       "games": "Os teus jogos",
@@ -2193,24 +2565,23 @@
     },
     "map": {
       "title": "Mapa",
-      "list": "Lista",
       "legend": "Legenda",
       "locate": "Mostrar a minha posição",
-      "locationOff": "A localização está desligada. Os operadores não veem a tua equipa no mapa.",
+      "locationOff": "A localização está desligada. O organizador não vê onde está a tua equipa.",
       "noBases": "Ainda não há bases no mapa.",
       "open": "Abrir",
-      "inbox": "Notificações",
+      "inbox": "Mensagens",
       "settings": "Definições",
       "introPrompt": {
-        "title": "O teu guia de campo",
-        "body": "Conhece os controlos aqui mesmo no teu jogo.",
+        "title": "Primeira vez?",
         "open": "Mostrar os controlos",
         "dismiss": "Agora não"
       },
       "documents": "Documentos",
       "backToGames": "Voltar aos meus jogos",
       "hideLegend": "Ocultar legenda",
-      "tour": "Mostrar os controlos"
+      "tour": "Mostrar os controlos",
+      "menu": "Menu"
     },
     "settings": {
       "title": "Definições",
@@ -2219,29 +2590,24 @@
       "themeSystem": "Sistema",
       "themeLight": "Claro",
       "themeDark": "Escuro",
-      "currentGame": "Jogo Atual",
+      "currentGame": "Este jogo",
       "game": "Jogo",
       "status": "Estado",
       "yourTeam": "A tua Equipa",
       "team": "Equipa",
       "yourProfile": "O teu Perfil",
-      "name": "Nome",
-      "progress": "Progresso",
-      "totalBases": "Total de Bases",
-      "completed": "Concluídos",
-      "checkedIn": "Com check-in",
-      "pendingReview": "Pendente de revisão",
-      "device": "Dispositivo",
-      "deviceId": "ID do Dispositivo",
-      "pendingActions": "Ações pendentes",
-      "privacy": "Privacidade",
-      "privacyPolicy": "Ver Política de Privacidade",
+      "name": "O teu nome",
+      "completed": "Bases feitas",
+      "device": "Para apoio",
+      "deviceId": "ID do dispositivo",
+      "pendingActions": "À espera de envio",
+      "privacyPolicy": "Política de privacidade",
       "leaveGame": "Sair do Jogo",
       "leaveGameTitle": "Sair do Jogo?",
       "leaveGameMessage": "Serás desconectado do jogo atual. Podes voltar a entrar com o mesmo código.",
-      "leaveGameUnsyncedTitle": "Ações Não Sincronizadas",
-      "leaveGameUnsyncedMessage_one": "Tens {{count}} ação não sincronizada. Sair agora irá descartá-la permanentemente. Continuar?",
-      "leaveGameUnsyncedMessage_other": "Tens {{count}} ações não sincronizadas. Sair agora irá descartá-las permanentemente. Continuar?",
+      "leaveGameUnsyncedTitle": "Ainda há trabalho teu por enviar",
+      "leaveGameUnsyncedMessage_one": "{{count}} check-in ou resposta só está neste telemóvel. Se saíres agora, perde-se para sempre.",
+      "leaveGameUnsyncedMessage_other": "{{count}} check-ins ou respostas só estão neste telemóvel. Se saíres agora, perdem-se para sempre.",
       "deleteAccount": "Eliminar Conta",
       "deleteAccountTitle": "Eliminar Conta?",
       "deleteAccountMessage": "Isto irá eliminar permanentemente os teus dados de conta de jogador no PointFinder. Esta ação não pode ser desfeita.",
@@ -2254,7 +2620,7 @@
       "notificationsBlocked": "Bloqueadas nas definições do sistema",
       "notificationsUnavailable": "Não disponível no browser",
       "enableNotifications": "Ativar notificações",
-      "notificationsHint": "Recebe mensagens do teu operador mesmo com a app fechada.",
+      "notificationsHint": "Recebe mensagens do organizador mesmo com a app fechada.",
       "help": "Ajuda",
       "howItWorks": "Como funciona o PointFinder",
       "account": "Conta",
@@ -2264,7 +2630,8 @@
       "emailUnverified": "Email ainda não confirmado. Vê a tua caixa de entrada.",
       "manageAccount": "Gerir a minha conta",
       "contentLanguage": "Idioma do conteúdo",
-      "contentLanguageUnknown": "Não indicado"
+      "contentLanguageUnknown": "Não indicado",
+      "app": "Este telemóvel"
     },
     "account": {
       "title": "Guardar o meu progresso",
@@ -2275,8 +2642,6 @@
       "name": "O teu nome",
       "password": "Palavra-passe",
       "passwordHint": "Pelo menos 8 caracteres, uma maiúscula e um algarismo.",
-      "submitCreate": "Criar e guardar",
-      "submitSignIn": "Iniciar sessão e guardar",
       "linked": "Progresso guardado",
       "linkedHint": "Já podes recuperar este jogo em qualquer telemóvel com",
       "emailTaken": "Esse email já tem uma conta. Inicia sessão em vez disso.",
@@ -2290,7 +2655,7 @@
       "switchBlocked_other": "Tens {{count}} ações por sincronizar. Deixa-as sincronizar e tenta de novo.",
       "back": "Voltar às definições",
       "emailConfirmedTitle": "Email confirmado",
-      "emailConfirmedBody": "A tua conta PointFinder está pronta. Já podes recuperar os teus jogos em qualquer telemóvel a partir da app PointFinder.",
+      "emailConfirmedBody": "A tua conta está pronta. Inicia sessão em qualquer telemóvel e os teus jogos estão lá.",
       "signedInAs": "Sessão iniciada como",
       "notYou": "Não és tu? Terminar sessão",
       "signOut": "Terminar sessão",
@@ -2312,32 +2677,32 @@
       "getBack": "Recuperar este jogo",
       "createAccountTitle": "Cria a tua conta",
       "signInTitle": "Iniciar sessão",
-      "continueAsGuest": "Continuar como convidado",
-      "orSignIn": "Tens conta? Inicia sessão",
-      "orCreate": "Novo por aqui? Cria uma conta",
-      "joinAs": "A entrar como"
+      "joinAs": "A entrar como",
+      "joinSubtitle": "Com uma conta, os teus jogos vão contigo para qualquer telemóvel.",
+      "ratherNot": "Preferes sem conta?",
+      "justCode": "Entrar só com o código"
     },
     "recover": {
       "title": "Recuperar o teu jogo",
-      "subtitle": "Inicia sessão com a conta onde guardaste o progresso e introduz qualquer código de equipa desse jogo.",
-      "codeLabel": "Código da equipa",
-      "submit": "Recuperar o meu jogo",
+      "subtitle": "Inicia sessão com a conta onde guardaste o progresso. Os teus jogos aparecem lá.",
       "notFound": "Esta conta não entrou nesse jogo.",
-      "link": "Já guardaste o teu progresso? Recupera o teu jogo"
+      "noAccount": "Jogaste sem conta?",
+      "rejoinCode": "Usar código de regresso"
     },
     "inbox": {
-      "title": "Notificações",
-      "empty": "Sem notificações ainda",
-      "emptyHint": "As mensagens do teu operador aparecem aqui.",
-      "loadFailed": "Não foi possível carregar as notificações.",
-      "fromOperator": "Do teu operador",
-      "justNow": "Agora mesmo"
+      "title": "Mensagens",
+      "empty": "Ainda não há mensagens",
+      "emptyHint": "Quando o organizador escrever à tua equipa, aparece aqui.",
+      "loadFailed": "Não foi possível carregar as mensagens.",
+      "justNow": "Agora mesmo",
+      "toTeam": "Para {{team}}",
+      "toAll": "Para todos"
     },
     "documents": {
       "title": "Documentos",
-      "subtitle": "Mapas, horários e instruções do teu organizador.",
-      "empty": "Sem documentos ainda",
-      "emptyHint": "Os ficheiros que o teu organizador partilhar aparecem aqui.",
+      "subtitle": "Mapas, horários e regras do organizador.",
+      "empty": "Ainda não há documentos",
+      "emptyHint": "Os ficheiros que o organizador partilhar aparecem aqui.",
       "loadFailed": "Não foi possível carregar os documentos.",
       "offlineHint": "A mostrar a última cópia. Os ficheiros precisam de ligação; os documentos continuam a abrir.",
       "file": "Ficheiro",
@@ -2349,77 +2714,72 @@
       "notFound": "Este documento já não está disponível."
     },
     "result": {
-      "correct": "Correto!",
-      "approved": "Aprovado!",
-      "rejected": "Rejeitado",
-      "submitted": "Submetido",
+      "correct": "Certo",
+      "approved": "Aceite",
+      "rejected": "Tenta esta outra vez",
+      "submitted": "Resposta enviada",
       "queued": "Guardado sem ligação",
-      "correctMsg": "Bom trabalho! A tua resposta está correta.",
-      "approvedMsg": "A tua submissão foi aprovada.",
-      "rejectedMsg": "A tua submissão foi rejeitada. Verifica o feedback e tenta novamente.",
-      "submittedMsg": "A tua resposta foi submetida e está a aguardar revisão por um operador.",
-      "queuedMsg": "A tua resposta está guardada neste telemóvel e será enviada quando voltares a ter ligação.",
-      "feedback": "Feedback: {{feedback}}",
-      "unlockedInformation": "Informação Desbloqueada",
-      "backToMap": "Voltar ao Mapa",
-      "incorrect": "Incorreto",
-      "incorrectFinalMsg": "Esta pergunta só permitia uma tentativa, por isso ficou fechada para a tua equipa."
+      "correctMsg": "É essa a resposta. Esta base está feita.",
+      "approvedMsg": "O organizador disse que sim. Esta base está feita.",
+      "rejectedMsg": "Ainda não é bem isto. Muda a resposta e envia outra vez.",
+      "submittedMsg": "O organizador vai vê-la. Podes continuar.",
+      "sending": "A enviar a resposta",
+      "sendingMsg": "Está guardada neste telemóvel. Mantém a app aberta até ser enviada.",
+      "queuedMsg": "A tua resposta está neste telemóvel. É enviada sozinha quando voltares a ter ligação.",
+      "feedback": "Do organizador",
+      "unlockedInformation": "Desbloqueaste isto",
+      "backToMap": "Voltar ao mapa",
+      "incorrect": "Desta vez não",
+      "incorrectFinalMsg": "Esta pergunta só tinha uma tentativa, por isso está fechada para a tua equipa.",
+      "visited": "Feita",
+      "visitedMsg": "Estar aqui era o desafio todo."
     },
     "solve": {
       "submitPhoto": "Submeter a tua Média",
       "submitAnswer": "Submeter a tua Resposta",
-      "photoInstructions": "Tira uma foto, grava um vídeo ou escolhe da tua biblioteca.",
-      "answerInstructions": "Introduz a tua resposta abaixo e toca em submeter quando estiveres pronto.",
-      "presenceInstructions": "Introduz a tua resposta abaixo. Terás de confirmar na base para submeter.",
+      "photoInstructions": "Tira uma foto ou escolhe uma do telemóvel.",
+      "presenceInstructions": "Prepara a resposta aqui. Confirmas na base.",
       "yourAnswer": "A tua Resposta",
       "typeAnswer": "Escreve a tua resposta aqui...",
-      "confirmAtBase": "Confirmar na Base para Submeter",
-      "submitPhotoBtn": "Submeter Média",
+      "confirmAtBase": "Confirmar na base e enviar",
       "submitAnswerBtn": "Submeter Resposta",
-      "presenceHelp": "Volta a esta base e toca no botão para confirmar a tua presença e submeter.",
-      "photoHelp": "As tuas fotos serão revistas por um operador.",
-      "answerHelp": "A tua resposta será revista por um operador.",
-      "wrongBase": "Base errada! Precisas de estar em {{name}} para submeter.",
-      "photo": "Média",
-      "library": "Biblioteca",
+      "presenceHelp": "Para enviar, tens de estar na base.",
+      "answerHelp": "A organização vai rever a tua resposta.",
+      "wrongBase": "Base errada. Vai a {{name}} para enviar.",
+      "photo": "Fotos e vídeos",
+      "library": "Escolher",
       "camera": "Câmara",
-      "notesOptional": "Notas (opcional)",
-      "addNote": "Adiciona uma nota sobre a submissão...",
+      "notesOptional": "Nota (opcional)",
+      "addNote": "Queres acrescentar algo?",
       "mediaSelected": "{{count}} de {{max}} selecionados",
-      "processingMedia": "A processar média…",
+      "processingMedia": "A preparar os ficheiros…",
       "reselectMedia": "A tua nota foi guardada. Abre esta base e seleciona novamente os ficheiros para terminar de guardar a resposta.",
       "mediaUnavailable": "As respostas com foto ainda não estão disponíveis nesta versão.",
-      "gameNotLive": "Este jogo não está ativo no momento",
-      "gameNotLiveExplanation": "Os envios estão desativados porque o jogo terminou ou ainda não está ativo. Fala com o teu operador para mais informações.",
+      "gameNotLive": "O jogo não está a decorrer",
+      "gameNotLiveExplanation": "Podes ver tudo, mas agora não dá para fazer check-in nem enviar respostas.",
       "remove": "Remover"
     },
     "disclosure": {
-      "title": "Antes de Começar",
-      "subtitle": "O PointFinder precisa de algumas permissões para a tua experiência de jogo.",
+      "title": "Antes de começar",
+      "subtitle": "O PointFinder pede isto durante o jogo. Decides tu de cada vez.",
       "locationTitle": "Localização",
-      "locationDetail": "Mostra a tua equipa no mapa ao vivo e abre bases que se desbloqueiam quando lá chegas.",
+      "locationDetail": "Mostra-te no mapa, mostra ao organizador onde está a tua equipa e abre bases quando lá chegas.",
       "notificationsTitle": "Notificações",
-      "notificationsDetail": "Envia atualizações de jogo e mensagens do operador.",
-      "cameraTitle": "Câmara e Fotos",
-      "cameraDetail": "Lê códigos QR para entrar e fazer check-in nas bases, e submete fotos para desafios.",
-      "footer": "Podes alterar estas permissões mais tarde nas Definições.",
+      "notificationsDetail": "Avisa-te quando o organizador escreve ou algo muda.",
+      "cameraTitle": "Câmara e fotos",
+      "cameraDetail": "Lê códigos para entrar e fazer check-in, e tira fotos para os desafios.",
+      "footer": "Podes mudar isto mais tarde nas definições do telemóvel.",
       "continue": "Continuar"
     },
     "nfcWrite": {
       "title": "Etiquetas NFC",
       "tag": "Etiqueta NFC",
-      "instructions": "Escreve o ID da base numa etiqueta NFC para que os jogadores possam fazer check-in aqui.",
       "writeToTag": "Escrever na Etiqueta NFC",
       "writing": "A escrever...",
       "success": "Etiqueta escrita e ligada com sucesso!",
       "linked": "NFC Ligado",
       "notLinked": "NFC Não Ligado",
       "tagNotWritable": "A etiqueta não é gravável",
-      "allBases": "Todas as bases",
-      "onlyUnlinked": "Não ligadas",
-      "onlyLinked": "Ligadas",
-      "noBases": "Este jogo ainda não tem bases.",
-      "unavailable": "Escrever etiquetas NFC precisa da app no telemóvel.",
       "linkFailed": "A etiqueta foi escrita mas não foi possível marcá-la como ligada. Tenta de novo quando tiveres ligação."
     },
     "baseOrder": {
@@ -2439,7 +2799,7 @@
       },
       "base": {
         "title": "Explora uma base",
-        "body": "Escolhe um marcador para ver o estado e abre-o para descobrir o desafio. Segue o método de check-in indicado: código, etiqueta NFC ou localização."
+        "body": "Toca num ponto para veres essa base no cartão em baixo. O cartão diz-te sempre o que fazer a seguir."
       },
       "tools": {
         "title": "Tudo para este jogo",
@@ -2451,7 +2811,7 @@
       },
       "legend": {
         "title": "Lê o mapa",
-        "body": "As cores mostram se uma base é nova, tem check-in, aguarda revisão ou está concluída. A legenda desaparece; toca nela quando precisares."
+        "body": "A forma e a cor de um ponto mostram se a base é nova, tem check-in, foi respondida ou está feita. Abre a legenda quando precisares."
       },
       "sync": {
         "title": "Continua no terreno",
@@ -2459,11 +2819,11 @@
       },
       "back": {
         "title": "Volta sem sair do jogo",
-        "body": "Volta a Jogar para ver outros jogos ou muda para Organizar. A tua participação e as ações guardadas mantêm-se; isto não abandona o jogo."
+        "body": "No menu, Voltar aos meus jogos leva-te aos teus outros jogos. Continuas neste, e as ações guardadas também ficam."
       },
       "logbook": {
         "title": "O percurso num relance",
-        "body": "Consulta as bases visíveis, os desafios concluídos pela equipa e o que ainda aguarda avaliação."
+        "body": "Toca no nome do jogo para veres todas as bases que a equipa pode encontrar, o que está feito e o que ainda espera pelo organizador."
       },
       "documents": {
         "title": "Tudo o que precisas para o jogo",
@@ -2484,11 +2844,62 @@
       "instructionsMultiple": "Escolhe todas as respostas que se aplicam.",
       "oneAttempt": "A tua equipa tem uma tentativa. Confirma a escolha antes de enviar.",
       "noOptions": "Esta pergunta ainda não tem opções. Fala com a organização."
+    },
+    "next": {
+      "here": "Estás aqui",
+      "retry": "Vale outra tentativa",
+      "go": "Próxima base",
+      "nearest": "Base mais próxima",
+      "away": "a {{distance}}",
+      "unnamed": "Base sem nome",
+      "solve": "Resolver o desafio",
+      "tryAgain": "Tentar de novo",
+      "answer": "Ver a resposta",
+      "open": "Abrir base",
+      "how": "Como fazer check-in",
+      "to": "A seguir: {{title}}",
+      "setup": "O jogo ainda não começou",
+      "setupHint": "Já estás dentro. O mapa ganha vida assim que o organizador começar.",
+      "ended": "O jogo terminou",
+      "result": "Ver como acabou",
+      "trail": "Ver o percurso",
+      "noneHint": "Aparecem aqui assim que o organizador as adicionar.",
+      "allVisited": "Já passaram por todas as bases",
+      "allVisitedHint": "Não falta encontrar nada. Bela caminhada.",
+      "waitingReview_one": "{{count}} resposta ainda espera pelo organizador.",
+      "waitingReview_other": "{{count}} respostas ainda esperam pelo organizador."
+    },
+    "trail": {
+      "visited": "Visitada",
+      "next": "A seguir",
+      "todo": "Por visitar"
+    },
+    "end": {
+      "title": "{{team}} chegou ao fim",
+      "done_one": "Juntos completaram {{done}} de {{count}} base.",
+      "done_other": "Juntos completaram {{done}} de {{count}} bases.",
+      "trail": "Por onde passaram",
+      "map": "Ver o mapa"
+    },
+    "arrival": {
+      "at": "Chegaste a",
+      "found": "Encontraste",
+      "saved": "Guardado neste telemóvel. É enviado sozinho quando voltares a ter ligação."
+    },
+    "how": {
+      "tag": "Encosta o telemóvel à etiqueta",
+      "tagHint": "Procura a etiqueta na base. Carrega no botão e encosta-lhe a parte de cima do telemóvel.",
+      "tagBrowser": "O browser não lê etiquetas sozinho. Encosta o telemóvel à etiqueta e abre a ligação que aparece, ou joga na app.",
+      "code": "Lê o código que está na base",
+      "codeBrowser": "Abre a câmara do telemóvel, aponta para o código e abre a ligação.",
+      "location": "Vai até à base para fazer check-in",
+      "claim": "Já lá estás e não acontece nada? Carrega no botão.",
+      "checkingIn": "A fazer o check-in…"
     }
   },
   "baseOrder": {
     "enforce": "Obrigar a seguir a ordem das bases",
-    "description": "As equipas têm de fazer check-in nas bases pela ordem definida.",
+    "description": "As equipas visitam as bases uma a uma, pela tua ordem.",
     "arrange": "Ordenar percurso",
     "setupOnly": "A ordem das bases só pode ser alterada durante a configuração.",
     "saveError": "Não foi possível guardar o percurso. As tuas alterações foram mantidas; tenta guardar novamente.",
@@ -2510,38 +2921,35 @@
     "orderedStages": "Etapas por ordem: {{stages}}"
   },
   "checkIn": {
-    "group": "Check-in",
+    "group": "Como as equipas fazem check-in",
     "method": "Método de check-in",
     "methodNfc": "NFC",
     "methodQr": "Código QR",
     "methodLocation": "Localização",
     "radius": "Raio (m)",
     "radiusHint": "Entre 5 e 200 metros. Deixa vazio para usar o valor por omissão do jogo de {{meters}} m.",
-    "inheritsDefault": "Herda o valor por omissão do jogo.",
+    "inheritsDefault": "Usa a definição do jogo.",
     "locationPaid": "O check-in por localização faz parte dos planos pagos. Os jogos gratuitos usam etiquetas NFC ou códigos QR.",
     "locationPaidCta": "Ver planos",
     "defaultMethod": "Método de check-in por omissão",
-    "defaultRadius": "Raio por omissão (m)",
+    "defaultRadius": "Distância (m)",
     "setupOnly": "As definições de check-in só podem ser alteradas durante a configuração.",
     "tagsAndCodes": "Etiquetas e códigos",
     "printCode": "Imprimir",
     "printAll": "Imprimir todos os códigos",
     "noTagNeeded": "Não precisa de etiqueta — esta base desbloqueia por localização.",
-    "noQrBases": "Ainda nenhuma base usa código QR.",
-    "allMethods": "Todos os métodos",
     "coordinatesInvalid": "Introduz coordenadas válidas antes de guardar.",
     "radiusInvalid": "Introduz um raio entre 5 e 200, ou deixa vazio.",
     "closePrint": "Fechar",
     "claimedBadge": "Autodeclarado",
     "teammatesInRing": "{{inside}} de {{total}} colegas dentro de {{meters}} m",
-    "proofTitle": "Prova de check-in",
     "proofDistance": "Distância: {{meters}} m",
     "proofAccuracy": "Precisão: ±{{meters}} m",
     "proofTeammates": "Posições dos colegas",
     "proofNoSnapshot": "Não foram registadas posições dos colegas.",
     "verificationVerified": "Verificado",
     "verificationClaimed": "Autodeclarado",
-    "verificationOperator": "Operador",
+    "verificationOperator": "Organização",
     "viewCode": "Abrir código QR de {{name}}",
     "saveCode": "Guardar imagem",
     "saveCodeError": "Não foi possível guardar a imagem. Tente novamente."
@@ -2572,26 +2980,64 @@
       "locationUnassigned": "Atribua o desafio com localização fixa {{name}} a uma base.",
       "assignmentPool": "Nem todas as equipas têm um desafio disponível em {{name}}. Atribua um desafio disponível ou adicione outro."
     },
-    "atLeastOneBase": "Pelo menos uma base",
-    "atLeastOneChallenge": "Pelo menos um desafio",
-    "atLeastOneTeam": "Pelo menos uma equipa",
-    "assignmentsValid": "Todas as atribuições válidas",
-    "variablesComplete": "Variáveis completas",
     "nfcLinked": "Bases NFC ligadas ({{linked}}/{{total}})",
     "locationCoords": "Bases de localização têm coordenadas ({{ok}}/{{total}})",
-    "locationRadius": "Raios de localização entre 5 e 200 m ({{ok}}/{{total}})",
     "locationOverlap": "Os anéis de localização não se sobrepõem",
-    "locationPlan": "Check-in por localização incluído no teu plano",
-    "locationBoundAssigned": "Desafios ligados a um local atribuídos a uma base ({{ok}}/{{total}})",
     "legacyAppsNote": "As apps antigas de iOS e Android não conseguem concluir bases QR ou de localização.",
-    "ready": "Pronto para arrancar",
-    "remaining_one": "Falta {{count}} item",
-    "remaining_other": "Faltam {{count}} itens",
+    "ready": "Tudo pronto para jogar",
     "checking": "A verificar a prontidão…",
     "unavailable": "Não foi possível verificar a prontidão.",
     "retry": "Repetir",
-    "blockersTitle": "Antes de arrancar",
-    "legacyChoiceNote": "As apps antigas de iOS e Android não conseguem responder a perguntas de escolha única ou múltipla."
+    "legacyChoiceNote": "As apps antigas de iOS e Android não conseguem responder a perguntas de escolha única ou múltipla.",
+    "title": "Antes de começar",
+    "progress": "{{done}} de {{total}} passos feitos",
+    "next": "A seguir: {{label}}",
+    "seeAll": "Ver o que falta",
+    "more_one": "Mostrar mais {{count}}",
+    "more_other": "Mostrar mais {{count}}",
+    "toFix_one": "{{count}} coisa por resolver",
+    "toFix_other": "{{count}} coisas por resolver",
+    "state": {
+      "done": "feito",
+      "current": "a seguir",
+      "todo": "por fazer",
+      "locked": "ainda não"
+    },
+    "steps": {
+      "afterFirstBase": "Depois da primeira base",
+      "places": {
+        "title": "Lugares",
+        "empty": "Ainda não há bases no mapa",
+        "done_one": "{{count}} base no mapa",
+        "done_other": "{{count}} bases no mapa"
+      },
+      "challenges": {
+        "title": "Desafios",
+        "empty": "Ainda não há nada para resolver",
+        "done_one": "{{count}} desafio, todas as bases têm um",
+        "done_other": "{{count}} desafios, todas as bases têm um"
+      },
+      "teams": {
+        "title": "Equipas",
+        "empty": "Ainda não há quem jogue",
+        "done_one": "{{count}} equipa, pronta a entrar",
+        "done_other": "{{count}} equipas, prontas a entrar"
+      },
+      "tags": {
+        "title": "Etiquetas",
+        "empty": "Não são precisas etiquetas",
+        "done_one": "{{count}} etiqueta ligada",
+        "done_other": "{{count}} etiquetas ligadas"
+      },
+      "rules": {
+        "title": "Regras e percurso",
+        "done": "Nada a impedir"
+      },
+      "live": {
+        "title": "Começar o jogo",
+        "locked": "Fica disponível quando os passos acima estiverem feitos"
+      }
+    }
   },
   "tutorials": {
     "menu": "Tutoriais",
@@ -2676,13 +3122,13 @@
         "body": "Dá-lhe o nome do evento; a descrição é opcional e pode esperar. Criar abre o jogo no seu espaço de trabalho, ainda em configuração."
       },
       "orient": {
-        "title": "A tua lista de prontidão",
-        "body": "O mapa é a tua tela: as bases assentam nele e tudo o resto depende delas. Esta pastilha lista o que ainda impede o arranque e oferece Iniciar jogo quando nada faltar.",
+        "title": "O que falta fazer",
+        "body": "Esta lista mostra o que ainda falta ao teu jogo, passo a passo. Toca num ponto para o resolver. Quando não faltar nada, podes iniciar o jogo aqui.",
         "aside": "Só aparece enquanto o jogo está em configuração."
       },
       "place-base": {
         "title": "Coloca a primeira base",
-        "body": "Toca no mapa onde os jogadores devem chegar e escolhe Colocar base aqui. Depois podes arrastar o marcador para a mover, ou criar bases pelo painel de conteúdos se preferires escrever coordenadas."
+        "body": "Toca no mapa onde as equipas devem chegar e escolhe Colocar base aqui. Também podes usar a tua localização, ou colar coordenadas ou um link de mapa. Podes mover a base mais tarde."
       },
       "base-name": {
         "title": "Dá nome à base",
@@ -2711,20 +3157,20 @@
       },
       "base-link": {
         "title": "Fixa um desafio",
-        "body": "Uma base pode ter um desafio fixo, para que a mesma tarefa esteja sempre ali à espera. Ainda não tens desafios — as atribuições vêm depois e podem variar por equipa."
+        "body": "É isto que as equipas fazem quando chegam à base. Ainda não tens desafios, por isso deixa para já. Mais tarde, todas as equipas podem ter aqui o mesmo desafio, ou cada uma o seu."
       },
       "base-save": {
         "title": "Guarda a base",
-        "body": "Guardar envia a base para o servidor. Ainda nada está no ar: as equipas não veem nada disto até arrancares, por isso edita à vontade."
+        "body": "As alterações guardam-se sozinhas passado um momento, e Guardar fá-lo logo. Ainda nada está no ar: as equipas não veem nada disto até arrancares, por isso edita à vontade."
       },
       "base-qr": {
         "title": "Imprime o código QR",
-        "body": "Esta base desbloqueia por código QR. Imprime-o e coloca-o no local, protegido da chuva se ficar ao ar livre. O separador Etiquetas e códigos imprime todos os códigos numa folha. Fecha a folha de impressão quando terminares."
+        "body": "Esta base desbloqueia por código QR. Imprime-o e coloca-o no local, protegido da chuva se ficar ao ar livre. O separador Etiquetas imprime todos os códigos numa folha. Fecha a folha de impressão quando terminares."
       },
       "base-nfc": {
         "title": "Grava a etiqueta NFC",
         "body": "Esta base precisa de uma etiqueta gravada. Encosta uma etiqueta NFC virgem ao telemóvel e grava-a. Não tens nenhuma à mão? Faz depois — o separador Etiquetas lista todas as bases por ligar.",
-        "aside": "No computador, abre o separador Etiquetas e códigos e grava a etiqueta pela app do telemóvel.",
+        "aside": "No computador, abre o separador Etiquetas e grava a etiqueta pela app do telemóvel.",
         "later": "Faço isto depois"
       },
       "second-base": {
@@ -2733,7 +3179,7 @@
       },
       "new-challenge": {
         "title": "Cria um desafio",
-        "body": "Os desafios são as tarefas que as equipas respondem. O painel de conteúdos tem bases, desafios, equipas, etapas e etiquetas e códigos — Novo acrescenta ao separador onde estiveres."
+        "body": "Os desafios são o que as equipas resolvem. Este painel tem as tuas bases, desafios, equipas, etapas e etiquetas. Novo acrescenta um na secção onde estás."
       },
       "challenge-title": {
         "title": "Dá título ao desafio",
@@ -2741,7 +3187,7 @@
       },
       "challenge-type": {
         "title": "Escolhe o tipo de resposta",
-        "body": "Texto para uma resposta escrita, Ficheiro para uma foto ou gravação, Nenhuma quando chegar à base já é a tarefa toda. Texto vem selecionado."
+        "body": "As equipas podem escrever uma resposta, enviar uma foto ou ficheiro, ou escolher entre opções. Só dar entrada vem selecionado: chegar à base é então a tarefa toda."
       },
       "challenge-content": {
         "title": "Escreve a tarefa",
@@ -2753,7 +3199,7 @@
       },
       "challenge-autovalidate": {
         "title": "Quem valida a resposta",
-        "body": "Ligado, a app compara com a resposta que definiste e aceita logo. Desligado, a submissão fica à tua espera no modo Revisão — que é o que as respostas por ficheiro precisam."
+        "body": "Ligado, a app compara com a resposta que definiste e aceita logo. Desligado, a resposta fica à tua espera na Revisão, que é o que as respostas com foto ou ficheiro precisam."
       },
       "challenge-answer": {
         "title": "Define a resposta certa",
@@ -2773,11 +3219,11 @@
       },
       "challenge-notes": {
         "title": "Notas para a tua equipa",
-        "body": "Notas privadas para ti e para os outros operadores: a resposta esperada, avisos de segurança, quem trata desta base. Os jogadores nunca recebem este campo."
+        "body": "Notas privadas para ti e para o resto da organização: a resposta esperada, avisos de segurança, quem trata desta base. Os jogadores nunca recebem este campo."
       },
       "challenge-save": {
         "title": "Guarda o desafio",
-        "body": "Guarda-o. Tudo o que está acima continua editável enquanto o jogo estiver em configuração, e quase tudo continua editável com o jogo a decorrer."
+        "body": "Guarda-se sozinho passado um momento, e Guardar fá-lo logo. Tudo o que está acima continua editável enquanto o jogo estiver em configuração, e quase tudo continua editável com o jogo a decorrer."
       },
       "more-challenges": {
         "title": "Um por base",
@@ -2785,11 +3231,11 @@
       },
       "assign": {
         "title": "Liga desafios às bases",
-        "body": "As atribuições decidem que desafio espera em que base. A atribuição automática emparelha cada base ainda vazia com um desafio por usar, pela ordem; abre uma base para escolher à mão, ou abre Atribuições para um percurso diferente por equipa."
+        "body": "Agora decide que desafio espera em cada base. Preencher bases vazias dá a cada base vazia um desafio por usar. Abre uma base para escolheres tu, ou Quem recebe o quê para um desafio diferente por equipa."
       },
       "new-team": {
         "title": "Cria uma equipa",
-        "body": "Os jogadores nunca entram sozinhos — entram numa equipa. Cria uma agora; podes acrescentar mais, mudar nomes, cores e variáveis de equipa quando quiseres."
+        "body": "Os jogadores entram sempre numa equipa. Cria uma agora. Podes acrescentar mais, mudar nomes e cores e dar a cada uma os seus valores quando quiseres."
       },
       "team-code": {
         "title": "O código de entrada",
@@ -2799,13 +3245,13 @@
         "title": "Arranca o jogo",
         "body": "Passaram todas as verificações. Arrancar fixa o percurso, entrega os desafios às equipas e abre os check-ins. Podes voltar à configuração depois.",
         "branch": {
-          "nfcPending": "Falta gravar a etiqueta de uma base NFC, e é a única coisa em falta. Grava-a no separador Etiquetas e códigos, ou muda essa base para código QR ou GPS.",
-          "notReady": "Ainda há verificações a vermelho. A pastilha lista quais — normalmente uma base sem desafio, uma equipa em falta, ou uma etiqueta NFC por gravar — e cada uma abre o editor para a resolver."
+          "nfcPending": "Falta gravar a etiqueta de uma base NFC, e é a única coisa em falta. Grava-a no separador Etiquetas, ou muda essa base para código QR ou GPS.",
+          "notReady": "Ainda falta alguma coisa, normalmente um desafio, uma equipa ou uma etiqueta NFC por gravar. Toca num ponto da lista para o resolver."
         }
       },
       "modes": {
         "title": "Os três modos",
-        "body": "Construir é onde estiveste. Acompanhar segue as equipas no mapa em tempo real e abre Resultados, com a pontuação e a exportação. Revisão trata das submissões à tua espera."
+        "body": "Construir é onde estiveste. Acompanhar segue as equipas no mapa em tempo real e abre Resultados, com a pontuação e a exportação. Em Revisão estão as respostas à tua espera."
       },
       "revert": {
         "title": "Voltar à configuração",
@@ -2813,7 +3259,7 @@
       },
       "revert-choice": {
         "title": "Manter ou apagar o progresso",
-        "body": "Manter guarda todos os check-ins e submissões para as equipas continuarem onde estavam; apagar recomeça o evento. O histórico fica arquivado de qualquer forma. Escolhe e confirma."
+        "body": "Manter guarda todos os check-ins e respostas, para as equipas continuarem onde estavam; apagar recomeça o evento. O histórico fica arquivado de qualquer forma. Escolhe e confirma."
       },
       "edit": {
         "title": "Edita o que quiseres",
@@ -2839,7 +3285,7 @@
     "fixedRoute": {
       "enable-order": {
         "title": "Liga o percurso",
-        "body": "Liga «Impor ordem das bases». As equipas passam a fazer check-in numa ordem partilhada: a base 2 é recusada enquanto a 1 estiver por fazer. Este painel guarda também o nome do jogo, o estilo do mapa, os operadores e a exportação."
+        "body": "Liga «Obrigar a seguir a ordem das bases». As equipas visitam então as bases por uma ordem comum: a base 2 fica fechada até a 1 estar feita. Este painel tem também o nome do jogo, o estilo do mapa, os organizadores e uma cópia do jogo."
       },
       "unlock-trigger": {
         "title": "O que desbloqueia a base seguinte",
@@ -2859,7 +3305,7 @@
       },
       "readiness": {
         "title": "Antes de arrancares",
-        "body": "O percurso não tem verificação aqui: cada base é numerada automaticamente. Esta pastilha continua a vigiar bases, desafios, equipas, atribuições e métodos de check-in, e lista apenas o que falta."
+        "body": "O percurso não precisa de mais nada: as bases são numeradas sozinhas. Esta lista continua a mostrar o que falta no resto."
       },
       "finish": {
         "title": "Percurso pronto",
@@ -2889,7 +3335,7 @@
       },
       "readiness": {
         "title": "As bases escondidas contam",
-        "body": "A prontidão trata uma base escondida como qualquer outra: precisa de um método de check-in válido e, se for NFC, de uma etiqueta ligada. A pastilha lista apenas o que falta; Iniciar jogo aparece quando estiver tudo pronto."
+        "body": "Uma base escondida precisa do mesmo que as outras: uma forma de fazer check-in e, se usar NFC, uma etiqueta ligada. A lista mostra só o que falta. Iniciar jogo aparece quando estiver tudo pronto."
       },
       "finish": {
         "title": "Escondida e com pista",
@@ -2945,8 +3391,8 @@
         "body": "Três bases em triângulo, três desafios. Os Falcons começam em A e acabam em C; os Lions começam em C e acabam em A. Ambos fazem o desafio 1 primeiro, depois o 2, depois o 3 — o que muda é que base tem que desafio para cada equipa."
       },
       "open-grid": {
-        "title": "Abre Atribuições",
-        "body": "Atribuições é a grelha: linhas são bases, uma coluna por equipa. Abre-a."
+        "title": "Abre Quem recebe o quê",
+        "body": "Cada base é uma linha e cada equipa uma coluna. Abre-a."
       },
       "falcons": {
         "title": "Falcons: A→1, B→2, C→3",
@@ -2968,19 +3414,19 @@
     "variableOutcome": {
       "intro": {
         "title": "As mesmas palavras, destino diferente",
-        "body": "Depois do moinho velho, os Falcons devem ir para a capela e os Lions para o miradouro — com um só texto de conclusão. As variáveis de equipa fazem isso: escreve {{next}} uma vez, dá a cada equipa o seu valor."
+        "body": "Depois do moinho velho, os Falcons devem ir para a capela e os Lions para o miradouro, com um só texto. Os valores por equipa fazem isso: escreve {{next}} uma vez e dá a cada equipa o seu valor."
       },
       "open-challenge": {
         "title": "Abre o desafio fixo",
         "body": "O desafio do moinho velho está fixo à sua base. Abre-o."
       },
       "variable-key": {
-        "title": "Dá nome à variável",
-        "body": "Em Variáveis do desafio, escreve a chave: next."
+        "title": "Dá nome ao valor",
+        "body": "Em Valores da equipa para este desafio, escreve o nome: next."
       },
       "variable-add": {
         "title": "Adiciona-a",
-        "body": "Adiciona a variável. Aparece um campo de valor para cada equipa."
+        "body": "Toca em Adicionar. Aparece um campo para cada equipa."
       },
       "variable-values": {
         "title": "Um valor por equipa",
@@ -2988,7 +3434,7 @@
       },
       "variable-save": {
         "title": "Guarda os valores",
-        "body": "Guarda as variáveis."
+        "body": "Toca em Guardar valores."
       },
       "completion": {
         "title": "Usa-a no texto de conclusão",
@@ -3009,12 +3455,13 @@
     "owner": "Proprietário",
     "tier": {
       "free": "Gratuito",
-      "club": "Clube"
+      "club": "Clube",
+      "pro": "Pro"
     },
     "status": {
       "active": "Ativo",
       "past_due": "Pagamento em atraso",
-      "grace_period": "Em período de tolerância",
+      "grace_period": "Pagamento necessário em breve",
       "frozen": "Congelado",
       "cancelled": "Cancelado"
     },
@@ -3036,97 +3483,16 @@
       "action": "Transferir",
       "confirm": "Entregar {{club}} a {{name}}? Passa a ter todas as permissões sobre o clube.",
       "noCandidates": "Não há outro membro a quem entregar o clube.",
-      "creatorDesc": "Criou este clube, por isso não pode sair. Entregue-o primeiro a outro membro."
+      "creatorDesc": "Criaste este clube, por isso não podes sair. Entrega-o primeiro a outro membro."
     },
     "noTerm": "Sem período pago",
     "leave": {
       "title": "Sair deste clube",
-      "desc": "Perde o acesso aos jogos e recursos do clube. O seu espaço pessoal fica intacto.",
+      "desc": "Perdes o acesso aos jogos e recursos do clube. O teu espaço pessoal fica intacto.",
       "action": "Sair do clube",
-      "confirm": "Sair de \"{{name}}\"? Perde o acesso aos seus jogos e recursos e precisaria de novo convite para voltar."
-    }
-  },
-  "userHome": {
-    "nav": {
-      "home": "Início",
-      "play": "Jogar",
-      "organize": "Organizar",
-      "account": "Conta"
+      "confirm": "Sair de \"{{name}}\"? Perdes o acesso aos jogos e recursos e precisas de um novo convite para voltar."
     },
-    "status": {
-      "live": "Em curso",
-      "setup": "Preparação",
-      "ended": "Terminado"
-    },
-    "subtitle": {
-      "home": "Continua de onde ficaste.",
-      "play": "Os teus jogos, onde quer que estejas.",
-      "organize": "Um espaço para os jogos que crias.",
-      "account": "Uma conta para jogar e organizar."
-    },
-    "scenario": {
-      "ready": "Pronto",
-      "empty": "Vazio",
-      "loading": "A carregar",
-      "error": "Erro",
-      "offline": "Sem ligação",
-      "queued": "Em fila"
-    },
-    "team": "Equipa {{name}}",
-    "yourGame": "Estás a jogar",
-    "teamProgress": "Progresso da tua equipa",
-    "progress": "{{count}} de {{total}} desafios",
-    "continue": "Continuar o teu jogo",
-    "emptyTitle": "O teu próximo jogo começa aqui",
-    "emptyBody": "Tens um código de equipa? Entra num jogo e explora em conjunto.",
-    "join": "Entrar num jogo",
-    "loading": "A carregar os teus jogos…",
-    "loadError": "Não foi possível carregar os teus jogos",
-    "loadErrorBody": "O teu progresso está guardado. Tenta novamente quando tiveres ligação.",
-    "retry": "Tentar novamente",
-    "preview": "Pré-visualização · dados de exemplo",
-    "persona": "Conta de exemplo",
-    "both": "Jogador + organizador",
-    "playerOnly": "Jogador",
-    "previewState": "Estado de exemplo",
-    "language": "Idioma",
-    "light": "Aspeto claro",
-    "dark": "Aspeto escuro",
-    "navigation": "Navegação principal",
-    "queued": "Estás sem ligação. Há 2 ações por sincronizar. Mantém este jogo até serem enviadas.",
-    "offline": "Estás sem ligação. A mostrar informação guardada; podes voltar ao jogo atual.",
-    "personalSpace": "O teu PointFinder",
-    "greeting": "Olá, David.",
-    "back": "Voltar",
-    "gameOverview": "Juntos, um percurso",
-    "organizerOverview": "O espaço do teu jogo",
-    "gameOverviewBody": "Cada desafio concluído pela equipa é progresso para todos. O jogo reúne o mapa, os desafios, os documentos e as mensagens.",
-    "organizerOverviewBody": "Preparação, Comando, Revisão e Resultados ficam dentro deste jogo, com o seu mapa e as suas ferramentas.",
-    "workspacePreview": "Limite da pré-visualização: o espaço de jogo existente abre aqui após a integração das sessões.",
-    "allGames": "Ver todos os teus jogos",
-    "organizing": "Estás a organizar",
-    "organizingBody": "Os teus planos e eventos em curso, no seu próprio espaço.",
-    "organizeEmpty": "Cria espaço para uma aventura",
-    "create": "Criar um jogo",
-    "openOrganize": "Ir para Organizar",
-    "gameFilter": "Filtrar os teus jogos",
-    "active": "Atuais",
-    "ended": "Terminados",
-    "workspace": "Espaço de trabalho",
-    "personalWorkspace": "Espaço pessoal",
-    "club": "Clube de Desbravadores de Lavos",
-    "organizeEmptyBody": "Cria o primeiro jogo neste espaço.",
-    "verified": "Email verificado",
-    "yourAccount": "O teu progresso acompanha-te",
-    "accountBody": "A tua conta reúne os jogos em que participas. Num jogo de equipa, o progresso da equipa também é teu. Podes voltar noutro dispositivo sem começar de novo.",
-    "preferences": "Aspeto",
-    "createBody": "Começa com um nome. Podes preparar o resto no espaço do jogo.",
-    "joinBody": "Introduz o código de equipa partilhado pelo organizador.",
-    "gameName": "Nome do jogo",
-    "joinCode": "Código de equipa",
-    "formPreview": "Apenas pré-visualização. Este formulário não cria nem entra num jogo real.",
-    "previewAction": "Pré-visualizar esta ação",
-    "previewSaved": "Pré-visualização concluída. Nenhum jogo ou conta foi alterado."
+    "members": "Membros"
   },
   "experience": {
     "nav": {
@@ -3137,22 +3503,14 @@
       "profile": "Perfil"
     },
     "navigation": "Navegação principal",
-    "homeTitle": "De volta à aventura.",
-    "welcome": "Bom ver-te, {{name}}",
+    "welcome": "Olá, {{name}}",
     "ongoingGame": "O teu jogo atual",
     "live": "Em curso",
     "team": "Equipa {{name}}",
-    "sharedProgressLabel": "Progresso da tua equipa",
     "continue": "Continuar a jogar",
     "joinCode": "Entrar com código",
     "featured": "Em destaque",
-    "nextDiscovery": "Qual será a próxima descoberta?",
-    "exploreAll": "Explorar todos os jogos",
-    "organizerPrompt": "Uma aventura em preparação?",
-    "organizerHint": "Os teus jogos, as tuas pessoas, a tua forma de as reunir.",
-    "openOrganize": "Abrir Organizar",
-    "outThere": "Há um jogo à tua espera",
-    "exploreSubtitle": "Percursos, desafios e histórias nos lugares à tua volta.",
+    "nextDiscovery": "Jogos para descobrir",
     "search": "Pesquisar jogos ou lugares",
     "clear": "Limpar pesquisa",
     "all": "Todos",
@@ -3168,26 +3526,17 @@
     "noGamesHint": "Experimenta outro lugar ou explora todos os jogos.",
     "showAll": "Ver todos os jogos",
     "discoveryMap": "Mapa de jogos disponíveis",
-    "mapHint": "Escolhe um lugar. Descobre um jogo.",
-    "yourJourneys": "Os teus percursos",
+    "yourJourneys": "O teu jogo",
     "ended": "Terminados",
     "current": "Atuais",
-    "yourWorkspace": "Reúne as pessoas",
-    "openWorkspace": "Abrir biblioteca de jogos",
-    "organizeDescription": "Reúne a preparação, a operação em direto e os recursos do clube. O espaço do jogo continua centrado no mapa.",
-    "backToMap": "Voltar ao mapa",
     "language": "Idioma",
     "yourProfile": "O teu perfil",
     "level": "Nível {{level}}",
-    "privateProfile": "Só tu podes ver este perfil",
     "nextLevel": "{{count}} XP até ao nível {{level}}",
-    "levelProgress": "Progresso até ao próximo nível",
-    "xpDuringPlay": "Ganha XP ao explorar, fazer check-in e concluir desafios.",
-    "gamesCompleted": "Jogos concluídos",
-    "basesCompleted": "Bases concluídas",
-    "recentJourneys": "Percursos recentes",
+    "xpDuringPlay": "Ganhas XP ao fazer check-in e concluir desafios.",
+    "gamesCompleted": "jogos concluídos",
+    "basesCompleted": "bases concluídas",
     "placement": "{{place}}.º de {{total}}",
-    "sharedProgress": "O progresso da tua equipa é o teu progresso. Cada desafio concluído em conjunto faz parte do teu percurso.",
     "locations": "{{count}} locais",
     "distance": "A {{distance}} km",
     "category": {
@@ -3200,11 +3549,9 @@
     "dark": "Aspeto escuro",
     "showMap": "Mapa",
     "hideMap": "Lista",
-    "accountSettings": "Definições da conta",
     "connectionError": "Não foi possível ligar. Tenta novamente.",
     "retry": "Tentar novamente",
     "startExploring": "Começar a explorar",
-    "visibleProgress": "Bases visíveis concluídas",
     "backToOrganize": "Voltar a Organizar",
     "saveProgress": "Guardar o progresso",
     "saveProgressHint": "Guarda este jogo na tua conta para poderes voltar em qualquer telemóvel.",
@@ -3213,7 +3560,6 @@
     "organizerAccessHint": "Inicia sessão com uma conta de organizador para criar e gerir jogos.",
     "organizerSignIn": "Entrar como organizador",
     "placementTied": "Empate em {{place}}.º de {{total}}",
-    "gameEnded": "Um percurso para recordar",
     "resultUnavailable": "Não foi possível carregar o resultado.",
     "resultPending": "O resultado da equipa está a ser finalizado.",
     "resultReset": "Este jogo foi reiniciado. O teu perfil reflete o resultado atualizado.",
@@ -3222,8 +3568,7 @@
     "upcoming": "Em breve",
     "openToJoin": "Participação aberta",
     "codeRequired": "Entrar com código",
-    "discoverAccount": "Mais lugares para jogar",
-    "discoverAccountHint": "Guarda o teu progresso numa conta para descobrir jogos e voltar às tuas aventuras.",
+    "discoverAccountHint": "Com uma conta podes voltar a este jogo em qualquer telemóvel e encontrar mais jogos aqui.",
     "discoveryStale": "A mostrar jogos guardados. Liga-te à internet para verificar a disponibilidade.",
     "moreGames": "Mais jogos",
     "alreadyPlaying": "Este jogo já faz parte das tuas aventuras.",
@@ -3235,12 +3580,12 @@
     "discoveryOtherTeam": "Este telemóvel já pertence a outra equipa neste jogo. Abre a tua participação guardada em Jogar.",
     "admissionClosed": "Este jogo já não aceita novos jogadores por aqui. Contacta o organizador.",
     "discoveryOffline": "Estás offline. Liga-te para encontrar jogos ou participar.",
-    "organizerSessionLoading": "A abrir o seu espaço de organizador…",
-    "organizerSessionError": "Não foi possível abrir o seu espaço de organizador.",
+    "organizerSessionLoading": "A abrir os teus jogos…",
+    "organizerSessionError": "Não foi possível abrir os teus jogos.",
     "organizerSessionDenied": "Esta conta não pode organizar jogos.",
     "continueOrganizing": "Continuar a organizar",
-    "continueOrganizingLoading": "A procurar o último jogo que organizaste…",
-    "continueOrganizingError": "Não foi possível carregar o último jogo que organizaste",
+    "continueOrganizingLoading": "A procurar o teu último jogo…",
+    "continueOrganizingError": "Não foi possível carregar o teu último jogo",
     "contentLanguageLabel": "Idioma do conteúdo: {{language}}",
     "contentLanguageUnknown": "Idioma do conteúdo não indicado",
     "teamFull": "A equipa para novos jogadores está cheia. Pede um código à organização.",
@@ -3265,7 +3610,31 @@
       "gone": "Esta listagem já não está no Explorar.",
       "error": "Não foi possível enviar a denúncia. Tenta novamente.",
       "offline": "Volta a ligar-te para enviar uma denúncia."
-    }
+    },
+    "welcomeNobody": "Olá",
+    "introPlaying": "A tua equipa está em jogo. Continua onde ficaste.",
+    "introOrganizer": "Cria um jogo ou entra num com um código.",
+    "introPlayer": "Entra na tua equipa ou descobre um jogo perto de ti.",
+    "joinTitle": "Entra na tua equipa",
+    "joinHint": "O organizador dá um código a cada equipa.",
+    "teamCodePlaceholder": "Código da equipa",
+    "joinAction": "Entrar",
+    "playingNow": "Estás a jogar",
+    "basesDone": "{{done}} de {{count}} bases concluídas",
+    "gameStatus": {
+      "live": "Em curso",
+      "setup": "Começa em breve",
+      "ended": "Terminado"
+    },
+    "playTitle": "Jogos em que participas",
+    "playIntro": "Os que estão a decorrer e os que já terminaste.",
+    "noPastGames": "Ainda sem jogos terminados",
+    "noPastGamesHint": "Quando um jogo termina, o resultado fica aqui.",
+    "noCurrentGames": "Nenhum jogo de momento",
+    "noCurrentGamesHint": "Escreve o código do organizador para entrares na tua equipa.",
+    "loadingGames": "A procurar jogos…",
+    "noGamesYetHint": "Os jogos que os organizadores publicam aparecem aqui.",
+    "earnedSoFar": "ganhos até agora"
   },
   "publication": {
     "heading": "Tornar público",
@@ -3301,73 +3670,90 @@
     "unpublish": "Remover de Explorar",
     "saveError": "Não foi possível concluir a alteração. O teu texto continua aqui. Tenta novamente.",
     "offline": "Estás offline. Liga-te para carregar ou guardar a publicação.",
-    "contentLanguage": "Os jogadores veem o idioma do conteúdo: {{language}}. Altera-o nos Detalhes do jogo.",
-    "contentLanguageUnknown": "Os jogadores vão ver que o idioma do conteúdo não está indicado. Define-o nos Detalhes do jogo para saberem se conseguem acompanhar os desafios.",
+    "contentLanguage": "Os jogadores veem o idioma do conteúdo: {{language}}. Altera-o em Sobre este jogo.",
+    "contentLanguageUnknown": "Os jogadores vão ver que o idioma do conteúdo não está indicado. Define-o em Sobre este jogo para saberem se conseguem acompanhar os desafios.",
     "onHold": "Um administrador removeu este jogo do Explorar. Não pode voltar a ser listado até que o permita. Contacta o suporte se achas que é um engano."
   },
   "gameSettings": {
     "title": "Definições do jogo",
-    "details": "Detalhes do jogo",
+    "details": "Sobre este jogo",
     "name": "Nome",
     "description": "Descrição",
-    "noDescription": "Sem descrição",
+    "noDescription": "Adiciona uma descrição curta",
     "contentLanguage": "Idioma do conteúdo",
     "contentLanguageHint": "O idioma em que as bases e os desafios estão escritos. Os jogadores veem-no antes de entrar; nada é traduzido.",
     "contentLanguageUnknown": "Não indicado",
     "contentLanguageError": "Não foi possível guardar o idioma do conteúdo. Tenta novamente.",
-    "map": "Definições do mapa",
-    "tileSource": "Fonte do mapa",
-    "progression": "Progressão",
-    "unlockTrigger": "Desbloqueio",
+    "map": "Estilo do mapa",
+    "progression": "Como o jogo avança",
+    "unlockTrigger": "As bases escondidas e as etapas abrem quando uma equipa…",
     "unlockTriggers": {
       "CHECK_IN": {
-        "label": "Entrada",
-        "description": "A base desbloqueia quando a equipa faz entrada"
+        "label": "Faz check-in",
+        "description": "Basta chegar à base anterior."
       },
       "SUBMISSION": {
-        "label": "Submissão",
-        "description": "A base desbloqueia quando a equipa submete uma resposta"
+        "label": "Envia uma resposta",
+        "description": "A resposta não tem de estar certa nem revista."
       },
       "COMPLETED": {
-        "label": "Concluído",
-        "description": "A base desbloqueia quando o desafio é concluído/aprovado"
+        "label": "Completa o desafio",
+        "description": "A resposta está certa ou um organizador aprovou-a."
       }
     },
-    "assignmentMode": "Modo de atribuição",
-    "uniformAssignment": "Atribuição uniforme",
-    "uniformAssignmentHint": "Quando ativo, todas as equipas recebem o mesmo desafio em cada base",
-    "broadcast": "Transmissão",
-    "broadcastEnabled": "Transmissão ativa",
-    "broadcastCode": "Código de transmissão",
-    "broadcastHint": "Partilha este código para que os espectadores acompanhem em direto",
+    "uniformAssignment": "O mesmo desafio para todas as equipas",
+    "uniformAssignmentHint": "Todas as equipas recebem o mesmo desafio numa base. Desligado, podem receber desafios diferentes.",
+    "broadcast": "Quem pode ver este jogo",
+    "broadcastEnabled": "Deixar espectadores acompanhar em direto",
+    "broadcastCode": "Código para espectadores",
+    "broadcastHint": "Quem tiver o código pode ver o mapa e a classificação.",
     "operators": "Organizadores",
     "owner": "Proprietário",
     "remove": "Remover",
-    "pendingInvitations": "Convites pendentes",
-    "revoke": "Revogar",
+    "revoke": "Cancelar convite",
     "inviteEmail": "Email do organizador",
-    "inviteFailed": "Não foi possível enviar o convite.",
+    "inviteFailed": "Não foi possível enviar o convite. Tenta novamente.",
     "sending": "A enviar...",
     "invite": "Convidar",
-    "export": "Exportar",
-    "exportGame": "Exportar jogo",
-    "exporting": "A exportar...",
-    "exportHint": "Descarrega um ficheiro JSON com toda a configuração do jogo, que pode ser importado para um novo jogo.",
-    "dangerZone": "Zona de perigo",
-    "deleteGame": "Eliminar jogo",
-    "deleteHint": "Elimina permanentemente este jogo e todos os seus dados.",
-    "deleteConfirm": "Tens a certeza?",
-    "deleteConfirmBody": "Isto elimina permanentemente o jogo, todas as bases, desafios, equipas e submissões. Não é possível desfazer.",
+    "export": "Guardar uma cópia",
+    "exportGame": "Descarregar ficheiro do jogo",
+    "exporting": "A preparar o ficheiro…",
+    "exportHint": "Um ficheiro com as bases, os desafios e as definições. Importa-o mais tarde para começar um novo jogo a partir deste.",
+    "deleteGame": "Eliminar este jogo",
+    "deleteHint": "Elimina o jogo e tudo o que contém, para sempre.",
+    "deleteConfirm": "Eliminar este jogo para sempre?",
+    "deleteConfirmBody": "Todas as bases, desafios, equipas e respostas são eliminados. Não é possível desfazer.",
     "deleting": "A eliminar…",
-    "deleteForever": "Eliminar para sempre"
+    "deleteForever": "Eliminar para sempre",
+    "operatorsHint": "Podem criar e conduzir este jogo contigo.",
+    "invited": "Convite enviado, ainda não entrou",
+    "checkInHint": "O que as novas bases usam. Podes escolher outro em cada base.",
+    "radiusHint": "A que distância as equipas têm de estar, de 5 a 200 metros.",
+    "savesItself": "As escolhas aqui são guardadas de imediato.",
+    "saved": "Guardado",
+    "notSaved": "Essa alteração não foi guardada. Tenta novamente."
   },
   "createGame": {
-    "title": "Criar novo jogo",
+    "title": "Novo jogo",
     "name": "Nome",
-    "namePlaceholder": "p. ex. Raide Escutista 2026",
+    "namePlaceholder": "Trilho do porto",
     "description": "Descrição",
-    "descriptionPlaceholder": "Descrição opcional",
+    "descriptionPlaceholder": "De que trata o jogo?",
     "submit": "Criar jogo",
-    "creating": "A criar..."
+    "creating": "A criar...",
+    "intro": "Basta um nome para começar. O resto juntas no mapa.",
+    "introClub": "Basta um nome para começar. Toda a gente em {{club}} pode ajudar.",
+    "more": "Mais opções"
+  },
+  "notFound": {
+    "title": "Aqui não há nenhuma página",
+    "body": "Este endereço não leva a lado nenhum. O link pode ser antigo ou estar incompleto.",
+    "home": "Voltar ao início",
+    "watching": "Vais ver um jogo?",
+    "liveCode": "Tenho um código ao vivo"
+  },
+  "privacyPage": {
+    "contents": "Nesta página",
+    "englishOnly": "Este texto só existe em inglês."
   }
 }

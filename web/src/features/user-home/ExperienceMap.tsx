@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { AttributionControl, Marker, type MapRef } from "react-map-gl/maplibre";
 import { GameMap } from "@/components/map/GameMap";
-import { StatusMarker } from "@/components/map/StatusMarker";
+import { BasePin } from "@/components/map/BasePin";
+import { pinWidths } from "@/components/map/basePinState";
 import { getResolvedStyleUrl } from "@/components/map/tileSources";
 import type { ExploreGameResponse } from "@pointfinder/api";
 
@@ -48,29 +49,35 @@ export function ExperienceMap({
       <AttributionControl position="bottom-left" compact />
       {games
         .filter((game) => game.lat !== null && game.lng !== null)
-        .map((game) => (
-          <Marker
-            key={game.gameId}
-            longitude={game.lng!}
-            latitude={game.lat!}
-            anchor="center"
-          >
-            <button
-              type="button"
-              className="ex-map-pin"
-              aria-label={game.title}
-              aria-pressed={selectedId === game.gameId}
-              onClick={() => onSelect(game)}
+        .map((game) => {
+          const selected = selectedId === game.gameId;
+          const width = pinWidths[selected ? "lg" : "md"];
+          return (
+            <Marker
+              key={game.gameId}
+              longitude={game.lng!}
+              latitude={game.lat!}
+              anchor="bottom"
+              style={{ zIndex: selected ? 2 : 1 }}
             >
-              <StatusMarker
-                tone="info"
-                size={selectedId === game.gameId ? 22 : 16}
-                selected={selectedId === game.gameId}
-                label={game.place}
-              />
-            </button>
-          </Marker>
-        ))}
+              <button
+                type="button"
+                className="relative block cursor-pointer rounded-full outline-none before:absolute before:-inset-x-1.5 before:-inset-y-0.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                style={{ width, height: width * 1.25 }}
+                aria-label={game.title}
+                aria-pressed={selected}
+                onClick={() => onSelect(game)}
+              >
+                <BasePin
+                  state="ready"
+                  selected={selected}
+                  label={game.place}
+                  className="pointer-events-none absolute left-1/2 top-0 -translate-x-1/2"
+                />
+              </button>
+            </Marker>
+          );
+        })}
     </GameMap>
   );
 }

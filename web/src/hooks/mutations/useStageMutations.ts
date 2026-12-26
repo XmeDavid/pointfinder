@@ -42,11 +42,20 @@ export function useDeleteStage(gameId: string) {
   })
 }
 
+export function useActivateStage(gameId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (stageId: string) => stagesApi.activate(gameId, stageId),
+    // Settled, not success: a refusal means the list on screen is out of date.
+    onSettled: () => qc.invalidateQueries({ queryKey: ['stages', gameId] }),
+  })
+}
+
 export function useReorderStages(gameId: string) {
   const qc = useQueryClient()
   return useMutation({
     ...setupWriteOptions(qc, gameId),
-    mutationFn: (order: string[]) => stagesApi.reorder(gameId, order),
+    mutationFn: (ids: string[]) => stagesApi.reorder(gameId, ids),
     // Stage order is route order: every stage's numbering stays, but routes swap places.
     onSuccess: () => invalidateRoutes(qc, gameId),
   })

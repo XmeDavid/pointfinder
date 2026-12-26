@@ -1,10 +1,67 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Pencil, Check, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { PageRow, PageSection } from '@/components/layout/PageSection'
 import { useAuthStore } from '@/lib/auth/store'
 import { useToast } from '@/hooks/useToast'
 import { useUpdateProfile } from '@/hooks/mutations/useProfileMutations'
+
+interface EditableRowProps {
+  field: 'name' | 'email'
+  value: string
+  note?: string
+  saving: boolean
+  /** Resolves true when saved, so the row can close. */
+  onSave: (value: string) => Promise<boolean>
+}
+
+function EditableRow({ field, value, note, saving, onSave }: EditableRowProps) {
+  const { t } = useTranslation()
+  const [draft, setDraft] = useState<string | null>(null)
+  const label = t(`profile.${field}`)
+  if (draft === null) {
+    return (
+      <PageRow
+        label={label}
+        action={
+          <Button variant="ghost" className="-mr-3 h-11" aria-label={t('profile.editField', { field: label })} data-testid={`profile-${field}-edit`} onClick={() => setDraft(value)}>
+            {t('profile.edit')}
+          </Button>
+        }
+      >
+        {value}
+      </PageRow>
+    )
+  }
+  return (
+    <PageRow label={label}>
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={async (event) => {
+          event.preventDefault()
+          if (await onSave(draft)) setDraft(null)
+        }}
+      >
+        <Input
+          type={field === 'email' ? 'email' : 'text'}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          aria-label={label}
+          autoComplete={field}
+          autoFocus
+          required
+          className="h-11 min-w-48 flex-1"
+          data-testid={`profile-${field}-input`}
+        />
+        <Button type="submit" className="h-11" loading={saving} data-testid={`profile-${field}-save`}>{t('profile.save')}</Button>
+        <Button type="button" variant="outline" className="h-11" onClick={() => setDraft(null)} data-testid={`profile-${field}-cancel`}>{t('profile.cancel')}</Button>
+        {note && <p className="w-full text-xs font-normal text-muted-foreground">{note}</p>}
+      </form>
+    </PageRow>
+  )
+}
 
 export function GeneralTab() {
   const { t, i18n } = useTranslation()
@@ -13,181 +70,35 @@ export function GeneralTab() {
   const updateProfile = useUpdateProfile()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  // Inline edit state
-  const [editingName, setEditingName] = useState(false)
-  const [nameValue, setNameValue] = useState(user?.name ?? '')
-
-  const [editingEmail, setEditingEmail] = useState(false)
-  const [emailValue, setEmailValue] = useState(user?.email ?? '')
-
-  // Show success toast when redirected back after email confirmation
+  // Say so when the link in the confirmation email leads back here.
   useEffect(() => {
     if (searchParams.get('emailConfirmed') === 'true') {
-      toast.success(t('profile.emailConfirmed', 'Email address updated successfully.'))
+      toast.success(t('profile.emailConfirmed'))
       searchParams.delete('emailConfirmed')
       setSearchParams(searchParams, { replace: true })
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleSaveName = async () => {
+  const save = (field: 'name' | 'email', done: string) => async (value: string) => {
     try {
-      await updateProfile.mutateAsync({ name: nameValue })
-      toast.success(t('profile.nameUpdated', 'Name updated successfully.'))
-      setEditingName(false)
+      await updateProfile.mutateAsync({ [field]: value })
+      toast.success(t(done))
+      return true
     } catch {
-      toast.error(t('common.error', 'Something went wrong.'))
+      toast.error(t('common.error'))
+      return false
     }
   }
 
-  const handleCancelName = () => {
-    setNameValue(user?.name ?? '')
-    setEditingName(false)
-  }
-
-  const handleSaveEmail = async () => {
-    try {
-      const result = await updateProfile.mutateAsync({ email: emailValue })
-      const message = result.message ?? t('profile.emailVerificationSent', 'Verification email sent. Check your inbox.')
-      toast.success(message)
-      setEditingEmail(false)
-    } catch {
-      toast.error(t('common.error', 'Something went wrong.'))
-    }
-  }
-
-  const handleCancelEmail = () => {
-    setEmailValue(user?.email ?? '')
-    setEditingEmail(false)
-  }
-
-  const memberSince = user?.createdAt
-    ? new Date(user.createdAt).toLocaleDateString(i18n.language)
-    : '—'
-
+  if (!user) return null
   return (
-    <div className="space-y-6 max-w-md">
-      {/* Name */}
-      <div>
-        <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
-          {t('profile.name', 'Name')}
-        </p>
-        {editingName ? (
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={nameValue}
-              onChange={(e) => setNameValue(e.target.value)}
-              className="flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
-              autoFocus
-              data-testid="profile-name-input"
-            />
-            <button
-              onClick={handleSaveName}
-              disabled={updateProfile.isPending}
-              className="p-1.5 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-              aria-label={t('profile.save', 'Save')}
-              data-testid="profile-name-save"
-            >
-              <Check className="h-4 w-4" />
-            </button>
-            <button
-              onClick={handleCancelName}
-              className="p-1.5 rounded-md border border-border text-muted-foreground hover:text-foreground"
-              aria-label={t('profile.cancel', 'Cancel')}
-              data-testid="profile-name-cancel"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <span className="text-foreground text-sm">{user?.name}</span>
-            <button
-              onClick={() => {
-                setNameValue(user?.name ?? '')
-                setEditingName(true)
-              }}
-              className="p-1 rounded text-muted-foreground hover:text-foreground"
-              aria-label={t('profile.edit', 'Edit')}
-              data-testid="profile-name-edit"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Email */}
-      <div>
-        <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
-          {t('profile.email', 'Email')}
-        </p>
-        {editingEmail ? (
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <input
-                type="email"
-                value={emailValue}
-                onChange={(e) => setEmailValue(e.target.value)}
-                className="flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
-                autoFocus
-                data-testid="profile-email-input"
-              />
-              <button
-                onClick={handleSaveEmail}
-                disabled={updateProfile.isPending}
-                className="p-1.5 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-                aria-label={t('profile.save', 'Save')}
-                data-testid="profile-email-save"
-              >
-                <Check className="h-4 w-4" />
-              </button>
-              <button
-                onClick={handleCancelEmail}
-                className="p-1.5 rounded-md border border-border text-muted-foreground hover:text-foreground"
-                aria-label={t('profile.cancel', 'Cancel')}
-                data-testid="profile-email-cancel"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {t('profile.emailVerificationNote', 'A verification email will be sent to the new address')}
-            </p>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <span className="text-foreground text-sm">{user?.email}</span>
-            <button
-              onClick={() => {
-                setEmailValue(user?.email ?? '')
-                setEditingEmail(true)
-              }}
-              className="p-1 rounded text-muted-foreground hover:text-foreground"
-              aria-label={t('profile.edit', 'Edit')}
-              data-testid="profile-email-edit"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Role — read-only */}
-      <div>
-        <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
-          {t('profile.role', 'Role')}
-        </p>
-        <span className="text-foreground text-sm capitalize">{user?.role}</span>
-      </div>
-
-      {/* Member since — read-only */}
-      <div>
-        <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
-          {t('profile.memberSince', 'Member since')}
-        </p>
-        <span className="text-foreground text-sm">{memberSince}</span>
-      </div>
-    </div>
+    <PageSection title={t('profile.account')}>
+      <EditableRow field="name" value={user.name} saving={updateProfile.isPending} onSave={save('name', 'profile.nameUpdated')} />
+      <EditableRow field="email" value={user.email} note={t('profile.emailVerificationNote')} saving={updateProfile.isPending} onSave={save('email', 'profile.emailVerificationSent')} />
+      <PageRow label={t('profile.role')}>{t(`profile.roles.${user.role}`)}</PageRow>
+      <PageRow label={t('profile.memberSince')}>
+        {user.createdAt ? new Date(user.createdAt).toLocaleDateString(i18n.language, { dateStyle: 'long' }) : '—'}
+      </PageRow>
+    </PageSection>
   )
 }

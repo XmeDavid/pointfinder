@@ -36,6 +36,11 @@ export function QuizSetup(props: SetupProps) {
   if (!attached && capability.isError && !(isAxiosError(capability.error) && capability.error.response?.status === 404)) return <ErrorState title={t('build.quiz.capabilityError')} retryLabel={t('common.retry')} onRetry={() => void capability.refetch()} />
   if (!attached && !enabled) return null
   const editable = enabled && props.status === 'setup' && props.compatible
+  // Not possible here: say why to whoever looks for it, without a dead button in everyone's way.
+  if (!attached && !props.compatible) return <details className="text-xs text-muted-foreground" data-testid="quiz-setup">
+    <summary className="flex min-h-11 cursor-pointer items-center font-medium">{t('build.quiz.whyNot')}</summary>
+    <p>{t('build.quiz.incompatible')}</p>
+  </details>
   return <section className="mt-4 space-y-2 border-t border-border pt-4" data-testid="quiz-setup">
     <h3 className="text-sm font-semibold">{t('build.quiz.title')} · {props.host.title}</h3>
     <p className="text-xs text-muted-foreground">{t(!props.compatible ? 'build.quiz.incompatible' : props.status !== 'setup' ? 'build.quiz.setupOnly' : capability.isError ? 'build.quiz.capabilityError' : !enabled ? 'build.quiz.disabled' : 'build.quiz.legacyNote')}</p>

@@ -385,6 +385,7 @@ class SubmissionServiceTest {
     void createSubmissionAutoValidationStoresCorrectStatusWhenAnswerMatches() {
         givenAutoValidationChallenge(List.of("Open Sesame"));
         assertAutoValidationStatus("  open sesame  ", SubmissionStatus.correct);
+        verify(eventBroadcaster).broadcastLeaderboardUpdate(eq(gameId), any());
     }
 
     @Test
@@ -397,6 +398,7 @@ class SubmissionServiceTest {
     void createSubmissionAutoValidationStoresRejectedStatusWhenAnswerDoesNotMatch() {
         givenAutoValidationChallenge(List.of("Open Sesame"));
         assertAutoValidationStatus("wrong answer", SubmissionStatus.rejected);
+        verify(eventBroadcaster, never()).broadcastLeaderboardUpdate(any(), any());
     }
 
     @Test

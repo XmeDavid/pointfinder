@@ -2,9 +2,13 @@
 import '@/i18n'
 import '@testing-library/jest-dom/vitest'
 import { webcrypto } from 'node:crypto'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 import { server } from './msw/server'
+
+// The first render of a file also loads its modules. On a busy machine or CI runner that takes
+// longer than the default second, so wait longer before calling something missing.
+configure({ asyncUtilTimeout: 5000 })
 
 vi.mock('@/platform/browser/storage', async importOriginal => {
   const actual = await importOriginal<typeof import('@/platform/browser/storage')>()

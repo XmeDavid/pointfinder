@@ -56,6 +56,7 @@ public class GameService {
     private final com.prayer.pointfinder.repository.PlayerRepository playerRepository;
     private final com.prayer.pointfinder.repository.GameLifecycleEventRepository lifecycleEventRepository;
     private final BaseOrderService baseOrderService;
+    private final GameListSummaryService gameListSummaryService;
 
     // Public spectator broadcast codes are unauthenticated and expose live
     // team GPS, so they must resist enumeration. 10 chars over the 32-symbol
@@ -88,7 +89,8 @@ public class GameService {
             organizationService.ensureCurrentUserHasPermission(orgId, OrgPermission.OPERATE_GAMES);
             games = gameRepository.findByOrganizationId(orgId);
         }
-        return games.stream().map(this::toResponse).toList();
+        var summaries = gameListSummaryService.summarize(games);
+        return games.stream().map(game -> toResponse(game).withSummary(summaries.get(game.getId()))).toList();
     }
 
     @Transactional(readOnly = true)
@@ -234,7 +236,7 @@ public class GameService {
             boolean nowEnabled = request.getBroadcastEnabled();
             if (nowEnabled && !wasEnabled) {
                 game.setBroadcastEnabled(true);
-                game.setBroadcastCode(generateBroadcastCode());
+                game.setBroadcastCode(generateBroadcastCode(gameRepository));
             } else if (!nowEnabled && wasEnabled) {
                 game.setBroadcastEnabled(false);
                 game.setBroadcastCode(null);
@@ -478,7 +480,7 @@ public class GameService {
         return UnlockTrigger.valueOf(upper);
     }
 
-    private String generateBroadcastCode() {
+    static String generateBroadcastCode(GameRepository gameRepository) {
         for (int attempt = 0; attempt < 10; attempt++) {
             String code = CodeGenerator.generate(BROADCAST_CODE_LENGTH);
             if (!gameRepository.findByBroadcastCodeAndBroadcastEnabledTrue(code).isPresent()) {

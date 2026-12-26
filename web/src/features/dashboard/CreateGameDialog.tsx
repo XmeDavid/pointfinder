@@ -1,19 +1,21 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { ChevronDown } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import { useTourStore } from '@/features/tutorials/store'
-import { getApiErrorCode, getApiErrorMessage } from '@/lib/api/errors'
 import { useCreateGame } from '@/hooks/mutations/useGameMutations'
+import { getApiErrorCode, getApiErrorMessage } from '@/lib/api/errors'
+import { contentLanguageOptions } from '@/lib/contentLanguage'
 import { useWorkspaceContext } from '@/stores/workspaceContext'
 import type { Game } from '@/types'
-import { Select } from '@/components/ui/select'
-import { contentLanguageOptions } from '@/lib/contentLanguage'
 
-export function CreateGameDialog({
-  open,
-  onClose,
-  onCreated,
-}: {
+interface CreateGameDialogProps {
   open: boolean
   onClose: () => void
   /**
@@ -21,7 +23,20 @@ export function CreateGameDialog({
    * the game to bind a scenario to before it decides where to go.
    */
   onCreated?: (game: Game) => void
-}) {
+}
+
+export function CreateGameDialog({ open, onClose, onCreated }: CreateGameDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-md bg-card">
+        <CreateGameForm onClose={onClose} onCreated={onCreated} />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** Asks for a name and nothing else. It lives only while the dialog is open, so it always starts empty. */
+function CreateGameForm({ onClose, onCreated }: Omit<CreateGameDialogProps, 'open'>) {
   const navigate = useNavigate()
   const { t, i18n } = useTranslation()
   const createGame = useCreateGame()
@@ -31,12 +46,13 @@ export function CreateGameDialog({
   const [description, setDescription] = useState('')
   // OW-33: unknown until the organizer says; never guessed from the interface language.
   const [contentLanguage, setContentLanguage] = useState('')
+  const [more, setMore] = useState(false)
   const languageOptions = useMemo(() => contentLanguageOptions(i18n.language), [i18n.language])
   const [error, setError] = useState<string | null>(null)
+  // Practice games are always personal, so a club is not named during the first-game run.
+  const club = active.type === 'org' && !firstGameRun ? active : null
 
-  if (!open) return null
-
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!name.trim()) return
     setError(null)
@@ -47,13 +63,8 @@ export function CreateGameDialog({
         description: description.trim(),
         ...(contentLanguage ? { contentLanguage } : {}),
         // Inside the first-game tutorial the server marks this as a practice
-        // game; outside a run the flag is simply ignored. Practice games are
-        // always personal, so the org is not offered during a run.
-        ...(firstGameRun
-          ? { tutorialScenario: 'first-game' }
-          : active.type === 'org'
-            ? { orgId: active.orgId }
-            : {}),
+        // game; outside a run the flag is simply ignored.
+        ...(firstGameRun ? { tutorialScenario: 'first-game' } : club ? { orgId: club.orgId } : {}),
       })
     } catch (err) {
       // At the active-game limit the answer is a plan, not a retry.
@@ -66,120 +77,43 @@ export function CreateGameDialog({
       return
     }
     onClose()
-    if (onCreated) {
-      onCreated(game)
-      return
-    }
-    navigate(`/game/${game.id}`)
-  }
-
-  function handleCancel() {
-    setName('')
-    setDescription('')
-    setContentLanguage('')
-    onClose()
+    if (onCreated) onCreated(game)
+    else navigate(`/game/${game.id}`)
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-[var(--pf-color-surface-scrim)]"
-        onClick={handleCancel}
-        data-testid="dialog-backdrop"
-      />
-      {/* Dialog */}
-      <div
-        role="dialog"
-        aria-labelledby="create-game-title"
-        className="relative z-10 w-full max-w-md rounded-lg border border-border bg-card p-6 shadow-modal"
-      >
-        <h2 id="create-game-title" className="text-lg font-semibold text-foreground mb-4">
-          {t('createGame.title')}
-        </h2>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="game-name"
-              className="block text-sm font-medium text-foreground mb-1"
-            >
-              {t('createGame.name')}
-            </label>
-            <input
-              id="game-name"
-              data-testid="game-name-input"
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t('createGame.namePlaceholder')}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="game-description"
-              className="block text-sm font-medium text-foreground mb-1"
-            >
-              {t('createGame.description')}
-            </label>
-            <textarea
-              id="game-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={t('createGame.descriptionPlaceholder')}
-              rows={3}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="create-game-content-language"
-              className="block text-sm font-medium text-foreground mb-1"
-            >
-              {t('gameSettings.contentLanguage')}
-            </label>
-            <Select
-              id="create-game-content-language"
-              data-testid="create-game-content-language"
-              value={contentLanguage}
-              onChange={(e) => setContentLanguage(e.target.value)}
-              aria-describedby="create-game-content-language-hint"
-              className="min-h-11 text-base sm:text-sm"
-            >
-              <option value="">{t('gameSettings.contentLanguageUnknown')}</option>
-              {languageOptions.map((option) => (
-                <option key={option.code} value={option.code}>{option.name}</option>
-              ))}
-            </Select>
-            <p id="create-game-content-language-hint" className="mt-1 text-xs text-muted-foreground">
-              {t('gameSettings.contentLanguageHint')}
-            </p>
-          </div>
-          {error && (
-            <p className="text-sm text-destructive" role="alert" data-testid="create-game-error">
-              {error}
-            </p>
-          )}
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={handleCancel}
-              className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted transition-colors"
-            >
-              {t('common.cancel')}
-            </button>
-            <button
-              type="submit"
-              data-testid="game-save-btn"
-              disabled={createGame.isPending || !name.trim()}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
-            >
-              {createGame.isPending ? t('createGame.creating') : t('createGame.submit')}
-            </button>
-          </div>
-        </form>
+    <form onSubmit={(e) => void handleSubmit(e)}>
+      <DialogTitle className="font-display text-2xl font-bold leading-tight">{t('createGame.title')}</DialogTitle>
+      <DialogDescription className="mt-1.5">{club ? t('createGame.introClub', { club: club.orgName }) : t('createGame.intro')}</DialogDescription>
+      <div className="mt-5 flex flex-col gap-1.5">
+        <Label htmlFor="game-name">{t('createGame.name')}</Label>
+        <Input id="game-name" data-testid="game-name-input" required value={name} onChange={(e) => setName(e.target.value)} placeholder={t('createGame.namePlaceholder')} className="h-12 text-base" />
       </div>
-    </div>
+      <button type="button" aria-expanded={more} aria-controls="create-game-more" onClick={() => setMore(!more)} data-testid="create-game-more-btn" className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
+        <ChevronDown size={16} className={more ? 'rotate-180' : ''} aria-hidden />
+        {t('createGame.more')}
+      </button>
+      <div id="create-game-more" hidden={!more} className="space-y-4 pb-1 pt-2">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="game-description">{t('createGame.description')}</Label>
+          <Textarea id="game-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('createGame.descriptionPlaceholder')} rows={3} className="resize-none text-base sm:text-sm" />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="create-game-content-language">{t('gameSettings.contentLanguage')}</Label>
+          <Select id="create-game-content-language" data-testid="create-game-content-language" value={contentLanguage} onChange={(e) => setContentLanguage(e.target.value)} aria-describedby="create-game-content-language-hint" className="min-h-11 text-base sm:text-sm">
+            <option value="">{t('gameSettings.contentLanguageUnknown')}</option>
+            {languageOptions.map((option) => <option key={option.code} value={option.code}>{option.name}</option>)}
+          </Select>
+          <p id="create-game-content-language-hint" className="text-xs text-muted-foreground">{t('gameSettings.contentLanguageHint')}</p>
+        </div>
+      </div>
+      {error && <p className="mt-3 text-sm text-destructive" role="alert" data-testid="create-game-error">{error}</p>}
+      <div className="mt-5 flex justify-end gap-2">
+        <Button type="button" variant="ghost" className="h-11" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button type="submit" className="h-11" data-testid="game-save-btn" loading={createGame.isPending} disabled={createGame.isPending || !name.trim()}>
+          {createGame.isPending ? t('createGame.creating') : t('createGame.submit')}
+        </Button>
+      </div>
+    </form>
   )
 }

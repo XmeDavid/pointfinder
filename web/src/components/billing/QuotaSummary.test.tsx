@@ -25,7 +25,7 @@ it('distinguishes a zero limit, unlimited storage, and an unmeasured per-game li
   render(<QuotaSummary query={{ data, isError: false, isLoading: false, refetch: vi.fn() }} />)
   expect(screen.getByText('0 of 0 used')).toBeVisible()
   expect(screen.getByText('At limit')).toBeVisible()
-  expect(screen.getByText('1.5 KiB used · unlimited')).toBeVisible()
+  expect(screen.getByText('1.5 KB used · unlimited')).toBeVisible()
   expect(screen.getByText('50')).toBeVisible()
   expect(screen.queryByText('Members')).toBeNull()
 })

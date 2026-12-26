@@ -192,7 +192,7 @@ public class PlayerAccountService {
 
     private PlayerAuthResponse recoverFor(User user, Game game, String deviceId, String guestToken) {
         if (game.getStatus() == GameStatus.ended) {
-            throw new BadRequestException("Game has ended");
+            throw new BadRequestException("Game has ended", ErrorCode.GAME_ENDED);
         }
         Player player = playerRepository.findByUserIdAndGameId(user.getId(), game.getId())
                 .orElseThrow(() -> new BadRequestException("This account has not joined this game", ErrorCode.NO_PARTICIPATION_FOUND));
@@ -310,7 +310,7 @@ public class PlayerAccountService {
         if (joinCode != null && !joinCode.isBlank()) {
             return teamRepository.findByJoinCode(joinCode.trim())
                     .map(Team::getGame)
-                    .orElseThrow(() -> new BadRequestException("Invalid join code"));
+                    .orElseThrow(() -> new BadRequestException("Invalid join code", ErrorCode.INVALID_JOIN_CODE));
         }
         if (gameId != null) {
             return gameRepository.findById(gameId)

@@ -15,23 +15,20 @@ export function PermissionDisclosure({ onContinue }: { onContinue: () => void })
     { icon: Camera, title: t('cameraTitle'), detail: t('cameraDetail') },
   ]
   return (
-    <Screen bottomBar={<Button size="lg" className="w-full text-base" onClick={onContinue} data-testid="disclosure-continue-btn">{t('continue')}</Button>}>
-      <header className="flex flex-col gap-2 pt-6">
-        <h1 className="text-2xl font-semibold leading-tight text-balance">{t('title')}</h1>
-        <p className="text-muted-foreground">{t('subtitle')}</p>
-      </header>
-      <ul className="flex flex-col gap-3" aria-label={t('title')}>
+    <Screen bottomBar={<Button size="lg" className="h-12 w-full text-base font-semibold" onClick={onContinue} data-testid="disclosure-continue-btn">{t('continue')}</Button>} title={t('title')}>
+      <p className="-mt-2 text-lg text-muted-foreground">{t('subtitle')}</p>
+      <ul className="flex flex-col divide-y divide-border" aria-label={t('title')}>
         {items.map(({ icon: Icon, title, detail }) => (
-          <li key={title} className="flex gap-3 rounded-lg border border-border bg-card p-4">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><Icon className="h-5 w-5" aria-hidden /></span>
+          <li key={title} className="flex gap-4 py-5">
+            <Icon className="mt-0.5 h-7 w-7 shrink-0 text-primary" aria-hidden />
             <div>
-              <p className="font-medium">{title}</p>
-              <p className="text-sm text-muted-foreground">{detail}</p>
+              <p className="font-display text-xl font-bold leading-tight">{title}</p>
+              <p className="mt-1 text-base text-muted-foreground">{detail}</p>
             </div>
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">{t('footer')}</p>
+      <p className="text-base text-muted-foreground">{t('footer')}</p>
     </Screen>
   )
 }

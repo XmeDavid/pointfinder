@@ -1,15 +1,13 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { BrandTile } from "@/components/brand";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { FormLabel } from "@/components/ui/form-label";
+import { EntryField, EntryFrame, EntryLink, EntryWay } from "@/components/entry/EntryFrame";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTranslation } from "react-i18next";
 import axios from "@/platform/axios";
-
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+import { API_URL } from "@/lib/api/config";
+import { cn } from "@/lib/utils/cn";
+import { authErrorMessage } from "./authErrors";
 
 export function ResetPasswordPage() {
   const { t } = useTranslation();
@@ -23,6 +21,10 @@ export function ResetPasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    if (password.length < 8) {
+      setError(t("auth.passwordTooShort"));
+      return;
+    }
     if (password !== confirmPassword) {
       setError(t("auth.passwordsNoMatch"));
       return;
@@ -32,62 +34,45 @@ export function ResetPasswordPage() {
       const { data } = await axios.post<{ role?: string }>(`${API_URL}/auth/reset-password`, { token, password });
       setSuccess({ role: data?.role });
     } catch (err) {
-      if (axios.isAxiosError(err) && err.response?.data?.message) {
-        setError(err.response.data.message);
-      } else {
-        setError(t("auth.resetPasswordError"));
-      }
+      setError(authErrorMessage(err, t("auth.resetPasswordError")));
     } finally {
       setLoading(false);
     }
   };
 
+  if (success) {
+    const participant = success.role === "participant";
+    return (
+      <EntryFrame scene="welcome" title={t("auth.passwordChanged")} intro={participant ? undefined : t("auth.resetPasswordSuccess")}>
+        {participant ? (
+          <p className="text-muted-foreground lg:text-lg" role="status" data-testid="reset-participant-hint">{t("auth.resetPasswordParticipant")}</p>
+        ) : (
+          <Link to="/login" className={cn(buttonVariants({ size: "lg" }), "h-12 text-base")}>{t("auth.signIn")}</Link>
+        )}
+      </EntryFrame>
+    );
+  }
+
   return (
-    <div className="safe-page flex min-h-dvh items-center justify-center bg-muted/30">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <BrandTile size={48} className="mx-auto mb-2 rounded-xl" />
-          <CardTitle className="text-2xl">{t("auth.resetPassword")}</CardTitle>
-          <CardDescription>{t("auth.resetPasswordDescription")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {success ? (
-            <div className="space-y-4">
-              <div className="rounded-md bg-primary/10 p-3 text-sm text-primary">
-                {t("auth.resetPasswordSuccess")}
-              </div>
-              {success.role === "participant" ? (
-                <p className="text-center text-sm text-muted-foreground" data-testid="reset-participant-hint">{t("auth.resetPasswordParticipant")}</p>
-              ) : (
-                <Link to="/login" className="block text-center text-sm text-muted-foreground hover:underline">
-                  {t("auth.backToSignIn")}
-                </Link>
-              )}
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {error && (
-                <Alert>{error}</Alert>
-              )}
-              <div className="space-y-2">
-                <FormLabel htmlFor="password" required>
-                  {t("auth.newPassword")}
-                </FormLabel>
-                <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-              </div>
-              <div className="space-y-2">
-                <FormLabel htmlFor="confirm" required>
-                  {t("auth.confirmPassword")}
-                </FormLabel>
-                <Input id="confirm" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? t("auth.resettingPassword") : t("auth.resetPassword")}
-              </Button>
-            </form>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+    <EntryFrame
+      scene="signin"
+      title={t("auth.chooseNewPassword")}
+      intro={t("auth.resetPasswordDescription")}
+      back={{ to: "/login" }}
+      ways={
+        <EntryWay ask={t("auth.linkExpired")}>
+          <EntryLink to="/forgot-password">{t("auth.getNewLink")}</EntryLink>
+        </EntryWay>
+      }
+    >
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <EntryField id="password" type="password" label={t("auth.newPassword")} hint={t("auth.passwordHint")} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" />
+        <EntryField id="confirm" type="password" label={t("auth.confirmPassword")} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required autoComplete="new-password" />
+        {error && <Alert>{error}</Alert>}
+        <Button type="submit" size="lg" className="h-12 text-base" disabled={loading}>
+          {loading ? t("auth.resettingPassword") : t("auth.resetPassword")}
+        </Button>
+      </form>
+    </EntryFrame>
   );
 }

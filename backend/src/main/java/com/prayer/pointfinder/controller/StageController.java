@@ -50,6 +50,14 @@ public class StageController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Opens the stage for every team; the only way a manual stage opens. */
+    @PostMapping("/{stageId}/activate")
+    public ResponseEntity<StageResponse> activateStage(
+            @PathVariable UUID gameId,
+            @PathVariable UUID stageId) {
+        return ResponseEntity.ok(stageService.activateStage(gameId, stageId));
+    }
+
     @PatchMapping("/reorder")
     public ResponseEntity<Void> reorderStages(
             @PathVariable UUID gameId,

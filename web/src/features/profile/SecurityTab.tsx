@@ -1,140 +1,79 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { PageSection } from '@/components/layout/PageSection'
 import { useChangePassword } from '@/hooks/mutations/useProfileMutations'
 import { useToast } from '@/hooks/useToast'
+
+const empty = { current: '', next: '', confirm: '' }
+type Field = keyof typeof empty
 
 export function SecurityTab() {
   const { t } = useTranslation()
   const toast = useToast()
   const changePassword = useChangePassword()
+  const [values, setValues] = useState(empty)
+  const [wrong, setWrong] = useState<Field | null>(null)
 
-  const [currentPassword, setCurrentPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [mismatchError, setMismatchError] = useState(false)
-  const [invalidCurrentError, setInvalidCurrentError] = useState(false)
-
-  const isFormComplete =
-    currentPassword.length > 0 &&
-    newPassword.length >= 8 &&
-    confirmPassword.length > 0
-
-  const isDisabled = !isFormComplete || changePassword.isPending
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    setMismatchError(false)
-    setInvalidCurrentError(false)
-
-    if (newPassword !== confirmPassword) {
-      setMismatchError(true)
-      return
-    }
-
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (values.next !== values.confirm) return setWrong('confirm')
+    setWrong(null)
     changePassword.mutate(
-      { currentPassword, newPassword },
+      { currentPassword: values.current, newPassword: values.next },
       {
         onSuccess: () => {
           toast.success(t('profile.security.passwordChanged'))
-          setCurrentPassword('')
-          setNewPassword('')
-          setConfirmPassword('')
+          setValues(empty)
         },
         onError: (err: unknown) => {
-          const code = (err as { response?: { data?: { code?: string } } })
-            ?.response?.data?.code
-          if (code === 'INVALID_CURRENT_PASSWORD') {
-            setInvalidCurrentError(true)
-          } else {
-            toast.error(t('profile.security.invalidCurrentPassword'))
-          }
+          const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code
+          if (code === 'INVALID_CURRENT_PASSWORD') setWrong('current')
+          else toast.error(t('common.error'))
         },
       },
     )
   }
 
+  const field = (name: Field, id: string, label: string, note?: string, error?: string) => (
+    <div className="grid gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        type="password"
+        autoComplete={name === 'current' ? 'current-password' : 'new-password'}
+        value={values[name]}
+        onChange={(event) => {
+          setValues({ ...values, [name]: event.target.value })
+          if (wrong === name) setWrong(null)
+        }}
+        aria-invalid={wrong === name}
+        aria-describedby={wrong === name || note ? `${id}-note` : undefined}
+        className="h-11"
+      />
+      {wrong === name
+        ? <p id={`${id}-note`} role="alert" className="text-sm text-destructive">{error}</p>
+        : note && <p id={`${id}-note`} className="text-sm text-muted-foreground">{note}</p>}
+    </div>
+  )
+
   return (
-    <form onSubmit={handleSubmit} className="max-w-md space-y-5">
-      <h2 className="text-lg font-semibold text-foreground">
-        {t('profile.security.changePassword')}
-      </h2>
-
-      <div>
-        <label
-          htmlFor="current-password"
-          className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block"
+    <PageSection title={t('profile.security.changePassword')} hint={t('profile.security.hint')}>
+      <form onSubmit={handleSubmit} className="grid max-w-md gap-5 py-5">
+        {field('current', 'current-password', t('profile.security.currentPassword'), undefined, t('profile.security.invalidCurrentPassword'))}
+        {field('next', 'new-password', t('profile.security.newPassword'), t('profile.security.length'))}
+        {field('confirm', 'confirm-password', t('profile.security.confirmPassword'), undefined, t('profile.security.passwordMismatch'))}
+        <Button
+          type="submit"
+          className="h-11 justify-self-start"
+          loading={changePassword.isPending}
+          disabled={!values.current || values.next.length < 8 || !values.confirm}
         >
-          {t('profile.security.currentPassword')}
-        </label>
-        <input
-          id="current-password"
-          type="password"
-          autoComplete="current-password"
-          value={currentPassword}
-          onChange={(e) => {
-            setCurrentPassword(e.target.value)
-            setInvalidCurrentError(false)
-          }}
-          className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
-        />
-        {invalidCurrentError && (
-          <p className="mt-1.5 text-xs text-destructive">
-            {t('profile.security.invalidCurrentPassword')}
-          </p>
-        )}
-      </div>
-
-      <div>
-        <label
-          htmlFor="new-password"
-          className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block"
-        >
-          {t('profile.security.newPassword')}
-        </label>
-        <input
-          id="new-password"
-          type="password"
-          autoComplete="new-password"
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-          className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
-        />
-      </div>
-
-      <div>
-        <label
-          htmlFor="confirm-password"
-          className="text-xs text-muted-foreground uppercase tracking-wide mb-1.5 block"
-        >
-          {t('profile.security.confirmPassword')}
-        </label>
-        <input
-          id="confirm-password"
-          type="password"
-          autoComplete="new-password"
-          value={confirmPassword}
-          onChange={(e) => {
-            setConfirmPassword(e.target.value)
-            setMismatchError(false)
-          }}
-          className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
-        />
-        {mismatchError && (
-          <p className="mt-1.5 text-xs text-destructive">
-            {t('profile.security.passwordMismatch')}
-          </p>
-        )}
-      </div>
-
-      <button
-        type="submit"
-        disabled={isDisabled}
-        className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 hover:opacity-90 transition-opacity"
-      >
-        {changePassword.isPending
-          ? '…'
-          : t('profile.security.changePassword')}
-      </button>
-    </form>
+          {t('profile.security.changePassword')}
+        </Button>
+      </form>
+    </PageSection>
   )
 }

@@ -1,16 +1,24 @@
 import { useTranslation } from "react-i18next";
-import { CheckCircle2 } from "lucide-react";
-import { BrandLockup } from "@/components/brand";
+import { Link } from "react-router-dom";
+import { EntryFrame, EntryLink, EntryWay } from "@/components/entry/EntryFrame";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils/cn";
 
-/** Where a participant's verification link lands. There is no operator profile to show them. */
+/** Where a participant's verification link lands. There is no organizer profile to show them. */
 export function EmailConfirmedPage() {
-  const { t } = useTranslation(undefined, { keyPrefix: "playerApp.account" });
+  const { t } = useTranslation(undefined, { keyPrefix: "playerApp" });
   return (
-    <main className="safe-page flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-6 text-center text-foreground">
-      <BrandLockup size={22} className="text-sm" />
-      <CheckCircle2 className="h-10 w-10 text-success" aria-hidden />
-      <h1 className="text-2xl font-semibold leading-tight text-balance">{t("emailConfirmedTitle")}</h1>
-      <p className="max-w-sm text-muted-foreground">{t("emailConfirmedBody")}</p>
-    </main>
+    <EntryFrame
+      scene="welcome"
+      title={t("account.emailConfirmedTitle")}
+      intro={t("account.emailConfirmedBody")}
+      ways={
+        <EntryWay ask={t("join.organizing")}>
+          <EntryLink to="/login">{t("join.organizerSignIn")}</EntryLink>
+        </EntryWay>
+      }
+    >
+      <Link to="/join" className={cn(buttonVariants({ size: "lg" }), "h-12 text-base")}>{t("welcome.joinGame")}</Link>
+    </EntryFrame>
   );
 }

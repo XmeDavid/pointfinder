@@ -25,13 +25,13 @@ describe('AdminRealtime (OW-23)', () => {
     expect(row).toHaveTextContent('game_config')
     expect(row).toHaveTextContent('api-1')
     expect(row).toHaveTextContent('Broken pipe')
-    expect(screen.getByText(/nothing needs replaying/)).toBeInTheDocument()
+    expect(screen.getByText(/nothing needs sending again/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /replay/i })).not.toBeInTheDocument()
   })
 
   it('says when there is nothing to look at', async () => {
     renderWith({ total: 0, items: [] })
-    expect(await screen.findByText('No failed realtime events.')).toBeInTheDocument()
+    expect(await screen.findByText('Every live update arrived.')).toBeInTheDocument()
   })
 
   it('offers a retry when loading fails', async () => {

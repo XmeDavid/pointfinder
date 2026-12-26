@@ -1,7 +1,7 @@
 import { setupWriteOptions } from '@/lib/api/readiness'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { basesApi } from '@/lib/api/bases'
-import type { CreateBaseDto } from '@/lib/api/bases'
+import type { CreateBaseDto, UpdateBaseDto } from '@/lib/api/bases'
 import type { Base } from '@/types'
 
 /**
@@ -26,6 +26,7 @@ export function useCreateBase(gameId: string) {
       basesApi.create({ ...dto, gameId }),
     onSuccess: (created) => {
       writeBase(qc, gameId, created)
+      qc.invalidateQueries({ queryKey: ['stages', gameId] })
       return qc.invalidateQueries({ queryKey: ['bases', gameId] })
     },
   })
@@ -36,7 +37,7 @@ export function useUpdateBase(gameId: string) {
   return useMutation({
     ...setupWriteOptions(qc, gameId),
     mutationKey: ['base', 'update'],
-    mutationFn: ({ baseId, dto }: { baseId: string; dto: Partial<CreateBaseDto> }) =>
+    mutationFn: ({ baseId, dto }: { baseId: string; dto: UpdateBaseDto }) =>
       basesApi.update(baseId, { ...dto, gameId }),
     onSuccess: (updated) => {
       writeBase(qc, gameId, updated)
@@ -51,7 +52,10 @@ export function useDeleteBase(gameId: string) {
   return useMutation({
     ...setupWriteOptions(qc, gameId),
     mutationFn: (baseId: string) => basesApi.delete(baseId, gameId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['bases', gameId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['stages', gameId] })
+      return qc.invalidateQueries({ queryKey: ['bases', gameId] })
+    },
   })
 }
 

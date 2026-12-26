@@ -10,6 +10,8 @@ import { createMockBase, resetBaseCounter } from '@/test/factories/base'
 import { createMockAssignment, resetAssignmentCounter } from '@/test/factories/assignment'
 import { createMockGame } from '@/test/factories/game'
 import { useWorkspaceStore } from '@/stores/workspace'
+import type { Base } from '@/types/base'
+import type { Stage } from '@/types/stage'
 import StageDetail from './StageDetail'
 
 function createWrapper() {
@@ -98,7 +100,7 @@ describe('StageDetail', () => {
     })
   })
 
-  it('shows "Activated by operator" for manual type', async () => {
+  it('explains that a manual stage waits for the operator', async () => {
     server.use(
       http.get('/api/games/:gameId/stages', () =>
         HttpResponse.json([
@@ -114,7 +116,7 @@ describe('StageDetail', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByText('Activated by operator')).toBeInTheDocument()
+      expect(screen.getByText('This stage stays closed until you open it during the game.')).toBeInTheDocument()
     })
   })
 
@@ -309,7 +311,7 @@ describe('StageDetail base order (OW-40)', () => {
     const user = userEvent.setup()
     stageFixture('setup', true)
     render(createElement(StageDetail, { stageId: 's1', gameId: 'game-1' }), { wrapper: createWrapper() })
-    await waitFor(() => expect(screen.getAllByTestId(/^stage-base-link-/).map((b) => b.textContent)).toEqual(['Bridge', 'Mill', 'Lookout']))
+    await waitFor(() => expect(screen.getAllByTestId(/^stage-base-link-/).map((b) => b.textContent)).toEqual([expect.stringContaining('Bridge'), expect.stringContaining('Mill'), expect.stringContaining('Lookout')]))
     // A QR base shows its method instead of a misleading NFC warning.
     expect(screen.getByText('QR code')).toBeInTheDocument()
     await user.click(screen.getByTestId('stage-arrange-route-btn'))
@@ -322,5 +324,81 @@ describe('StageDetail base order (OW-40)', () => {
     expect(await screen.findByText('Base order can only be changed during setup.')).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: "Visit this stage's bases in order" })).toBeDisabled()
     expect(screen.queryByTestId('stage-arrange-route-btn')).not.toBeInTheDocument()
+  })
+
+  const openRequests: string[] = []
+  function serveStage(status: 'setup' | 'live', stage: Partial<Stage>, bases: Base[] = []) {
+    openRequests.length = 0
+    let current = createMockStage({ id: 's1', name: 'Night walk', transitionType: 'manual', ...stage })
+    server.use(
+      http.get('/api/games/:gameId', () => HttpResponse.json(createMockGame({ id: 'game-1', status }))),
+      http.get('/api/games/:gameId/stages', () => HttpResponse.json([current])),
+      http.post('/api/games/:gameId/stages/:stageId/activate', ({ params }) => {
+        openRequests.push(String(params.stageId))
+        current = { ...current, isActive: true }
+        return HttpResponse.json(current)
+      }),
+      http.get('/api/games/:gameId/bases', () => HttpResponse.json(bases)),
+      http.get('/api/games/:gameId/assignments', () => HttpResponse.json([])),
+    )
+    render(createElement(StageDetail, { stageId: 's1', gameId: 'game-1' }), { wrapper: createWrapper() })
+  }
+
+  it('opens a closed stage while live, after asking, and then shows it as open', async () => {
+    serveStage('live', { isActive: false, baseIds: ['b1', 'b2'] })
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByTestId('open-stage-btn'))
+    expect(screen.getByText(/Its 2 bases appear for every team right away/)).toBeInTheDocument()
+    expect(openRequests).toEqual([])
+    await user.click(screen.getByTestId('confirm-action-btn'))
+
+    await waitFor(() => expect(screen.getByTestId('stage-open-state')).toHaveTextContent('Open'))
+    expect(openRequests).toEqual(['s1'])
+    expect(screen.queryByTestId('open-stage-btn')).toBeNull()
+  })
+
+  it('offers no opening during setup, where the first stage starts open', async () => {
+    serveStage('setup', { isActive: true })
+    expect(await screen.findByText(/Open from the start/)).toBeInTheDocument()
+    expect(screen.queryByTestId('open-stage-btn')).toBeNull()
+  })
+
+  it('shows the schedule on the operator clock and saves the same instant back', async () => {
+    const scheduledAt = '2026-07-04T18:30:00.000Z'
+    serveStage('setup', { transitionType: 'scheduled', scheduledAt })
+    let saved: { scheduledAt?: string } | undefined
+    server.use(http.put('/api/games/:gameId/stages/:stageId', async ({ request }) => {
+      saved = await request.json() as { scheduledAt?: string }
+      return HttpResponse.json(createMockStage({ id: 's1' }))
+    }))
+
+    const input = await screen.findByTestId('scheduled-at-input') as HTMLInputElement
+    expect(new Date(input.value).toISOString()).toBe(scheduledAt)
+    await userEvent.click(screen.getByTestId('stage-save-btn'))
+    await waitFor(() => expect(saved?.scheduledAt).toBe(scheduledAt))
+  })
+
+  it('moves a base into the stage without losing its challenge, tags or check-in rules', async () => {
+    const base = createMockBase({
+      id: 'b9', name: 'Mill', hidden: true, tagIds: ['tag-1'], fixedChallengeId: 'c1', stageId: null,
+      checkInMethod: 'LOCATION', checkInRadiusM: 40,
+    })
+    serveStage('setup', {}, [base])
+    let saved: unknown
+    server.use(http.put('/api/games/:gameId/bases/:baseId', async ({ request }) => {
+      saved = await request.json()
+      return HttpResponse.json({ ...base, stageId: 's1' })
+    }))
+
+    const user = userEvent.setup()
+    const add = await screen.findByTestId('add-existing-base-btn')
+    await waitFor(() => expect(add).toBeEnabled())
+    await user.click(add)
+    await user.click(await screen.findByTestId('add-base-option-b9'))
+
+    await waitFor(() => expect(saved).toMatchObject({
+      stageId: 's1', fixedChallengeId: 'c1', tagIds: ['tag-1'], hidden: true, checkInMethod: 'LOCATION', checkInRadiusM: 40,
+    }))
   })
 })

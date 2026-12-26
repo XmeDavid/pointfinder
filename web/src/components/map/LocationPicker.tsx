@@ -3,8 +3,12 @@ import Map, { Layer, Marker, Source } from 'react-map-gl/maplibre'
 import type { MapLayerMouseEvent } from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { DARK_STYLE_URL } from '@/lib/tile-sources'
-import { PinMarkerSvg } from '@/components/common/MapMarkers'
+import { lightColorValues } from '@/generated/colorValues'
+import { BasePin } from './BasePin'
 import { circlePolygon } from './circleGeoJson'
+
+/** MapLibre paints cannot read CSS variables. */
+const RING = lightColorValues['status.checkedIn']
 
 interface LocationPickerProps {
   lat: number
@@ -74,7 +78,7 @@ export function LocationPicker({
         onClick={handleClick}
         mapStyle={mapStyle ?? DARK_STYLE_URL}
         style={{ width: '100%', height: '100%' }}
-        attributionControl={false}
+        attributionControl={{ compact: true }}
         cursor="crosshair"
       >
         {radiusFeature && (
@@ -82,18 +86,18 @@ export function LocationPicker({
             <Layer
               id="checkin-radius-fill"
               type="fill"
-              paint={{ 'fill-color': 'var(--color-info)', 'fill-opacity': 0.12 }}
+              paint={{ 'fill-color': RING, 'fill-opacity': 0.12 }}
             />
             <Layer
               id="checkin-radius-line"
               type="line"
-              paint={{ 'line-color': 'var(--color-info)', 'line-width': 1.5, 'line-opacity': 0.6 }}
+              paint={{ 'line-color': RING, 'line-width': 1.5, 'line-opacity': 0.6 }}
             />
           </Source>
         )}
         {hasPosition && (
           <Marker longitude={lng} latitude={lat} anchor="bottom">
-            <PinMarkerSvg color="var(--color-info)" />
+            <BasePin state="ready" selected className="block" />
           </Marker>
         )}
       </Map>

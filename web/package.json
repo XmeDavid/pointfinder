@@ -65,8 +65,7 @@
     "@tauri-apps/plugin-websocket": "^2.4.3",
     "tauri-plugin-pointfinder-nfc-api": "workspace:*",
     "tauri-plugin-pointfinder-push-api": "workspace:*",
-    "tauri-plugin-pointfinder-secure-store-api": "workspace:*",
-    "three": "^0.185.1"
+    "tauri-plugin-pointfinder-secure-store-api": "workspace:*"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
@@ -101,7 +100,6 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4",
-    "vitest": "^4.1.12",
-    "@types/three": "^0.185.4"
+    "vitest": "^4.1.12"
   }
 }

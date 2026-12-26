@@ -7,6 +7,7 @@ import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpHeaders;
@@ -185,8 +186,20 @@ public class GlobalExceptionHandler {
         return jsonError(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
+    /** A path or query value of the wrong type, such as an id that is not a UUID. */
+    @ExceptionHandler(TypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(TypeMismatchException ex) {
+        return jsonError(HttpStatus.BAD_REQUEST, "Invalid value in the request address");
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
+        // Spring's own refusals (unknown address, wrong method, missing parameter, body too
+        // large) carry their status. They are the caller's mistake, not a server fault.
+        if (ex instanceof org.springframework.web.ErrorResponse refusal && refusal.getStatusCode().is4xxClientError()) {
+            HttpStatus status = HttpStatus.valueOf(refusal.getStatusCode().value());
+            return jsonError(status, status.getReasonPhrase());
+        }
         String traceId = UUID.randomUUID().toString();
         log.error("Unhandled exception [traceId={}]", traceId, ex);
         return jsonError(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error", null, traceId);

@@ -73,7 +73,7 @@ public class AuthController {
             @Valid @RequestBody PlayerJoinRequest request,
             HttpServletRequest httpRequest) {
         String ip = RateLimitClientAddress.fromRequest(httpRequest);
-        if (!playerJoinRateLimiter.tryAcquire(ip, request.getDeviceId())) {
+        if (!playerJoinRateLimiter.tryJoin(ip, request.getDeviceId())) {
             log.warn("[AUTH] operation=playerJoin result=rateLimited ip={} deviceRef={}",
                     ip, LogReference.device(request.getDeviceId()));
             throw new RateLimitExceededException("Too many join attempts. Please try again shortly.");

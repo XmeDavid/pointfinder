@@ -28,11 +28,16 @@ const mockStore = {
   selectedBaseId: null as string | null,
   selectBase: vi.fn(),
   selectChallenge: vi.fn(),
+  selectedStageId: null as string | null,
+  selectStage: vi.fn(),
+  settingsPanelOpen: false,
 }
 
 vi.mock('@/stores/workspace', () => ({
-  useWorkspaceStore: (selector: (s: typeof mockStore) => unknown) =>
-    selector(mockStore),
+  useWorkspaceStore: Object.assign(
+    (selector: (s: typeof mockStore) => unknown) => selector(mockStore),
+    { getState: () => mockStore },
+  ),
 }))
 
 // Mock framer motion so AnimatePresence doesn't interfere
@@ -78,6 +83,7 @@ describe('ContentDrawer', () => {
     platform.native = false
     layout.mobile = false
     mockStore.drawerOpen = true
+    mockStore.settingsPanelOpen = false
     mockStore.drawerTab = 'bases'
     mockStore.setDrawerTab.mockClear()
     mockStore.closeDrawer.mockClear()
@@ -110,16 +116,16 @@ describe('ContentDrawer', () => {
     expect(mockStore.setDrawerTab).toHaveBeenCalledWith('challenges')
   })
 
-  it('shows "+ New Base" button on bases tab', () => {
+  it('shows "New base" button on bases tab', () => {
     renderDrawer()
-    expect(screen.getByTestId('new-entity-btn')).toHaveTextContent('New Base')
+    expect(screen.getByTestId('new-entity-btn')).toHaveTextContent('New base')
   })
 
-  it('shows "+ New Challenge" button on challenges tab', () => {
+  it('shows "New challenge" button on challenges tab', () => {
     mockStore.drawerTab = 'challenges'
     renderDrawer()
     expect(screen.getByTestId('new-entity-btn')).toHaveTextContent(
-      'New Challenge',
+      'New challenge',
     )
   })
 
@@ -189,6 +195,29 @@ describe('ContentDrawer', () => {
     ])
   })
 
+  it('creates the next stage and opens it', async () => {
+    const user = userEvent.setup()
+    mockStore.drawerTab = 'stages' as never
+    let body: { name?: string } = {}
+    server.use(
+      http.get('/api/games/game-1/stages', () => HttpResponse.json([])),
+      http.post('/api/games/game-1/stages', async ({ request }) => {
+        body = (await request.json()) as typeof body
+        return HttpResponse.json({ id: 'new-stage', gameId: 'game-1', name: 'Stage 1', baseIds: [] }, { status: 201 })
+      }),
+    )
+    renderDrawer()
+    await user.click(screen.getByTestId('new-entity-btn'))
+    await waitFor(() => expect(mockStore.selectStage).toHaveBeenCalledWith('new-stage'))
+    expect(body.name).toBe('Stage 1')
+  })
+
+  it('makes room for the settings, which use the same place', () => {
+    mockStore.settingsPanelOpen = true
+    renderDrawer()
+    expect(screen.queryByTestId('slide-drawer')).not.toBeInTheDocument()
+  })
+
   it('close button calls closeDrawer', async () => {
     const user = userEvent.setup()
     renderDrawer()
@@ -234,7 +263,7 @@ describe('ContentDrawer on a phone (OW-36)', () => {
     const chooser = screen.getByTestId('drawer-section-chooser')
     expect(chooser).toHaveTextContent('Bases')
     expect(screen.queryByTestId('tab-challenges')).not.toBeInTheDocument()
-    expect(screen.getByTestId('new-entity-btn')).toHaveTextContent('New Base')
+    expect(screen.getByTestId('new-entity-btn')).toHaveTextContent('New base')
     await userEvent.click(chooser)
     await userEvent.click(screen.getByTestId('tab-stages'))
     expect(mockStore.setDrawerTab).toHaveBeenCalledWith('stages')

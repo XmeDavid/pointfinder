@@ -1,8 +1,12 @@
 import type { HTMLAttributes, ReactNode } from 'react'
+import { Scene } from '@/components/illustration/Scene'
+import type { SceneName } from '@/components/illustration/scenes'
 import { cn } from '@/lib/utils'
 
 interface EmptyStateProps extends HTMLAttributes<HTMLDivElement> {
   icon?: ReactNode;
+  /** A picture instead of an icon. For whole pages and first visits, never inside dense panels. */
+  scene?: SceneName;
   title: string;
   description?: string;
   action?: ReactNode;
@@ -12,6 +16,7 @@ interface EmptyStateProps extends HTMLAttributes<HTMLDivElement> {
 
 export function EmptyState({
   icon,
+  scene,
   title,
   description,
   action,
@@ -28,10 +33,10 @@ export function EmptyState({
       )}
       {...props}
     >
-      {icon && <div className="text-muted-foreground">{icon}</div>}
-      <h3 className="text-sm font-medium text-foreground">{title}</h3>
+      {scene ? <Scene name={scene} size={200} className="-mb-1" /> : icon && <div className="text-muted-foreground">{icon}</div>}
+      <h3 className={scene ? 'font-display text-xl font-bold text-foreground' : 'text-sm font-medium text-foreground'}>{title}</h3>
       {description && (
-        <p className="max-w-[240px] text-xs text-muted-foreground">
+        <p className={scene ? 'max-w-sm text-sm text-muted-foreground' : 'max-w-[240px] text-xs text-muted-foreground'}>
           {description}
         </p>
       )}

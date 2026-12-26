@@ -8,52 +8,52 @@ const steps = [
   {
     key: "map",
     target: '[data-tour="player-header"]',
-    pose: "step-explore-mascot-v2.webp",
+    scene: "welcome",
   },
   {
     key: "base",
     target: '[data-tour="player-base"]',
-    pose: "step-checkin-mascot-v2.webp",
+    scene: "first-base",
   },
   {
     key: "logbook",
     target: '[data-testid="player-logbook-btn"]',
-    pose: "step-plan-mascot-v2.webp",
+    scene: "approved",
   },
   {
     key: "documents",
     target: '[data-testid="player-documents-btn"]',
-    pose: "step-plan-mascot-v2.webp",
+    scene: "empty-play",
   },
   {
     key: "messages",
     target: '[data-testid="player-inbox-btn"]',
-    pose: "guide-pointing-mascot-v2.webp",
+    scene: "inbox",
   },
   {
     key: "settings",
     target: '[data-testid="player-settings-btn"]',
-    pose: "step-checkin-mascot-v2.webp",
+    scene: "join",
   },
   {
     key: "location",
     target: '[data-tour="player-locate"]',
-    pose: "step-explore-mascot-v2.webp",
+    scene: "arrived",
   },
   {
     key: "legend",
     target: '[data-tour="player-legend"]',
-    pose: "guide-pointing-mascot-v2.webp",
+    scene: "first-base",
   },
   {
     key: "sync",
     target: '[data-tour="player-sync"]',
-    pose: "step-checkin-mascot-v2.webp",
+    scene: "offline",
   },
   {
     key: "back",
     target: '[data-testid="player-back-btn"]',
-    pose: "guide-pointing-mascot-v2.webp",
+    scene: "finished",
   },
 ] as const;
 // Local guidance state only: no game mutation and no blocking of play.
@@ -73,6 +73,9 @@ export const usePlayerTour = create<{
         s.index !== null && s.index < steps.length - 1 ? s.index + 1 : null,
     })),
 }));
+/** Which stop is showing, for controls that must open themselves to be pointed at. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const usePlayerTourStep = () => usePlayerTour((s) => (s.index === null ? null : steps[s.index]!.key));
 export function PlayerTour() {
   const { t } = useTranslation(undefined, { keyPrefix: "playerApp.tour" });
   const location = useLocation();
@@ -95,8 +98,7 @@ export function PlayerTour() {
     };
   }, [step, location.pathname]);
   useEffect(() => {
-    if (location.pathname !== "/" && location.pathname !== "/play/session")
-      close();
+    if (location.pathname !== "/map") close();
   }, [location.pathname, close]);
   useEffect(() => {
     if (index === null) return;
@@ -116,10 +118,11 @@ export function PlayerTour() {
       <CoachBubble
         title={t(`${step.key}.title`)}
         body={t(`${step.key}.body`)}
-        artwork={`/landing/illustrated/${step.pose}`}
+        artwork={`/scenes/${step.scene}.webp`}
         step={index + 1}
         total={steps.length}
         anchorRect={rect}
+        bottomInset={0}
         onAck={next}
         onClose={close}
         isLast={index === steps.length - 1}

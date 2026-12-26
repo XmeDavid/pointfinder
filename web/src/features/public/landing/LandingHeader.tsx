@@ -7,6 +7,7 @@ import { BrandMark } from "@/components/brand";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { setThemePreference } from "@/lib/theme";
+import { useIsDark } from "@/hooks/useIsDark";
 
 export type LandingSection = { id: string; label: string };
 
@@ -15,9 +16,9 @@ type LandingHeaderProps = {
   getStartedHref: string;
 };
 
-const MENU_BREAKPOINT = "(min-width: 768px)";
+const MENU_BREAKPOINT = "(min-width: 1280px)";
 
-/** Sticky evergreen website header: section links, language, theme, login and the primary call to action. */
+/** Sticky website header: section links, language, theme, the way in for players, login and the primary call to action. */
 export function LandingHeader({ sections, getStartedHref }: LandingHeaderProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -62,8 +63,8 @@ export function LandingHeader({ sections, getStartedHref }: LandingHeaderProps) 
   }, []);
 
   return (
-    <header className="landing-header landing-dark sticky top-0 z-40 border-b border-border/60 bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 border-b border-border bg-background">
+      <div className="mx-auto flex max-w-[84rem] items-center justify-between gap-3 px-5 py-3 sm:px-8">
         <Link
           to="/"
           className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -71,10 +72,10 @@ export function LandingHeader({ sections, getStartedHref }: LandingHeaderProps) 
           onClick={() => close()}
         >
           <BrandMark size={28} tone="current" decorative />
-          <span className="truncate text-base font-semibold tracking-tight">PointFinder</span>
+          <span className="truncate font-display text-lg font-bold tracking-tight">PointFinder</span>
         </Link>
 
-        <nav aria-label={t("landing.nav.primary")} className="hidden items-center gap-1 md:flex">
+        <nav aria-label={t("landing.nav.primary")} className="hidden items-center gap-1 xl:flex">
           {sections.map((section) => (
             <a
               key={section.id}
@@ -91,10 +92,10 @@ export function LandingHeader({ sections, getStartedHref }: LandingHeaderProps) 
             <LanguageSelect />
             <ThemeToggle />
           </div>
-          <Link
-            to="/login"
-            className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "hidden sm:inline-flex")}
-          >
+          <Link to="/join" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "hidden sm:inline-flex")}>
+            {t("landing.nav.join")}
+          </Link>
+          <Link to="/login" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "hidden xl:inline-flex")}>
             {t("landing.nav.operatorLogin")}
           </Link>
           <Link to={getStartedHref} className={cn(buttonVariants({ size: "sm" }))}>
@@ -103,7 +104,7 @@ export function LandingHeader({ sections, getStartedHref }: LandingHeaderProps) 
           <button
             ref={toggleRef}
             type="button"
-            className={cn(buttonVariants({ variant: "outline", size: "icon" }), "h-9 w-9 md:hidden")}
+            className={cn(buttonVariants({ variant: "outline", size: "icon" }), "h-11 w-11 xl:hidden")}
             aria-expanded={open}
             aria-controls={menuId}
             aria-label={open ? t("landing.nav.closeMenu") : t("landing.nav.openMenu")}
@@ -120,9 +121,9 @@ export function LandingHeader({ sections, getStartedHref }: LandingHeaderProps) 
         ref={menuRef}
         hidden={!open}
         data-testid="landing-menu"
-        className="border-t border-border/60 bg-background md:hidden"
+        className="border-t border-border bg-background xl:hidden"
       >
-        <nav aria-label={t("landing.nav.primary")} className="mx-auto flex max-w-6xl flex-col px-4 py-3 sm:px-6">
+        <nav aria-label={t("landing.nav.primary")} className="mx-auto flex max-w-[84rem] flex-col px-5 py-3 sm:px-8">
           {sections.map((section) => (
             <a
               key={section.id}
@@ -133,17 +134,20 @@ export function LandingHeader({ sections, getStartedHref }: LandingHeaderProps) 
               {section.label}
             </a>
           ))}
-          <Link
-            to="/login"
-            className="rounded-md px-2 py-3 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:hidden"
-            onClick={() => close()}
-          >
-            {t("landing.nav.operatorLogin")}
-          </Link>
+          {[["/join", t("landing.nav.join")], ["/login", t("landing.nav.operatorLogin")]].map(([to, label]) => (
+            <Link
+              key={to}
+              to={to}
+              className="rounded-md px-2 py-3 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => close()}
+            >
+              {label}
+            </Link>
+          ))}
           <Link to={getStartedHref} className={cn(buttonVariants({ size: "lg" }), "mt-2 w-full")} onClick={() => close()}>
             {t("landing.nav.getStarted")}
           </Link>
-          <div className="mt-3 flex items-center justify-between gap-3 border-t border-border/60 pt-3">
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3 md:hidden">
             <LanguageSelect />
             <ThemeToggle />
           </div>
@@ -165,7 +169,7 @@ export function LanguageSelect({ className }: { className?: string }) {
         data-testid="landing-language"
         value={language}
         onChange={(event) => void i18n.changeLanguage(event.target.value)}
-        className="h-9 max-w-full rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-11 md:h-9 max-w-full rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <option value="en" lang="en">English</option>
         <option value="pt" lang="pt">Português</option>
@@ -175,34 +179,19 @@ export function LanguageSelect({ className }: { className?: string }) {
   );
 }
 
-function readDark() {
-  return typeof document !== "undefined" && document.documentElement.classList.contains("dark");
-}
-
 /** Switches the whole site between the light and dark theme; the choice is the same one the app uses. */
 export function ThemeToggle({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
-  const [dark, setDark] = useState(readDark);
-
-  // Other tabs and the system preference can flip the theme underneath us.
-  useEffect(() => {
-    const observer = new MutationObserver(() => setDark(readDark()));
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    return () => observer.disconnect();
-  }, []);
-
+  const dark = useIsDark();
   const label = dark ? t("landing.nav.themeToLight") : t("landing.nav.themeToDark");
   return (
     <button
       type="button"
-      className={cn(buttonVariants({ variant: "outline", size: "icon" }), "h-9 w-9")}
+      className={cn(buttonVariants({ variant: "outline", size: "icon" }), "h-11 w-11 md:h-9 md:w-9")}
       aria-label={label}
       title={label}
       data-testid="landing-theme-toggle"
-      onClick={() => {
-        setThemePreference(dark ? "light" : "dark");
-        setDark(readDark());
-      }}
+      onClick={() => setThemePreference(dark ? "light" : "dark")}
     >
       {dark ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
       {children}

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/msw/server'
 import { renderPlayer } from '@/features/player/test/renderPlayer'
@@ -12,7 +12,7 @@ vi.mock('react-map-gl/maplibre', () => ({
   default: ({ children }: { children: React.ReactNode }) => <div data-testid="map-container">{children}</div>,
   Source: (props: Record<string, unknown>) => { lastSourceProps = props; return <div data-testid="source">{props.children as React.ReactNode}</div> },
   Layer: (props: Record<string, unknown>) => <div data-testid={`layer-${props.id}`} />,
-  Marker: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  Marker: ({ children, onClick }: { children: React.ReactNode; onClick?: (e: { originalEvent: Event }) => void }) => <div onClick={(e) => onClick?.({ originalEvent: e.nativeEvent })}>{children}</div>,
   useMap: () => ({ current: undefined }),
   NavigationControl: () => null,
 }))
@@ -26,9 +26,9 @@ function gameWithMethods(methods: Array<'NFC' | 'QR' | 'LOCATION'>) {
   )
 }
 
-async function renderMap() {
+async function renderMap(native = true) {
   const platform = await import('@/platform')
-  vi.spyOn(platform, 'isNative').mockReturnValue(true)
+  vi.spyOn(platform, 'isNative').mockReturnValue(native)
   const { default: PlayerMap } = await import('./PlayerMap')
   return renderPlayer(<PlayerMap />, { route: '/' })
 }
@@ -68,5 +68,38 @@ describe('PlayerMap check-in methods', () => {
     await renderMap()
     expect(await screen.findByTestId('player-map-location-warning'))
       .toHaveTextContent('Location is off. Bases that unlock by position will not open.')
+  })
+})
+
+describe('PlayerMap card', () => {
+  it('suggests a base, follows the tapped pin and says what to do there', async () => {
+    gameWithMethods(['NFC', 'QR'])
+    await renderMap()
+    const card = await screen.findByTestId('player-base-card')
+    expect(card).toHaveTextContent('Next base')
+    expect(within(card).getByText('Base 1')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Base 2: Not visited' }))
+    expect(screen.getByRole('button', { name: 'Base 2: Not visited' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(screen.getByTestId('player-base-card')).getByText('Base 2')).toBeInTheDocument()
+    expect(within(screen.getByTestId('player-base-card')).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Scan code', 'Tap a base tag'])
+  })
+
+  it('offers no tag button in a browser, which cannot read one', async () => {
+    gameWithMethods(['NFC'])
+    await renderMap(false)
+    expect(await screen.findByRole('link', { name: 'How to check in' })).toHaveAttribute('href', '/base/b1')
+    expect(screen.queryByRole('button', { name: 'Tap a base tag' })).not.toBeInTheDocument()
+  })
+
+  it('keeps everything that is not the game behind one menu', async () => {
+    gameWithMethods(['NFC'])
+    await renderMap()
+    expect(await screen.findByTestId('player-inbox-btn')).toBeInTheDocument()
+    expect(screen.queryByTestId('player-settings-btn')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('player-menu-btn'))
+    expect(screen.getByTestId('player-settings-btn')).toHaveAttribute('href', '/settings')
+    expect(screen.getByTestId('player-documents-btn')).toHaveAttribute('href', '/documents')
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('player-settings-btn')).not.toBeInTheDocument())
   })
 })

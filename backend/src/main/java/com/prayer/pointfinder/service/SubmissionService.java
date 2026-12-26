@@ -28,6 +28,7 @@ import org.springframework.data.domain.PageRequest;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -63,10 +64,16 @@ public class SubmissionService {
     private final com.prayer.pointfinder.quiz.QuizCatalog quizCatalog;
     private final com.prayer.pointfinder.quiz.QuizPlay quizPlay;
 
+    private static final int MAX_LISTED_SUBMISSIONS = 10_000;
+
     @Transactional(readOnly = true)
     public List<SubmissionResponse> getSubmissionsByGame(UUID gameId) {
         gameAccessService.ensureCurrentUserCanAccessGame(gameId);
-        return submissionRepository.findByGameId(gameId, PageRequest.of(0, 500)).stream()
+        // Results and the review queue are computed from this list, so it has to be
+        // the whole event. The limit only protects the server, and if it is ever
+        // reached the answers still waiting for review are the ones that stay.
+        return submissionRepository.findPendingFirstByGameId(gameId, PageRequest.of(0, MAX_LISTED_SUBMISSIONS)).stream()
+                .sorted(Comparator.comparing(Submission::getSubmittedAt).reversed())
                 .map(this::toResponse)
                 .toList();
     }
@@ -274,6 +281,9 @@ public class SubmissionService {
         // Broadcast via WebSocket
         eventBroadcaster.broadcastActivityEvent(gameId, event);
         eventBroadcaster.broadcastSubmissionStatus(gameId, submission);
+        if (submission.getStatus().isCompletion()) {
+            eventBroadcaster.broadcastLeaderboardUpdate(gameId, monitoringService.computeLeaderboard(gameId));
+        }
         operatorPushNotificationService.notifyOperatorsForSubmission(submission);
 
         // Generate thumbnails asynchronously after commit. The service resolves
@@ -334,8 +344,12 @@ public class SubmissionService {
             throw new ConflictException(
                     "This submission was already reviewed by another operator. Please refresh.");
         }
-        if (newStatus == SubmissionStatus.approved || newStatus == SubmissionStatus.correct) {
-            xpService.awardBaseCompleted(submission.getTeam(), submission.getBase());
+        // Taking an approval back also takes back its XP, unless the team
+        // completed the base with another answer; approving again restores it.
+        boolean baseCompleted = newStatus.isCompletion()
+                || submissionRepository.existsCompletionAtBase(submission.getTeam().getId(), submission.getBase().getId());
+        xpService.reconcileBaseCompletion(submission.getTeam(), submission.getBase(), baseCompleted, null);
+        if (newStatus.isCompletion()) {
             stageService.openTriggeredStagesAfterCommit(gameId, submission.getBase().getId());
         }
 
@@ -399,10 +413,11 @@ public class SubmissionService {
      *
      * <p><strong>Idempotency:</strong> A deterministic
      * {@code UUID.nameUUIDFromBytes} key derived from
-     * {@code (operatorId, teamId, baseId, challengeId)} is written to
+     * {@code (runId, teamId, baseId, challengeId)} is written to
      * {@code submissions.idempotency_key}. Re-calling the endpoint for the
-     * same operator+team+base+challenge returns the existing row without
-     * creating a duplicate or awarding extra points.
+     * same team+base+challenge returns the existing row without creating a
+     * duplicate or awarding extra points; if that rescue was rejected since,
+     * it is approved again.
      *
      * <p><strong>Audit capture:</strong> the new submission sets
      * {@code created_by_operator_id}, {@code created_by_display_name_snapshot},
@@ -480,31 +495,33 @@ public class SubmissionService {
                 request.getPointsOverride() != null);
 
         // Deterministic idempotency key derived from the natural
-        // (team, base, challenge) tuple — deliberately NOT including the
-        // operatorId. Two different operators (or the same operator after a
+        // (team, base, challenge) tuple within the game's current run —
+        // deliberately NOT including the operatorId. The run changes when an
+        // operator erases progress, so a rescue from the erased run, which
+        // stays archived, never answers for the new one. Two different operators (or the same operator after a
         // handover) marking the same team/base/challenge complete must
         // collapse to a single approved submission, otherwise points would
         // be awarded twice. The derivation includes teamId so the key is
         // naturally unique per (team_id, idempotency_key) scope (V54).
         UUID idempotencyKey = deriveMarkCompletedIdempotencyKey(
-                teamId, baseId, challengeId);
+                game.getQuizRunId(), teamId, baseId, challengeId);
 
         Optional<Submission> existing = submissionRepository
                 .findByTeamIdAndIdempotencyKeyWithAssociations(teamId, idempotencyKey);
-        if (existing.isPresent()) {
+        if (existing.isPresent() && existing.get().getStatus().isCompletion()) {
             return toResponse(existing.get());
         }
 
-        // Explicit guard: an approved submission for this (team, base,
-        // challenge) already exists (e.g. created via the normal review
-        // flow rather than this rescue path, so it carries a different
+        // Explicit guard: a completion of this (team, base, challenge)
+        // already exists (approved through the normal review flow, or
+        // marked correct automatically, so it carries a different
         // idempotency key). Surface the documented error code rather than
         // silently creating a second approval that double-awards points.
-        boolean alreadyApproved = submissionRepository
+        boolean alreadyCompleted = submissionRepository
                 .findByTeamIdAndChallengeIdAndBaseId(teamId, challengeId, baseId)
                 .stream()
-                .anyMatch(s -> s.getStatus() == SubmissionStatus.approved);
-        if (alreadyApproved) {
+                .anyMatch(s -> s.getStatus().isCompletion());
+        if (alreadyCompleted) {
             throw new ConflictException(
                     "This base/challenge is already completed for this team.",
                     ErrorCode.MARK_COMPLETED_ALREADY_COMPLETED);
@@ -514,22 +531,25 @@ public class SubmissionService {
                 ? request.getPointsOverride()
                 : challenge.getPoints();
 
-        Submission submission = Submission.builder()
+        // An earlier rescue that was rejected since is approved again; who
+        // did what and when stays in the activity log.
+        Submission submission = existing.orElseGet(() -> Submission.builder()
                 .team(team)
                 .challenge(challenge)
                 .base(base)
                 .answer("[Operator marked complete]")
-                .status(SubmissionStatus.approved)
                 .submittedAt(Instant.now())
-                .reviewedBy(operator)
-                .points(points)
                 .idempotencyKey(idempotencyKey)
                 // ── V36 audit foundation: operator-created ─────────────
                 .createdByOperator(operator)
                 .createdByDisplayNameSnapshot(operatorDisplayName)
-                .operatorReason(request.getReason())
                 .sourceSurface("operator_rescue")
-                .build();
+                .build());
+        submission.setStatus(SubmissionStatus.approved);
+        submission.setReviewedBy(operator);
+        submission.setFeedback(null);
+        submission.setPoints(points);
+        submission.setOperatorReason(request.getReason());
 
         try {
             submission = submissionRepository.save(submission);
@@ -543,7 +563,7 @@ public class SubmissionService {
             }
             throw ex;
         }
-        xpService.awardBaseCompleted(team, base);
+        xpService.reconcileBaseCompletion(team, base, true, null);
         stageService.openTriggeredStagesAfterCommit(gameId, base.getId());
 
         // ── Activity event: operator_override (V36 enum value) ──────────
@@ -578,7 +598,7 @@ public class SubmissionService {
 
     /**
      * Derives the deterministic idempotency key for a mark-completed
-     * action from the {@code (teamId, baseId, challengeId)} tuple. The
+     * action from the {@code (runId, teamId, baseId, challengeId)} tuple. The
      * operator identity is intentionally excluded so two different
      * operators marking the same base complete collapse to one row and
      * cannot double-award points. Using {@link UUID#nameUUIDFromBytes(byte[])} avoids a
@@ -589,8 +609,8 @@ public class SubmissionService {
      * <p>Package-private for direct unit-test coverage.
      */
     static UUID deriveMarkCompletedIdempotencyKey(
-            UUID teamId, UUID baseId, UUID challengeId) {
-        String seed = "mark-completed|" + teamId + "|" + baseId + "|" + challengeId;
+            UUID runId, UUID teamId, UUID baseId, UUID challengeId) {
+        String seed = "mark-completed|" + runId + "|" + teamId + "|" + baseId + "|" + challengeId;
         return UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8));
     }
 

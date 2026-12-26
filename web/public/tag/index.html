@@ -116,15 +116,6 @@
     </div>
     <p class="footer"><a href="/">pointfinder.pt · pointfinder.ch</a></p>
   </main>
-  <script>
-    (function() {
-      var countries = {"pointfinder.pt":"pt","pointfinder.ch":"ch"};
-      var c = countries[location.hostname.toLowerCase()];
-      if (c) {
-        var el = document.getElementById("ios-store-link");
-        if (el) el.href = "https://apps.apple.com/" + c + "/app/pointfinder/id6759060734";
-      }
-    })();
-  </script>
+  <script src="/tag/store-link.js"></script>
 </body>
 </html>

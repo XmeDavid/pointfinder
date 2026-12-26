@@ -76,6 +76,7 @@ class AuthControllerTest {
     @BeforeEach
     void stubRateLimiterAllow() {
         when(playerJoinRateLimiter.tryAcquire(any(), any())).thenReturn(true);
+        when(playerJoinRateLimiter.tryJoin(any(), any())).thenReturn(true);
     }
 
     // ── Player recover (PF-01) ────────────────────────────────────────
@@ -151,7 +152,7 @@ class AuthControllerTest {
     @Test
     @ExtendWith(OutputCaptureExtension.class)
     void joinWarningsDoNotIncludeDeviceIds(CapturedOutput output) throws Exception {
-        when(playerJoinRateLimiter.tryAcquire(any(), any())).thenReturn(false);
+        when(playerJoinRateLimiter.tryJoin(any(), any())).thenReturn(false);
         var request = new PlayerJoinRequest();
         request.setDeviceId("join-device-for-log-test");
         request.setJoinCode("TEST01");
@@ -166,7 +167,7 @@ class AuthControllerTest {
     @ExtendWith(OutputCaptureExtension.class)
     void rateLimitStoreDiagnosticsDoNotIncludeBucketKeys(CapturedOutput output) throws Exception {
         String device = "private-bucket-key";
-        when(playerJoinRateLimiter.tryAcquire(any(), any())).thenThrow(
+        when(playerJoinRateLimiter.tryJoin(any(), any())).thenThrow(
                 new RateLimitStoreUnavailableException("Join limiter unavailable",
                         new IllegalStateException(device)));
         var request = new PlayerJoinRequest();

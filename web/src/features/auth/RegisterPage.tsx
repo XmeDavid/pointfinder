@@ -1,18 +1,15 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Mail } from "lucide-react";
-import { BrandTile } from "@/components/brand";
+import { EntryField, EntryFrame, EntryLink, EntryWay } from "@/components/entry/EntryFrame";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { FormLabel } from "@/components/ui/form-label";
 import { Alert } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuthStore } from "@/hooks/useAuth";
 import { useTranslation } from "react-i18next";
-import { getApiErrorMessage } from "@/lib/api/errors";
 import axios from "@/platform/axios";
 import { API_URL } from "@/lib/api/config";
+import { authErrorMessage } from "./authErrors";
+import { InboxPage } from "./InboxPage";
 
 export function RegisterPage() {
   const { t } = useTranslation();
@@ -44,7 +41,7 @@ export function RegisterPage() {
       await axios.post(`${API_URL}/auth/request-registration`, { email: email.trim() });
       setEmailSent(true);
     } catch (err) {
-      setError(getApiErrorMessage(err, t("auth.registrationRequestFailed")));
+      setError(authErrorMessage(err, t("auth.registrationRequestFailed")));
     } finally {
       setLoading(false);
     }
@@ -74,105 +71,52 @@ export function RegisterPage() {
       await register(token!, trimmedName, effectiveEmail, password);
       navigate("/dashboard", { replace: true });
     } catch (err) {
-      setError(getApiErrorMessage(err, t("auth.registrationFailed")));
+      setError(authErrorMessage(err, t("auth.registrationFailed")));
     } finally {
       setLoading(false);
     }
   };
 
-  // No token — email request flow
-  if (!token) {
-    return (
-      <div className="register-atlas-screen safe-page flex min-h-dvh items-center justify-center bg-muted/30">
-        <div className="register-atlas-screen__backdrop" aria-hidden="true" />
-        <Card className="register-atlas-card w-full max-w-md">
-          <CardHeader className="text-center">
-            <BrandTile size={48} className="mx-auto mb-2 rounded-xl" />
-            <CardTitle className="text-2xl">{t("auth.createAccount")}</CardTitle>
-            <CardDescription>{t("auth.registerDescription")}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {emailSent ? (
-              <div className="text-center space-y-3">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-                  <Mail className="h-6 w-6 text-primary" />
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {t("auth.registrationEmailSent")}
-                </p>
-              </div>
-            ) : (
-              <form onSubmit={handleRequestRegistration} className="space-y-4">
-                {error && <Alert>{error}</Alert>}
-                <div className="space-y-2">
-                  <FormLabel htmlFor="email" required>
-                    {t("auth.email")}
-                  </FormLabel>
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="you@example.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                </div>
-                <Button type="submit" className="w-full" disabled={loading}>
-                  {loading ? t("common.sending") : t("auth.sendRegistrationLink")}
-                </Button>
-              </form>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    );
+  if (emailSent) {
+    return <InboxPage email={email.trim()} body={t("auth.registrationEmailSent")} onOtherAddress={() => setEmailSent(false)} />;
   }
 
-  // Token present — full registration form
   return (
-    <div className="register-atlas-screen safe-page flex min-h-dvh items-center justify-center bg-muted/30">
-      <div className="register-atlas-screen__backdrop" aria-hidden="true" />
-      <Card className="register-atlas-card w-full max-w-md">
-        <CardHeader className="text-center">
-          <BrandTile size={48} className="mx-auto mb-2 rounded-xl" />
-          <CardTitle className="text-2xl">{t("auth.joinTitle")}</CardTitle>
-          <CardDescription>{t("auth.joinDescription")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleRegister} className="space-y-4">
-            {error && (
-              <Alert>{error}</Alert>
-            )}
-            <div className="space-y-2">
-              <FormLabel htmlFor="name" required>
-                {t("auth.fullName")}
-              </FormLabel>
-              <Input id="name" placeholder={t("auth.yourName")} value={name} onChange={(e) => setName(e.target.value)} required />
-            </div>
-            <div className="space-y-2">
-              <FormLabel htmlFor="email" required>
-                {t("auth.email")}
-              </FormLabel>
-              <Input id="email" type="email" placeholder="you@example.com" value={effectiveEmail} onChange={(e) => setEmail(e.target.value)} required disabled={emailLocked} className={emailLocked ? "bg-muted" : ""} />
-            </div>
-            <div className="space-y-2">
-              <FormLabel htmlFor="password" required>
-                {t("auth.password")}
-              </FormLabel>
-              <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
-            </div>
-            <div className="space-y-2">
-              <FormLabel htmlFor="confirm" required>
-                {t("auth.confirmPassword")}
-              </FormLabel>
-              <Input id="confirm" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
-            </div>
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? t("auth.creatingAccount") : t("auth.createAccount")}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+    <EntryFrame
+      scene="welcome"
+      title={t("auth.createYourAccount")}
+      intro={t(token ? "auth.joinDescription" : "auth.registerDescription")}
+      ways={
+        <>
+          <EntryWay ask={t("auth.haveAccount")}>
+            <EntryLink to="/login">{t("auth.signIn")}</EntryLink>
+          </EntryWay>
+          <EntryWay ask={t("auth.playing")}>
+            <EntryLink to="/join">{t("auth.haveTeamCode")}</EntryLink>
+          </EntryWay>
+        </>
+      }
+    >
+      {token ? (
+        <form onSubmit={handleRegister} className="flex flex-col gap-4">
+          <EntryField id="name" label={t("auth.fullName")} value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" />
+          <EntryField id="email" type="email" label={t("auth.email")} value={effectiveEmail} onChange={(e) => setEmail(e.target.value)} required disabled={emailLocked} autoComplete="username" className={emailLocked ? "bg-muted" : ""} />
+          <EntryField id="password" type="password" label={t("auth.password")} hint={t("auth.passwordHint")} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" />
+          <EntryField id="confirm" type="password" label={t("auth.confirmPassword")} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required autoComplete="new-password" />
+          {error && <Alert>{error}</Alert>}
+          <Button type="submit" size="lg" className="h-12 text-base" disabled={loading}>
+            {loading ? t("auth.creatingAccount") : t("auth.createAccount")}
+          </Button>
+        </form>
+      ) : (
+        <form onSubmit={handleRequestRegistration} className="flex flex-col gap-4">
+          <EntryField id="email" type="email" label={t("auth.email")} value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+          {error && <Alert>{error}</Alert>}
+          <Button type="submit" size="lg" className="h-12 text-base" disabled={loading}>
+            {loading ? t("common.sending") : t("auth.sendRegistrationLink")}
+          </Button>
+        </form>
+      )}
+    </EntryFrame>
   );
 }

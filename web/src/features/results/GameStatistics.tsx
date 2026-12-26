@@ -9,6 +9,8 @@ import { ResultsStat, ResultsSummary } from '@/components/results/ResultsSummary
 import { EmptyState } from '@/components/feedback/EmptyState'
 import { LoadingState } from '@/components/feedback/LoadingState'
 import { ErrorState } from '@/components/feedback/ErrorState'
+import { cn } from '@/lib/utils'
+import { cell, head, number, row, table } from './table'
 
 interface Props {
   gameId: string
@@ -72,81 +74,64 @@ export default function GameStatistics({ gameId }: Props) {
 
   return (
     <div className="space-y-8" data-testid="game-statistics">
-      {/* Summary stat cards */}
-      <ResultsSummary className="lg:grid-cols-3">
-        <ResultsStat label={t('common.totalSubmissions')} value={submissions.length} />
+      <ResultsSummary className="grid-cols-3 lg:grid-cols-3">
+        <ResultsStat label={t('review.title')} value={submissions.length} />
         <ResultsStat label={t('results.approvalRate')} value={rate(approvedCount, reviewedCount)} tone="success" />
-        <ResultsStat label={t('results.pendingReviews')} value={pendingCount} tone={pendingCount > 0 ? 'pending' : 'default'} />
+        <ResultsStat label={t('review.filters.pending')} value={pendingCount} tone={pendingCount > 0 ? 'pending' : 'default'} />
       </ResultsSummary>
 
       {challengeStats.length === 0 && baseStats.length === 0 && (
         <EmptyState density="compact" title={t('results.noStatistics')} description={t('results.noStatisticsHint')} />
       )}
 
-      {/* Per-challenge table */}
       {challengeStats.length > 0 && (
-        <div>
-          <h3 className="text-sm font-semibold mb-3">
-            {t('results.byChallenge')}
-          </h3>
-          <div className="space-y-1">
-            <div className="flex items-center gap-3 px-4 py-2 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-              <span className="flex-1">{t('common.challenge')}</span>
-              <span className="w-20">{t('challenges.listView.colType')}</span>
-              <span className="w-28 text-right">{t('results.completion')}</span>
-              <span className="w-24 text-right">{t('results.avgPoints')}</span>
-            </div>
-            {challengeStats.map(({ challenge, completionRate, avgPoints }) => (
-              <div
-                key={challenge.id}
-                className="flex items-center gap-3 px-4 py-2.5 rounded-lg bg-secondary/50"
-              >
-                <span className="flex-1 text-sm text-muted-foreground truncate">
-                  {challenge.title}
-                </span>
-                <span className="w-20">
-                  <AnswerTypeBadge answerType={challenge.answerType} />
-                </span>
-                <span className="w-28 text-right text-sm text-muted-foreground">
-                  {completionRate}
-                </span>
-                <span className="w-24 text-right text-sm text-muted-foreground">
-                  {avgPoints}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <section aria-labelledby="stats-challenges">
+          <h3 id="stats-challenges" className="font-display text-lg font-bold">{t('results.byChallenge')}</h3>
+          <table className={table}>
+            <thead>
+              <tr>
+                <th scope="col" className={head}>{t('common.challenge')}</th>
+                <th scope="col" className={cn(head, 'hidden sm:table-cell')}>{t('challenges.listView.colType')}</th>
+                <th scope="col" className={cn(head, 'text-right')}>{t('results.completion')}</th>
+                <th scope="col" className={cn(head, 'text-right')}>{t('results.avgPoints')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {challengeStats.map(({ challenge, completionRate, avgPoints }) => (
+                <tr key={challenge.id} className={row}>
+                  <th scope="row" className={cn(cell, 'font-medium [overflow-wrap:anywhere]')}>{challenge.title}</th>
+                  <td className={cn(cell, 'hidden sm:table-cell')}><AnswerTypeBadge answerType={challenge.answerType} /></td>
+                  <td className={cn(cell, number)}>{completionRate}</td>
+                  <td className={cn(cell, number)}>{avgPoints}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
       )}
 
-      {/* Per-base table */}
       {baseStats.length > 0 && (
-        <div>
-          <h3 className="text-sm font-semibold mb-3">{t('results.byBase')}</h3>
-          <div className="space-y-1">
-            <div className="flex items-center gap-3 px-4 py-2 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-              <span className="flex-1">{t('common.base')}</span>
-              <span className="w-28 text-right">{t('results.teamsCheckedIn')}</span>
-              <span className="w-28 text-right">{t('results.challengesAttempted')}</span>
-            </div>
-            {baseStats.map(({ base, visitRate, challengeCount }) => (
-              <div
-                key={base.id}
-                className="flex items-center gap-3 px-4 py-2.5 rounded-lg bg-secondary/50"
-              >
-                <span className="flex-1 text-sm text-muted-foreground truncate">
-                  {base.name}
-                </span>
-                <span className="w-28 text-right text-sm text-muted-foreground">
-                  {visitRate}
-                </span>
-                <span className="w-28 text-right text-sm text-muted-foreground">
-                  {challengeCount}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <section aria-labelledby="stats-bases">
+          <h3 id="stats-bases" className="font-display text-lg font-bold">{t('results.byBase')}</h3>
+          <table className={table}>
+            <thead>
+              <tr>
+                <th scope="col" className={head}>{t('common.base')}</th>
+                <th scope="col" className={cn(head, 'text-right')}>{t('results.teamsCheckedIn')}</th>
+                <th scope="col" className={cn(head, 'text-right')}>{t('results.challengesAttempted')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {baseStats.map(({ base, visitRate, challengeCount }) => (
+                <tr key={base.id} className={row}>
+                  <th scope="row" className={cn(cell, 'font-medium [overflow-wrap:anywhere]')}>{base.name}</th>
+                  <td className={cn(cell, number)}>{visitRate}</td>
+                  <td className={cn(cell, number)}>{challengeCount}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
       )}
     </div>
   )

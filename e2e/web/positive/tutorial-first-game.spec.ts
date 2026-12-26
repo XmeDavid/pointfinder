@@ -1,6 +1,6 @@
 // @scenarios T1
 import { test, expect, type Page } from '@playwright/test';
-import { loginAsOperator, openDrawerTab } from '../../shared/web-helpers';
+import { loginAsOperator, openDrawerTab, placeBase } from '../../shared/web-helpers';
 import {
   deleteGame,
   getTutorialProgress,
@@ -68,6 +68,7 @@ test.describe('Guided first-game tutorial', { tag: '@smoke' }, () => {
 
   test('T1: walks the whole first-game scenario with QR bases', async ({ page }) => {
     test.setTimeout(300_000);
+    page.setDefaultTimeout(20_000);
 
     await loginAsOperator(page);
 
@@ -95,16 +96,13 @@ test.describe('Guided first-game tutorial', { tag: '@smoke' }, () => {
     await ackStep(page, 'orient', 'place-base');
 
     // ── 3–4. first base, walked field by field, QR method ─────────────
-    // New Base creates the base and selects it, so its form opens on its own.
+    // Placing the base creates and selects it, so its form opens on its own.
     // (The list item must not be clicked: the coach bubble floats over the list.)
     await openDrawerTab(page, 'bases');
-    await page.getByTestId('new-entity-btn').click();
-    await expect(page.getByTestId('base-name-input')).toBeVisible({ timeout: 20_000 });
+    await placeBase(page, '38.7223, -9.1393');
 
     await expectStep(page, 'base-name');
     await page.getByTestId('base-name-input').fill('Tutorial Base One');
-    await page.getByTestId('base-lat-input').fill('38.7223');
-    await page.getByTestId('base-lng-input').fill('-9.1393');
 
     await ackStep(page, 'base-description', 'base-coords');
     await ackStep(page, 'base-coords', 'base-method');
@@ -113,39 +111,36 @@ test.describe('Guided first-game tutorial', { tag: '@smoke' }, () => {
     await page.getByTestId('base-checkin-method-qr').click();
 
     await ackStep(page, 'base-visibility', 'base-link');
-    await ackStep(page, 'base-link', 'base-save');
-
-    await expectStep(page, 'base-save');
-    await page.getByTestId('save-base-btn').click();
-
+    // The form saves itself after a pause, which completes the save step.
     // QR branch: the printable code, then close the print sheet.
-    await expectStep(page, 'base-qr');
+    await ackStep(page, 'base-link', 'base-qr');
     await page.getByTestId('base-qr-print').click();
     await expect(page.getByTestId('codes-print-sheet')).toBeVisible({ timeout: 10_000 });
     await page.getByTestId('codes-print-close').click();
 
     // ── 5. second-base (no field walkthrough) ─────────────────────────
-    // Creating the base is what completes the step, so the tour moves on to
+    // Placing the base is what completes the step, so the tour moves on to
     // new-challenge (and opens the challenges tab) before the base is edited.
     await expectStep(page, 'second-base');
     await openDrawerTab(page, 'bases');
     await page.getByTestId('new-entity-btn').click();
+    await page.getByTestId('place-paste').fill('38.7250, -9.1500');
+    await page.getByTestId('place-find').click();
+    await page.getByTestId('place-confirm').click();
     await expectStep(page, 'new-challenge');
 
-    // Switching tabs deselects the base, and the coach bubble floats over the
-    // list, so do what an operator does: pause the tour to the pill, finish the
-    // second base, and resume. Resuming re-runs the step's prepare.
+    // The coach bubble floats over the panel, so do what an operator does:
+    // pause the tour to the pill, finish the second base, and resume. Resuming re-runs the step's prepare.
     await page.getByTestId('tour-close').click();
     await expect(page.getByTestId('tour-pill')).toBeVisible();
     await openDrawerTab(page, 'bases');
-    await page.locator('[data-testid^="base-item-"]').nth(1).click();
+    // The new base is still the open one.
     await expect(page.getByTestId('base-name-input')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('base-name-input')).not.toHaveValue('Tutorial Base One');
     await page.getByTestId('base-name-input').fill('Tutorial Base Two');
-    await page.getByTestId('base-lat-input').fill('38.7250');
-    await page.getByTestId('base-lng-input').fill('-9.1500');
     await page.getByTestId('base-checkin-method-qr').click();
     await page.getByTestId('save-base-btn').click();
+    await page.getByRole('button', { name: 'Back to Bases' }).click();
     await expect(page.locator('[data-testid^="base-item-"]').nth(1)).toContainText('Tutorial Base Two', { timeout: 10_000 });
     await page.getByTestId('tour-pill-resume').click();
 
@@ -158,6 +153,9 @@ test.describe('Guided first-game tutorial', { tag: '@smoke' }, () => {
     await expect(page.getByTestId('challenge-title-input')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('challenge-title-input').fill('Tutorial Challenge One');
 
+    // A new challenge starts as a check-in; a written answer has something to check.
+    await expectStep(page, 'challenge-type');
+    await page.getByTestId('answer-type-text').click();
     await ackStep(page, 'challenge-type', 'challenge-content');
     await expectStep(page, 'challenge-content');
     await page.getByTestId('challenge-content').locator('[contenteditable="true"]').click();
@@ -169,14 +167,11 @@ test.describe('Guided first-game tutorial', { tag: '@smoke' }, () => {
     await ackStep(page, 'challenge-points', 'challenge-completion');
     await ackStep(page, 'challenge-completion', 'challenge-location-bound');
     await ackStep(page, 'challenge-location-bound', 'challenge-notes');
-    await ackStep(page, 'challenge-notes', 'challenge-save');
-
-    await expectStep(page, 'challenge-save');
-    await page.getByTestId('save-challenge').click();
+    // The challenge has saved itself by now, so the save step is already done.
+    await ackStep(page, 'challenge-notes', 'more-challenges');
 
     // ── 7. more-challenges ────────────────────────────────────────────
     // One challenge per base completes the step as soon as the second one exists.
-    await expectStep(page, 'more-challenges');
     await page.getByTestId('new-entity-btn').click();
 
     // ── 8. assign ─────────────────────────────────────────────────────
@@ -207,9 +202,8 @@ test.describe('Guided first-game tutorial', { tag: '@smoke' }, () => {
     await expectStep(page, 'edit');
     await page.locator('[data-testid^="challenge-item-"]').first().click();
     await expectStep(page, 'edit-location-bound');
+    // Saving happens by itself here too, and moves the tour on.
     await page.getByTestId('location-bound-toggle').click();
-    await expectStep(page, 'edit-save');
-    await page.getByTestId('save-challenge').click();
 
     // ── 15. go live again → 16. finish ────────────────────────────────
     await expectStep(page, 'go-live-again');

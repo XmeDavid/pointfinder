@@ -173,6 +173,19 @@ describe('OfflineQueue', () => {
     expect(overlayReceipts(reset, receipts)).toBe(reset)
   })
 
+  it('keeps a base completed when a queued answer to the same challenge is delivered late', async () => {
+    const store = new MemoryQueueStore()
+    const queue = new OfflineQueue({ store, owner: () => 'player', teamId: () => 't', executor: { checkIn: vi.fn(), submit: async action => accepted(action) } })
+    await queue.enqueueSubmission({ gameId: 'g', id: 'late', baseId: 'b', challengeId: 'c', answer: '42' })
+    await queue.sync()
+    const { receipts } = await queue.view('g')
+    const completed = (challengeId: string) => ({ stateVersion: 1, game: { id: 'g' }, team: { id: 't' }, progress: [{ baseId: 'b', status: 'completed', submissionStatus: 'approved' }],
+      submissions: [{ id: 'teammate', baseId: 'b', challengeId, status: 'approved', submittedAt: '2020-01-01T00:00:00Z' }] }) as unknown as PlayerSnapshotResponse
+
+    expect(overlayReceipts(completed('c'), receipts).progress).toEqual([{ baseId: 'b', status: 'completed', submissionStatus: 'approved' }])
+    expect(overlayReceipts(completed('earlier-challenge'), receipts).progress).toMatchObject([{ status: 'submitted' }])
+  })
+
   it('keeps media and retries the original action when the receipt write fails', async () => {
     const store = new MemoryQueueStore()
     const replace = store.replace.bind(store)

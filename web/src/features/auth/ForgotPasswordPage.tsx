@@ -1,15 +1,12 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { BrandTile } from "@/components/brand";
+import { EntryField, EntryFrame, EntryLink, EntryWay } from "@/components/entry/EntryFrame";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { FormLabel } from "@/components/ui/form-label";
 import { Alert } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTranslation } from "react-i18next";
 import axios from "@/platform/axios";
-
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+import { API_URL } from "@/lib/api/config";
+import { authErrorMessage } from "./authErrors";
+import { InboxPage } from "./InboxPage";
 
 export function ForgotPasswordPage() {
   const { t } = useTranslation();
@@ -25,52 +22,34 @@ export function ForgotPasswordPage() {
     try {
       await axios.post(`${API_URL}/auth/forgot-password`, { email });
       setSuccess(true);
-    } catch {
-      setError(t("auth.forgotPasswordError"));
+    } catch (err) {
+      setError(authErrorMessage(err, t("auth.forgotPasswordError")));
     } finally {
       setLoading(false);
     }
   };
 
+  if (success) return <InboxPage email={email} body={t("auth.forgotPasswordSuccess")} onOtherAddress={() => setSuccess(false)} />;
+
   return (
-    <div className="safe-page flex min-h-dvh items-center justify-center bg-muted/30">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <BrandTile size={48} className="mx-auto mb-2 rounded-xl" />
-          <CardTitle className="text-2xl">{t("auth.forgotPasswordTitle")}</CardTitle>
-          <CardDescription>{t("auth.forgotPasswordDescription")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {success ? (
-            <div className="space-y-4">
-              <div className="rounded-md bg-primary/10 p-3 text-sm text-primary">
-                {t("auth.forgotPasswordSuccess")}
-              </div>
-              <Link to="/login" className="block text-center text-sm text-muted-foreground hover:underline">
-                {t("auth.backToSignIn")}
-              </Link>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {error && (
-                <Alert>{error}</Alert>
-              )}
-              <div className="space-y-2">
-                <FormLabel htmlFor="email" required>
-                  {t("auth.email")}
-                </FormLabel>
-                <Input id="email" type="email" placeholder="admin@pointfinder.dev" value={email} onChange={(e) => setEmail(e.target.value)} required />
-              </div>
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? t("common.sending") : t("auth.sendResetLink")}
-              </Button>
-              <Link to="/login" className="block text-center text-sm text-muted-foreground hover:underline">
-                {t("auth.backToSignIn")}
-              </Link>
-            </form>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+    <EntryFrame
+      scene="signin"
+      title={t("auth.forgotPasswordTitle")}
+      intro={t("auth.forgotPasswordDescription")}
+      back={{ to: "/login" }}
+      ways={
+        <EntryWay ask={t("auth.rememberedIt")}>
+          <EntryLink to="/login">{t("auth.signIn")}</EntryLink>
+        </EntryWay>
+      }
+    >
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <EntryField id="email" type="email" label={t("auth.email")} value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
+        {error && <Alert>{error}</Alert>}
+        <Button type="submit" size="lg" className="h-12 text-base" disabled={loading}>
+          {loading ? t("common.sending") : t("auth.sendResetLink")}
+        </Button>
+      </form>
+    </EntryFrame>
   );
 }

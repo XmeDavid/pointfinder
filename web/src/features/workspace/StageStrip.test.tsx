@@ -100,42 +100,30 @@ describe('StageStrip', () => {
     const { container } = render(
       <StageStrip stages={threeStages} selectedStageId={null} onSelectStage={() => {}} gameStatus="setup" />,
     )
-    const spans = Array.from(container.querySelectorAll('span[title="Trigger"]'))
+    const spans = Array.from(container.querySelectorAll('span[title="After a base"]'))
     expect(spans.length).toBeGreaterThan(0)
   })
 
-  it('shows checkmark for completed stages when live', () => {
-    const liveStages: Stage[] = [
-      makeStage({ id: 's1', name: 'Done', orderIndex: 0, isActive: false }),
-      makeStage({ id: 's2', name: 'Current', orderIndex: 1, isActive: true }),
-      makeStage({ id: 's3', name: 'Locked', orderIndex: 2, isActive: false }),
+  it('locks exactly the stages that are still closed, and only while live', () => {
+    const stages: Stage[] = [
+      makeStage({ id: 's1', name: 'First', orderIndex: 0, isActive: true }),
+      makeStage({ id: 's2', name: 'Opened', orderIndex: 1, isActive: true }),
+      makeStage({ id: 's3', name: 'Waiting', orderIndex: 2, isActive: false }),
     ]
-    const { container } = render(
-      <StageStrip stages={liveStages} selectedStageId={null} onSelectStage={() => {}} gameStatus="live" />,
+    const { rerender } = render(
+      <StageStrip stages={stages} selectedStageId={null} onSelectStage={() => {}} gameStatus="live" />,
     )
-    // Checkmark: ✓ (\u2713)
-    const texts = Array.from(container.querySelectorAll('span')).map((el) => el.textContent)
-    expect(texts.some((t) => t?.includes('\u2713'))).toBe(true)
+    expect(screen.getAllByRole('img', { name: 'Closed' })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /Waiting/ })).toContainElement(screen.getByRole('img', { name: 'Closed' }))
+
+    rerender(<StageStrip stages={stages} selectedStageId={null} onSelectStage={() => {}} gameStatus="setup" />)
+    expect(screen.queryByRole('img', { name: 'Closed' })).toBeNull()
   })
 
-  it('shows lock icon for locked stages when live', () => {
-    const liveStages: Stage[] = [
-      makeStage({ id: 's1', name: 'Done', orderIndex: 0, isActive: false }),
-      makeStage({ id: 's2', name: 'Current', orderIndex: 1, isActive: true }),
-      makeStage({ id: 's3', name: 'Locked', orderIndex: 2, isActive: false }),
-    ]
-    const { container } = render(
-      <StageStrip stages={liveStages} selectedStageId={null} onSelectStage={() => {}} gameStatus="live" />,
-    )
-    // Lock: 🔒 (\uD83D\uDD12)
-    const texts = Array.from(container.querySelectorAll('span')).map((el) => el.textContent)
-    expect(texts.some((t) => t?.includes('\uD83D\uDD12'))).toBe(true)
-  })
-
-  it('renders "+ Stage" button', () => {
+  it('offers a new stage', () => {
     render(
       <StageStrip stages={twoStages} selectedStageId={null} onSelectStage={() => {}} gameStatus="setup" />,
     )
-    expect(screen.getByText('+ Stage')).toBeDefined()
+    expect(screen.getByRole('button', { name: 'New stage' })).toBeInTheDocument()
   })
 })

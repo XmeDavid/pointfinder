@@ -27,6 +27,7 @@ RUN cd web && bun run build
 # Stage 2: serve the built app
 FROM nginx:1.27-alpine
 COPY nginx/access-format.conf /etc/nginx/access-format.conf
+COPY web/security-headers.conf /etc/nginx/security-headers.conf
 COPY web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /repo/web/dist /usr/share/nginx/html
 EXPOSE 80

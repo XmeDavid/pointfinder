@@ -91,7 +91,7 @@ public class GameImportExportService {
                         ? game.getDefaultCheckInMethod().name() : CheckInMethod.NFC.name())
                 .defaultCheckInRadiusM(game.getDefaultCheckInRadiusM() != null
                         ? game.getDefaultCheckInRadiusM() : 15)
-                .broadcastCode(game.getBroadcastCode())
+                // The live code stays out of the file: whoever receives an export must not be able to watch the game.
                 .contentLanguage(game.getContentLanguage())
                 .build();
 
@@ -262,7 +262,9 @@ public class GameImportExportService {
                 .enforceBaseOrder(Boolean.TRUE.equals(data.getGame().getEnforceBaseOrder()))
                 .tileSource(data.getGame().getTileSource() != null ? data.getGame().getTileSource() : "osm-classic")
                 .unlockTrigger(data.getGame().getUnlockTrigger() != null ? UnlockTrigger.valueOf(data.getGame().getUnlockTrigger()) : UnlockTrigger.CHECK_IN)
-                .broadcastEnabled(data.getGame().getBroadcastEnabled() != null ? data.getGame().getBroadcastEnabled() : false)
+                .broadcastEnabled(Boolean.TRUE.equals(data.getGame().getBroadcastEnabled()))
+                .broadcastCode(Boolean.TRUE.equals(data.getGame().getBroadcastEnabled())
+                        ? GameService.generateBroadcastCode(gameRepository) : null)
                 // Templates exported before check-in methods existed carry no
                 // method at all; those games were NFC-only, so that is the
                 // honest default rather than a guess.

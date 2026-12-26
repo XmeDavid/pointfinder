@@ -44,7 +44,7 @@ public class PlayerJoinService {
                     .orElseThrow(() -> new BadRequestException("Rejoin code invalid or expired", ErrorCode.REJOIN_CODE_INVALID_OR_EXPIRED));
             team = player.getTeam();
         } else {
-            team = teamRepository.findByJoinCode(joinCode).orElseThrow(() -> new BadRequestException("Invalid join code"));
+            team = teamRepository.findByJoinCode(joinCode).orElseThrow(() -> new BadRequestException("Invalid join code", ErrorCode.INVALID_JOIN_CODE));
             if (request.getResumeSecret() != null) {
                 player = playerRepository.findByResumeHash(GuestProof.hash(request.getResumeSecret()))
                         .filter(candidate -> candidate.getUser() == null && candidate.participates() && candidate.getTeam().getId().equals(team.getId()))
@@ -52,12 +52,12 @@ public class PlayerJoinService {
             }
         }
         Game game = team.getGame();
-        if (game.getStatus() == GameStatus.ended) throw new BadRequestException("Game has ended");
+        if (game.getStatus() == GameStatus.ended) throw new BadRequestException("Game has ended", ErrorCode.GAME_ENDED);
         boolean firstJoin = player == null;
         if (firstJoin) {
             if (team.getMaxPlayers() != null) {
                 gameRepository.findByIdForUpdate(game.getId());
-                if (GameStatus.ended.name().equals(gameRepository.currentStatus(game.getId()))) throw new BadRequestException("Game has ended");
+                if (GameStatus.ended.name().equals(gameRepository.currentStatus(game.getId()))) throw new BadRequestException("Game has ended", ErrorCode.GAME_ENDED);
             }
             playerRepository.findFirstByDeviceIdAndTeamGameIdOrderByCreatedAtDesc(request.getDeviceId(), game.getId())
                     .filter(previous -> !team.getId().equals(previous.getTeam().getId())).ifPresent(previous -> {

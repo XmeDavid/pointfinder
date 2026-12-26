@@ -195,10 +195,7 @@ public class PlayerService {
         // Stage-aware visibility: build set of active stage IDs so bases
         // assigned to an inactive stage are filtered out. Bases with no
         // stage (stageId == null) are always visible (flat game / unassigned).
-        Set<UUID> activeStageIds = stageRepository.findByGameIdOrderByOrderIndexAsc(gameId).stream()
-                .filter(s -> Boolean.TRUE.equals(s.getIsActive()))
-                .map(Stage::getId)
-                .collect(Collectors.toSet());
+        Set<UUID> activeStageIds = activeStageIds(gameId);
 
         // Build unlock maps: targetBaseId -> challengeId that unlocks it
         List<Challenge> unlockChallenges = challengeRepository.findByGameIdAndUnlocksBasesNotEmpty(gameId);
@@ -220,18 +217,16 @@ public class PlayerService {
         // Build lookup maps
         Map<UUID, CheckIn> checkInByBase = checkIns.stream()
                 .collect(Collectors.toMap(ci -> ci.getBase().getId(), ci -> ci));
-        Map<UUID, Submission> submissionByBase = submissions.stream()
-                .collect(Collectors.toMap(
-                        s -> s.getBase().getId(),
-                        s -> s,
-                        (a, b) -> a.getSubmittedAt().isAfter(b.getSubmittedAt()) ? a : b
-                ));
-        Map<UUID, Submission> submissionByChallenge = submissions.stream()
-                .collect(Collectors.toMap(
-                        s -> s.getChallenge().getId(),
-                        s -> s,
-                        (a, b) -> a.getSubmittedAt().isAfter(b.getSubmittedAt()) ? a : b
-                ));
+        Map<UUID, List<Submission>> submissionsByBase = submissions.stream()
+                .collect(Collectors.groupingBy(s -> s.getBase().getId()));
+        // Unlocks ask whether the challenge was ever answered or completed, not what came last.
+        Set<UUID> answeredChallengeIds = submissions.stream()
+                .map(s -> s.getChallenge().getId())
+                .collect(Collectors.toSet());
+        Set<UUID> completedChallengeIds = submissions.stream()
+                .filter(s -> s.getStatus().isCompletion())
+                .map(s -> s.getChallenge().getId())
+                .collect(Collectors.toSet());
 
         List<Assignment> sortedAssignments = assignments.stream()
                 .sorted(AssignmentResolver.RECENCY_COMPARATOR)
@@ -251,7 +246,7 @@ public class PlayerService {
             }
 
             CheckIn ci = checkInByBase.get(bId);
-            Submission sub = submissionByBase.get(bId);
+            Submission sub = BaseStatus.decidingSubmission(submissionsByBase.getOrDefault(bId, List.of())).orElse(null);
             Challenge assignment = AssignmentResolver.resolve(base, teamId, sortedAssignments);
 
             BaseStatus status = BaseStatus.compute(sub, ci);
@@ -279,16 +274,8 @@ public class PlayerService {
                             UUID challengeFixedBase = fixedBaseByChallenge.get(unlockingChallengeId);
                             yield challengeFixedBase != null && checkInByBase.containsKey(challengeFixedBase);
                         }
-                        case SUBMISSION -> {
-                            Submission unlockSub = submissionByChallenge.get(unlockingChallengeId);
-                            yield unlockSub != null;
-                        }
-                        case COMPLETED -> {
-                            Submission unlockSub = submissionByChallenge.get(unlockingChallengeId);
-                            yield unlockSub != null
-                                    && (unlockSub.getStatus() == SubmissionStatus.approved
-                                        || unlockSub.getStatus() == SubmissionStatus.correct);
-                        }
+                        case SUBMISSION -> answeredChallengeIds.contains(unlockingChallengeId);
+                        case COMPLETED -> completedChallengeIds.contains(unlockingChallengeId);
                     };
 
                     if (!unlocked) {
@@ -335,30 +322,37 @@ public class PlayerService {
         // DTO.
 
         // Stage-aware visibility: bases in inactive stages are hidden.
-        Set<UUID> activeStageIds = stageRepository.findByGameIdOrderByOrderIndexAsc(gameId).stream()
-                .filter(s -> Boolean.TRUE.equals(s.getIsActive()))
-                .map(Stage::getId)
-                .collect(Collectors.toSet());
+        Set<UUID> activeStageIds = activeStageIds(gameId);
 
         Map<UUID, Integer> sequenceNumbers = baseOrderService.sequenceNumbers(player.getTeam().getGame());
         return baseRepository.findByGameId(gameId).stream()
                 .filter(b -> !Boolean.TRUE.equals(b.getHidden()))
                 .filter(b -> b.getStageId() == null || activeStageIds.contains(b.getStageId()))
                 .limit(500)
-                .map(base -> new PlayerBaseResponse(
-                        base.getId(),
-                        gameId,
-                        base.getLat(),
-                        base.getLng(),
-                        base.getNfcLinked(),
-                        base.getHidden(),
-                        base.getFixedChallenge() != null ? base.getFixedChallenge().getId() : null,
-                        sequenceNumbers.get(base.getId()),
-                        base.getCheckInMethod() != null ? base.getCheckInMethod().name() : CheckInMethod.NFC.name(),
-                        base.resolvedCheckInRadiusM(),
-                        base.getStageId()
-                ))
+                .map(base -> toPlayerBase(base, sequenceNumbers.get(base.getId())))
                 .toList();
+    }
+
+    private Set<UUID> activeStageIds(UUID gameId) {
+        return stageRepository.findByGameIdOrderByOrderIndexAsc(gameId).stream()
+                .filter(s -> Boolean.TRUE.equals(s.getIsActive()))
+                .map(Stage::getId)
+                .collect(Collectors.toSet());
+    }
+
+    private static PlayerBaseResponse toPlayerBase(Base base, Integer sequenceNumber) {
+        return new PlayerBaseResponse(
+                base.getId(),
+                base.getGame().getId(),
+                base.getLat(),
+                base.getLng(),
+                base.getNfcLinked(),
+                base.getHidden(),
+                base.getFixedChallenge() != null ? base.getFixedChallenge().getId() : null,
+                sequenceNumber,
+                base.getCheckInMethod() != null ? base.getCheckInMethod().name() : CheckInMethod.NFC.name(),
+                base.resolvedCheckInRadiusM(),
+                base.getStageId());
     }
 
     /**
@@ -384,12 +378,14 @@ public class PlayerService {
                 .map(BaseProgressResponse::baseId)
                 .collect(Collectors.toSet());
 
-        // Get all bases for the game
-        List<PlayerBaseResponse> allGameBases = getBases(gameId, player);
-
-        // Visible bases: those in progress
-        List<PlayerBaseResponse> bases = allGameBases.stream()
-                .filter(b -> visibleBaseIds.contains(b.id()))
+        // Progress has already decided what this team can see, including hidden
+        // bases it unlocked or reached and bases an operator opened for it, so
+        // the base list follows it instead of filtering hidden bases again.
+        List<Base> gameBases = baseRepository.findByGameId(gameId);
+        Map<UUID, Integer> sequenceNumbers = baseOrderService.sequenceNumbers(game);
+        List<PlayerBaseResponse> bases = gameBases.stream()
+                .filter(b -> visibleBaseIds.contains(b.getId()))
+                .map(b -> toPlayerBase(b, sequenceNumbers.get(b.getId())))
                 .toList();
 
         // Get all assignments for this game (both team-specific and global), filtered to visible bases
@@ -419,37 +415,10 @@ public class PlayerService {
 
         // Build fixedBaseId lookup: challengeId -> baseId where the challenge lives
         Map<UUID, UUID> fixedBaseByChallenge = new HashMap<>();
-        for (PlayerBaseResponse b : allGameBases) {
+        for (PlayerBaseResponse b : bases) {
             if (b.fixedChallengeId() != null) {
                 fixedBaseByChallenge.put(b.fixedChallengeId(), b.id());
             }
-        }
-
-        // Collect hidden base IDs that are unlock targets of visible challenges,
-        // so clients can reveal them locally on check-in without a server round-trip.
-        Set<UUID> hiddenUnlockTargetIds = new HashSet<>();
-        List<Challenge> allChallenges = challengeRepository.findByGameId(gameId);
-        Map<UUID, Challenge> challengeById = allChallenges.stream()
-                .collect(Collectors.toMap(Challenge::getId, c -> c));
-        for (UUID cId : challengeIds) {
-            Challenge c = challengeById.get(cId);
-            if (c != null && !c.getUnlocksBases().isEmpty()) {
-                for (Base targetBase : c.getUnlocksBases()) {
-                    if (!visibleBaseIds.contains(targetBase.getId())) {
-                        hiddenUnlockTargetIds.add(targetBase.getId());
-                    }
-                }
-            }
-        }
-
-        // Add hidden unlock-target bases to the bases list so clients have their metadata
-        if (!hiddenUnlockTargetIds.isEmpty()) {
-            List<PlayerBaseResponse> hiddenBases = allGameBases.stream()
-                    .filter(b -> hiddenUnlockTargetIds.contains(b.id()))
-                    .toList();
-            List<PlayerBaseResponse> combinedBases = new ArrayList<>(bases);
-            combinedBases.addAll(hiddenBases);
-            bases = combinedBases;
         }
 
         // Hidden LOCATION bases the team has not found yet ship as bare
@@ -457,12 +426,16 @@ public class PlayerService {
         // arrival detector has to work offline and cannot ask the server
         // "am I near something?", so the ring has to be on the phone; but the
         // name, challenge and content stay behind until the base is earned.
+        // Bases of a stage that has not opened are left out: the detector checks
+        // in on its own, and would claim a base the team cannot open yet.
         Set<UUID> alreadySent = bases.stream().map(PlayerBaseResponse::id).collect(Collectors.toSet());
         Set<UUID> visitedBaseIds = checkInRepository.findByGameIdAndTeamId(gameId, player.getTeam().getId()).stream()
                 .map(ci -> ci.getBase().getId())
                 .collect(Collectors.toSet());
-        List<PlayerBaseResponse> geofenceOnly = baseRepository.findByGameId(gameId).stream()
+        Set<UUID> activeStageIds = activeStageIds(gameId);
+        List<PlayerBaseResponse> geofenceOnly = gameBases.stream()
                 .filter(b -> Boolean.TRUE.equals(b.getHidden()))
+                .filter(b -> b.getStageId() == null || activeStageIds.contains(b.getStageId()))
                 .filter(b -> b.getCheckInMethod() == CheckInMethod.LOCATION)
                 .filter(b -> !alreadySent.contains(b.getId()))
                 .filter(b -> !visitedBaseIds.contains(b.getId()))
@@ -494,7 +467,7 @@ public class PlayerService {
         // assertions on the response body.
         UUID teamId = team.getId();
         var quizRefs = quizCatalog.refs(gameId);
-        List<PlayerChallengeResponse> challenges = allChallenges.stream()
+        List<PlayerChallengeResponse> challenges = challengeRepository.findByGameId(gameId).stream()
                 .filter(c -> challengeIds.contains(c.getId()))
                 .map(c -> {
                         // Wave F: `points` is omitted from PlayerChallengeResponse.
@@ -688,8 +661,12 @@ public class PlayerService {
     }
 
     private void ensureGameIsLiveForPlayerActions(Team team) {
-        if (team.getGame().getStatus() != GameStatus.live) {
-            throw new BadRequestException("Game is not active yet");
+        GameStatus status = team.getGame().getStatus();
+        if (status == GameStatus.ended) {
+            throw new BadRequestException("Game has ended", ErrorCode.GAME_ENDED);
+        }
+        if (status != GameStatus.live) {
+            throw new BadRequestException("Game is not active yet", ErrorCode.GAME_NOT_ACTIVE);
         }
     }
 

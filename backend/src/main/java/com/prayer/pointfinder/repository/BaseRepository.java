@@ -22,6 +22,19 @@ public interface BaseRepository extends JpaRepository<Base, UUID> {
 
     long countByGameId(UUID gameId);
 
+    interface BaseSpot {
+        UUID getGameId();
+        Double getLat();
+        Double getLng();
+        Boolean getNfcLinked();
+        com.prayer.pointfinder.entity.CheckInMethod getCheckInMethod();
+    }
+
+    /** Just what a games list draws, in route order. */
+    @Query("SELECT b.game.id AS gameId, b.lat AS lat, b.lng AS lng, b.nfcLinked AS nfcLinked, b.checkInMethod AS checkInMethod " +
+           "FROM Base b WHERE b.game.id IN :gameIds ORDER BY b.orderIndex, b.createdAt, b.id")
+    List<BaseSpot> findSpotsByGameIds(@Param("gameIds") List<UUID> gameIds);
+
     long countByGameIdAndNfcLinkedTrue(UUID gameId);
 
     @Query("SELECT b FROM Base b WHERE b.fixedChallenge.id = :challengeId AND b.game.id = b.fixedChallenge.game.id")

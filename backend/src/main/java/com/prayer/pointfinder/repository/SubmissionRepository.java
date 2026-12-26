@@ -39,7 +39,7 @@ public interface SubmissionRepository extends JpaRepository<Submission, UUID> {
      * Idempotency hit-path lookup that also eagerly fetches the associations
      * needed to build a {@code SubmissionResponse} without triggering lazy
      * loading after the transaction closes. The fan-out joins mirror
-     * {@link #findByGameId(UUID, Pageable)} so the hit path stays in a single
+     * {@link #findPendingFirstByGameId(UUID, Pageable)} so the hit path stays in a single
      * round-trip.
      */
     @Query("SELECT s FROM Submission s " +
@@ -51,8 +51,9 @@ public interface SubmissionRepository extends JpaRepository<Submission, UUID> {
             @Param("idempotencyKey") UUID idempotencyKey);
 
     @Query("SELECT s FROM Submission s LEFT JOIN FETCH s.team LEFT JOIN FETCH s.challenge LEFT JOIN FETCH s.base " +
-           "WHERE s.team.game.id = :gameId AND s.archived = false ORDER BY s.submittedAt DESC")
-    List<Submission> findByGameId(@Param("gameId") UUID gameId, Pageable pageable);
+           "WHERE s.team.game.id = :gameId AND s.archived = false " +
+           "ORDER BY CASE WHEN s.status = com.prayer.pointfinder.entity.SubmissionStatus.pending THEN 0 ELSE 1 END, s.submittedAt DESC")
+    List<Submission> findPendingFirstByGameId(@Param("gameId") UUID gameId, Pageable pageable);
 
     @Query("SELECT s FROM Submission s JOIN FETCH s.team JOIN FETCH s.base LEFT JOIN FETCH s.challenge " +
            "WHERE s.team.game.id = :gameId AND s.archived = false")
@@ -84,6 +85,10 @@ public interface SubmissionRepository extends JpaRepository<Submission, UUID> {
 
     @Query("SELECT COUNT(s) FROM Submission s WHERE s.team.game.id = :gameId AND s.status = :status AND s.archived = false")
     long countByGameIdAndStatus(@Param("gameId") UUID gameId, @Param("status") SubmissionStatus status);
+
+    @Query("SELECT t.game.id AS gameId, COUNT(s) AS total FROM Submission s JOIN s.team t WHERE t.game.id IN :gameIds " +
+           "AND s.status = com.prayer.pointfinder.entity.SubmissionStatus.pending AND s.archived = false GROUP BY t.game.id")
+    List<GameCount> countPendingByGameIds(@Param("gameIds") List<UUID> gameIds);
 
     @Query("SELECT COUNT(s) FROM Submission s WHERE s.team.game.id = :gameId AND s.status IN :statuses AND s.archived = false")
     long countByGameIdAndStatusIn(@Param("gameId") UUID gameId, @Param("statuses") List<SubmissionStatus> statuses);
@@ -232,4 +237,9 @@ public interface SubmissionRepository extends JpaRepository<Submission, UUID> {
     /** Live (non-archived) submissions of a game with what XP completion needs, in one query. */
     @Query("SELECT s FROM Submission s JOIN FETCH s.team JOIN FETCH s.base JOIN FETCH s.challenge WHERE s.team.game.id = :gameId AND s.archived = false")
     List<Submission> findByGameIdForXp(@Param("gameId") UUID gameId);
+
+    /** Whether the team has any current approved or automatically correct answer at this base. */
+    @Query("SELECT COUNT(s) > 0 FROM Submission s WHERE s.team.id = :teamId AND s.base.id = :baseId AND s.archived = false " +
+           "AND s.status IN (com.prayer.pointfinder.entity.SubmissionStatus.approved, com.prayer.pointfinder.entity.SubmissionStatus.correct)")
+    boolean existsCompletionAtBase(@Param("teamId") UUID teamId, @Param("baseId") UUID baseId);
 }

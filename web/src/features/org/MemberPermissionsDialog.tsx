@@ -3,67 +3,25 @@ import { useTranslation } from 'react-i18next'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { useUpdateOrgPermissions } from '../../hooks/mutations/useOrgMutations'
-import { OrgPermission } from '../../types/organization'
+import { OrgPermission, type OrgMember } from '../../types/organization'
+import { permissionLabels } from './permissions'
 
 interface Props {
   orgId: string
-  userId: string
-  currentPermissions: number
+  member: OrgMember
   onClose: () => void
 }
 
-const PERMISSION_LIST = [
-  {
-    permission: OrgPermission.OPERATE_GAMES,
-    label: 'org.perm.operate',
-    fallback: 'Operate games',
-  },
-  {
-    permission: OrgPermission.CREATE_GAMES,
-    label: 'org.perm.create',
-    fallback: 'Create games',
-  },
-  {
-    permission: OrgPermission.DELETE_GAMES,
-    label: 'org.perm.delete',
-    fallback: 'Delete games',
-  },
-  {
-    permission: OrgPermission.INVITE_MEMBERS,
-    label: 'org.perm.invite',
-    fallback: 'Invite members',
-  },
-  {
-    permission: OrgPermission.MANAGE_PERMS,
-    label: 'org.perm.manage',
-    fallback: 'Manage permissions',
-  },
-  {
-    permission: OrgPermission.MANAGE_BILLING,
-    label: 'org.perm.billing',
-    fallback: 'Manage billing',
-  },
-  {
-    permission: OrgPermission.MANAGE_RESOURCES,
-    label: 'org.perm.resources',
-    fallback: 'Manage resources',
-  },
-]
-
-export function MemberPermissionsDialog({
-  orgId,
-  userId,
-  currentPermissions,
-  onClose,
-}: Props) {
+export function MemberPermissionsDialog({ orgId, member, onClose }: Props) {
   const { t } = useTranslation()
-  const [perms, setPerms] = useState(currentPermissions)
+  const [perms, setPerms] = useState(member.permissions)
   const updatePerms = useUpdateOrgPermissions(orgId)
 
   const toggle = (bit: number) => {
@@ -73,7 +31,7 @@ export function MemberPermissionsDialog({
 
   const handleSave = () => {
     updatePerms.mutate(
-      { userId, permissions: perms },
+      { userId: member.userId, permissions: perms },
       { onSuccess: () => onClose() },
     )
   }
@@ -82,19 +40,20 @@ export function MemberPermissionsDialog({
     <Dialog open onOpenChange={(next) => { if (!next) onClose() }}>
       <DialogContent className="max-w-sm" onClose={onClose} data-testid="member-permissions-dialog">
         <DialogHeader>
-          <DialogTitle>{t('org.editPermissions', 'Edit Permissions')}</DialogTitle>
+          <DialogTitle>{t('org.editPermissions', { name: member.name })}</DialogTitle>
+          <DialogDescription>{t('org.editPermissionsHint')}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-2">
-          {PERMISSION_LIST.map(({ permission, label, fallback }) => (
-            <label key={permission} className="flex items-center gap-2 text-sm">
+        <div className="divide-y divide-border">
+          {permissionLabels.map(({ permission, label }) => (
+            <label key={permission} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
               <input
                 type="checkbox"
                 checked={(perms & permission) !== 0}
                 onChange={() => toggle(permission)}
                 disabled={permission === OrgPermission.OPERATE_GAMES}
-                className="rounded"
+                className="size-5 accent-primary"
               />
-              {t(label, fallback)}
+              {t(label)}
             </label>
           ))}
         </div>

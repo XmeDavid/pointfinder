@@ -1,10 +1,11 @@
 import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Download } from 'lucide-react'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { exportFile } from '@/lib/exportFile'
 import { csvRow } from '@/lib/csv'
 import { useLeaderboard, useResultsExport } from '@/hooks/queries/useMonitoring'
+import { useGame } from '@/hooks/queries/useGames'
 import { monitoringApi } from '@/lib/api/monitoring'
 import Standings from './Standings'
 import TeamBreakdown from './TeamBreakdown'
@@ -26,6 +27,7 @@ export default function ResultsOverlay({ gameId }: Props) {
   const { t } = useTranslation()
   const setMode = useWorkspaceStore((s) => s.setMode)
   const [activeTab, setActiveTab] = useState<ResultsTab>('standings')
+  const { data: game } = useGame(gameId)
   const { data: leaderboard } = useLeaderboard(gameId)
   const { data: resultsExport } = useResultsExport(gameId)
 
@@ -77,67 +79,45 @@ export default function ResultsOverlay({ gameId }: Props) {
   return (
     <OverlayPanel
       padding="none"
-      className="absolute bottom-14 left-0 right-0 top-12 z-20 flex flex-col overflow-hidden rounded-none md:bottom-3 md:left-3 md:right-3 md:top-14 md:rounded-lg"
+      className="covers-map absolute bottom-14 left-0 right-0 top-[var(--workspace-top)] z-20 flex flex-col overflow-hidden rounded-none md:bottom-3 md:left-3 md:right-3 md:rounded-lg"
       data-testid="results-overlay"
     >
-      {/* Tab bar */}
-      <div className="flex flex-wrap items-center gap-2 px-3 md:px-6 py-2 md:py-3 border-b border-border/50">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 border-b border-border px-2 py-1.5 md:px-3">
         {/* Results belong to Monitor (OW-32): the way back sits first. */}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="min-h-11"
-          onClick={() => setMode('command')}
-          data-testid="results-back-to-monitor"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden />
+        <Button variant="ghost" className="h-11 px-2" onClick={() => setMode('command')} data-testid="results-back-to-monitor">
+          <ArrowLeft size={16} aria-hidden />
           {t('workspace.backToMonitor')}
         </Button>
-        {/* Tab pills */}
-        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as ResultsTab)}>
-          <TabsList>
-            {tabs.map((key) => <TabsTrigger key={key} value={key} data-testid={`tab-${key}`}>{t(`results.tabs.${key}`)}</TabsTrigger>)}
+        <Tabs className="max-sm:w-full" value={activeTab} onValueChange={(value) => setActiveTab(value as ResultsTab)}>
+          <TabsList className="h-11 max-sm:w-full">
+            {tabs.map((key) => <TabsTrigger key={key} value={key} data-testid={`tab-${key}`} className="h-full max-sm:min-w-0 max-sm:flex-1 max-sm:px-1">{t(`results.tabs.${key}`)}</TabsTrigger>)}
           </TabsList>
         </Tabs>
+      </div>
 
-        <div className="flex-1" />
-
-        {/* Export buttons */}
-        <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
-          <Button
-            onClick={exportStandings}
-            disabled={!leaderboard}
-            data-testid="export-csv"
-            variant="secondary"
-            size="sm"
-          >
-            {t('results.exportCsv')}
-          </Button>
-          <Button
-            onClick={exportDetailed}
-            disabled={!resultsExport}
-            data-testid="export-detailed"
-            variant="secondary"
-            size="sm"
-          >
-            {t('results.exportDetailed')}
-          </Button>
-          <Button
-            onClick={exportAuditLog}
-            data-testid="export-audit"
-            size="sm"
-          >
-            {t('results.auditLog')}
-          </Button>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 md:p-6">
+        <div className="mx-auto max-w-4xl space-y-3">
+          <h2 className="font-display text-2xl font-bold">{t(game?.status === 'live' ? 'results.soFar' : 'command.stats.results')}</h2>
+          {activeTab === 'standings' && <Standings gameId={gameId} />}
+          {activeTab === 'breakdown' && <TeamBreakdown gameId={gameId} />}
+          {activeTab === 'statistics' && <GameStatistics gameId={gameId} />}
         </div>
       </div>
 
-      {/* Content area */}
-      <div className="flex-1 overflow-y-auto p-3 md:p-6">
-        {activeTab === 'standings' && <Standings gameId={gameId} />}
-        {activeTab === 'breakdown' && <TeamBreakdown gameId={gameId} />}
-        {activeTab === 'statistics' && <GameStatistics gameId={gameId} />}
+      <div role="group" aria-label={t('results.export')} className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-border p-2 lg:absolute lg:right-1 lg:top-0 lg:border-0">
+        <Download size={16} className="mx-1 shrink-0 text-muted-foreground" aria-hidden />
+        <ExportButton testId="export-csv" disabled={!leaderboard} onClick={exportStandings}>{t('results.exportCsv')}</ExportButton>
+        <ExportButton testId="export-detailed" disabled={!resultsExport} onClick={exportDetailed}>{t('results.exportDetailed')}</ExportButton>
+        <ExportButton testId="export-audit" onClick={exportAuditLog}>{t('results.auditLog')}</ExportButton>
       </div>
     </OverlayPanel>
+  )
+}
+
+function ExportButton({ testId, disabled, onClick, children }: { testId: string; disabled?: boolean; onClick: () => void; children: string }) {
+  return (
+    <Button type="button" variant="outline" className="h-11 px-2.5 text-xs md:h-9 md:text-sm" disabled={disabled} onClick={onClick} data-testid={testId}>
+      {children}
+    </Button>
   )
 }

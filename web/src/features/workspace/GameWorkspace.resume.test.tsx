@@ -21,6 +21,9 @@ vi.mock('react-map-gl/maplibre', () => ({
   default: ({ children }: { children?: ReactNode }) => <div data-testid="map-container">{children}</div>,
   Marker: ({ children }: { children?: ReactNode }) => <div data-testid="marker">{children}</div>,
   NavigationControl: () => null,
+  Source: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  Layer: () => null,
+  useMap: () => ({ current: undefined }),
 }))
 vi.mock('motion/react', () => ({
   useReducedMotion: () => true,

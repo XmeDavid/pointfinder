@@ -49,43 +49,20 @@ test.describe('Export / Import via web UI', () => {
     expect(exportStatus).toBe(200);
 
     await loginAsOperator(page);
-    await page.goto('/dashboard');
+    await page.goto('/dashboard?view=organize');
+    await page.getByTestId('import-game-btn').click();
+    await page.getByTestId('import-file-input').setInputFiles({
+      name: 'export.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(exportData)),
+    });
+    await page.getByTestId('confirm-import-btn').click();
 
-    // Look for import button on games list
-    const importBtn = page.locator('button, a', { hasText: /import/i });
-    await expect(importBtn).toBeVisible({ timeout: 10_000 });
-    await importBtn.click();
-
-    // File input or JSON paste area
-    const fileInput = page.locator('input[type="file"]');
-    const jsonInput = page.locator('textarea, [data-testid*="import"]');
-
-    if (await fileInput.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      // Create a temp file and upload it
-      const jsonContent = JSON.stringify(exportData);
-      await fileInput.setInputFiles({
-        name: 'export.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(jsonContent),
-      });
-    } else if (await jsonInput.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await jsonInput.fill(JSON.stringify(exportData));
-    }
-
-    const confirmImportBtn = page.locator('button', { hasText: /import|confirm/i }).last();
-    if (await confirmImportBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await confirmImportBtn.click();
-    }
-
-    // Should redirect to new game or show success
-    await expect(page).toHaveURL(/\/app\/game\/[^/]+/, { timeout: 15_000 });
-
-    const url = page.url();
-    const match = url.match(/\/app\/game\/([^/]+)/);
-    if (match && match[1] !== mainGameId) {
-      importedGameId = match[1];
-      appendCreatedGameId(importedGameId);
-    }
+    // The new game opens
+    await page.waitForURL(/\/game\/[0-9a-f-]{36}/, { timeout: 15_000 });
+    importedGameId = page.url().match(/\/game\/([0-9a-f-]{36})/)![1];
+    expect(importedGameId).not.toBe(mainGameId);
+    appendCreatedGameId(importedGameId);
   });
 
   // P16: Fallback — import via API and verify structure matches

@@ -19,4 +19,7 @@ public interface TeamRepository extends JpaRepository<Team, UUID> {
     Optional<Team> findByJoinCode(String joinCode);
 
     long countByGameId(UUID gameId);
+
+    @Query("SELECT t.game.id AS gameId, COUNT(t) AS total FROM Team t WHERE t.game.id IN :gameIds GROUP BY t.game.id")
+    List<GameCount> countByGameIds(@Param("gameIds") List<UUID> gameIds);
 }

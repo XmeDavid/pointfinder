@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { motion } from 'motion/react'
-import { LifeBuoy } from 'lucide-react'
-import { EmptyState } from '@/components/feedback/EmptyState'
+import { useTranslation } from 'react-i18next'
+import { ChevronRight, LifeBuoy } from 'lucide-react'
 import { InspectorPanel } from '@/components/layout/InspectorPanel'
 import {
   BaseProgressBadge,
@@ -14,7 +13,11 @@ import { useBases } from '@/hooks/queries/useBases'
 import { useChallenges } from '@/hooks/queries/useChallenges'
 import { useProgress } from '@/hooks/queries/useMonitoring'
 import { useTeams } from '@/hooks/queries/useTeams'
-import { relativeTime } from '@/lib/utils/dates'
+import { useSubmissions } from '@/hooks/queries/useSubmissions'
+import { useNow } from '@/hooks/ui/useNow'
+import { useIsMobile } from '@/hooks/ui/useMediaQuery'
+import { shortAge } from '@/components/status/shortAge'
+import { resolveCheckInMethod } from '@/types/checkIn'
 import { useWorkspaceStore } from '@/stores/workspace'
 import type { BaseStatus } from '@/types'
 import { RescueDialog } from './RescueDialog'
@@ -29,16 +32,22 @@ const statusSortOrder: Record<BaseStatus, number> = {
 }
 
 export function BaseInspector({ gameId, disconnected }: { gameId: string; disconnected?: boolean }) {
+  const { t, i18n } = useTranslation()
+  const now = useNow()
+  const isMobile = useIsMobile()
   const inspectedBaseId = useWorkspaceStore((s) => s.inspectedBaseId)
   const inspectBase = useWorkspaceStore((s) => s.inspectBase)
   const setMode = useWorkspaceStore((s) => s.setMode)
   const selectChallenge = useWorkspaceStore((s) => s.selectChallenge)
+  const selectSubmission = useWorkspaceStore((s) => s.selectSubmission)
+  const inspectTeam = useWorkspaceStore((s) => s.inspectTeam)
 
   const { data: bases = [] } = useBases(gameId)
   const { data: teams = [] } = useTeams(gameId)
   const { data: challenges = [] } = useChallenges(gameId)
   const { data: assignments = [] } = useAssignments(gameId)
   const { data: progress = [] } = useProgress(gameId)
+  const { data: submissions = [] } = useSubmissions(gameId)
 
   const [rescueOpen, setRescueOpen] = useState(false)
 
@@ -90,127 +99,89 @@ export function BaseInspector({ gameId, disconnected }: { gameId: string; discon
 
   if (!base || !inspectedBaseId) return null
 
-  const coordinates =
-    base.lat !== 0 || base.lng !== 0
-      ? `${base.lat.toFixed(5)}, ${base.lng.toFixed(5)}`
-      : undefined
+  const waiting = submissions.filter((s) => s.baseId === base.id && s.status === 'pending')
+  const done = teamRows.filter((row) => row.status === 'completed').length
+  // Named under a team only when teams do different things here.
+  const challengesDiffer = new Set(teamRows.map((row) => row.challenge?.id)).size > 1
 
   return (
     <>
-      <motion.div
-        initial={{ x: '100%', opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        exit={{ x: '100%', opacity: 0 }}
-        transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-        className="absolute bottom-3 right-3 top-14 z-30 w-[350px]"
+      <InspectorPanel
+        data-testid="base-inspector"
+        title={base.name}
+        subtitle={[
+          t('mapPage.teamsDone', { done, total: teams.length }),
+          waiting.length > 0 && t('mapPage.waiting', { count: waiting.length }),
+        ].filter(Boolean).join(' · ')}
+        shape={isMobile ? 'sheet' : 'default'}
+        className="min-h-0 flex-1"
+        closeButtonTestId="base-inspector-close"
+        onClose={() => inspectBase(null)}
+        actions={resolveCheckInMethod(base.checkInMethod) === 'NFC' && !base.nfcLinked && <NfcStatusBadge status="missing" />}
+        footer={
+          <Button type="button" variant="outline" className="h-11 w-full md:h-10" onClick={() => setRescueOpen(true)} data-testid="base-inspector-rescue">
+            <LifeBuoy size={16} aria-hidden />
+            {t('command.rescue.title')}
+          </Button>
+        }
       >
-        <InspectorPanel
-          data-testid="base-inspector"
-          title={base.name}
-          subtitle={coordinates}
-          className="h-full"
-          closeButtonTestId="base-inspector-close"
-          onClose={() => inspectBase(null)}
-          actions={
-            <>
-              <NfcStatusBadge status={base.nfcLinked ? 'linked' : 'missing'} />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 shrink-0"
-                title="Rescue actions"
-                aria-label="Rescue actions"
-                onClick={() => setRescueOpen(true)}
-                data-testid="base-inspector-rescue"
-              >
-                <LifeBuoy size={16} aria-hidden="true" />
-              </Button>
-            </>
-          }
-        >
-          <div className="space-y-4">
-            {challenges.some(host => host.id === base.fixedChallengeId && host.quizRef) && <QuizReceipts key={base.id} gameId={gameId} baseId={base.id} disconnected={disconnected} />}
-            <section>
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Challenges at this base
-              </span>
-              {baseChallenges.length === 0 ? (
-                <EmptyState
-                  density="compact"
-                  title="No challenges assigned"
-                  className="min-h-24"
-                />
-              ) : (
-                <div className="mt-2 space-y-1.5">
-                  {baseChallenges.map((challenge) => (
-                    <div
-                      key={challenge.id}
-                      className="flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5"
-                    >
-                      <button
-                        onClick={() => navigateToChallenge(challenge.id)}
-                        className="flex-1 cursor-pointer truncate text-left text-xs font-medium text-foreground transition-colors hover:text-primary"
-                      >
-                        {challenge.title}
-                      </button>
-                      <AnswerTypeBadge answerType={challenge.answerType} />
-                      <span className="shrink-0 text-[10px] font-medium text-muted-foreground">
-                        {challenge.points}pts
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <div className="border-t border-border/30" />
-
-            <section>
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Team Progress
-              </span>
-              <div className="mt-2 space-y-1.5">
-                {teamRows.map(({ team, status, entry, challenge }) => (
-                  <div
-                    key={team.id}
-                    className="rounded-lg border border-border bg-card px-2 py-1.5"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: team.color }}
-                      />
-                      <span className="flex-1 truncate text-xs font-medium">
-                        {team.name}
-                      </span>
-                      <BaseProgressBadge status={status} />
-                    </div>
-                    {challenge && (
-                      <div className="ml-4.5 mt-1 flex items-center gap-1.5">
-                        <button
-                          onClick={() => navigateToChallenge(challenge.id)}
-                          className="cursor-pointer truncate text-[11px] text-muted-foreground transition-colors hover:text-primary"
-                        >
-                          {challenge.title}
-                        </button>
-                        <span className="shrink-0 text-[10px] text-muted-foreground">
-                          {challenge.points}pts
+        <div className="space-y-5">
+          {waiting.length > 0 && (
+            <Button type="button" className="h-11 w-full md:h-10" data-testid="base-inspector-review" onClick={() => {
+              selectSubmission(waiting[0].id)
+              setMode('review')
+            }}>
+              {t('command.base.review', { count: waiting.length })}
+            </Button>
+          )}
+          {challenges.some(host => host.id === base.fixedChallengeId && host.quizRef) && <QuizReceipts key={base.id} gameId={gameId} baseId={base.id} disconnected={disconnected} />}
+          <section aria-labelledby="base-teams">
+            <h3 id="base-teams" className="font-display text-base font-bold">{t('command.stats.teams')}</h3>
+            <ul className="-mx-2 mt-1">
+              {teamRows.map(({ team, status, entry, challenge }) => (
+                <li key={team.id}>
+                  <button type="button" onClick={() => inspectTeam(team.id)} className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1 text-left outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted">
+                    <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: team.color }} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{team.name}</span>
+                      {(entry?.checkedInAt || (challengesDiffer && challenge)) && (
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {[
+                            entry?.checkedInAt && t('command.base.arrived', { age: shortAge(now - new Date(entry.checkedInAt).getTime(), i18n.language) }),
+                            challengesDiffer && challenge?.title,
+                          ].filter(Boolean).join(' · ')}
                         </span>
-                      </div>
-                    )}
-                    {entry?.checkedInAt && (
-                      <div className="ml-4.5 mt-1 text-[10px] text-muted-foreground">
-                        {relativeTime(entry.checkedInAt)}
-                      </div>
-                    )}
-                  </div>
+                      )}
+                    </span>
+                    <BaseProgressBadge status={status} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section aria-labelledby="base-challenges">
+            <h3 id="base-challenges" className="font-display text-base font-bold">{t('command.base.challenges')}</h3>
+            {baseChallenges.length === 0 ? (
+              <p className="mt-1 text-sm text-muted-foreground">{t('mapPage.noChallenge')}</p>
+            ) : (
+              <ul className="-mx-2 mt-1">
+                {baseChallenges.map((challenge) => (
+                  <li key={challenge.id}>
+                    <button type="button" onClick={() => navigateToChallenge(challenge.id)} className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium [overflow-wrap:anywhere]">{challenge.title}</span>
+                        <span className="block text-xs text-muted-foreground">{challenge.points} {t('common.pts')}</span>
+                      </span>
+                      <AnswerTypeBadge answerType={challenge.answerType} />
+                      <ChevronRight size={16} className="shrink-0 text-muted-foreground" aria-hidden />
+                    </button>
+                  </li>
                 ))}
-              </div>
-            </section>
-          </div>
-        </InspectorPanel>
-      </motion.div>
+              </ul>
+            )}
+          </section>
+        </div>
+      </InspectorPanel>
 
       {rescueOpen && (
         <RescueDialog

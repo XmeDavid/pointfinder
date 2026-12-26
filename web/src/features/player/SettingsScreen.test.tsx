@@ -88,8 +88,8 @@ describe('SettingsScreen', () => {
     })
     await waitFor(() => expect(screen.getByTestId('settings-pending-actions')).toHaveTextContent('1'))
     await userEvent.click(screen.getByRole('button', { name: 'Leave Game' }))
-    expect(screen.getByText('Unsynced Actions')).toBeInTheDocument()
-    expect(screen.getByText(/1 unsynced action/)).toBeInTheDocument()
+    expect(screen.getByText("Some of your work isn't sent yet")).toBeInTheDocument()
+    expect(screen.getByText(/1 check-in or answer is only on this phone/)).toBeInTheDocument()
   })
 
   it('deletes the account and ends the session', async () => {

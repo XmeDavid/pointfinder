@@ -43,8 +43,18 @@ public record GameResponse(
          * enforced; what the route editor should key on. Null when the caller did not
          * resolve it (admin listings, imports).
          */
-        Boolean routeOrderEnforced
+        Boolean routeOrderEnforced,
+        /** Counts and base positions for the organizer's games list; left out everywhere else. */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        GameListSummary summary
 ) {
+    public GameResponse withSummary(GameListSummary listSummary) {
+        return new GameResponse(id, name, description, startDate, endDate, status, createdBy, operatorIds, uniformAssignment, broadcastEnabled, broadcastCode, tileSource, unlockTrigger, orgId, orgName, enforceBaseOrder, defaultCheckInMethod, defaultCheckInRadiusM, tutorialScenario, tutorialExpiresAt, locationCheckInAllowed, contentLanguage, routeOrderEnforced, listSummary);
+    }
+
+    public GameResponse(UUID id, String name, String description, Instant startDate, Instant endDate, String status, UUID createdBy, List<UUID> operatorIds, Boolean uniformAssignment, Boolean broadcastEnabled, String broadcastCode, String tileSource, String unlockTrigger, UUID orgId, String orgName, Boolean enforceBaseOrder, String defaultCheckInMethod, Integer defaultCheckInRadiusM, String tutorialScenario, Instant tutorialExpiresAt, Boolean locationCheckInAllowed, String contentLanguage, Boolean routeOrderEnforced) {
+        this(id, name, description, startDate, endDate, status, createdBy, operatorIds, uniformAssignment, broadcastEnabled, broadcastCode, tileSource, unlockTrigger, orgId, orgName, enforceBaseOrder, defaultCheckInMethod, defaultCheckInRadiusM, tutorialScenario, tutorialExpiresAt, locationCheckInAllowed, contentLanguage, routeOrderEnforced, null);
+    }
     public GameResponse(UUID id, String name, String description, Instant startDate, Instant endDate, String status, UUID createdBy, List<UUID> operatorIds, Boolean uniformAssignment, Boolean broadcastEnabled, String broadcastCode, String tileSource, String unlockTrigger, UUID orgId, String orgName, Boolean enforceBaseOrder, String defaultCheckInMethod, Integer defaultCheckInRadiusM) {
         this(id, name, description, startDate, endDate, status, createdBy, operatorIds, uniformAssignment, broadcastEnabled, broadcastCode, tileSource, unlockTrigger, orgId, orgName, enforceBaseOrder, defaultCheckInMethod, defaultCheckInRadiusM, null, null, null, null, null);
     }

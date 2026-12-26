@@ -85,7 +85,7 @@ function LimitRow({
     // One control: the flag has no separate "unlimited".
     const current = entry.mode === 'default' ? 'default' : entry.input === 'true' ? 'on' : 'off'
     return (
-      <div className="grid grid-cols-[1fr_auto] items-center gap-3">
+      <div className="grid items-center gap-x-3 gap-y-1.5 sm:grid-cols-[1fr_auto]">
         <label htmlFor={modeId} className="text-sm text-foreground">
           {label}
         </label>
@@ -101,7 +101,7 @@ function LimitRow({
                 : { mode: 'value', input: e.target.value === 'on' ? 'true' : 'false' },
             )
           }
-          className="w-44"
+          className="h-11 w-44"
         >
           <option value="on">{t('admin.limits.on')}</option>
           <option value="off">{t('admin.limits.off')}</option>
@@ -112,8 +112,8 @@ function LimitRow({
   }
 
   return (
-    <div className="grid grid-cols-[1fr_auto] items-start gap-3">
-      <label htmlFor={entry.mode === 'value' ? valueId : modeId} className="text-sm text-foreground pt-2">
+    <div className="grid items-start gap-x-3 gap-y-1.5 sm:grid-cols-[1fr_auto]">
+      <label htmlFor={entry.mode === 'value' ? valueId : modeId} className="text-sm text-foreground sm:pt-3">
         {label}
         {unitLabel && entry.mode === 'value' && (
           <span className="text-muted-foreground"> ({unitLabel})</span>
@@ -132,7 +132,7 @@ function LimitRow({
               aria-invalid={invalid || undefined}
               value={entry.input}
               onChange={(e) => onInputChange(e.target.value)}
-              className={`w-28 ${invalid ? 'border-destructive' : ''}`}
+              className={`h-11 w-28 ${invalid ? 'border-destructive' : ''}`}
             />
             {invalid && (
               <p className="mt-1 text-xs text-destructive" role="alert">
@@ -148,7 +148,7 @@ function LimitRow({
           aria-label={t('admin.limits.modeFor', { limit: label })}
           value={entry.mode}
           onChange={(e) => onModeChange(e.target.value as LimitState[string]['mode'])}
-          className="w-44"
+          className="h-11 w-44"
         >
           <option value="value">{t('admin.limits.upTo')}</option>
           <option value="unlimited">{t('admin.limits.unlimited')}</option>

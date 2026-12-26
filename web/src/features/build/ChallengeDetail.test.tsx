@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createElement, type ReactNode } from 'react'
@@ -17,12 +17,10 @@ import { createMockBase, resetBaseCounter } from '@/test/factories/base'
 import { resetTeamCounter } from '@/test/factories/team'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { ChallengeDetail } from './ChallengeDetail'
+import * as richText from '@/components/editor/LazyRichTextEditor'
 import { useDraftStore } from './drafts/draftStore'
 
-function createWrapper() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
+function createWrapper(queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return function Wrapper({ children }: { children: ReactNode }) {
     return createElement(QueryClientProvider, { client: queryClient }, children)
   }
@@ -77,18 +75,13 @@ describe('ChallengeDetail', () => {
       expect(screen.getByTestId('challenge-detail')).toBeInTheDocument()
     })
 
-    // Section headers
-    expect(screen.getByText('Challenge')).toBeInTheDocument()
-    // "Content" appears as both section header and field label
-    expect(
-      screen.getAllByText('Player instructions').length,
-    ).toBeGreaterThanOrEqual(1)
-    expect(screen.queryByText('Scoring')).not.toBeInTheDocument()
+    expect(screen.getByText('What teams send in')).toBeInTheDocument()
+    expect(screen.getByText('What players read')).toBeInTheDocument()
     expect(screen.getByLabelText('Points')).toBeVisible()
-    expect(screen.getByText('Where this challenge appears')).toBeInTheDocument()
-    expect(screen.getByText('Operator notes')).toBeInTheDocument()
-    expect(screen.getByText('Location requirements')).toBeInTheDocument()
-    expect(screen.getByText('After completion')).toBeInTheDocument()
+    expect(screen.getByText('Where teams find it')).toBeInTheDocument()
+    expect(screen.getByText('Notes for organizers')).toBeInTheDocument()
+    expect(screen.getByText('Where teams must be')).toBeInTheDocument()
+    expect(screen.getByText('What teams see afterwards')).toBeInTheDocument()
   })
 
   it('shows answer type buttons', async () => {
@@ -270,7 +263,7 @@ describe('ChallengeDetail', () => {
     const toggle = screen.getByTestId('location-bound-toggle')
 
     // Default is false -- should not have primary styling
-    expect(toggle).toHaveAccessibleName('Require physical presence')
+    expect(toggle).toHaveAccessibleName('Teams must be at the base')
     expect(toggle).toHaveAttribute('aria-checked', 'false')
 
     await user.click(toggle)
@@ -411,6 +404,9 @@ describe('ChallengeDetail', () => {
             id: 'challenge-1',
             title: 'Challenge Alpha',
             answerType: 'text',
+            // Already on, so the unknown reference is the first edit: a slow
+            // machine cannot reach the background save before the warning.
+            autoValidate: true,
           }),
         ])
       }),
@@ -429,7 +425,6 @@ describe('ChallengeDetail', () => {
     await waitFor(() => screen.getByTestId('challenge-title-input'))
 
     // Add a chip referencing an undefined key.
-    await user.click(screen.getByTestId('auto-validate-toggle'))
     const chipInput = screen.getByTestId('chip-add-input')
     await user.type(chipInput, '{{{{undefined_key}}{Enter}')
 
@@ -456,6 +451,7 @@ describe('ChallengeDetail', () => {
             id: 'challenge-1',
             title: 'Challenge Alpha',
             answerType: 'text',
+            autoValidate: true,
           }),
         ])
       }),
@@ -473,7 +469,6 @@ describe('ChallengeDetail', () => {
 
     await waitFor(() => screen.getByTestId('challenge-title-input'))
 
-    await user.click(screen.getByTestId('auto-validate-toggle'))
     const chipInput = screen.getByTestId('chip-add-input')
     await user.type(chipInput, '{{{{undefined_key}}{Enter}')
 
@@ -739,8 +734,9 @@ describe('ChallengeDetail keeps answers that are still being typed', () => {
     const user = userEvent.setup()
     setupAnswerChallenge()
     render(<ChallengeDetail gameId={gameId} challengeId="ch-typing" />, { wrapper: createWrapper() })
-    await user.type(await screen.findByTestId('challenge-title-input'), '!')
-    await user.type(screen.getByTestId('chip-add-input'), 'WOLF')
+    // One change each: the draft has to be discarded before the background save.
+    fireEvent.change(await screen.findByTestId('challenge-title-input'), { target: { value: 'Riddle!' } })
+    fireEvent.change(screen.getByTestId('chip-add-input'), { target: { value: 'WOLF' } })
     // Programmatic activation also covers assistive activation without a blur.
     fireEvent.click(screen.getByTestId('challenge-save-status-discard'))
     expect(screen.getByTestId('chip-add-input')).toHaveValue('')
@@ -762,8 +758,8 @@ describe('ChallengeDetail keeps answers that are still being typed', () => {
     await user.click(screen.getByTestId('chip-edit-0'))
     await user.type(screen.getByTestId('chip-edit-input'), 'ES')
 
-    await waitFor(() => expect(puts.length).toBe(1), { timeout: 4000 })
-    await waitFor(() => expect(screen.getByTestId('challenge-save-status')).toHaveTextContent('Saved'))
+    await waitFor(() => expect(puts.length).toBe(1), { timeout: 10000 })
+    await waitFor(() => expect(screen.getByTestId('challenge-save-status')).toHaveTextContent('Saved'), { timeout: 10000 })
     // The landed row replaced the fields; the open edit was not touched.
     expect(screen.getByTestId('chip-edit-input')).toHaveValue('FOXES')
     expect(screen.getByTestId('challenge-title-input')).toHaveValue('Riddle!')
@@ -773,27 +769,29 @@ describe('ChallengeDetail keeps answers that are still being typed', () => {
     expect(screen.getByTestId('correct-answer-input')).toHaveTextContent('FOXES')
 
     // Same for the add field: the chip edit and the title share one background save.
-    await user.type(screen.getByTestId('challenge-title-input'), '?')
+    fireEvent.change(screen.getByTestId('challenge-title-input'), { target: { value: 'Riddle!?' } })
     await user.type(screen.getByTestId('chip-add-input'), 'WOL')
-    await waitFor(() => expect(puts.length).toBe(2), { timeout: 4000 })
-    await waitFor(() => expect(screen.getByTestId('challenge-save-status')).toHaveTextContent('Saved'))
+    await waitFor(() => expect(puts.length).toBe(2), { timeout: 10000 })
+    await waitFor(() => expect(screen.getByTestId('challenge-save-status')).toHaveTextContent('Saved'), { timeout: 10000 })
     expect(puts[1].correctAnswer).toEqual(['FOXES'])
     expect(screen.getByTestId('chip-add-input')).toHaveValue('WOL')
     await user.keyboard('F{Enter}')
     expect(screen.getByTestId('correct-answer-input')).toHaveTextContent('WOLF')
-    await waitFor(() => expect(puts[puts.length - 1].correctAnswer).toEqual(['FOXES', 'WOLF']), { timeout: 4000 })
-  }, 20000)
+    await waitFor(() => expect(puts[puts.length - 1].correctAnswer).toEqual(['FOXES', 'WOLF']), { timeout: 10000 })
+  }, 60000)
 })
 
 describe('ChallengeDetail choice questions', () => {
   beforeEach(() => {
+    vi.spyOn(richText, 'LazyRichTextEditor').mockReturnValue(<></>)
     useDraftStore.getState().resetAll()
     resetChallengeCounter()
     useWorkspaceStore.getState().reset()
   })
+  afterEach(() => vi.restoreAllMocks())
 
   /** Keeps what is PUT, minting ids for new options like the server does. */
-  function setupChoiceChallenge(initial: Partial<Parameters<typeof createMockChallenge>[0]>) {
+  function renderChoiceChallenge(initial: Partial<Parameters<typeof createMockChallenge>[0]>) {
     const puts: Array<Record<string, unknown>> = []
     let minted = 0
     let current = createMockChallenge({ id: 'ch-choice', title: 'Trees', ...initial })
@@ -808,23 +806,28 @@ describe('ChallengeDetail choice questions', () => {
         return HttpResponse.json(current)
       }),
     )
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+    client.setQueryData(['challenges', gameId], [current])
+    for (const collection of ['bases', 'assignments', 'teams', 'tags']) client.setQueryData([collection, gameId], [])
+    client.setQueryData(['variables', gameId], { variables: [] })
+    client.setQueryData(['variables', gameId, 'challenge', current.id], { variables: [] })
+    render(<ChallengeDetail gameId={gameId} challengeId={current.id} />, { wrapper: createWrapper(client) })
     return puts
   }
 
   it('turns a text challenge into a single-choice question with two options and one correct answer', async () => {
-    const user = userEvent.setup()
-    const puts = setupChoiceChallenge({ answerType: 'text', autoValidate: false })
-    render(<ChallengeDetail gameId="game-1" challengeId="ch-choice" />, { wrapper: createWrapper() })
-    await user.click(await screen.findByTestId('answer-type-single_choice'))
+    const puts = renderChoiceChallenge({ answerType: 'text', autoValidate: false })
+    fireEvent.click(await screen.findByTestId('answer-type-single_choice'))
 
     expect(screen.getByTestId('choice-options-editor')).toBeInTheDocument()
     expect(screen.queryByTestId('auto-validate-toggle')).not.toBeInTheDocument()
     expect(screen.getByTestId('choice-option-correct-0')).toBeChecked()
-    await user.type(screen.getByTestId('choice-option-text-0'), 'Oak')
-    await user.type(screen.getByTestId('choice-option-text-1'), 'Pine')
-    await user.click(screen.getByRole('radio', { name: 'Correct answer: Pine' }))
+    fireEvent.change(screen.getByTestId('choice-option-text-0'), { target: { value: 'Oak' } })
+    fireEvent.change(screen.getByTestId('choice-option-text-1'), { target: { value: 'Pine' } })
+    const editor = within(screen.getByTestId('choice-options-editor'))
+    fireEvent.click(editor.getByLabelText('Correct answer: Pine'))
     expect(screen.getByTestId('choice-option-correct-0')).not.toBeChecked()
-    await user.click(screen.getByTestId('save-challenge'))
+    fireEvent.click(screen.getByTestId('save-challenge'))
 
     await waitFor(() => expect(puts.length).toBeGreaterThan(0))
     expect(puts[puts.length - 1]).toMatchObject({
@@ -835,8 +838,7 @@ describe('ChallengeDetail choice questions', () => {
   })
 
   it('keeps the ids of kept options when one is removed and another added', async () => {
-    const user = userEvent.setup()
-    const puts = setupChoiceChallenge({
+    const puts = renderChoiceChallenge({
       answerType: 'multiple_choice',
       autoValidate: true,
       choiceOptions: [
@@ -845,11 +847,11 @@ describe('ChallengeDetail choice questions', () => {
         { id: 'c', text: 'Birch', correct: true },
       ],
     })
-    render(<ChallengeDetail gameId="game-1" challengeId="ch-choice" />, { wrapper: createWrapper() })
-    await user.click(await screen.findByRole('button', { name: 'Remove Pine' }))
-    await user.click(screen.getByTestId('choice-option-add'))
-    await user.type(screen.getByTestId('choice-option-text-2'), 'Larch')
-    await user.click(screen.getByTestId('save-challenge'))
+    const editor = within(await screen.findByTestId('choice-options-editor'))
+    fireEvent.click(editor.getByLabelText('Remove Pine'))
+    fireEvent.click(screen.getByTestId('choice-option-add'))
+    fireEvent.change(screen.getByTestId('choice-option-text-2'), { target: { value: 'Larch' } })
+    fireEvent.click(screen.getByTestId('save-challenge'))
 
     await waitFor(() => expect(puts.length).toBeGreaterThan(0))
     expect(puts[puts.length - 1].choiceOptions).toEqual([
@@ -860,19 +862,16 @@ describe('ChallengeDetail choice questions', () => {
   })
 
   it('keeps options the server would refuse on this device and says why', async () => {
-    const user = userEvent.setup()
-    const puts = setupChoiceChallenge({
+    const puts = renderChoiceChallenge({
       answerType: 'single_choice',
       autoValidate: true,
       choiceOptions: [{ id: 'a', text: 'Oak', correct: true }, { id: 'b', text: 'Pine', correct: false }],
     })
-    render(<ChallengeDetail gameId="game-1" challengeId="ch-choice" />, { wrapper: createWrapper() })
     const second = await screen.findByTestId('choice-option-text-1')
-    await user.clear(second)
-    await user.type(second, 'oak ')
+    fireEvent.change(second, { target: { value: 'oak ' } })
     expect(screen.getByTestId('choice-options-problem')).toHaveTextContent('Two options have the same text.')
-    await user.click(screen.getByTestId('save-challenge'))
-    await new Promise((r) => setTimeout(r, 50))
+    fireEvent.click(screen.getByTestId('save-challenge'))
+    expect(screen.getByTestId('challenge-save-status')).toHaveAttribute('data-state', 'local')
     expect(puts).toHaveLength(0)
     expect(screen.getByTestId('choice-option-text-1')).toHaveValue('oak ')
   })

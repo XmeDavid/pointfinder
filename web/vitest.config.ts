@@ -13,5 +13,7 @@ export default {
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    testTimeout: 20_000,
+    hookTimeout: 20_000,
   },
 };

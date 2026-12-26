@@ -80,14 +80,33 @@ it.each(Object.keys(cases) as ReadinessCode[])('renders the %s server issue and 
   }
 })
 
-it('shows only blockers, counts distinct rules, and remembers expansion', async () => {
+it('shows only blockers, counts the steps an organizer knows, and remembers expansion', async () => {
   respond({ issues: [issue('nfcUnlinked'), { ...issue('nfcUnlinked'), entityId: 'other' }, issue('noTeams')] })
   renderIndicator()
-  expect(await screen.findByTestId('readiness-count')).toHaveTextContent('18/20')
-  await userEvent.click(screen.getByRole('button', { name: '3 items remaining' }))
+  await waitFor(() => expect(screen.getByTestId('readiness-count')).toHaveTextContent('3 of 5 steps done'))
+  await userEvent.click(screen.getByTestId('readiness-toggle'))
   expect(screen.getAllByTestId('check-fail')).toHaveLength(3)
   expect(useWorkspaceStore.getState().readinessExpanded).toBe(true)
   expect(screen.queryByTestId('check-pass')).not.toBeInTheDocument()
+})
+
+it('opens the list a step stands for', async () => {
+  respond({ issues: [issue('noTeams')] })
+  useWorkspaceStore.getState().setReadinessExpanded(true)
+  renderIndicator()
+  await userEvent.click(await screen.findByRole('button', { name: 'Teams' }))
+  expect(useWorkspaceStore.getState()).toMatchObject({ drawerOpen: true, drawerTab: 'teams' })
+  await userEvent.click(screen.getByRole('button', { name: 'Rules and route' }))
+  expect(useWorkspaceStore.getState().settingsPanelOpen).toBe(true)
+})
+
+it('folds a long list of findings of one step', async () => {
+  respond({ issues: Array.from({ length: 5 }, (_, n) => ({ ...issue('nfcUnlinked'), entityId: `b${n}` })) })
+  useWorkspaceStore.getState().setReadinessExpanded(true)
+  renderIndicator()
+  expect(await screen.findAllByTestId('check-fail')).toHaveLength(3)
+  await userEvent.click(screen.getByRole('button', { name: 'Show 2 more' }))
+  expect(screen.getAllByTestId('check-fail')).toHaveLength(5)
 })
 
 it('shows compatibility notices without blocking a ready game', async () => {
@@ -136,6 +155,23 @@ it('never launches from a pending, offline or invalidated result', async () => {
   expect(screen.queryByTestId('go-live-btn')).not.toBeInTheDocument()
   repair()
   expect(await screen.findByTestId('readiness-toggle')).toBeEnabled()
+})
+
+it('opens the live view even when an editor replaced the checklist while launching', async () => {
+  respond({})
+  let started!: () => void
+  const live = new Promise<void>(resolve => { started = resolve })
+  let asked = false
+  server.use(http.get('/api/games/game-1/quizzes/drafts', () => HttpResponse.json([])),
+    http.patch('/api/games/game-1/status', async () => { asked = true; await live; return HttpResponse.json({ id: 'game-1', status: 'live' }) }))
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const { unmount } = render(<MemoryRouter><QueryClientProvider client={client}><ReadinessIndicator gameId="game-1" gameStatus="setup" /></QueryClientProvider></MemoryRouter>)
+  await userEvent.click(await screen.findByTestId('go-live-btn'))
+  await waitFor(() => expect(asked).toBe(true))
+  unmount()
+  expect(useWorkspaceStore.getState().mode).toBe('build')
+  started()
+  await waitFor(() => expect(useWorkspaceStore.getState().mode).toBe('command'))
 })
 
 it.each(['unavailable', 'unrecognized'])('fails closed and retries an %s readiness response', async variant => {

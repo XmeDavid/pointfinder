@@ -48,7 +48,9 @@ public class GameProgressResetService {
         submissionRepository.markArchivedByGameId(gameId);
         checkInRepository.markArchivedByGameId(gameId);
         activityEventRepository.markArchivedByGameId(gameId);
-        stageRepository.resetQuizOpenedStages(gameId);
+        // Stages opened by hand, trigger, schedule or quiz belong to the run
+        // being erased; the next run starts from the stages open at the start.
+        stageRepository.closeStagesOpenedDuringEvent(gameId);
         // upload_sessions are media artifacts, not audit. Hard delete is OK
         // because completed uploads are tracked separately via the FK on
         // submissions (which is now archived, not deleted, so the linkage

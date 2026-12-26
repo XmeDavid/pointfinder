@@ -61,13 +61,13 @@ export function AdminReports() {
       )}
       {reports.isSuccess && groups.length === 0 && <EmptyState density="compact" title={t('admin.reports.empty')} />}
       {groups.length > 0 && (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
           {groups.map((group) => (
-            <li key={group.gameId} className="rounded-lg border border-border px-4 py-3" data-testid={`admin-report-group-${group.gameId}`}>
+            <li key={group.gameId} className="px-4 py-4" data-testid={`admin-report-group-${group.gameId}`}>
               <div className="flex flex-col gap-3 md:flex-row md:items-start">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="min-w-0 break-words text-sm font-medium text-foreground">{group.gameName}</p>
+                    <p className="min-w-0 break-words font-medium text-foreground">{group.gameName}</p>
                     <StatusBadge size="sm" tone="warning" label={t('admin.reports.count', { count: group.reports.length })} />
                     {!group.listed && <StatusBadge size="sm" tone="muted" label={t('admin.reports.notListed')} />}
                   </div>
@@ -99,9 +99,9 @@ export function AdminReports() {
                   </Button>
                   {group.listed && (
                     <Button
-                      variant="destructive"
+                      variant="outline"
                       size="sm"
-                      className="min-h-11"
+                      className="min-h-11 text-destructive hover:text-destructive"
                       disabled={busyId === group.gameId}
                       onClick={() => setRemoving(group)}
                       data-testid={`admin-report-remove-${group.gameId}`}

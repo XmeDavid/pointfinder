@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Select } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
+import { EditorSection } from './EditorParts'
 import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
 import { useSetAssignments } from '@/hooks/mutations/useAssignmentMutations'
 import { getApiErrorMessage } from '@/lib/api/errors'
@@ -169,43 +170,24 @@ export function ChallengeAssignmentSection({
   )
 
   return (
-    <section
-      className="border-t border-border pt-4 mt-4"
+    <EditorSection
       data-testid="challenge-assignment-section"
-    >
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-          {t('build.editor.appearsAt')}
-        </h3>
-        {teams.length > 0 && mode !== 'teams' && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={switchToTeams}
-            data-testid="assign-per-team-btn"
-            className="h-auto min-h-8 text-xs"
-          >
-            {t('build.assignments.switchToTeams')}
-          </Button>
-        )}
-        {mode === 'teams' && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={requestSwitchToAll}
-            data-testid="assign-all-teams-btn"
-            className="h-auto min-h-8 text-xs"
-          >
+      title={t('build.editor.appearsAt')}
+      action={
+        mode === 'teams' ? (
+          <Button type="button" variant="ghost" size="sm" onClick={requestSwitchToAll} data-testid="assign-all-teams-btn" className="-mr-3 min-h-11 text-xs">
             {t('build.assignments.switchToAll')}
           </Button>
-        )}
-      </div>
-
+        ) : teams.length > 0 && (
+          <Button type="button" variant="ghost" size="sm" onClick={switchToTeams} data-testid="assign-per-team-btn" className="-mr-3 min-h-11 text-xs">
+            {t('build.assignments.switchToTeams')}
+          </Button>
+        )
+      }
+    >
       {error && (
         <p
-          className="mb-2 text-xs text-destructive"
+          className="text-xs text-destructive"
           role="alert"
           data-testid="assignment-error"
         >
@@ -215,30 +197,24 @@ export function ChallengeAssignmentSection({
 
       {mode !== 'teams' ? (
         <div className="space-y-1.5">
-          <label
-            className="block text-xs text-muted-foreground"
-            htmlFor={`assign-base-${challengeId}`}
-          >
-            {t('build.assignments.assignedAt')}
-          </label>
           <div className="flex items-center gap-2">
             {allTeamsBaseId && (
               <button
                 type="button"
                 onClick={() => onNavigateToBase(allTeamsBaseId)}
                 data-testid="assigned-base-link"
-                className="shrink-0 text-sm font-medium text-primary hover:underline cursor-pointer"
+                className="min-h-11 shrink-0 cursor-pointer text-sm font-medium text-primary hover:underline"
               >
                 {baseName(allTeamsBaseId)}
               </button>
             )}
             <Select
-              id={`assign-base-${challengeId}`}
+              aria-label={t('build.assignments.assignedAt')}
               value={allTeamsBaseId ?? ''}
               onChange={(event) => requestAssignAll(event.target.value)}
               disabled={bases.length === 0 || setAssignments.isPending}
               data-testid="assign-to-base-btn"
-              className="h-9"
+              className="h-11 min-w-0 text-base md:text-sm"
             >
               {baseOptions(allTeamsBaseId)}
             </Select>
@@ -281,7 +257,7 @@ export function ChallengeAssignmentSection({
               const current = baseOfChallenge(assignments, challengeId, team.id)
               return (
                 <li key={team.id} className="flex items-center gap-2">
-                  <span className="flex w-28 shrink-0 items-center gap-1.5 truncate text-xs font-medium text-foreground">
+                  <span className="flex w-28 shrink-0 items-center gap-1.5 truncate text-sm font-medium text-foreground">
                     <span
                       className="inline-block h-2 w-2 shrink-0 rounded-full"
                       style={{ backgroundColor: team.color }}
@@ -299,7 +275,7 @@ export function ChallengeAssignmentSection({
                       team: team.name,
                     })}
                     data-testid={`challenge-team-base-${team.id}`}
-                    className="h-9"
+                    className="h-11 min-w-0 text-base md:text-sm"
                   >
                     {baseOptions(current)}
                   </Select>
@@ -333,6 +309,6 @@ export function ChallengeAssignmentSection({
         confirmLabel={t('build.assignments.confirmAllAction')}
         variant="default"
       />
-    </section>
+    </EditorSection>
   )
 }

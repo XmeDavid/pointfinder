@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { PageSection } from '@/components/layout/PageSection'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
@@ -50,22 +51,18 @@ export function ClubMembershipActions({ orgId, orgName, members, currentUserId, 
 
   if (isCreator) {
     return (
-      <section className="mt-10 max-w-lg" data-testid="club-transfer">
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-          {t('club.transfer.title')}
-        </h2>
-        <div className="rounded-lg border border-border p-4">
-          <p className="text-sm text-muted-foreground">{t('club.transfer.creatorDesc')}</p>
+      <PageSection title={t('club.transfer.title')} hint={t('club.transfer.creatorDesc')} data-testid="club-transfer">
+        <div className="py-4">
           {candidates.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">{t('club.transfer.noCandidates')}</p>
+            <p className="text-sm text-muted-foreground">{t('club.transfer.noCandidates')}</p>
           ) : (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Select
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
                 aria-label={t('club.transfer.pickMember')}
                 data-testid="club-transfer-target"
-                className="max-w-xs"
+                className="h-11 max-w-sm"
               >
                 <option value="">{t('club.transfer.pickMember')}</option>
                 {candidates.map((m) => (
@@ -74,6 +71,7 @@ export function ClubMembershipActions({ orgId, orgName, members, currentUserId, 
               </Select>
               <Button
                 variant="outline"
+                className="h-11"
                 disabled={!target || transfer.isPending}
                 onClick={() => setConfirmingTransfer(true)}
                 data-testid="club-transfer-btn"
@@ -100,20 +98,15 @@ export function ClubMembershipActions({ orgId, orgName, members, currentUserId, 
           description={t('club.transfer.confirm', { name: targetName, club: orgName })}
           confirmLabel={t('club.transfer.action')}
         />
-      </section>
+      </PageSection>
     )
   }
 
   return (
-    <section className="mt-10 max-w-lg" data-testid="club-leave">
-      <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-        {t('club.leave.title')}
-      </h2>
-      <div className="rounded-lg border border-border p-4">
-        <p className="text-sm text-muted-foreground">{t('club.leave.desc')}</p>
+    <PageSection title={t('club.leave.title')} hint={t('club.leave.desc')} sheet={false} data-testid="club-leave">
         <Button
           variant="outline"
-          className="mt-3 border-destructive text-destructive"
+          className="h-11 border-destructive text-destructive"
           disabled={leave.isPending}
           onClick={() => setConfirmingLeave(true)}
           data-testid="club-leave-btn"
@@ -125,7 +118,6 @@ export function ClubMembershipActions({ orgId, orgName, members, currentUserId, 
             {getApiErrorMessage(leave.error, t('common.serverError'))}
           </p>
         )}
-      </div>
 
       <ConfirmDeleteDialog
         open={confirmingLeave}
@@ -135,6 +127,6 @@ export function ClubMembershipActions({ orgId, orgName, members, currentUserId, 
         description={t('club.leave.confirm', { name: orgName })}
         confirmLabel={t('club.leave.action')}
       />
-    </section>
+    </PageSection>
   )
 }

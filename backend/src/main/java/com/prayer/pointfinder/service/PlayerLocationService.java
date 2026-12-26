@@ -4,6 +4,7 @@ import com.prayer.pointfinder.entity.Player;
 import com.prayer.pointfinder.entity.PlayerLocation;
 import com.prayer.pointfinder.entity.Team;
 import com.prayer.pointfinder.exception.BadRequestException;
+import com.prayer.pointfinder.exception.ErrorCode;
 import com.prayer.pointfinder.exception.ResourceNotFoundException;
 import com.prayer.pointfinder.repository.GameRepository;
 import com.prayer.pointfinder.repository.PlayerLocationRepository;
@@ -57,7 +58,7 @@ public class PlayerLocationService {
 
         gameAccessService.ensurePlayerBelongsToGame(player, gameId);
         if (!games.lockLiveRun(gameId, team.getGame().getQuizRunId())) {
-            throw new BadRequestException("Game is not active yet");
+            throw new BadRequestException("Game is not active yet", ErrorCode.GAME_NOT_ACTIVE);
         }
 
         PlayerLocation location = playerLocationRepository.findById(player.getId()).orElse(null);

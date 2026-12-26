@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import Map, { NavigationControl } from 'react-map-gl/maplibre'
-import type { MapMouseEvent, MapRef } from 'react-map-gl/maplibre'
+import type { MapMouseEvent, MapRef, PaddingOptions } from 'react-map-gl/maplibre'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { DARK_STYLE_URL } from '@/lib/tile-sources'
 import { useTranslation } from 'react-i18next'
@@ -16,8 +16,10 @@ interface GameMapProps {
   initialZoom?: number
   children?: React.ReactNode
   mapStyle?: string
-  /** Array of [lng, lat] points to fit the map bounds around on initial load */
+  /** Array of [lng, lat] points the map opens on, until someone moves it by hand */
   fitPoints?: [number, number][]
+  /** Pixels to keep clear around those points. When the panels over the map change, an untouched map fits again. */
+  fitPadding?: number | PaddingOptions
   /** Callback to receive the map ref instance for external control (flyTo, getCenter, etc.) */
   onMapRef?: (ref: MapRef | null) => void
   /** Called when the map background is clicked (not a marker) */
@@ -32,6 +34,7 @@ export function GameMap({
   children,
   mapStyle,
   fitPoints,
+  fitPadding = 80,
   onMapRef,
   onClick,
   persistenceKey,
@@ -41,6 +44,7 @@ export function GameMap({
   const camera = useMapCamera(mapRef, persistenceKey)
   const loaded = useRef(false)
   const [attempt, setAttempt] = useState(0)
+  const [mounted, setMounted] = useState(false)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
 
   const retry = () => {
@@ -66,6 +70,7 @@ export function GameMap({
     stopMapEvents.current?.()
     mapRef.current = ref
     if (ref) {
+      setMounted(true)
       const map = ref.getMap()
       const lost = () => { loaded.current = false; setStatus('error') }
       const ready = () => { loaded.current = true; setStatus('ready') }
@@ -80,7 +85,7 @@ export function GameMap({
     } else stopMapEvents.current = undefined
     onMapRef?.(ref)
   }, [onMapRef])
-  const hasFitted = useRef(false)
+  const fittedTo = useRef<string | null>(null)
 
   const [viewState, setViewState] = useState({
     longitude: initialCenter[0],
@@ -92,10 +97,14 @@ export function GameMap({
     setViewState(evt.viewState)
   }, [])
 
-  // Fit bounds once when points are available
+  // Fits when the map and the points are both there, whichever comes last, and again for a new
+  // set of panels. A place the person moved to by hand always stays.
+  const { ready, hasCamera, interacted } = camera
   useEffect(() => {
-    if (!camera.ready || camera.hasCamera || hasFitted.current || !fitPoints || fitPoints.length === 0 || !mapRef.current) return
-    hasFitted.current = true
+    if (!ready || hasCamera || !fitPoints || fitPoints.length === 0 || !mapRef.current) return
+    const room = JSON.stringify(fitPadding)
+    if (fittedTo.current === room || (fittedTo.current && interacted.current)) return
+    fittedTo.current = room
 
     if (fitPoints.length === 1) {
       mapRef.current.flyTo({ center: fitPoints[0], zoom: 15, duration: 800 })
@@ -106,12 +115,12 @@ export function GameMap({
     const lats = fitPoints.map(p => p[1])
     mapRef.current.fitBounds(
       [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
-      { padding: 80, duration: 800 }
+      { padding: fitPadding, duration: 800 }
     )
-  }, [fitPoints, camera.ready, camera.hasCamera])
+  }, [mounted, fitPoints, fitPadding, ready, hasCamera, interacted])
 
   return (
-    <div className={cn('relative', className)} data-testid="map-wrapper">
+    <div className={cn('relative isolate [&_.maplibregl-map]:[font-family:inherit]!', className)} data-testid="map-wrapper">
       <Map
         key={attempt}
         ref={setMapRef}
@@ -122,9 +131,12 @@ export function GameMap({
         onClick={onClick}
         mapStyle={mapStyle ?? DARK_STYLE_URL}
         style={{ width: '100%', height: '100%' }}
-        attributionControl={false}
+        attributionControl={{ compact: true }}
         onLoad={() => { loaded.current = true; setStatus('ready'); camera.onLoad() }}
-        onError={() => { if (!loaded.current) setStatus('error') }}
+        onError={(event) => {
+          // One missing tile leaves a gap; only a map that cannot start is unavailable.
+          if (!loaded.current && !('tile' in event)) setStatus('error')
+        }}
       >
         <NavigationControl position="bottom-right" />
         {children}

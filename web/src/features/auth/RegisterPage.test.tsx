@@ -43,8 +43,8 @@ async function completeRegistration() {
   await waitFor(() => expect(screen.getByLabelText(/Email/)).toHaveValue('new@example.com'))
   await user.type(screen.getByLabelText(/^Name/), 'New Operator')
   await user.type(screen.getByLabelText(/^Password/), 'secret-password')
-  await user.type(screen.getByLabelText(/^Confirm Password/), 'secret-password')
-  await user.click(screen.getByRole('button', { name: 'Create Account' }))
+  await user.type(screen.getByLabelText(/^Confirm password/), 'secret-password')
+  await user.click(screen.getByRole('button', { name: 'Create account' }))
 }
 const registered = { accessToken, user: { id: 'user-new', email: 'new@example.com', name: 'New Operator', role: 'operator', createdAt: '2026-09-08T00:00:00Z' } }
 

@@ -28,8 +28,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * finished, so rows with {@code tx_id < xmin} are complete and the cursor may
  * move to {@code xmin}. Rows between {@code xmin} and {@code xmax} that are
  * already visible are delivered right away and remembered in
- * {@link #delivered} until they fall out of the cleanup window, so they are
- * not delivered twice.
+ * {@link #delivered} until the cursor passes them, so they are not delivered
+ * twice.
  *
  * <p><strong>Order.</strong> Within a poll, visible rows are delivered in
  * id order, not transaction-id order. A row is inserted after its
@@ -68,8 +68,8 @@ public class RealtimeOutboxConsumer {
     /** Lowest transaction id that may still yield undelivered rows. */
     private long cursor = -1;
     private long persistedCursor = -1;
-    /** Row id to created-at of rows already delivered (or dead-lettered). */
-    private final Map<Long, Instant> delivered = new HashMap<>();
+    /** Rows already delivered (or dead-lettered) that the cursor has not passed yet, by row id. */
+    private final Map<Long, Delivered> delivered = new HashMap<>();
     /** Row id to failed dispatch attempts, for rows not yet delivered. */
     private final Map<Long, Integer> attempts = new HashMap<>();
     private final Map<Long, String> lastErrors = new HashMap<>();
@@ -132,7 +132,7 @@ public class RealtimeOutboxConsumer {
                 }
                 String error = dispatchRow(row);
                 if (error == null) {
-                    delivered.put(row.id(), row.createdAt());
+                    delivered.put(row.id(), new Delivered(row.txId(), row.createdAt()));
                     attempts.remove(row.id());
                     lastErrors.remove(row.id());
                     dispatched++;
@@ -142,7 +142,7 @@ public class RealtimeOutboxConsumer {
                 lastErrors.put(row.id(), error);
                 if (row.createdAt().isBefore(retentionEdge)) {
                     deadLetter(row, n, error);
-                    delivered.put(row.id(), row.createdAt());
+                    delivered.put(row.id(), new Delivered(row.txId(), row.createdAt()));
                     attempts.remove(row.id());
                     lastErrors.remove(row.id());
                 } else {
@@ -178,12 +178,13 @@ public class RealtimeOutboxConsumer {
         if (candidate > cursor) {
             cursor = candidate;
         }
-        // Rows older than the cleanup edge are deleted by the cleanup job and
-        // can never be fetched again: forget them so memory stays bounded by
-        // that window even if a stuck transaction holds xmin back.
-        delivered.entrySet().removeIf(e -> e.getValue().isBefore(cleanupEdge));
+        // Neither rows the cursor has passed nor rows older than the cleanup
+        // edge (the cleanup job deletes those) are fetched again: forget both,
+        // so memory stays bounded even if a stuck transaction holds xmin back
+        // and what remains really is waiting for the cursor.
+        delivered.values().removeIf(row -> row.txId() < cursor || row.createdAt().isBefore(cleanupEdge));
         if (!delivered.isEmpty() && now.isAfter(lastLagWarning.plusSeconds(60))) {
-            Instant oldest = delivered.values().stream().min(Instant::compareTo).orElse(now);
+            Instant oldest = delivered.values().stream().map(Delivered::createdAt).min(Instant::compareTo).orElse(now);
             if (Duration.between(oldest, now).toMinutes() >= 2) {
                 lastLagWarning = now;
                 log.warn("[OUTBOX] snapshot xmin lagging: {} delivered rows still ahead of cursor (oldest {})",
@@ -198,6 +199,9 @@ public class RealtimeOutboxConsumer {
                 log.warn("[OUTBOX] could not persist cursor {}: {}", cursor, ex.getMessage());
             }
         }
+    }
+
+    private record Delivered(long txId, Instant createdAt) {
     }
 
     /** Returns {@code null} on success, otherwise the failure description. */
@@ -231,6 +235,11 @@ public class RealtimeOutboxConsumer {
     /** Rows currently held back by a failed dispatch. */
     public synchronized int pendingRetries() {
         return attempts.size();
+    }
+
+    /** Delivered rows the cursor has not passed yet. */
+    synchronized int deliveredAheadOfCursor() {
+        return delivered.size();
     }
 
     /** For tests: forget everything and resume from the persisted cursor as a restarted process would. */

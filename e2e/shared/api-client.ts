@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { getOperatorToken } from './auth';
 import { config } from './config';
 
 const BASE = config.baseUrl;
@@ -297,9 +298,13 @@ export async function getProgress(playerToken: string, gameId: string) {
   return { status: res.status, data: await json(res) };
 }
 
+/** Checks in with the code on the base's tag, which only the operator can look up. */
 export async function playerCheckIn(playerToken: string, gameId: string, baseId: string) {
+  const bases = await getBases(getOperatorToken(), gameId);
+  const nfcToken = (bases.data as Array<{ id: string; nfcToken?: string }>).find((base) => base.id === baseId)?.nfcToken;
   const res = await request('POST', `/api/player/games/${gameId}/bases/${baseId}/check-in`, {
     token: playerToken,
+    body: { nfcToken },
   });
   return { status: res.status, data: await json(res) };
 }

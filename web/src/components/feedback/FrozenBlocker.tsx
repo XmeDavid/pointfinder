@@ -30,15 +30,16 @@ export function FrozenBlocker({ children }: { children: React.ReactNode }) {
   if (!isFrozen) return <>{children}</>
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative isolate h-full min-h-96 w-full">
       {/* Dim background content */}
       <div className="pointer-events-none select-none opacity-30 blur-sm">
         {children}
       </div>
 
       {/* Full-screen overlay */}
-      <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-        <div className="max-w-sm w-full text-center px-6">
+      <div className="absolute inset-0 z-50 flex justify-center bg-background/80 backdrop-blur-sm">
+        {/* Sticky, so the message stays in sight over a page of any length. */}
+        <div className="sticky top-[25vh] h-fit w-full max-w-sm px-6 py-10 text-center">
           <div className="flex justify-center mb-4">
             <Lock className="h-12 w-12 text-destructive" />
           </div>

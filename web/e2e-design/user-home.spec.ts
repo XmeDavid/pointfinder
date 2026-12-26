@@ -8,7 +8,7 @@ test("local account enters a real game and opens a real operator workspace", asy
   await expect(
     page.getByText(/Design in progress|Example game for design/),
   ).toHaveCount(0);
-  await expect(page.locator(".ex-mobile-nav a")).toHaveText([
+  await expect(page.locator('[data-testid="phone-nav"] a')).toHaveText([
     "Home",
     "Play",
     "Organize",
@@ -50,7 +50,7 @@ test("local account enters a real game and opens a real operator workspace", asy
   await page.getByRole("button", { name: /The lighthouse trail/ }).click();
   await expect(page).toHaveURL(/5188\/$/);
   await page.goto("/organize");
-  await page.getByRole("button", { name: /River expedition/ }).click();
+  await page.getByRole("link", { name: /River expedition/ }).click();
   await expect(page).toHaveURL(/\/game\/[a-f0-9-]+$/);
   await expect(page.getByTestId("operator-back-btn")).toBeVisible();
   await page.getByTestId("operator-back-btn").click();
@@ -60,18 +60,18 @@ test("local account enters a real game and opens a real operator workspace", asy
 test("discovery belongs to Home and the map is optional", async ({ page }) => {
   await page.goto("/explore");
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.locator(".ex-discovery-map")).toHaveCount(0);
+  await expect(page.locator('[data-testid="discovery-map"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Map", exact: true }).click();
-  await expect(page.locator(".ex-discovery-map")).toBeVisible();
+  await expect(page.locator('[data-testid="discovery-map"]')).toBeVisible();
   await page.getByRole("button", { name: "Featured", exact: true }).click();
-  await expect(page.locator(".ex-discovery-card")).toHaveCount(2);
+  await expect(page.locator('[data-testid="discovery-card"]')).toHaveCount(2);
   await page
     .getByRole("textbox", { name: "Search games or places" })
     .fill("nothing here");
   await expect(page.getByText("No games here yet")).toBeVisible();
   await page.getByRole("button", { name: "Show all games" }).click();
-  await expect(page.locator(".ex-discovery-card")).toHaveCount(3);
-  await page.locator(".ex-discovery-card").first().click();
+  await expect(page.locator('[data-testid="discovery-card"]')).toHaveCount(3);
+  await page.locator('[data-testid="discovery-card"]').first().click();
   await expect(page.getByRole("dialog")).toContainText("Salt, sand");
   await expect(page.getByRole("dialog")).not.toContainText("Example");
   await page.keyboard.press("Escape");
@@ -85,7 +85,7 @@ test("nearby discovery remains opt-in", async ({ page, context }) => {
   await expect(
     page.getByRole("status").filter({ hasText: "Games within 50 km" }),
   ).toBeVisible();
-  await expect(page.locator(".ex-discovery-card").first()).toContainText(
+  await expect(page.locator('[data-testid="discovery-card"]').first()).toContainText(
     "0.1 km away",
   );
 });
@@ -108,7 +108,7 @@ for (const width of [360, 390, 768, 1280])
         await page.goto("/dashboard");
         await expect(
           page
-            .locator(".ex-mobile-nav a, .ex-desktop-nav a")
+            .locator("[data-testid=\"phone-nav\"] a, [data-testid=\"main-nav\"] a")
             .filter({ hasText: /Organize|Organizar|Organisieren/ })
             .first(),
         ).toBeAttached();
@@ -137,7 +137,7 @@ for (const width of [360, 390, 768, 1280])
 test("an existing map base opens in the content editor", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard?view=organize");
-  await page.getByRole("button", { name: /River expedition/ }).click();
+  await page.getByRole("link", { name: /River expedition/ }).click();
   await expect(page.getByTestId("operator-back-btn")).toBeVisible();
   await page.getByTestId("open-content-panel").click();
   const routeBox = await page.getByTestId("arrange-route-btn").boundingBox();
@@ -208,7 +208,7 @@ test("placing a base opens its editor and creates an empty challenge for every t
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard?view=organize");
   await expect(
-    page.getByRole("button", { name: /River expedition/ }),
+    page.getByRole("link", { name: /River expedition/ }),
   ).toBeVisible();
   const login = await request.post("/api/auth/login", {
     data: { email: "david@pointfinder.local", password: "Trailhead2026!" },
@@ -376,7 +376,7 @@ test("publish, discover, join and unpublish through the existing app", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard?view=organize");
   await expect(
-    page.getByRole("button", { name: /River expedition/ }),
+    page.getByRole("link", { name: /River expedition/ }),
   ).toBeVisible();
   const { accessToken } = await (
     await request.post("/api/auth/login", {
@@ -469,7 +469,7 @@ test("publish, discover, join and unpublish through the existing app", async ({
       .getByRole("textbox", { name: "Search games or places" })
       .fill("Private game workshop");
     await page
-      .locator(".ex-discovery-card")
+      .locator('[data-testid="discovery-card"]')
       .filter({ hasText: "Private game workshop" })
       .click();
     const detail = page.getByRole("dialog");
@@ -493,7 +493,7 @@ test("publish, discover, join and unpublish through the existing app", async ({
       .getByRole("textbox", { name: "Search games or places" })
       .fill("Private game workshop");
     await page
-      .locator(".ex-discovery-card")
+      .locator('[data-testid="discovery-card"]')
       .filter({ hasText: "Private game workshop" })
       .click();
     await detail.getByRole("button", { name: "Start exploring" }).click();
@@ -589,8 +589,8 @@ test("offline discovery keeps visible listings and waits for reconnection before
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
-  await expect(page.locator(".ex-discovery-card")).toHaveCount(3);
-  await page.locator(".ex-discovery-card").first().click();
+  await expect(page.locator('[data-testid="discovery-card"]')).toHaveCount(3);
+  await page.locator('[data-testid="discovery-card"]').first().click();
   await context.setOffline(true);
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("status")).toContainText("You’re offline");
@@ -598,9 +598,9 @@ test("offline discovery keeps visible listings and waits for reconnection before
     dialog.getByRole("button", { name: /Start exploring|Continue playing/ }),
   ).toBeDisabled();
   await page.getByRole("button", { name: "Back to discoveries" }).click();
-  await expect(page.locator(".ex-discovery-card")).toHaveCount(3);
+  await expect(page.locator('[data-testid="discovery-card"]')).toHaveCount(3);
   await context.setOffline(false);
-  await page.locator(".ex-discovery-card").first().click();
+  await page.locator('[data-testid="discovery-card"]').first().click();
   await expect(
     dialog.getByRole("button", { name: /Start exploring|Continue playing/ }),
   ).toBeEnabled();

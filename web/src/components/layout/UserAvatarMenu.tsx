@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { User, LogOut, Check, Globe, LayoutDashboard, GraduationCap } from 'lucide-react'
+import { User, LogOut, Check, Globe, GraduationCap, House, Shield } from 'lucide-react'
 import { useAuthStore } from '@/lib/auth/store'
+import { initialsOf } from '@/lib/utils/initials'
 import { isNativeEntry } from '@/platform/runtime'
 import {
   DropdownMenu,
@@ -11,13 +13,9 @@ import {
   DropdownMenuItem,
 } from '@/components/ui/dropdown-menu'
 
-function getInitials(name: string): string {
-  return name
-    .split(' ')
-    .map((w) => w[0])
-    .join('')
-    .substring(0, 2)
-    .toUpperCase()
+/** The person's initials. Smaller than its button, so the touch target can stay 44 px in a low bar. */
+export function Initials({ children }: { children: ReactNode }) {
+  return <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-tile font-display text-sm font-bold text-brand-tile-foreground transition-opacity group-hover:opacity-90">{children}</span>
 }
 
 export function UserAvatarMenu({ className, showDashboard = false }: { className?: string; showDashboard?: boolean }) {
@@ -26,31 +24,31 @@ export function UserAvatarMenu({ className, showDashboard = false }: { className
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
 
-  const initials = user?.name ? getInitials(user.name) : '?'
+  const initials = initialsOf(user?.name ?? '') || '?'
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className={cn('w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-[11px] cursor-pointer hover:opacity-90 transition-opacity', className)}
+        className={cn('group flex h-11 w-11 items-center justify-center rounded-full', className)}
         aria-label={t('profile.title', 'Profile')}
         data-testid="user-avatar-btn"
       >
-        {initials}
+        <Initials>{initials}</Initials>
       </DropdownMenuTrigger>
       <DropdownMenuContent portal>
         {showDashboard && (
           <DropdownMenuItem
             onClick={() => navigate('/dashboard')}
-            className="flex items-center gap-2"
+            className="min-h-11 gap-2"
             data-testid="menu-dashboard"
           >
-            <LayoutDashboard size={14} />
-            {t('common.dashboard', 'Dashboard')}
+            <House size={14} />
+            {t('experience.nav.home')}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem
           onClick={() => navigate('/profile')}
-          className="flex items-center gap-2"
+          className="min-h-11 gap-2"
           data-testid="menu-profile"
         >
           <User size={14} />
@@ -58,12 +56,23 @@ export function UserAvatarMenu({ className, showDashboard = false }: { className
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => navigate('/tutorials')}
-          className="flex items-center gap-2"
+          className="min-h-11 gap-2"
           data-testid="menu-tutorials"
         >
           <GraduationCap size={14} />
           {t('tutorials.menu', 'Tutorials')}
         </DropdownMenuItem>
+
+        {user?.role === 'admin' && (
+          <DropdownMenuItem
+            onClick={() => navigate('/admin')}
+            className="min-h-11 gap-2"
+            data-testid="menu-admin"
+          >
+            <Shield size={14} />
+            {t('admin.title')}
+          </DropdownMenuItem>
+        )}
 
         <div className="h-px bg-border my-1" />
 
@@ -83,7 +92,7 @@ export function UserAvatarMenu({ className, showDashboard = false }: { className
             logout()
             navigate(isNativeEntry() ? '/' : '/login')
           }}
-          className="flex items-center gap-2 text-destructive"
+          className="min-h-11 gap-2 text-destructive"
           data-testid="menu-logout"
         >
           <LogOut size={14} />

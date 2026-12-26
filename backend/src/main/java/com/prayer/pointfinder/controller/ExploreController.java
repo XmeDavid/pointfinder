@@ -75,7 +75,7 @@ public class ExploreController {
 
     private void limit(HttpServletRequest httpRequest, String key, String operation) {
         String ip = RateLimitClientAddress.fromRequest(httpRequest);
-        if (!playerJoinRateLimiter.tryAcquire(ip, key)) {
+        if (!playerJoinRateLimiter.tryJoin(ip, key)) {
             log.warn("[EXPLORE] operation={} result=rateLimited", operation);
             throw new RateLimitExceededException("Too many attempts. Please try again shortly.");
         }

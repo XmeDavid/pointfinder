@@ -1,199 +1,151 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useWorkspaceContext } from '../../stores/workspaceContext'
-import { useOrg, useOrgMembers, useOrgInvites } from '../../hooks/queries/useOrganization'
-import { useCreateOrgInvite, useRemoveOrgMember, useRevokeOrgInvite } from '../../hooks/mutations/useOrgMutations'
-import { hasPermission, OrgPermission } from '../../types/organization'
-import { useAuthStore } from '../../lib/auth/store'
+import { ClubTermSummary } from '@/components/billing/ClubTermSummary'
+import { ErrorState } from '@/components/feedback/ErrorState'
+import { LoadingState } from '@/components/feedback/LoadingState'
+import { PageRow, PageSection } from '@/components/layout/PageSection'
+import { StatusBadge } from '@/components/status'
+import { Button } from '@/components/ui/button'
+import { ConfirmDeleteDialog } from '@/components/ui/confirm-dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useCreateOrgInvite, useRemoveOrgMember, useRevokeOrgInvite } from '@/hooks/mutations/useOrgMutations'
+import { useOrg, useOrgInvites, useOrgMembers } from '@/hooks/queries/useOrganization'
+import { useQuota } from '@/hooks/queries/useQuota'
+import { getApiErrorMessage } from '@/lib/api/errors'
+import { useAuthStore } from '@/lib/auth/store'
+import { initialsOf } from '@/lib/utils/initials'
+import { hasPermission, OrgPermission, type OrgMember } from '@/types/organization'
+import { ClubMembershipActions } from './ClubMembershipActions'
+import { ClubPage } from './ClubPage'
 import { MemberPermissionsDialog } from './MemberPermissionsDialog'
 import { OrgSettingsSection } from './OrgSettingsSection'
-import { ClubMembershipActions } from './ClubMembershipActions'
-import { StatusBadge } from '@/components/status'
-import { ClubTermSummary } from '@/components/billing/ClubTermSummary'
-import { useQuota } from '../../hooks/queries/useQuota'
+import { permissionLabels } from './permissions'
 
-export function OrgMembersPage() {
+function MembersOfClub({ orgId, orgName }: { orgId: string; orgName: string }) {
   const { t } = useTranslation()
-  const { active } = useWorkspaceContext()
   const user = useAuthStore((s) => s.user)
-  const orgId = active.type === 'org' ? active.orgId : undefined
-  const { data: members, isLoading } = useOrgMembers(orgId)
-  const { data: organization } = useOrg(orgId)
-  const { data: pendingInvites, isLoading: invitesLoading } = useOrgInvites(orgId)
-  const createInvite = useCreateOrgInvite(orgId ?? '')
-  const revokeInvite = useRevokeOrgInvite(orgId ?? '')
-  const removeMember = useRemoveOrgMember(orgId ?? '')
-  const [inviteEmail, setInviteEmail] = useState('')
-  const [editingMember, setEditingMember] = useState<string | null>(null)
-
+  const members = useOrgMembers(orgId)
+  const { data: club } = useOrg(orgId)
+  const { data: invites } = useOrgInvites(orgId)
   const { data: quota } = useQuota()
+  const invite = useCreateOrgInvite(orgId)
+  const revoke = useRevokeOrgInvite(orgId)
+  const remove = useRemoveOrgMember(orgId)
+  const [email, setEmail] = useState('')
+  const [editing, setEditing] = useState<OrgMember | null>(null)
+  const [removing, setRemoving] = useState<OrgMember | null>(null)
 
-  if (active.type !== 'org') return null
+  const mine = members.data?.find((member) => member.userId === user?.id)?.permissions ?? 0
+  const canInvite = hasPermission(mine, OrgPermission.INVITE_MEMBERS)
+  const canManagePerms = hasPermission(mine, OrgPermission.MANAGE_PERMS)
+  const isCreator = club != null && club.createdBy === user?.id
+  const limit = quota?.limits.maxMembers ?? null
+  const full = limit !== null && quota?.usage.currentMembers != null && quota.usage.currentMembers >= limit
+  const failed = invite.error ?? remove.error ?? revoke.error
 
-  const myMembership = members?.find((m) => m.userId === user?.id)
-  const canInvite = myMembership
-    ? hasPermission(myMembership.permissions, OrgPermission.INVITE_MEMBERS)
-    : false
+  function handleInvite(event: FormEvent) {
+    event.preventDefault()
+    if (email.trim() && !full) invite.mutate(email.trim(), { onSuccess: () => setEmail('') })
+  }
 
-  const atMemberLimit =
-    quota != null &&
-    quota.limits.maxMembers !== null &&
-    quota.usage.currentMembers !== null &&
-    quota.usage.currentMembers >= quota.limits.maxMembers
-  const canManagePerms = myMembership
-    ? hasPermission(myMembership.permissions, OrgPermission.MANAGE_PERMS)
-    : false
-  const isCreator = organization != null && organization.createdBy === user?.id
-  const canManageOrg = canManagePerms || isCreator
-
-  const handleInvite = () => {
-    if (!inviteEmail.trim()) return
-    createInvite.mutate(inviteEmail.trim(), {
-      onSuccess: () => setInviteEmail(''),
-    })
+  const may = (permissions: number) => {
+    const labels = permissionLabels.filter(({ permission }) => hasPermission(permissions, permission))
+    return labels.length === permissionLabels.length ? t('org.allPermissions') : labels.map(({ label }) => t(label)).join(' · ')
   }
 
   return (
-    <div className="h-screen bg-background p-8 overflow-auto">
-      <h1 className="text-2xl font-bold text-foreground mb-2">
-        {t('org.members', 'Members')}
-      </h1>
+    <>
+      {canInvite && (
+        <PageSection title={t('org.inviteTitle')} hint={t('org.inviteHint')} sheet={false}>
+          <form onSubmit={handleInvite} className="grid max-w-lg gap-2">
+            <Label htmlFor="invite-email">{t('org.inviteLabel')}</Label>
+            <div className="flex flex-wrap gap-2">
+              <Input id="invite-email" type="email" autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t('org.inviteEmail')} disabled={full} className="h-11 min-w-52 flex-1" />
+              <Button type="submit" className="h-11" loading={invite.isPending} disabled={full || !email.trim()}>{t('org.invite')}</Button>
+            </div>
+            {full && <p className="text-sm text-muted-foreground">{t('org.memberLimit', { count: limit })}</p>}
+            {invite.isSuccess && !email && <p role="status" className="text-sm text-muted-foreground">{t('org.inviteSent')}</p>}
+          </form>
+        </PageSection>
+      )}
+
+      <PageSection title={t('org.people')} hint={t('org.peopleHint')}>
+        {members.isLoading && <LoadingState label={t('common.loading')} />}
+        {members.isError && <ErrorState title={t('org.membersError')} retryLabel={t('common.retry')} onRetry={() => void members.refetch()} />}
+        {members.data?.map((member) => {
+          const self = member.userId === user?.id
+          return (
+            <div key={member.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
+              <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-tile font-display text-sm font-bold text-brand-tile-foreground">{initialsOf(member.name)}</span>
+              <div className="min-w-0 grow basis-48">
+                <p className="flex flex-wrap items-center gap-x-2">
+                  <span className="min-w-0 break-words font-medium">{member.name}</span>
+                  {club?.createdBy === member.userId && <span className="text-sm text-muted-foreground">{t('club.owner')}</span>}
+                </p>
+                <p className="break-words text-sm text-muted-foreground">{member.email}</p>
+                <p className="text-sm text-muted-foreground">{may(member.permissions)}</p>
+              </div>
+              {!self && (canManagePerms || canInvite) && (
+                <div className="-mr-3 ml-auto flex">
+                  {canManagePerms && <Button variant="ghost" className="h-11 px-3" onClick={() => setEditing(member)}>{t('org.permissions')}</Button>}
+                  {canInvite && <Button variant="ghost" className="h-11 px-3 text-destructive hover:text-destructive" onClick={() => setRemoving(member)}>{t('common.remove')}</Button>}
+                </div>
+              )}
+            </div>
+          )
+        })}
+        {failed && <p role="alert" className="py-3 text-sm text-destructive">{getApiErrorMessage(failed, t('common.serverError'))}</p>}
+      </PageSection>
+
+      {canInvite && !!invites?.length && (
+        <PageSection title={t('org.pendingInvites')}>
+          {invites.map((entry) => (
+            <div key={entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
+              <div className="min-w-0 grow basis-48">
+                <p className="break-words font-medium">{entry.email}</p>
+                {entry.inviterName && <p className="text-sm text-muted-foreground">{t('org.invitedByName', { name: entry.inviterName })}</p>}
+              </div>
+              <StatusBadge tone={entry.status === 'expired' || entry.status === 'declined' ? 'muted' : 'warning'} label={t(`org.inviteStatus.${entry.status}`)} />
+              {entry.status === 'pending' && (
+                <Button variant="ghost" className="-mr-3 h-11 px-3 text-destructive hover:text-destructive" disabled={revoke.isPending} onClick={() => revoke.mutate(entry.id)}>{t('org.revokeInvite')}</Button>
+              )}
+            </div>
+          ))}
+        </PageSection>
+      )}
 
       {/* What the club has paid for, where its membership is managed. */}
-      <div className="mb-6">
-        <ClubTermSummary
-          status={organization?.subscriptionStatus ?? quota?.status}
-          termEnd={organization?.termEnd ?? quota?.termEnd}
-          testId="org-members-term"
-        />
-      </div>
+      <PageSection title={t('org.settings')}>
+        <PageRow label={t('org.standing')}>
+          <ClubTermSummary status={club?.subscriptionStatus ?? quota?.status} termEnd={club?.termEnd ?? quota?.termEnd} testId="org-members-term" />
+        </PageRow>
+        {(canManagePerms || isCreator) && <OrgSettingsSection orgId={orgId} orgName={orgName} canDelete={isCreator} />}
+      </PageSection>
 
-      {canInvite && (
-        <div className="flex gap-2 mb-6 max-w-md">
-          <input
-            type="email"
-            value={inviteEmail}
-            onChange={(e) => setInviteEmail(e.target.value)}
-            placeholder={t('org.inviteEmail', 'operator@example.com')}
-            className="flex-1 px-3 py-2 rounded-lg border border-border bg-background text-sm"
-            onKeyDown={(e) => e.key === 'Enter' && !atMemberLimit && handleInvite()}
-          />
-          <button
-            onClick={handleInvite}
-            disabled={createInvite.isPending || !!atMemberLimit}
-            title={atMemberLimit ? t('quota.memberLimit', 'Member limit reached. Upgrade your plan.') : undefined}
-            className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {createInvite.isPending
-              ? t('common.sending', 'Sending...')
-              : t('org.invite', 'Invite')}
-          </button>
-        </div>
-      )}
+      {club && <ClubMembershipActions orgId={orgId} orgName={orgName} members={members.data ?? []} currentUserId={user?.id} isCreator={isCreator} />}
 
-      {isLoading && (
-        <p className="text-sm text-muted-foreground">{t('common.loading', 'Loading...')}</p>
-      )}
+      {editing && <MemberPermissionsDialog orgId={orgId} member={editing} onClose={() => setEditing(null)} />}
+      <ConfirmDeleteDialog
+        open={removing !== null}
+        title={t('org.removeTitle', { name: removing?.name ?? '' })}
+        description={t('org.removeConfirm', { club: orgName })}
+        confirmLabel={t('common.remove')}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (removing) remove.mutate(removing.userId)
+          setRemoving(null)
+        }}
+      />
+    </>
+  )
+}
 
-      <div className="space-y-2 max-w-lg">
-        {members?.map((member) => (
-          <div
-            key={member.id}
-            className="flex items-center justify-between px-4 py-3 rounded-lg border border-border"
-          >
-            <div>
-              <p className="text-sm font-medium text-foreground">{member.name}</p>
-              <p className="text-xs text-muted-foreground">{member.email}</p>
-            </div>
-            <div className="flex items-center gap-2">
-              {canManagePerms && member.userId !== user?.id && (
-                <button
-                  onClick={() => setEditingMember(member.userId)}
-                  className="text-xs text-muted-foreground hover:text-foreground"
-                >
-                  {t('org.permissions', 'Permissions')}
-                </button>
-              )}
-              {canInvite && member.userId !== user?.id && (
-                <button
-                  onClick={() => removeMember.mutate(member.userId)}
-                  className="text-xs text-destructive hover:text-destructive/80"
-                >
-                  {t('common.remove', 'Remove')}
-                </button>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Pending invites section */}
-      {canInvite && !invitesLoading && pendingInvites && pendingInvites.length > 0 && (
-        <div className="mt-8 max-w-lg">
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-            {t('org.pendingInvites', 'Pending Invites')}
-          </h2>
-          <div className="space-y-2">
-            {pendingInvites.map((invite) => (
-              <div
-                key={invite.id}
-                className="flex items-center justify-between px-4 py-3 rounded-lg border border-dashed border-border"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium text-foreground truncate">{invite.email}</p>
-                    <StatusBadge
-                      tone={
-                        invite.status === 'expired' || invite.status === 'declined'
-                          ? 'muted'
-                          : 'warning'
-                      }
-                      label={t(`org.inviteStatus.${invite.status}`)}
-                    />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {t('org.invitedBy', 'Invited by')} {invite.inviterName ?? t('common.unknown', 'Unknown')}
-                  </p>
-                </div>
-                {invite.status === 'pending' && (
-                  <button
-                    onClick={() => revokeInvite.mutate(invite.id)}
-                    disabled={revokeInvite.isPending}
-                    className="text-xs text-destructive hover:text-destructive/80 disabled:opacity-50"
-                  >
-                    {t('org.revokeInvite', 'Revoke')}
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {canManageOrg && orgId && (
-        <OrgSettingsSection orgId={orgId} orgName={active.orgName} canDelete={isCreator} />
-      )}
-
-      {orgId && organization && (
-        <ClubMembershipActions
-          orgId={orgId}
-          orgName={active.orgName}
-          members={members ?? []}
-          currentUserId={user?.id}
-          isCreator={isCreator}
-        />
-      )}
-
-      {editingMember && orgId && (
-        <MemberPermissionsDialog
-          orgId={orgId}
-          userId={editingMember}
-          currentPermissions={
-            members?.find((m) => m.userId === editingMember)?.permissions ?? 1
-          }
-          onClose={() => setEditingMember(null)}
-        />
-      )}
-    </div>
+export function OrgMembersPage() {
+  const { t } = useTranslation()
+  return (
+    <ClubPage title={t('org.members')} intro={({ orgName }) => t('org.membersIntro', { club: orgName })}>
+      {({ orgId, orgName }) => <MembersOfClub key={orgId} orgId={orgId} orgName={orgName} />}
+    </ClubPage>
   )
 }

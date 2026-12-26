@@ -17,8 +17,8 @@ export interface CreateGameDto {
   endDate?: string;
   enforceBaseOrder?: boolean;
   uniformAssignment?: boolean;
+  /** Turning this on makes the server issue a new broadcast code. */
   broadcastEnabled?: boolean;
-  broadcastCode?: string;
   tileSource?: string;
   unlockTrigger?: string;
   defaultCheckInMethod?: CheckInMethod;

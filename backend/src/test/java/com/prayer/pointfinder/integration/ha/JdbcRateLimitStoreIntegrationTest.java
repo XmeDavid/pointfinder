@@ -146,6 +146,11 @@ class JdbcRateLimitStoreIntegrationTest extends IntegrationTestBase {
     void joinLimiterAlternatingBetweenInstancesDoesNotMultiplyTheAllowance() {
         PlayerJoinRateLimiter a = new PlayerJoinRateLimiter(nodeA);
         PlayerJoinRateLimiter b = new PlayerJoinRateLimiter(nodeB);
+        // A group of forty on one venue Wi-Fi all get in, and leave the sign-up allowance untouched.
+        for (int i = 1; i <= 40; i++) {
+            assertTrue((i % 2 == 1 ? a : b).tryJoin("203.0.113.7", "phone-" + i), "phone " + i + " joins");
+        }
+        assertEquals(40, nodeA.get("join_ip", "203.0.113.7").orElseThrow().count());
         for (int i = 1; i <= 10; i++) {
             PlayerJoinRateLimiter limiter = i % 2 == 1 ? a : b;
             assertTrue(limiter.tryAcquire("203.0.113.7", "device-" + i), "attempt " + i + " within the IP allowance");
@@ -155,7 +160,7 @@ class JdbcRateLimitStoreIntegrationTest extends IntegrationTestBase {
         // Same device on the same IP counts toward the IP bucket only once per window.
         assertTrue(b.tryAcquire("198.51.100.1", "same-device"));
         assertTrue(a.tryAcquire("198.51.100.1", "same-device"));
-        assertEquals(1, nodeA.get("join_ip", "198.51.100.1").orElseThrow().count());
+        assertEquals(1, nodeA.get("account_ip", "198.51.100.1").orElseThrow().count());
         assertEquals(2, nodeA.get("join_device", "same-device").orElseThrow().count());
     }
 

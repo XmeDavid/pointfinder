@@ -56,7 +56,7 @@ describe('BillingTab personal plan', () => {
       expect(await within(panel).findByText(used)).toBeVisible()
       expect(within(panel).getByText(warning)).toBeVisible()
       await waitFor(() => expect(panel).toHaveTextContent(period))
-      expect(panel).toHaveTextContent(new Date('2027-07-31T12:00:00Z').toLocaleDateString(language))
+      expect(panel).toHaveTextContent(new Date('2027-07-31T12:00:00Z').toLocaleDateString(language, { dateStyle: 'long' }))
     },
   )
 
@@ -149,7 +149,7 @@ describe('BillingTab in an org workspace', () => {
     renderTab()
 
     const term = await screen.findByTestId('billing-club-term')
-    expect(term).toHaveTextContent('In grace period')
+    expect(term).toHaveTextContent('Payment needed soon')
     expect(term).toHaveTextContent('Paid until July 31, 2027')
   })
 

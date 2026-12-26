@@ -44,13 +44,13 @@ class QuizAwards {
         xp.reconcileBaseCompletion(team,base,complete,decision);
         if (complete) {
             var stages = db.query("""
-                    update stages set is_active=true,quiz_opened_run=? where game_id=? and transition_type='trigger'
+                    update stages set is_active=true,quiz_opened_run=?,opened_at=now() where game_id=? and transition_type='trigger'
                     and trigger_base_id=? and not is_active returning id
                     """,(row,index)->row.getObject(1,UUID.class),game.getQuizRunId(),game.getId(),base.getId());
             for (UUID stage : stages) events.broadcastStageUnlock(game.getId(),stage);
             if (!stages.isEmpty()) events.broadcastGameConfig(game.getId(),"stages","activated");
         } else if (db.update("""
-                update stages set is_active=false,quiz_opened_run=null where game_id=? and quiz_opened_run=? and trigger_base_id=?
+                update stages set is_active=false,quiz_opened_run=null,opened_at=null where game_id=? and quiz_opened_run=? and trigger_base_id=?
                 and transition_type='trigger' and not exists(select 1 from submissions where base_id=? and not archived and status in ('correct','approved'))
                 """,game.getId(),game.getQuizRunId(),base.getId(),base.getId()) > 0) events.broadcastGameConfig(game.getId(),"stages","updated");
         events.broadcastSubmissionStatus(game.getId(),award);

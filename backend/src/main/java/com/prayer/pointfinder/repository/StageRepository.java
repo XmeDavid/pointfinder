@@ -1,5 +1,6 @@
 package com.prayer.pointfinder.repository;
 
+import com.prayer.pointfinder.entity.GameStatus;
 import com.prayer.pointfinder.entity.Stage;
 import com.prayer.pointfinder.entity.TransitionType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -21,9 +22,11 @@ public interface StageRepository extends JpaRepository<Stage, UUID> {
 
     void deleteByGameId(UUID gameId);
 
+    /** Closes every stage the event opened; stages open from the start stay open. */
     @Modifying
-    @Query("UPDATE Stage s SET s.isActive=false, s.quizOpenedRun=null WHERE s.game.id=:gameId AND s.quizOpenedRun IS NOT NULL")
-    int resetQuizOpenedStages(@Param("gameId") UUID gameId);
+    @Query("UPDATE Stage s SET s.isActive=false, s.quizOpenedRun=null, s.openedAt=null "
+            + "WHERE s.game.id=:gameId AND (s.openedAt IS NOT NULL OR s.quizOpenedRun IS NOT NULL)")
+    int closeStagesOpenedDuringEvent(@Param("gameId") UUID gameId);
 
     @Modifying
     @Query("UPDATE Stage s SET s.orderIndex = :orderIndex WHERE s.id = :id AND s.game.id = :gameId")
@@ -31,10 +34,11 @@ public interface StageRepository extends JpaRepository<Stage, UUID> {
 
     /**
      * Finds stages that are due for scheduled activation: transition type is 'scheduled',
-     * not yet active, and scheduledAt is at or before the given cutoff time.
+     * not yet active, and scheduledAt is at or before the given cutoff time. Only live
+     * games count: a stage whose time passes during setup opens once the game goes live.
      */
-    List<Stage> findByTransitionTypeAndIsActiveAndScheduledAtBefore(
-            TransitionType transitionType, boolean isActive, OffsetDateTime before);
+    List<Stage> findByGameStatusAndTransitionTypeAndIsActiveAndScheduledAtBefore(
+            GameStatus gameStatus, TransitionType transitionType, boolean isActive, OffsetDateTime before);
 
     /**
      * Activates a stage only if it is still inactive, still scheduled, and its
@@ -44,7 +48,7 @@ public interface StageRepository extends JpaRepository<Stage, UUID> {
      * type between the job's query and its update is not overwritten.
      */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE Stage s SET s.isActive = true WHERE s.id = :stageId AND s.isActive = false "
+    @Query("UPDATE Stage s SET s.isActive = true, s.openedAt = :now WHERE s.id = :stageId AND s.isActive = false "
             + "AND s.transitionType = com.prayer.pointfinder.entity.TransitionType.scheduled "
             + "AND s.scheduledAt IS NOT NULL AND s.scheduledAt <= :now")
     int activateIfScheduledAndDue(@Param("stageId") UUID stageId, @Param("now") OffsetDateTime now);
@@ -60,8 +64,8 @@ public interface StageRepository extends JpaRepository<Stage, UUID> {
      * operator who re-pointed the trigger meanwhile is not overwritten.
      */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE Stage s SET s.isActive = true WHERE s.id = :stageId AND s.isActive = false "
+    @Query("UPDATE Stage s SET s.isActive = true, s.openedAt = :now WHERE s.id = :stageId AND s.isActive = false "
             + "AND s.transitionType = com.prayer.pointfinder.entity.TransitionType.trigger "
             + "AND s.triggerBaseId = :baseId")
-    int activateIfTriggeredBy(@Param("stageId") UUID stageId, @Param("baseId") UUID baseId);
+    int activateIfTriggeredBy(@Param("stageId") UUID stageId, @Param("baseId") UUID baseId, @Param("now") OffsetDateTime now);
 }

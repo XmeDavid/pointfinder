@@ -71,33 +71,33 @@ export function AssignmentGrid({
   const ctx: GridContext = { gameId, bases, assignments, challenges, teams, tags, columns, editable, writing, change, challengeTitle }
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={t('build.assignments.title')} data-testid="assignment-grid">
-      <div className="flex items-start justify-between gap-2 border-b border-border p-3">
+    <section data-panel="table" className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={t('build.assignments.title')} data-testid="assignment-grid">
+      <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-foreground">{t('build.assignments.title')}</h3>
+          <h3 className="font-display text-lg font-bold text-foreground">{t('build.assignments.title')}</h3>
           <p className="mt-1 text-xs text-muted-foreground">{isDesktop ? t('build.assignments.hint') : t('build.assignments.phoneHint')}</p>
         </div>
-        <Button variant="outline" size="sm" onClick={onClose} data-testid="assignment-grid-close" className="shrink-0">
-          <X className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+        <Button variant="outline" onClick={onClose} data-testid="assignment-grid-close" className="min-h-11 shrink-0">
+          <X className="h-4 w-4" aria-hidden="true" />
           {t('build.assignments.close')}
         </Button>
       </div>
 
       {!editable && (
-        <p className="border-b border-border px-3 py-2 text-xs text-muted-foreground" data-testid="assignment-grid-readonly">
+        <p className="border-b border-border px-4 py-2 text-xs text-muted-foreground" data-testid="assignment-grid-readonly">
           {t('build.assignments.readOnly')}
         </p>
       )}
       {error && (
-        <p className="border-b border-border px-3 py-2 text-xs text-destructive" role="alert" data-testid="assignment-grid-error">
+        <p className="border-b border-border px-4 py-2 text-xs text-destructive" role="alert" data-testid="assignment-grid-error">
           {error}
         </p>
       )}
 
       {bases.length === 0 ? (
-        <p className="p-3 text-xs text-muted-foreground">{t('build.assignments.noBases')}</p>
+        <p className="p-4 text-sm text-muted-foreground">{t('build.assignments.noBases')}</p>
       ) : challenges.length === 0 ? (
-        <p className="p-3 text-xs text-muted-foreground">{t('build.assignments.noChallenges')}</p>
+        <p className="p-4 text-sm text-muted-foreground">{t('build.assignments.noChallenges')}</p>
       ) : isDesktop ? (
         <AssignmentTable ctx={ctx} />
       ) : (
@@ -128,11 +128,11 @@ function AssignmentTable({ ctx }: { ctx: GridContext }) {
       <table className="w-max min-w-full border-collapse text-sm">
         <thead className="sticky top-0 z-20 bg-card">
           <tr>
-            <th scope="col" className="sticky left-0 z-30 bg-card px-3 py-2 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <th scope="col" className="sticky left-0 z-30 bg-card px-4 py-2 text-left text-xs font-medium text-muted-foreground">
               {t('build.assignments.base')}
             </th>
             {ctx.columns.map((column) => (
-              <th key={column.id} scope="col" className="px-2 py-2 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <th key={column.id} scope="col" className="px-2 py-2 text-left text-xs font-medium text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">
                   {column.color && <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: column.color }} aria-hidden="true" />}
                   {column.label}
@@ -144,7 +144,7 @@ function AssignmentTable({ ctx }: { ctx: GridContext }) {
         <tbody>
           {ctx.bases.map((base, index) => (
             <tr key={base.id} className="border-t border-border" data-testid={`assignment-row-${base.id}`}>
-              <th scope="row" className="sticky left-0 z-10 bg-card px-3 py-2 text-left font-medium text-foreground">
+              <th scope="row" className="sticky left-0 z-10 bg-card px-4 py-2 text-left font-medium text-foreground">
                 <span className="mr-1.5 text-xs text-muted-foreground">{base.sequenceNumber ?? index + 1}</span>
                 {base.name}
                 {base.fixedChallengeId && (
@@ -157,7 +157,7 @@ function AssignmentTable({ ctx }: { ctx: GridContext }) {
                 if (column.id === ALL_TEAMS && base.fixedChallengeId) {
                   // A pinned base already has its challenge for everyone; per-team cells may still override it.
                   return (
-                    <td key={column.id} className="px-2 py-1.5 align-top text-sm text-muted-foreground" data-testid={`assignment-cell-${base.id}-all`}>
+                    <td key={column.id} className="px-2 py-1.5 align-middle text-sm text-muted-foreground" data-testid={`assignment-cell-${base.id}-all`}>
                       {ctx.challengeTitle(base.fixedChallengeId)}
                     </td>
                   )

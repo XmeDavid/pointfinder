@@ -70,7 +70,7 @@ describe('Pending club invitations', () => {
         orgName: 'Scout Group 42',
       }),
     )
-    expect(mockNavigate).toHaveBeenCalledWith('/dashboard')
+    expect(mockNavigate).toHaveBeenCalledWith('/dashboard?view=organize')
     expect(orgsStore.declines()).toEqual([])
   })
 

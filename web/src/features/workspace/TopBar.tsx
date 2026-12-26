@@ -11,6 +11,7 @@ import { NAV_MODES, navModeOf } from '@/components/layout/workspaceModes'
 import { useCreateStage } from '@/hooks/mutations/useStageMutations'
 import { cn } from '@/lib/utils'
 import type { Game, Stage } from '@/types/v2'
+import { OpenStageButton } from '@/features/build/OpenStageButton'
 import { StageStrip } from './StageStrip'
 
 export interface TopBarProps {
@@ -29,35 +30,25 @@ export function TopBar({ game, stages }: TopBarProps) {
   const createStage = useCreateStage(game.id)
 
   const hasStages = stages.length >= 2
-  const useMobileStageRow = game.status === 'live' && hasStages
+  // Picking a closed stage while the event runs offers the one thing left to do with it.
+  const closedStage = game.status === 'live' ? stages.find((s) => s.id === selectedStageId && !s.isActive) : undefined
 
   const handleCreateStage = () => {
-    const nextIndex = stages.length
     createStage.mutate({
-      name: `Stage ${nextIndex + 1}`,
+      name: t('build.stage.defaultName', { number: stages.length + 1 }),
       transitionType: 'manual',
     })
   }
 
   return (
     <FloatingBar>
-      <div className={cn('flex w-full min-w-0 items-center gap-2', useMobileStageRow && 'max-md:flex-wrap max-md:gap-y-1')}>
-        {/* Left: Game name + status badge */}
-        <div className="flex items-center gap-2 md:gap-3 shrink-0 min-w-0" data-testid="top-bar-primary">
-          <Link to="/dashboard?view=organize" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-muted" aria-label={t("experience.backToOrganize")} data-testid="operator-back-btn"><ArrowLeft size={19}/></Link>
-          <span className="font-bold text-foreground text-sm truncate max-w-[120px] md:max-w-[200px]">{game.name}</span>
-          <GameStatusBadge
-            status={game.status}
-            elapsed={elapsed}
-            labelCase="upper"
-          />
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="flex min-w-0 flex-1 items-center gap-2 xl:flex-initial" data-testid="top-bar-primary">
+          <Link to="/dashboard?view=organize" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-muted" aria-label={t('experience.backToOrganize')} data-testid="operator-back-btn"><ArrowLeft size={20} aria-hidden /></Link>
+          <h1 className="min-w-0 truncate text-lg font-bold leading-tight text-foreground md:text-xl xl:max-w-80" title={game.name}>{game.name}</h1>
+          <GameStatusBadge status={game.status} elapsed={elapsed} labelCase="upper" />
           {isPracticeGame(game) && (
-            <Badge
-              variant="info"
-              data-testid="practice-game-badge"
-              title={practiceLabel}
-              aria-label={practiceLabel}
-            >
+            <Badge variant="info" className="shrink-0" data-testid="practice-game-badge" title={practiceLabel} aria-label={practiceLabel}>
               {t('tutorials.practice.badge')}
               <span className="hidden sm:inline" aria-hidden="true">
                 {' · '}
@@ -67,25 +58,9 @@ export function TopBar({ game, stages }: TopBarProps) {
           )}
         </div>
 
-        {/* Divider — only when stage strip is visible */}
-        {hasStages && <div className={cn('w-px h-5 bg-border shrink-0', useMobileStageRow && 'max-md:hidden')} />}
-
-        {/* Stage strip */}
-        <StageStrip
-          stages={stages}
-          selectedStageId={selectedStageId}
-          onSelectStage={selectStage}
-          gameStatus={game.status}
-          onCreateStage={handleCreateStage}
-          className={useMobileStageRow ? 'max-md:order-last max-md:basis-full max-md:w-full max-md:pt-1' : undefined}
-        />
-
-        {/* Spacer */}
-        <div className="flex-1 min-w-0" />
-
-        {/* Mode tabs — xl only; results are part of Monitor */}
-        <div className="hidden xl:flex items-center gap-1 shrink-0" role="group" aria-label={t('workspace.modes.label')}>
-          {NAV_MODES.map(({ mode: m, labelKey }) => {
+        {/* A phone switches modes in the bar at the bottom of the screen. */}
+        <div className="hidden shrink-0 items-center gap-1 rounded-lg bg-muted p-1 md:flex xl:order-last" role="group" aria-label={t('workspace.modes.label')}>
+          {NAV_MODES.map(({ mode: m, labelKey, Icon }) => {
             const isActive = navModeOf(mode) === m
             return (
               <button
@@ -93,17 +68,33 @@ export function TopBar({ game, stages }: TopBarProps) {
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => setMode(m)}
-                className={`px-3 py-1.5 text-sm rounded-md transition-colors cursor-pointer whitespace-nowrap ${
-                  isActive
-                    ? 'bg-primary/10 text-primary border border-primary/30'
-                    : 'text-muted-foreground hover:text-foreground'
-                }`}
+                className={cn(
+                  'inline-flex min-h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors',
+                  isActive ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                )}
               >
+                <Icon size={16} aria-hidden className={isActive ? 'text-primary' : undefined} />
                 {t(labelKey)}
               </button>
             )
           })}
         </div>
+
+        {/* Stages get a row of their own until everything fits beside the name. */}
+        {(hasStages || closedStage) && (
+          <div className="flex min-w-0 flex-wrap items-center gap-2 max-xl:basis-full max-xl:border-t max-xl:border-border max-xl:pt-1 xl:flex-1 xl:border-l xl:border-border xl:pl-3">
+            <StageStrip
+              stages={stages}
+              selectedStageId={selectedStageId}
+              onSelectStage={selectStage}
+              gameStatus={game.status}
+              onCreateStage={handleCreateStage}
+              className="max-md:w-full"
+            />
+            {closedStage && <OpenStageButton gameId={game.id} stage={closedStage} className="min-h-11 shrink-0 max-md:w-full" />}
+          </div>
+        )}
+        {!hasStages && <div className="hidden flex-1 xl:block" />}
       </div>
     </FloatingBar>
   )

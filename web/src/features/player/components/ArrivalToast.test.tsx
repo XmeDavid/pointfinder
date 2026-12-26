@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { clearArrivalNotices, pushArrivalNotice } from '@/app/player/arrivalNotices'
@@ -7,8 +7,8 @@ import { ArrivalToast } from './ArrivalToast'
 
 afterEach(() => clearArrivalNotices())
 
-function renderToast() {
-  return render(<MemoryRouter><ArrivalToast /></MemoryRouter>)
+function renderToast(route = '/settings') {
+  return render(<MemoryRouter initialEntries={[route]}><ArrivalToast /></MemoryRouter>)
 }
 
 describe('ArrivalToast', () => {
@@ -46,5 +46,38 @@ describe('ArrivalToast', () => {
     await userEvent.click(screen.getAllByRole('button')[0]!)
     expect(screen.getAllByTestId('player-arrival-notice')).toHaveLength(1)
     expect(screen.getByTestId('player-arrival-notice')).toHaveTextContent('Granite boulder')
+  })
+})
+
+describe('arrival moment', () => {
+  const arrive = (state: 'synced' | 'queued' = 'synced') => pushArrivalNotice({ baseId: 'b1', title: 'The old mill', state, hidden: false })
+
+  it.each(['/map', '/base/b1'])('fills the screen on %s and ends with a tap', async (route) => {
+    arrive()
+    renderToast(route)
+    const moment = screen.getByTestId('player-arrival-moment')
+    expect(moment).toHaveTextContent("You're atThe old mill")
+    expect(screen.queryByTestId('player-arrival-notice')).not.toBeInTheDocument()
+    fireEvent.click(moment)
+    await waitFor(() => expect(screen.queryByTestId('player-arrival-moment')).not.toBeInTheDocument())
+  })
+
+  it('ends by itself', async () => {
+    arrive()
+    renderToast('/map')
+    await waitFor(() => expect(screen.queryByTestId('player-arrival-moment')).not.toBeInTheDocument(), { timeout: 2500 })
+  })
+
+  it('never covers the page of another base', () => {
+    arrive()
+    renderToast('/base/b2')
+    expect(screen.queryByTestId('player-arrival-moment')).not.toBeInTheDocument()
+    expect(screen.getByTestId('player-arrival-notice')).toHaveTextContent('Arrived at The old mill')
+  })
+
+  it('is honest about a visit that has not been sent', () => {
+    arrive('queued')
+    renderToast('/map')
+    expect(screen.getByTestId('player-arrival-moment')).toHaveTextContent("Saved on this phone. It sends itself when you're back online.")
   })
 })

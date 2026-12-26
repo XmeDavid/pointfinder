@@ -57,7 +57,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(preference => localStorage.setItem('pointfinder-theme', preference), theme)
     await signIn(page)
     await page.goto('/admin')
-    await page.getByRole('tab', { name: 'Organizations' }).click()
+    await page.getByRole('tab', { name: 'Clubs' }).click()
     await page.getByText(club.name, { exact: true }).click()
     const summary = page.getByTestId('admin-org-overrides-json')
     await expect(summary).toContainText('14 of 15 used')

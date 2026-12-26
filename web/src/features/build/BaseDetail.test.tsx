@@ -98,7 +98,7 @@ describe('BaseDetail', () => {
     await user.click(await screen.findByRole('button', { name: 'Clear unavailable pin' }))
     await waitFor(() => expect(readinessAfterSave).toBe(true))
     expect(saved?.name).toBe('Camp')
-    expect(saved?.fixedChallengeId).toBeUndefined()
+    expect(saved?.fixedChallengeId).toBeNull()
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Clear unavailable pin' })).toBeNull())
   })
 
@@ -197,14 +197,16 @@ describe('BaseDetail', () => {
     await waitFor(() => {
       expect(screen.getByText('Tags')).toBeInTheDocument()
     })
-    expect(screen.getByText('Tags').closest('details')).toBeNull()
+    // Tags are rarely needed and fold away; who sees the base does not.
+    expect(screen.getByText('Tags').closest('details')).not.toBeNull()
     expect(screen.getByTestId('visibility-visible').closest('details')).toBeNull()
   })
 
   it('keeps unset fixed-challenge rules out of the common flow', async () => {
     renderBaseDetail()
     await screen.findByTestId('base-name-input')
-    expect(screen.queryByText('Fixed Challenge')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('fixed-challenge-link')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /clear unavailable pin/i })).not.toBeInTheDocument()
     expect(screen.getByTestId('base-assignment-section')).toBeInTheDocument()
   })
 

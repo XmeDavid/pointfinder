@@ -168,7 +168,10 @@ describe('first-game when guards', () => {
       pressedGroups: { 'answer-type-group': 'answer-type-file' },
     })
     expect(effectiveSteps(firstGame, on).map((s) => s.id)).toContain('challenge-answer')
+    expect(effectiveSteps(firstGame, on).map((s) => s.id)).toContain('challenge-autovalidate')
     expect(effectiveSteps(firstGame, file).map((s) => s.id)).not.toContain('challenge-answer')
+    // The switch only exists for written answers, so its step would have nothing to point at.
+    expect(effectiveSteps(firstGame, file).map((s) => s.id)).not.toContain('challenge-autovalidate')
   })
 })
 
@@ -202,9 +205,9 @@ describe('first-game advance', () => {
       name: 'a placed base opens the field walkthrough at the name',
       state: state({
         ...inWorkspace,
-        bases: [createMockBase({ id: 'b1', name: 'Base 1' })], selectedBaseId: 'b1',
+        bases: [createMockBase({ id: 'b1', name: 'New base' })], selectedBaseId: 'b1',
         ackedSteps: new Set(['orient']),
-        fields: { 'base-name-input': { present: true, value: 'Base 1' } },
+        fields: { 'base-name-input': { present: true, value: 'New base' } },
       }),
       expected: 'base-name',
     },
@@ -241,6 +244,19 @@ describe('first-game advance', () => {
       }),
       from: 'base-save',
       expected: 'base-qr',
+    },
+    {
+      name: 'an earlier background save does not count while the chosen method is still unsaved',
+      state: state({
+        ...inWorkspace,
+        bases: [createMockBase({ id: 'b1', name: 'Old mill', checkInMethod: 'NFC' })],
+        selectedBaseId: 'b1',
+        stepCompletedAt: { 'base-name': 200 },
+        lastSuccess: { 'base:update': 300 },
+        pressedGroups: { 'base-checkin-method': 'base-checkin-method-qr' },
+      }),
+      from: 'base-save',
+      expected: 'base-save',
     },
     {
       name: 'the printed code keeps its step while the print sheet is open',

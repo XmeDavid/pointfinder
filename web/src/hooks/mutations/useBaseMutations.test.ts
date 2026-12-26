@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderHook, waitFor, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { createMockBase } from '@/test/factories/base'
+import { baseUpdate } from '@/lib/api/bases'
 import { createElement, type ReactNode } from 'react'
 import {
   useCreateBase,
@@ -63,6 +65,8 @@ describe('useCreateBase', () => {
 
     expect(result.current.data!.name).toBe('New Base')
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['bases', 'game-1'] })
+    // Stages list their bases.
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['stages', 'game-1'] })
   })
 })
 
@@ -84,7 +88,7 @@ describe('useUpdateBase', () => {
       wrapper: createWrapper(qc),
     })
     await act(async () => {
-      result.current.mutate({ baseId: 'base-1', dto: { name: 'Saved', checkInMethod: 'QR' } })
+      result.current.mutate({ baseId: 'base-1', dto: baseUpdate(createMockBase(), { name: 'Saved', checkInMethod: 'QR' }) })
     })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
 
@@ -105,7 +109,7 @@ describe('useUpdateBase', () => {
     await act(async () => {
       result.current.mutate({
         baseId: 'base-1',
-        dto: { name: 'Updated Base' },
+        dto: baseUpdate(createMockBase(), { name: 'Updated Base' }),
       })
     })
 

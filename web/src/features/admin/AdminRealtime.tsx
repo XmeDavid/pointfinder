@@ -28,9 +28,9 @@ export function AdminRealtime() {
       {deadLetters.isSuccess && deadLetters.data.items.length > 0 && (
         <>
           <p className="mb-2 text-sm font-medium">{t('admin.realtime.total', { count: deadLetters.data.total })}</p>
-          <ul className="space-y-2">
+          <ul className="divide-y divide-border rounded-lg border border-border bg-card">
             {deadLetters.data.items.map((item) => (
-              <li key={`${item.instanceId}-${item.outboxId}`} className="rounded-lg border border-border px-4 py-3 text-sm" data-testid={`admin-dead-letter-${item.outboxId}`}>
+              <li key={`${item.instanceId}-${item.outboxId}`} className="px-4 py-3 text-sm" data-testid={`admin-dead-letter-${item.outboxId}`}>
                 <p className="font-medium">
                   {item.eventType} · {item.audience}
                 </p>

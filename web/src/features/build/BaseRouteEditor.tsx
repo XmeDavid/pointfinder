@@ -59,21 +59,21 @@ export function BaseRouteEditor({ gameId, bases, routes, editable, onClose }: {
 
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col" aria-label={t('baseOrder.arrange')} data-testid="base-route-editor">
-      <div className="space-y-2 border-b border-border p-3">
-        <h3 className="text-sm font-semibold">{t('baseOrder.arrange')}</h3>
+      <div className="space-y-2 border-b border-border px-4 py-3">
+        <h3 className="font-display text-lg font-bold">{t('baseOrder.arrange')}</h3>
         <p className="text-xs text-muted-foreground">{t(staged ? 'baseOrder.stageRoutesDescription' : 'baseOrder.routeDescription')}</p>
         {!editable && <p className="text-xs text-muted-foreground">{t('baseOrder.setupOnly')}</p>}
         {changedElsewhere && <ErrorState className="h-auto p-2" title={t('baseOrder.routeChanged')} />}
         {reorder.isError && <ErrorState className="h-auto p-2" title={t('baseOrder.saveError')} />}
       </div>
-      <div className="flex-1 overflow-y-auto p-2">
+      <div className="flex-1 overflow-y-auto px-3 py-2">
         {enforced.map((group) => {
           const ids = draft[group.key] ?? []
           const headingId = `route-heading-${group.key}`
           return (
             <section key={group.key} className="mb-3" aria-labelledby={staged ? headingId : undefined} data-testid={`route-group-${group.key}`}>
               {staged && (
-                <h4 id={headingId} className="px-1 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <h4 id={headingId} className="px-1 pb-1 pt-2 text-sm font-semibold text-foreground">
                   {routeTitle(group)}
                 </h4>
               )}
@@ -119,9 +119,9 @@ export function BaseRouteEditor({ gameId, bases, routes, editable, onClose }: {
           </p>
         )}
       </div>
-      <div className="flex flex-wrap justify-end gap-2 border-t border-border p-3">
-        <Button variant="outline" disabled={reorder.isPending} onClick={onClose}>{t('common.cancel')}</Button>
-        <Button disabled={disabled || !dirty} loading={reorder.isPending}
+      <div className="flex flex-wrap justify-end gap-2 border-t border-border px-4 py-3">
+        <Button variant="outline" className="min-h-11" disabled={reorder.isPending} onClick={onClose}>{t('common.cancel')}</Button>
+        <Button className="min-h-11" disabled={disabled || !dirty} loading={reorder.isPending}
           onClick={() => reorder.mutate(flatten(draft), { onSuccess: onClose })}>{reorder.isPending ? t('common.saving') : t('common.save')}</Button>
       </div>
     </section>

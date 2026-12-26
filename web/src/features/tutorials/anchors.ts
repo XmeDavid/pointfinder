@@ -47,6 +47,7 @@ export const KNOWN_ANCHORS: readonly string[] = [
   'base-description-input',
   'base-lat-input',
   'base-lng-input',
+  'base-precise-coordinates-toggle',
   'base-checkin-method',
   'base-checkin-radius',
   'base-checkin-radius-error',
@@ -54,7 +55,7 @@ export const KNOWN_ANCHORS: readonly string[] = [
   'codes-print-sheet',
   'visibility-visible',
   'visibility-hidden',
-  'link-challenge-btn',
+  'base-assignment-section',
   'save-base-btn',
   // challenge detail
   'challenge-title-input',

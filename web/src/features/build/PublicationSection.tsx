@@ -56,7 +56,7 @@ export function PublicationSection({ game }: { game: Game }) {
   });
   if (game.tutorialScenario || !user) return null;
   return (
-    <section className="border-t border-border mt-4 pt-4">
+    <div>
       {publication.isPending ? (
         online ? (
           <LoadingState />
@@ -86,7 +86,7 @@ export function PublicationSection({ game }: { game: Game }) {
           )}
         </>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -260,7 +260,7 @@ function PublicationEditor({
           </>
         )}
         {(listed || saved?.listed) && (
-          <Button type="submit" disabled={!online || (listed && !valid)}>
+          <Button type="submit" className="min-h-11" disabled={!online || (listed && !valid)}>
             {t("saveChanges")}
           </Button>
         )}

@@ -17,7 +17,7 @@ export const designTokens = {
     "light": {
       "surface": {
         "canvas": {
-          "$value": "#f7f8f5"
+          "$value": "#f6f3ea"
         },
         "panel": {
           "$value": "#ffffff"
@@ -26,13 +26,13 @@ export const designTokens = {
           "$value": "#fffffff2"
         },
         "subtle": {
-          "$value": "#eef1ec"
+          "$value": "#eeebdf"
         },
         "inverse": {
           "$value": "#18201a"
         },
         "map": {
-          "$value": "#dfe5da"
+          "$value": "#e6e4d6"
         },
         "scrim": {
           "$value": "#10171299"
@@ -49,7 +49,7 @@ export const designTokens = {
           "$value": "#4f5e53"
         },
         "muted": {
-          "$value": "#6d796f"
+          "$value": "#5c695f"
         },
         "inverse": {
           "$value": "#f7faf7"
@@ -72,7 +72,7 @@ export const designTokens = {
           "$value": "#ffffff"
         },
         "secondary": {
-          "$value": "#e6ece6"
+          "$value": "#e8e6d9"
         },
         "onSecondary": {
           "$value": "#213027"
@@ -80,13 +80,13 @@ export const designTokens = {
       },
       "border": {
         "default": {
-          "$value": "#d4dbd4"
+          "$value": "#d8d6c8"
         },
         "subtle": {
-          "$value": "#e5e9e4"
+          "$value": "#e7e4d8"
         },
         "strong": {
-          "$value": "#849188"
+          "$value": "#7b8676"
         }
       },
       "focus": {
@@ -116,13 +116,13 @@ export const designTokens = {
           "$value": "#2563c5"
         },
         "pending": {
-          "$value": "#a75b06"
+          "$value": "#985204"
         },
         "rejected": {
-          "$value": "#c8323b"
+          "$value": "#bf2e37"
         },
         "unknown": {
-          "$value": "#6d796f"
+          "$value": "#626e64"
         },
         "operatorOverride": {
           "$value": "#6d42b8"
@@ -162,10 +162,10 @@ export const designTokens = {
           "$value": "#6d796f"
         },
         "divider": {
-          "$value": "#d4dbd4"
+          "$value": "#d8d6c8"
         },
         "block": {
-          "$value": "#eef1ec"
+          "$value": "#eeebdf"
         },
         "variableBackground": {
           "$value": "#bee3f8"
@@ -187,22 +187,22 @@ export const designTokens = {
     "dark": {
       "surface": {
         "canvas": {
-          "$value": "#0d120f"
+          "$value": "#0b1410"
         },
         "panel": {
-          "$value": "#151c17"
+          "$value": "#13201a"
         },
         "overlay": {
-          "$value": "#151c17f2"
+          "$value": "#13201af2"
         },
         "subtle": {
-          "$value": "#202923"
+          "$value": "#1c2d25"
         },
         "inverse": {
           "$value": "#edf3ed"
         },
         "map": {
-          "$value": "#101a14"
+          "$value": "#0f1c16"
         },
         "scrim": {
           "$value": "#000000b3"
@@ -242,7 +242,7 @@ export const designTokens = {
           "$value": "#072311"
         },
         "secondary": {
-          "$value": "#253129"
+          "$value": "#213429"
         },
         "onSecondary": {
           "$value": "#edf4ee"
@@ -250,13 +250,13 @@ export const designTokens = {
       },
       "border": {
         "default": {
-          "$value": "#344039"
+          "$value": "#30443a"
         },
         "subtle": {
-          "$value": "#28322c"
+          "$value": "#24352c"
         },
         "strong": {
-          "$value": "#68786d"
+          "$value": "#66796d"
         }
       },
       "focus": {
@@ -326,16 +326,16 @@ export const designTokens = {
           "$value": "#eef4ef"
         },
         "canvas": {
-          "$value": "#151c17"
+          "$value": "#13201a"
         },
         "placeholder": {
           "$value": "#93a197"
         },
         "divider": {
-          "$value": "#68786d"
+          "$value": "#66796d"
         },
         "block": {
-          "$value": "#202923"
+          "$value": "#1c2d25"
         },
         "variableBackground": {
           "$value": "#2c5282"
@@ -426,62 +426,11 @@ export const designTokens = {
     "locationBlue": {
       "$value": "#4285f4"
     },
-    "googlePlayBlue": {
-      "$value": "#00a1ff"
-    },
-    "googlePlayYellow": {
-      "$value": "#ffbd00"
-    },
-    "googlePlayGreen": {
-      "$value": "#00a94f"
-    },
-    "googlePlayRed": {
-      "$value": "#ff3a44"
-    },
-    "atlasDark1": {
-      "$value": "#0e2016"
-    },
-    "atlasDark2": {
-      "$value": "#070d09"
-    },
-    "atlasDark3": {
-      "$value": "#050806"
-    },
-    "atlasCream": {
-      "$value": "#f4f1e6"
-    },
-    "atlasCreamDeep": {
-      "$value": "#e7e3d3"
-    },
-    "atlasEvergreen": {
+    "forestField": {
       "$value": "#102419"
     },
-    "atlasEvergreenDeep": {
-      "$value": "#0a1811"
-    },
-    "atlasInk": {
-      "$value": "#14261b"
-    },
-    "atlasMist": {
+    "forestMist": {
       "$value": "#e6ece0"
-    },
-    "atlasMint": {
-      "$value": "#63d98a"
-    },
-    "registerBorder": {
-      "$value": "#e5e5e5"
-    },
-    "registerText": {
-      "$value": "#0a0a0a"
-    },
-    "registerMuted": {
-      "$value": "#737373"
-    },
-    "registerPlaceholder": {
-      "$value": "#a3a3a3"
-    },
-    "registerPrimary": {
-      "$value": "#15803d"
     }
   },
   "space": {
@@ -592,6 +541,14 @@ export const designTokens = {
   "font": {
     "family": {
       "$type": "fontFamily",
+      "display": {
+        "$value": [
+          "Gabarito",
+          "Inter",
+          "system-ui",
+          "sans-serif"
+        ]
+      },
       "ui": {
         "$value": [
           "Inter",
@@ -871,25 +828,8 @@ export const tokenPaths = [
   "dataColor.rankBronze",
   "dataColor.legacyFallback",
   "dataColor.locationBlue",
-  "dataColor.googlePlayBlue",
-  "dataColor.googlePlayYellow",
-  "dataColor.googlePlayGreen",
-  "dataColor.googlePlayRed",
-  "dataColor.atlasDark1",
-  "dataColor.atlasDark2",
-  "dataColor.atlasDark3",
-  "dataColor.atlasCream",
-  "dataColor.atlasCreamDeep",
-  "dataColor.atlasEvergreen",
-  "dataColor.atlasEvergreenDeep",
-  "dataColor.atlasInk",
-  "dataColor.atlasMist",
-  "dataColor.atlasMint",
-  "dataColor.registerBorder",
-  "dataColor.registerText",
-  "dataColor.registerMuted",
-  "dataColor.registerPlaceholder",
-  "dataColor.registerPrimary",
+  "dataColor.forestField",
+  "dataColor.forestMist",
   "space.1",
   "space.2",
   "space.3",
@@ -906,6 +846,7 @@ export const tokenPaths = [
   "radius.lg",
   "radius.xl",
   "radius.full",
+  "font.family.display",
   "font.family.ui",
   "font.family.mono",
   "font.size.meta",

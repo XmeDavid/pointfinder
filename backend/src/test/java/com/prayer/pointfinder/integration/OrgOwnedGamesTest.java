@@ -1,12 +1,20 @@
 package com.prayer.pointfinder.integration;
 
 import com.prayer.pointfinder.IntegrationTestBase;
+import com.prayer.pointfinder.dto.response.GameListSummary;
 import com.prayer.pointfinder.dto.response.GameResponse;
+import com.prayer.pointfinder.entity.AnswerType;
+import com.prayer.pointfinder.entity.Base;
+import com.prayer.pointfinder.entity.Challenge;
+import com.prayer.pointfinder.entity.CheckInMethod;
 import com.prayer.pointfinder.entity.Game;
 import com.prayer.pointfinder.entity.GameStatus;
 import com.prayer.pointfinder.entity.OrgMembership;
 import com.prayer.pointfinder.entity.OrgPermission;
 import com.prayer.pointfinder.entity.Organization;
+import com.prayer.pointfinder.entity.Submission;
+import com.prayer.pointfinder.entity.SubmissionStatus;
+import com.prayer.pointfinder.entity.Team;
 import com.prayer.pointfinder.entity.User;
 import com.prayer.pointfinder.repository.OrgMembershipRepository;
 import com.prayer.pointfinder.repository.OrganizationRepository;
@@ -20,13 +28,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.TestPropertySource;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -177,6 +188,43 @@ class OrgOwnedGamesTest extends IntegrationTestBase {
 
         List<GameResponse> orgGames = list(creator, GAMES + "?orgId=" + org.getId());
         assertEquals(List.of(orgGameId), orgGames.stream().map(GameResponse::id).toList());
+    }
+
+    @Test
+    void theListingSaysWhatEachGameHoldsAndOtherResponsesDoNot() {
+        User creator = createOperator("summary-" + UUID.randomUUID() + "@test.com", "password");
+        Game full = createGame(creator, "Riverside", GameStatus.live);
+        createGame(creator, "Blank", GameStatus.setup);
+        Base bridge = createBase(full, "Bridge");
+        Base oak = createBase(full, "Oak");
+        oak.setNfcLinked(false);
+        oak.setLat(47.01);
+        oak.setOrderIndex(1);
+        baseRepository.save(oak);
+        Base byCode = createBase(full, "Code");
+        byCode.setNfcLinked(false);
+        byCode.setCheckInMethod(CheckInMethod.QR);
+        byCode.setOrderIndex(2);
+        baseRepository.save(byCode);
+        Challenge riddle = createChallenge(full, "Riddle", AnswerType.text, 10);
+        Team team = createTeam(full, "Otters", "OT" + UUID.randomUUID().toString().substring(0, 6));
+        for (SubmissionStatus status : List.of(SubmissionStatus.pending, SubmissionStatus.approved)) {
+            submissionRepository.save(Submission.builder().team(team).challenge(riddle).base(bridge)
+                    .answer("Three").status(status).submittedAt(Instant.now()).build());
+        }
+        submissionRepository.save(Submission.builder().team(team).challenge(riddle).base(bridge)
+                .answer("Old run").status(SubmissionStatus.pending).submittedAt(Instant.now()).archived(true).build());
+
+        Map<String, GameListSummary> summaries = list(creator, GAMES).stream()
+                .collect(Collectors.toMap(GameResponse::name, GameResponse::summary));
+        GameListSummary summary = summaries.get("Riverside");
+        assertEquals(List.of(3, 1, 1, 1, 1), List.of(summary.baseCount(), summary.challengeCount(),
+                summary.teamCount(), summary.unlinkedTagCount(), summary.pendingReviewCount()));
+        assertEquals(List.of(47.0, 47.01, 47.0), summary.basePositions().stream().map(GameListSummary.Position::lat).toList());
+        assertEquals(new GameListSummary(0, 0, 0, 0, 0, List.of()), summaries.get("Blank"));
+
+        String single = call(creator, HttpMethod.GET, GAMES + "/" + full.getId(), null, String.class).getBody();
+        assertFalse(single.contains("\"summary\""));
     }
 
     @Test

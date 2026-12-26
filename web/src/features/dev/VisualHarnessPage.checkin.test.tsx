@@ -24,7 +24,7 @@ describe('VisualHarnessPage check-in scenario', () => {
     expect(section).toHaveTextContent('QR code')
     expect(section).toHaveTextContent('Location')
     expect(section).toHaveTextContent('Claimed')
-    expect(section).toHaveTextContent('Operator')
+    expect(section).toHaveTextContent('Organizer')
     expect(section.querySelector('[data-testid="harness-qr"]')).toBeInTheDocument()
   })
 })

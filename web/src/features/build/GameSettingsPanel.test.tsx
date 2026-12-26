@@ -68,12 +68,12 @@ describe('GameSettingsPanel', () => {
       expect(screen.getByTestId('game-settings-panel')).toBeInTheDocument()
     })
 
-    expect(screen.getByText('Map Settings')).toBeInTheDocument()
-    expect(screen.getByText('Progression')).toBeInTheDocument()
-    expect(screen.getByText('Assignment Mode')).toBeInTheDocument()
-    expect(screen.getByText('Broadcast')).toBeInTheDocument()
-    expect(screen.getByText('Operators')).toBeInTheDocument()
-    expect(screen.getByText('Danger Zone')).toBeInTheDocument()
+    expect(screen.getByText('Map style')).toBeInTheDocument()
+    expect(screen.getByText('How the game unfolds')).toBeInTheDocument()
+    expect(screen.getByText('Same challenge for every team')).toBeInTheDocument()
+    expect(screen.getByText('Who can see this game')).toBeInTheDocument()
+    expect(screen.getByText('Organizers')).toBeInTheDocument()
+    expect(screen.getByTestId('delete-game-btn')).toBeInTheDocument()
   })
 
   it('renders all tile source options', async () => {
@@ -541,7 +541,7 @@ describe('enforced base order settings', () => {
     )
     render(createElement(GameSettingsPanel, { gameId: 'game-1' }), { wrapper: createWrapper() })
     await userEvent.click(await screen.findByTestId('end-game-btn'))
-    expect(await screen.findByTestId('end-game-pending')).toHaveTextContent('3 submissions are still waiting for review.')
+    expect(await screen.findByTestId('end-game-pending')).toHaveTextContent('3 answers are still waiting for review.')
     await userEvent.click(screen.getByTestId('end-game-confirm-btn'))
     await waitFor(() => expect(patched).toEqual({ status: 'ended', resetProgress: false }))
   })

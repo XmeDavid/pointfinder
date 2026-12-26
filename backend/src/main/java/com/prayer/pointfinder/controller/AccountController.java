@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
+import java.util.function.BiPredicate;
 
 /**
  * PF-01: what a signed-in phone can do with its account. Authenticated by the
@@ -62,14 +63,14 @@ public class AccountController {
 
     @PostMapping("/join")
     public ResponseEntity<PlayerAuthResponse> join(@Valid @RequestBody AccountJoinRequest request, HttpServletRequest httpRequest) {
-        limit(httpRequest, request.getDeviceId(), "accountJoin");
+        limit(httpRequest, request.getDeviceId(), "accountJoin", playerJoinRateLimiter::tryJoin);
         return ResponseEntity.ok(playerAccountService.joinForAccount(
                 SecurityUtils.getCurrentUser(), request.getJoinCode(), request.getDisplayName(), request.getDeviceId(), request.getResumeSecret()));
     }
 
     @PostMapping("/participations/{gameId}/recover")
     public ResponseEntity<PlayerAuthResponse> recover(@PathVariable UUID gameId, @Valid @RequestBody AccountRecoverRequest request, HttpServletRequest httpRequest) {
-        limit(httpRequest, request.getDeviceId(), "accountRecover");
+        limit(httpRequest, request.getDeviceId(), "accountRecover", playerJoinRateLimiter::tryJoin);
         return ResponseEntity.ok(playerAccountService.recoverForAccount(SecurityUtils.getCurrentUser(), gameId, request.getDeviceId(), request.getGuestToken()));
     }
 
@@ -91,7 +92,7 @@ public class AccountController {
     public ResponseEntity<MessageResponse> resendVerification(
             @RequestHeader(value = "X-Forwarded-Host", required = false) String forwardedHost,
             HttpServletRequest httpRequest) {
-        limit(httpRequest, SecurityUtils.getCurrentUser().getId().toString(), "resendVerification");
+        limit(httpRequest, SecurityUtils.getCurrentUser().getId().toString(), "resendVerification", playerJoinRateLimiter::tryAcquire);
         authService.resendVerification(SecurityUtils.getCurrentUser(), forwardedHost);
         return ResponseEntity.ok(new MessageResponse("If the address is not confirmed yet, a new link has been sent."));
     }
@@ -102,9 +103,9 @@ public class AccountController {
         return ResponseEntity.noContent().build();
     }
 
-    private void limit(HttpServletRequest httpRequest, String key, String operation) {
+    private void limit(HttpServletRequest httpRequest, String key, String operation, BiPredicate<String, String> allowance) {
         String ip = RateLimitClientAddress.fromRequest(httpRequest);
-        if (!playerJoinRateLimiter.tryAcquire(ip, key)) {
+        if (!allowance.test(ip, key)) {
             log.warn("[ACCOUNT] operation={} result=rateLimited", operation);
             throw new RateLimitExceededException("Too many attempts. Please try again shortly.");
         }

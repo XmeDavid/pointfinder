@@ -94,24 +94,18 @@ export function CreateVariableDialog({
   const handleCreate = useCallback(() => {
     const trimmed = key.trim()
     if (!trimmed) {
-      setError(t('build.variableKeyRequired', 'Key is required'))
+      setError(t('build.variableKeyRequired'))
       return
     }
     if (!KEY_RE.test(trimmed)) {
       setError(
-        t(
-          'build.variableKeyInvalid',
-          'Key must start with a letter and contain only letters, numbers, and underscores',
-        ),
+        t('build.variableKeyInvalid'),
       )
       return
     }
     if (existingVars.some((v) => v.key === trimmed)) {
       setError(
-        t(
-          'build.variableKeyDuplicate',
-          'A variable with this key already exists',
-        ),
+        t('build.variableKeyDuplicate'),
       )
       return
     }
@@ -158,34 +152,29 @@ export function CreateVariableDialog({
       <DialogContent data-testid="create-variable-dialog" onClose={onCancel}>
         <DialogHeader>
           <DialogTitle>
-            {t('build.createVariableTitle', 'Create variable')}
+            {t('build.createVariableTitle')}
           </DialogTitle>
           <DialogDescription>
             {scope === 'challenge'
-              ? t(
-                  'build.createVariableDescriptionChallenge',
-                  'Define a new per-team variable for this challenge.',
-                )
-              : t(
-                  'build.createVariableDescriptionGame',
-                  'Define a new per-team variable for this game.',
-                )}
+              ? t('build.createVariableDescriptionChallenge')
+              : t('build.createVariableDescriptionGame')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div>
-            <label className="block text-xs text-muted-foreground mb-1">
-              {t('build.variableKeyLabel', 'Key')}
+            <label htmlFor="new-variable-name" className="block text-sm font-medium text-foreground mb-1">
+              {t('build.variableKeyLabel')}
             </label>
             <Input
+              id="new-variable-name"
               value={key}
               onChange={(e) => {
                 setKey(e.target.value)
                 setError('')
               }}
-              placeholder="my_variable"
-              className="h-8 text-sm font-mono"
+              placeholder="nextPlace"
+              className="h-11 text-sm font-mono"
               data-testid="create-variable-key-input"
               autoFocus
             />
@@ -201,16 +190,11 @@ export function CreateVariableDialog({
 
           {teams.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {t(
-                'build.createVariableNoTeams',
-                'Create at least one team to define per-team values.',
-              )}
+              {t('build.createVariableNoTeams')}
             </p>
           ) : (
             <div className="space-y-2">
-              <label className="block text-xs text-muted-foreground">
-                {t('build.variableValuesLabel', 'Per-team values (optional)')}
-              </label>
+              <p className="text-sm font-medium text-foreground">{t('build.variableValuesLabel')}</p>
               {teams.map((team) => (
                 <div key={team.id} className="flex items-center gap-3">
                   <div className="flex items-center gap-2 w-32 shrink-0">
@@ -221,6 +205,7 @@ export function CreateVariableDialog({
                     <span className="text-sm truncate">{team.name}</span>
                   </div>
                   <Input
+                    aria-label={team.name}
                     value={values[team.id] ?? ''}
                     onChange={(e) =>
                       setValues((prev) => ({
@@ -228,11 +213,8 @@ export function CreateVariableDialog({
                         [team.id]: e.target.value,
                       }))
                     }
-                    placeholder={t(
-                      'build.variableValuePlaceholder',
-                      'Value for this team',
-                    )}
-                    className="h-8 text-sm"
+                    placeholder={t('build.variableValuePlaceholder')}
+                    className="h-11 text-sm"
                     data-testid={`create-variable-value-${team.id}`}
                   />
                 </div>
@@ -248,7 +230,7 @@ export function CreateVariableDialog({
             onClick={onCancel}
             data-testid="create-variable-cancel-btn"
           >
-            {t('common.cancel', 'Cancel')}
+            {t('common.cancel')}
           </Button>
           <Button
             type="button"
@@ -257,8 +239,8 @@ export function CreateVariableDialog({
             data-testid="create-variable-confirm-btn"
           >
             {saving
-              ? t('common.saving', 'Saving…')
-              : t('common.create', 'Create')}
+              ? t('common.saving')
+              : t('common.create')}
           </Button>
         </DialogFooter>
       </DialogContent>

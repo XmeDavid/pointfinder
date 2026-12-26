@@ -1,7 +1,9 @@
 import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PlayerChoiceOption } from '@pointfinder/api'
-import { Alert, Button, cn } from '@/components'
+import { Button, cn } from '@/components'
+import { Notice } from './Notice'
+import { ActionBar } from './Screen'
 
 export interface ChoiceAnswerProps {
   options: PlayerChoiceOption[]
@@ -19,7 +21,7 @@ export function ChoiceRows({ options, multiple, busy, selected, onChange }: Pick
   const name = useId()
   return (
     <fieldset className="flex min-w-0 flex-col gap-2" disabled={busy}>
-      <legend className="mb-2 text-sm text-muted-foreground">
+      <legend className="mb-2 text-base font-semibold">
         {t(multiple ? 'choice.instructionsMultiple' : 'choice.instructionsSingle')}
       </legend>
       {options.map((option) => {
@@ -28,8 +30,8 @@ export function ChoiceRows({ options, multiple, busy, selected, onChange }: Pick
           <label
             key={option.id}
             className={cn(
-                'flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-base transition-colors motion-reduce:transition-none',
-              checked ? 'border-primary bg-primary/10' : 'border-border bg-card hover:bg-muted',
+              'flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-3 text-lg leading-snug transition-colors motion-reduce:transition-none',
+              checked ? 'border-primary bg-card font-semibold' : 'border-border bg-card hover:bg-muted',
               busy && 'cursor-not-allowed opacity-60',
             )}
             data-testid={`player-choice-option-${option.id}`}
@@ -42,7 +44,7 @@ export function ChoiceRows({ options, multiple, busy, selected, onChange }: Pick
               onChange={(event) => onChange(multiple
                 ? options.filter(row => row.id === option.id ? event.target.checked : selected.includes(row.id)).map(row => row.id)
                 : [option.id])}
-              className="h-5 w-5 shrink-0 accent-primary"
+              className="h-5 w-5 shrink-0 accent-primary dark:[color-scheme:dark]"
             />
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{option.text}</span>
           </label>
@@ -68,17 +70,16 @@ export function ChoiceAnswer({ options, multiple, busy, needsPresence, onSubmit 
     if (ordered.length > 0 && !busy) onSubmit(ordered)
   }
 
-  if (options.length === 0) return <Alert variant="info" data-testid="player-choice-empty">{t('choice.noOptions')}</Alert>
+  if (options.length === 0) return <Notice data-testid="player-choice-empty">{t('choice.noOptions')}</Notice>
 
   return (
-    <form className="flex flex-col gap-3" onSubmit={submit} data-testid="player-choice-answer">
+    <form className="flex flex-col gap-3 max-md:mt-auto" onSubmit={submit} data-testid="player-choice-answer">
       <ChoiceRows options={options} multiple={multiple} busy={busy} selected={selected} onChange={setSelected} />
-      <p className="text-sm text-muted-foreground" data-testid="player-choice-one-attempt">{t('choice.oneAttempt')}</p>
-      {needsPresence && <p className="text-sm text-muted-foreground">{t('solve.presenceInstructions')}</p>}
-      <Button size="lg" type="submit" className="text-base" disabled={busy || selected.length === 0} data-testid="player-choice-submit-btn">
-        {needsPresence ? t('solve.confirmAtBase') : t('challenge.send')}
-      </Button>
-      {needsPresence && <p className="text-xs text-muted-foreground">{t('solve.presenceHelp')}</p>}
+      <p className="text-base text-muted-foreground" data-testid="player-choice-one-attempt">{t('choice.oneAttempt')}</p>
+      {needsPresence && <p className="text-base text-muted-foreground">{t('solve.presenceHelp')}</p>}
+      <ActionBar>
+        <Button type="submit" disabled={busy || selected.length === 0} data-testid="player-choice-submit-btn">{needsPresence ? t('solve.confirmAtBase') : t('challenge.send')}</Button>
+      </ActionBar>
     </form>
   )
 }

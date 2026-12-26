@@ -1,4 +1,5 @@
 import { forwardRef, useImperativeHandle, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 export interface SuggestionItem {
   key: string
@@ -18,6 +19,7 @@ export const VariableSuggestionList = forwardRef<
   VariableSuggestionListHandle,
   VariableSuggestionListProps
 >(function VariableSuggestionList({ items, command }, ref) {
+  const { t } = useTranslation()
   const [selected, setSelected] = useState(0)
   // Reset highlight when the suggestion list changes (different partial):
   // derived during render, so no effect has to set state after the fact.
@@ -75,7 +77,7 @@ export const VariableSuggestionList = forwardRef<
             <>
               <span className="text-xs opacity-60">+</span>
               <span>
-                Create variable <code>{`{{${item.key}}}`}</code>
+                {t('build.createVariableTitle')} <code>{`{{${item.key}}}`}</code>
               </span>
             </>
           ) : (

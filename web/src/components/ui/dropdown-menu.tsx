@@ -93,7 +93,9 @@ function FloatingMenu({ anchor, children, className }: { anchor: React.RefObject
       const button = anchor.current?.getBoundingClientRect();
       const box = menu.current?.getBoundingClientRect();
       if (!button || !box) return;
-      setPosition({ left: button.right - box.width, top: button.top - box.height - 8 });
+      const above = button.top - box.height - 8;
+      // A trigger at the top of the page has no room above it, so its menu opens below.
+      setPosition({ left: button.right - box.width, top: above < 0 && button.bottom < window.innerHeight / 2 ? button.bottom + 8 : above });
     };
     update();
     const observer = new ResizeObserver(update);

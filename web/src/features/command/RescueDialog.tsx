@@ -1,7 +1,11 @@
-import { useState, useEffect, useMemo } from 'react'
-import { X } from 'lucide-react'
+import { useState, useEffect, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SurfacePanel } from '@/components/layout/SurfacePanel'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import { getApiErrorMessage } from '@/lib/api/errors'
+import { cn } from '@/lib/utils'
 import { useTeams } from '@/hooks/queries/useTeams'
 import { useBases } from '@/hooks/queries/useBases'
 import { useChallenges } from '@/hooks/queries/useChallenges'
@@ -64,18 +68,6 @@ export function RescueDialog({
     }
   }, [selectedChallengeId, challenges])
 
-  // Escape key closes dialog (capture phase to block other handlers)
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        e.stopImmediatePropagation()
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose])
-
   const isPending =
     manualCheckIn.isPending ||
     markCompleted.isPending ||
@@ -127,173 +119,117 @@ export function RescueDialog({
     !selectedTeamId ||
     (action === 'completed' && !selectedChallengeId)
 
+  const error = manualCheckIn.error ?? markCompleted.error ?? unlockOverride.error
+
   return (
-    <div
-      className="fixed inset-0 z-[60] bg-[var(--pf-color-surface-scrim)]"
-      onClick={onClose}
-    >
-      <SurfacePanel
-        elevation="panel"
-        className="mx-auto mt-[20vh] max-w-md"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base font-semibold text-foreground">
-            {t('command.rescue.title')} — {base?.name ?? t('command.rescue.fallbackBase')}
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-          >
-            <X size={18} />
-          </button>
-        </div>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
+      <DialogContent onClose={onClose} className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="pr-8 font-display text-xl font-bold [overflow-wrap:anywhere]">
+            {t('command.rescue.title')} · {base?.name ?? t('command.rescue.fallbackBase')}
+          </DialogTitle>
+          <DialogDescription>{t('command.rescue.hint')}</DialogDescription>
+        </DialogHeader>
 
-        {/* Team selector */}
-        <label className="block text-xs font-medium text-muted-foreground mb-1">
-          {t('command.rescue.teamLabel')}
-        </label>
-        <select
-          data-testid="rescue-team-select"
-          value={selectedTeamId}
-          onChange={(e) => setSelectedTeamId(e.target.value)}
-          className="w-full bg-muted border border-border/50 rounded-lg px-3 py-2 text-sm mb-4"
-        >
-          <option value="">{t('command.rescue.selectTeam')}</option>
-          {teams.map((tm) => (
-            <option key={tm.id} value={tm.id}>
-              {tm.name}
-            </option>
-          ))}
-        </select>
+        <div className="space-y-4">
+          <Field label={t('command.rescue.teamLabel')}>
+            <Select data-testid="rescue-team-select" className="h-11" value={selectedTeamId} onChange={(e) => setSelectedTeamId(e.target.value)}>
+              <option value="">{t('command.rescue.selectTeam')}</option>
+              {teams.map((tm) => <option key={tm.id} value={tm.id}>{tm.name}</option>)}
+            </Select>
+          </Field>
 
-        {/* Action selector */}
-        <label className="block text-xs font-medium text-muted-foreground mb-1">
-          {t('command.rescue.actionLabel')}
-        </label>
-        <div className="space-y-2 mb-4">
-          <ActionCard
-            selected={action === 'checkin'}
-            onClick={() => setAction('checkin')}
-            title={t('command.rescue.action.manualCheckIn')}
-            description={t('command.rescue.action.manualCheckInDesc')}
-          />
-          {!challenges.some(host => host.id === base?.fixedChallengeId && host.quizRef) && <ActionCard
-            selected={action === 'completed'}
-            onClick={() => setAction('completed')}
-            title={t('command.rescue.action.markCompleted')}
-            description={t('command.rescue.action.markCompletedDesc')}
-          />}
-          {baseHidden && (
+          <fieldset className="space-y-2">
+            <legend className="mb-1.5 text-sm font-medium">{t('command.rescue.actionLabel')}</legend>
             <ActionCard
-              selected={action === 'unlock'}
-              onClick={() => setAction('unlock')}
-              title={t('command.rescue.action.unlockOverride')}
-              description={t('command.rescue.action.unlockOverrideDesc')}
+              selected={action === 'checkin'}
+              onClick={() => setAction('checkin')}
+              title={t('command.rescue.action.manualCheckIn')}
+              description={t('command.rescue.action.manualCheckInDesc')}
             />
+            {!challenges.some(host => host.id === base?.fixedChallengeId && host.quizRef) && <ActionCard
+              selected={action === 'completed'}
+              onClick={() => setAction('completed')}
+              title={t('command.rescue.action.markCompleted')}
+              description={t('command.rescue.action.markCompletedDesc')}
+            />}
+            {baseHidden && (
+              <ActionCard
+                selected={action === 'unlock'}
+                onClick={() => setAction('unlock')}
+                title={t('command.rescue.action.unlockOverride')}
+                description={t('command.rescue.action.unlockOverrideDesc')}
+              />
+            )}
+          </fieldset>
+
+          {action === 'completed' && (
+            <>
+              <Field label={t('command.rescue.challengeLabel')}>
+                <Select data-testid="rescue-challenge-select" className="h-11" value={selectedChallengeId} onChange={(e) => setSelectedChallengeId(e.target.value)}>
+                  <option value="">{t('command.rescue.selectChallenge')}</option>
+                  {baseChallenges.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title} ({c.points} {t('common.pts')})
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label={t('command.rescue.pointsOverrideLabel')}>
+                <Input
+                  data-testid="rescue-points-override"
+                  type="number"
+                  className="h-11"
+                  value={pointsOverride ?? ''}
+                  onChange={(e) => setPointsOverride(e.target.value === '' ? null : Number(e.target.value))}
+                  placeholder={t('command.rescue.pointsOverridePlaceholder')}
+                />
+              </Field>
+            </>
           )}
-        </div>
 
-        {/* Challenge selector (only for 'completed') */}
-        {action === 'completed' && (
-          <>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">
-              {t('command.rescue.challengeLabel')}
-            </label>
-            <select
-              data-testid="rescue-challenge-select"
-              value={selectedChallengeId}
-              onChange={(e) => setSelectedChallengeId(e.target.value)}
-              className="w-full bg-muted border border-border/50 rounded-lg px-3 py-2 text-sm mb-4"
-            >
-              <option value="">{t('command.rescue.selectChallenge')}</option>
-              {baseChallenges.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title} ({c.points} {t('common.pts')})
-                </option>
-              ))}
-            </select>
-
-            {/* Points override */}
-            <label className="block text-xs font-medium text-muted-foreground mb-1">
-              {t('command.rescue.pointsOverrideLabel')}
-            </label>
-            <input
-              data-testid="rescue-points-override"
-              type="number"
-              value={pointsOverride ?? ''}
-              onChange={(e) =>
-                setPointsOverride(
-                  e.target.value === '' ? null : Number(e.target.value),
-                )
-              }
-              className="w-full bg-muted border border-border/50 rounded-lg px-3 py-2 text-sm mb-4"
-              placeholder={t('command.rescue.pointsOverridePlaceholder')}
+          <Field label={t('command.rescue.reasonLabel')}>
+            <Input
+              data-testid="rescue-reason"
+              type="text"
+              className="h-11"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              maxLength={500}
+              placeholder={t('command.rescue.reasonPlaceholder')}
             />
-          </>
-        )}
-
-        {/* Reason */}
-        <label className="block text-xs font-medium text-muted-foreground mb-1">
-          {t('command.rescue.reasonLabel')}
-        </label>
-        <input
-          data-testid="rescue-reason"
-          type="text"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          maxLength={500}
-          placeholder={t('command.rescue.reasonPlaceholder')}
-          className="w-full bg-muted border border-border/50 rounded-lg px-3 py-2 text-sm mb-4"
-        />
-
-        {/* Buttons */}
-        <div className="flex items-center justify-end gap-2">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 rounded-lg text-sm border border-border text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-          >
-            {t('command.rescue.cancel')}
-          </button>
-          <button
-            data-testid="rescue-confirm"
-            disabled={confirmDisabled}
-            onClick={handleConfirm}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-success text-success-foreground hover:bg-success/90 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {isPending ? t('command.rescue.sending') : t('command.rescue.confirm')}
-          </button>
+          </Field>
+          {error && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(error, t('common.serverError'))}</p>}
         </div>
-      </SurfacePanel>
-    </div>
+
+        <DialogFooter>
+          <Button variant="outline" className="h-11 md:h-10" onClick={onClose}>{t('command.rescue.cancel')}</Button>
+          <Button data-testid="rescue-confirm" className="h-11 md:h-10" disabled={confirmDisabled} loading={isPending} onClick={handleConfirm}>
+            {isPending ? t('command.rescue.sending') : t('command.rescue.confirm')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
-/* ── Action card radio ── */
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return <label className="block text-sm font-medium"><span className="mb-1.5 block">{label}</span>{children}</label>
+}
 
-function ActionCard({
-  selected,
-  onClick,
-  title,
-  description,
-}: {
-  selected: boolean
-  onClick: () => void
-  title: string
-  description: string
-}) {
+function ActionCard({ selected, onClick, title, description }: { selected: boolean; onClick: () => void; title: string; description: string }) {
   return (
     <button
+      type="button"
+      aria-pressed={selected}
       onClick={onClick}
-      className={`w-full text-left px-3 py-2 rounded-lg border transition-colors cursor-pointer ${
-        selected
-          ? 'border-primary bg-primary/10 text-foreground'
-          : 'border-border/50 bg-muted/50 text-muted-foreground hover:bg-muted'
-      }`}
+      className={cn(
+        'min-h-11 w-full cursor-pointer rounded-md border px-3 py-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+        selected ? 'border-primary bg-primary/10' : 'border-border hover:bg-muted/60',
+      )}
     >
-      <div className="text-sm font-medium">{title}</div>
-      <div className="text-xs opacity-75">{description}</div>
+      <span className="block text-sm font-medium">{title}</span>
+      <span className="block text-xs text-muted-foreground">{description}</span>
     </button>
   )
 }

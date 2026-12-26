@@ -53,6 +53,15 @@ specific size. Do not invent a small-size variant independently in a component.
 Larger marketing compositions can use richer surroundings while preserving the
 mark itself. Supporting illustrations are separate assets.
 
+### The trail guide and his friends
+
+Pictures of people and places come from one 3D world, `artifacts/mascot-3d`:
+the guide (green cap), `rust` (red ponytail) and `slate` (dark curls), their gear,
+the bases and four places. Faces have two plain black eyes and nothing else;
+personality comes from posture and timing. No scouting uniforms, scarves or
+badges. New pictures are staged there, never drawn or generated separately. The
+mark on caps, shirts and signs is the canonical one.
+
 ## Color and accessibility
 
 The master retains its selected forest green, `#174A32`, as an artwork color.

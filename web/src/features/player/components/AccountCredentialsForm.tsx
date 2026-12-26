@@ -4,7 +4,7 @@ import { ApiError } from '@pointfinder/api'
 import { useServices } from '@/app/player/services'
 import { getDeviceId } from '@/app/player/device'
 import { describeError } from '@/app/player/errors'
-import { Alert, Button, Input, Label } from '@/components'
+import { Alert, Button, Input, Label, cn } from '@/components'
 
 export type AccountMode = 'create' | 'signIn'
 
@@ -12,7 +12,7 @@ export type AccountMode = 'create' | 'signIn'
  * Create a participant account or sign in to an existing one. Either way the
  * phone ends up with an account session that stays until sign-out.
  */
-export function AccountCredentialsForm({ initialMode = 'create', initialName = '', onDone }: { initialMode?: AccountMode; initialName?: string; onDone: () => void | Promise<void> }) {
+export function AccountCredentialsForm({ initialMode = 'create', initialName = '', onModeChange, onDone }: { initialMode?: AccountMode; initialName?: string; onModeChange?: (mode: AccountMode) => void; onDone: () => void | Promise<void> }) {
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
   const { account } = useServices()
   const [mode, setMode] = useState<AccountMode>(initialMode)
@@ -21,6 +21,11 @@ export function AccountCredentialsForm({ initialMode = 'create', initialName = '
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  function changeMode(next: AccountMode) {
+    setMode(next)
+    onModeChange?.(next)
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -41,9 +46,13 @@ export function AccountCredentialsForm({ initialMode = 'create', initialName = '
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-2">
-        <Button type="button" aria-pressed={mode === 'create'} variant={mode === 'create' ? 'default' : 'outline'} onClick={() => setMode('create')} data-testid="account-mode-create">{t('account.create')}</Button>
-        <Button type="button" aria-pressed={mode === 'signIn'} variant={mode === 'signIn' ? 'default' : 'outline'} onClick={() => setMode('signIn')} data-testid="account-mode-signin">{t('account.signIn')}</Button>
+      <div className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted p-1">
+        {([['create', 'account-mode-create'], ['signIn', 'account-mode-signin']] as const).map(([value, testId]) => (
+          <button key={value} type="button" aria-pressed={mode === value} onClick={() => changeMode(value)} data-testid={testId}
+            className={cn('min-h-11 rounded-md px-3 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', mode === value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+            {t(`account.${value}`)}
+          </button>
+        ))}
       </div>
       <form className="flex flex-col gap-4" onSubmit={submit}>
         <div className="flex flex-col gap-2">

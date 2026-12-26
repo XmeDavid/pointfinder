@@ -25,11 +25,10 @@ onboarding world was removed on 2026-09-12; this folder is now the only copy
 in the repository, kept for a possible "How it works" section on the landing
 page. Encoding preserves alpha.
 
-## Deferred 3D work
+## 3D models
 
-`legacy-public/` preserves the previous GLBs, stills, and scene metadata removed
-from the public bundle. The Blender source and renderer code remain available
-for future work; this onboarding no longer imports or requests the renderer.
+The earlier scout models are gone. The current mascot is modelled in
+`artifacts/mascot-3d/`.
 
 ## Preview
 

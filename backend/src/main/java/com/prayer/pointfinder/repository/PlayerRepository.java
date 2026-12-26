@@ -34,6 +34,10 @@ public interface PlayerRepository extends JpaRepository<Player, UUID> {
     @Query("SELECT COUNT(p) FROM Player p WHERE p.team.id = :teamId AND p.deviceId NOT LIKE 'retired:%'")
     long countByTeamId(@Param("teamId") UUID teamId);
 
+    /** {@link #countByTeamId} for every team of a game that has members: rows of [team id, count]. */
+    @Query("SELECT p.team.id, COUNT(p) FROM Player p WHERE p.team.game.id = :gameId AND p.deviceId NOT LIKE 'retired:%' GROUP BY p.team.id")
+    List<Object[]> countMembersByGameId(@Param("gameId") UUID gameId);
+
     Optional<Player> findByDeviceIdAndTeamId(String deviceId, UUID teamId);
 
     Optional<Player> findFirstByDeviceIdAndTeamGameIdOrderByCreatedAtDesc(String deviceId, UUID gameId);

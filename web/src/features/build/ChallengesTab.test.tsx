@@ -119,14 +119,11 @@ describe('ChallengesTab', () => {
     })
   })
 
-  it('shows empty detail state when no challenge selected', async () => {
+  it('counts the challenges and shows no editor until one is chosen', async () => {
     render(<ChallengesTab gameId={gameId} />, { wrapper: createWrapper() })
 
-    await waitFor(() => {
-      expect(
-        screen.getByText('Select a challenge to view details'),
-      ).toBeInTheDocument()
-    })
+    expect(await screen.findByRole('heading', { name: '3 challenges' })).toBeInTheDocument()
+    expect(screen.queryByTestId('detail-back')).not.toBeInTheDocument()
   })
 
   it('shows unassigned warning for challenges without assignments', async () => {
@@ -139,7 +136,7 @@ describe('ChallengesTab', () => {
     render(<ChallengesTab gameId={gameId} />, { wrapper: createWrapper() })
 
     await waitFor(() => {
-      const unassignedLabels = screen.getAllByText('Unassigned')
+      const unassignedLabels = screen.getAllByText(/Not at a base yet/)
       expect(unassignedLabels.length).toBeGreaterThan(0)
     })
   })
@@ -156,11 +153,11 @@ describe('ChallengesTab', () => {
     render(<ChallengesTab gameId={gameId} />, { wrapper: createWrapper() })
 
     await waitFor(() => {
-      expect(screen.getByText('25pts')).toBeInTheDocument()
+      expect(screen.getByText(/25 pts/)).toBeInTheDocument()
     })
   })
 
-  it('shows answer type badge', async () => {
+  it('says what teams send in', async () => {
     server.use(
       http.get('/api/games/:gameId/challenges', () => {
         return HttpResponse.json([
@@ -177,9 +174,8 @@ describe('ChallengesTab', () => {
       expect(screen.getByText('FileChallenge')).toBeInTheDocument()
     })
 
-    // Should show badge labels
-    expect(screen.getByText('Text')).toBeInTheDocument()
-    expect(screen.getByText('File')).toBeInTheDocument()
+    expect(screen.getByText(/Written answer/)).toBeInTheDocument()
+    expect(screen.getByText(/Photo or file/)).toBeInTheDocument()
   })
 })
 

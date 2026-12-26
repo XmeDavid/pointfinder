@@ -1,44 +1,28 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown, Trophy } from 'lucide-react'
 import { EmptyState } from '@/components/feedback/EmptyState'
 import { OverlayPanel } from '@/components/layout/OverlayPanel'
 import {
+  CheckInMethodIcon,
   locationSignalDotClass,
   locationSignalLabelKey,
   type LocationSignalStatus,
 } from '@/components/status'
 import { cn } from '@/lib/utils'
 import { useLeaderboard, useProgress } from '@/hooks/queries/useMonitoring'
-import { CheckInMethodIcon } from '@/components/status'
 import type { CheckInMethod } from '@/types/checkIn'
 import { useTeamLocations } from '@/hooks/queries/useTeamLocations'
+import { useNow } from '@/hooks/ui/useNow'
 import { useWorkspaceStore } from '@/stores/workspace'
-import { useIsMobile } from '@/hooks/ui/useMediaQuery'
+import { lastSeenByTeam, QUIET_MS } from './attention'
 
-function computeStaleness(updatedAt: string | undefined): LocationSignalStatus {
-  if (!updatedAt) return 'unknown'
-  const ageMs = Date.now() - new Date(updatedAt).getTime()
-  if (ageMs < 2 * 60 * 1000) return 'active'
-  if (ageMs < 10 * 60 * 1000) return 'stale'
-  return 'unknown'
+function signalOf(ageMs: number | null): LocationSignalStatus {
+  if (ageMs == null || ageMs >= QUIET_MS) return 'unknown'
+  return ageMs < 2 * 60_000 ? 'active' : 'stale'
 }
 
-function formatLastSeen(updatedAt: string | undefined, t: TFunction): string {
-  if (!updatedAt) return t('command.leaderboard.noLocation')
-  const ageMs = Date.now() - new Date(updatedAt).getTime()
-  const mins = Math.floor(ageMs / 60_000)
-  if (mins < 1) return t('command.leaderboard.lastSeenNow')
-  return t('command.leaderboard.lastSeen', { count: mins })
-}
-
-const rankBorderClass: Record<number, string> = {
-  1: 'border-l-warning',
-  2: 'border-l-muted-foreground',
-  3: 'border-l-override',
-}
-
+/** Points are the organizer's to see; players never get this. A row shows the map through that team's eyes. */
 export function Leaderboard({ gameId }: { gameId: string }) {
   const { t } = useTranslation()
   const { data: entries = [] } = useLeaderboard(gameId)
@@ -47,25 +31,13 @@ export function Leaderboard({ gameId }: { gameId: string }) {
   const toggleLeaderboard = useWorkspaceStore((s) => s.toggleLeaderboard)
   const impersonatedTeamId = useWorkspaceStore((s) => s.impersonatedTeamId)
   const impersonateTeam = useWorkspaceStore((s) => s.impersonateTeam)
-  const isMobile = useIsMobile()
+  const now = useNow()
 
   const sorted = [...entries].sort((a, b) => b.points - a.points)
-
-  // Most recent location update per team
-  const teamLastSeen = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const loc of locations) {
-      const prev = map.get(loc.teamId)
-      if (!prev || loc.updatedAt > prev) {
-        map.set(loc.teamId, loc.updatedAt)
-      }
-    }
-    return map
-  }, [locations])
-
+  const lastSeen = useMemo(() => lastSeenByTeam(locations), [locations])
   const { data: progress = [] } = useProgress(gameId)
 
-  // Method of each team's most recent check-in, so an operator can see at a
+  // Method of each team's most recent check-in, so an organizer can see at a
   // glance how a team is proving arrival.
   const teamLastMethod = useMemo(() => {
     const best = new Map<string, { method: CheckInMethod; at: string }>()
@@ -83,86 +55,67 @@ export function Leaderboard({ gameId }: { gameId: string }) {
     <OverlayPanel
       data-testid="leaderboard"
       padding="none"
-      shape={isMobile ? 'sheet' : 'default'}
-      className={
-        isMobile
-          ? 'absolute bottom-44 left-0 right-0 z-20 overflow-hidden'
-          : 'absolute bottom-3 right-[266px] z-20 overflow-hidden'
-      }
+      className={cn(
+        'absolute bottom-[calc(3.5rem+var(--map-inset-bottom,8rem))] left-2 z-20 flex max-h-[45%] flex-col overflow-hidden md:bottom-auto md:left-3 md:top-[var(--workspace-top)] md:max-h-[55%]',
+        leaderboardOpen && 'w-[min(20rem,calc(100%-4.5rem))]',
+      )}
     >
-      {/* Header toggle */}
       <button
+        type="button"
         data-testid="leaderboard-toggle"
+        aria-expanded={leaderboardOpen}
         onClick={toggleLeaderboard}
-        className="w-full px-3 py-2 flex items-center justify-between cursor-pointer hover:bg-accent/5 transition-colors"
+        className="flex min-h-11 w-full shrink-0 cursor-pointer items-center gap-2 px-3 text-left outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted"
       >
-        <span className="text-sm font-semibold">Leaderboard</span>
-        {leaderboardOpen ? (
-          <ChevronDown size={16} className="text-muted-foreground" />
-        ) : (
-          <ChevronUp size={16} className="text-muted-foreground" />
-        )}
+        <Trophy size={16} className="shrink-0 text-muted-foreground" aria-hidden />
+        <span className="flex-1 font-display text-base font-bold">{t('command.leaderboard.title')}</span>
+        <ChevronDown size={16} className={cn('shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', leaderboardOpen && 'rotate-180')} aria-hidden />
       </button>
 
-      {/* Expanded list */}
       {leaderboardOpen && (
-        <div
-          data-testid="leaderboard-list"
-          className="border-t border-border/30 max-h-[280px] overflow-y-auto"
-        >
+        <div data-testid="leaderboard-list" className="min-h-0 overflow-y-auto border-t border-border pb-1">
           {sorted.length === 0 ? (
-            <EmptyState
-              density="compact"
-              title="No teams yet. Add teams in Build mode to see standings here."
-            />
+            <EmptyState density="compact" title={t('command.leaderboard.empty')} />
           ) : (
             sorted.map((entry, idx) => {
-              const rank = idx + 1
-              const locationSignal = computeStaleness(teamLastSeen.get(entry.teamId))
+              const seen = lastSeen.get(entry.teamId)
+              const ageMs = seen == null ? null : now - seen
+              const signal = signalOf(ageMs)
+              const minutes = Math.floor((ageMs ?? 0) / 60_000)
+              const method = teamLastMethod.get(entry.teamId)?.method
+              const viewing = impersonatedTeamId === entry.teamId
               return (
                 <button
                   key={entry.teamId}
+                  type="button"
                   data-testid="leaderboard-entry"
-                  onClick={() => impersonateTeam(impersonatedTeamId === entry.teamId ? null : entry.teamId)}
+                  aria-pressed={viewing}
+                  title={t('command.leaderboard.viewAs', { team: entry.teamName })}
+                  onClick={() => impersonateTeam(viewing ? null : entry.teamId)}
                   className={cn(
-                    'flex w-full cursor-pointer items-center gap-2 border-l-2 px-3 py-1.5 transition-colors',
-                    rankBorderClass[rank] ?? 'border-l-transparent',
-                    impersonatedTeamId === entry.teamId
-                      ? 'bg-primary/10'
-                      : 'hover:bg-accent/5',
+                    'flex min-h-11 w-full cursor-pointer items-center gap-2.5 px-3 text-left outline-none transition-colors focus-visible:bg-muted',
+                    viewing ? 'bg-primary/10' : 'hover:bg-muted/60',
                   )}
                 >
-                  <span className="text-xs text-muted-foreground w-5 text-right shrink-0">
-                    #{rank}
-                  </span>
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: entry.color }}
-                  />
-                  <span className="text-sm flex-1 truncate">
-                    {entry.teamName}
-                  </span>
-                  {teamLastMethod.get(entry.teamId) && (
+                  <span className="w-5 shrink-0 text-right font-display text-sm font-bold tabular-nums text-muted-foreground">{idx + 1}</span>
+                  <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: entry.color }} />
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{entry.teamName}</span>
+                  {method && (
                     <CheckInMethodIcon
-                      method={teamLastMethod.get(entry.teamId)!.method}
+                      method={method}
                       className="h-3 w-3 shrink-0 text-muted-foreground"
                       data-testid={`leaderboard-method-${entry.teamId}`}
                     />
                   )}
                   <span
-                    className={cn(
-                      'h-1.5 w-1.5 shrink-0 rounded-full',
-                      locationSignalDotClass[locationSignal],
-                    )}
-                    data-signal={locationSignal}
-                    title={`${t(locationSignalLabelKey[locationSignal])} — ${formatLastSeen(teamLastSeen.get(entry.teamId), t)}`}
+                    className={cn('h-1.5 w-1.5 shrink-0 rounded-full', locationSignalDotClass[signal])}
+                    data-signal={signal}
+                    title={`${t(locationSignalLabelKey[signal])}: ${ageMs == null ? t('command.leaderboard.noLocation') : minutes < 1 ? t('command.leaderboard.lastSeenNow') : t('command.leaderboard.lastSeen', { count: minutes })}`}
                   />
-                  <span className="text-sm font-bold text-primary tabular-nums">
-                    {entry.points}
+                  <span className="min-w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground" title={t('results.challengesCompleted', { count: entry.completedChallenges })}>
+                    {t('command.team.done', { count: entry.completedChallenges })}
                   </span>
-                  <span className="text-xs text-muted-foreground w-6 text-right tabular-nums">
-                    {entry.completedChallenges}
-                  </span>
+                  <span className="w-10 shrink-0 text-right font-display text-base font-bold tabular-nums">{entry.points}</span>
                 </button>
               )
             })

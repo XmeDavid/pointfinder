@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createBrowserRouter,
   Navigate,
+  Outlet,
   RouterProvider,
 } from "react-router-dom";
 import { useAuthStore } from "@/lib/auth/store";
@@ -17,7 +18,9 @@ import { ErrorBoundary, AppErrorFallback } from "@/components/feedback/ErrorBoun
 import { Toaster } from "@/components/ui/toast";
 import { AuthGuard } from "@/lib/auth/AuthGuard";
 import { GuestGuard } from "@/lib/auth/GuestGuard";
+import { AppFrame } from "@/components/layout/AppFrame";
 import { IconRail } from "@/components/layout/IconRail";
+import { Spinner } from "@/components/feedback/Spinner";
 import { FrozenBlocker } from "@/components/feedback/FrozenBlocker";
 import { LanguageRecoveryNotice } from "@/components/feedback/LanguageRecoveryNotice";
 import { BillingWarningBanner } from "@/components/feedback/BillingWarningBanner";
@@ -69,6 +72,12 @@ const FaqPage = lazy(() =>
   import("@/features/public/FaqPage").then((m) => ({ default: m.FaqPage })),
 );
 
+const NotFoundPage = lazy(() =>
+  import("@/features/public/NotFoundPage").then((m) => ({
+    default: m.NotFoundPage,
+  })),
+);
+
 const EmailConfirmedPage = lazy(() =>
   import("@/features/public/EmailConfirmedPage").then((m) => ({
     default: m.EmailConfirmedPage,
@@ -95,6 +104,12 @@ const LiveEntryPage = lazy(() =>
 const OrgMembersPage = lazy(() =>
   import("@/features/org/OrgMembersPage").then((m) => ({
     default: m.OrgMembersPage,
+  })),
+);
+
+const OrgResourcesPage = lazy(() =>
+  import("@/features/org/OrgResourcesPage").then((m) => ({
+    default: m.OrgResourcesPage,
   })),
 );
 
@@ -152,24 +167,21 @@ function PageSpinner() {
 // ---------------------------------------------------------------------------
 // Layout wrappers
 // ---------------------------------------------------------------------------
-function AppLayout({ children }: { children: React.ReactNode }) {
+/** Pages outside a game share one frame; it stays put while the page inside it loads or changes. */
+function PageLayout() {
   return (
-    <div className="safe-area flex h-dvh overflow-hidden">
-      <IconRail showModes={false} />
-      <div className="min-w-0 flex-1 flex flex-col overflow-hidden">
-        <BillingWarningBanner />
-        <main className="flex-1 relative overflow-hidden pb-14 md:pb-0">
-          <FrozenBlocker>{children}</FrozenBlocker>
-        </main>
-      </div>
-    </div>
+    <AppFrame>
+      <Suspense fallback={<div className="flex h-[60vh] items-center justify-center"><Spinner /></div>}>
+        <Outlet />
+      </Suspense>
+    </AppFrame>
   );
 }
 
 function GameLayout({ children, map = false }: { children: React.ReactNode; map?: boolean }) {
   return (
     <div className={`flex h-dvh overflow-hidden ${map ? 'edge-to-edge-layout' : 'safe-area'}`}>
-      <IconRail showModes={true} />
+      <IconRail />
       <div className="min-w-0 flex-1 flex flex-col overflow-hidden">
         <BillingWarningBanner />
         <main className={`min-h-0 flex-1 relative overflow-hidden ${map ? '' : 'pb-14 md:pb-0'}`}>
@@ -306,19 +318,23 @@ const router = createBrowserRouter([{ errorElement: <AppErrorFallback />, elemen
     path: "/live/:code",
     element: (
       <Suspense fallback={<PageSpinner />}>
-        <LiveEntryPage />
+        <LiveBroadcastPage />
       </Suspense>
     ),
   },
 
   // ── Authenticated routes ────────────────────────────────────────────────
   {
-    path: "/dashboard",
-    element: (
-      <DashboardGate allowGuest>
-        <Suspense fallback={<PageSpinner />}><DashboardPage /></Suspense>
-      </DashboardGate>
-    ),
+    element: <PageLayout />,
+    children: [
+      { path: "/dashboard", element: <DashboardGate allowGuest><DashboardPage /></DashboardGate> },
+      { path: "/profile", element: <DashboardGate><ProfilePage /></DashboardGate> },
+      { path: "/org/members", element: <AuthGuard><OrgMembersPage /></AuthGuard> },
+      { path: "/org/resources", element: <AuthGuard><OrgResourcesPage /></AuthGuard> },
+      { path: "/org/create", element: <AuthGuard><FrozenBlocker><CreateOrgPage /></FrozenBlocker></AuthGuard> },
+      { path: "/tutorials", element: <AuthGuard><FrozenBlocker><TutorialsPage /></FrozenBlocker></AuthGuard> },
+      { path: "/admin", element: <AuthGuard><FrozenBlocker><AdminPanelLazy /></FrozenBlocker></AuthGuard> },
+    ],
   },
   {
     path: "/game/:id",
@@ -345,59 +361,6 @@ const router = createBrowserRouter([{ errorElement: <AppErrorFallback />, elemen
     ),
   },
   {
-    path: "/org/members",
-    element: (
-      <AuthGuard>
-        <AppLayout>
-          <Suspense fallback={<PageSpinner />}>
-            <OrgMembersPage />
-          </Suspense>
-        </AppLayout>
-      </AuthGuard>
-    ),
-  },
-  {
-    path: "/org/resources",
-    lazy: () =>
-      import("@/features/org/OrgResourcesPage").then((m) => ({
-        Component: m.OrgResourcesPage,
-      })),
-  },
-  {
-    path: "/org/create",
-    element: (
-      <AuthGuard>
-        <AppLayout>
-          <Suspense fallback={<PageSpinner />}>
-            <CreateOrgPage />
-          </Suspense>
-        </AppLayout>
-      </AuthGuard>
-    ),
-  },
-  {
-    path: "/profile",
-    element: (
-      <DashboardGate>
-          <Suspense fallback={<PageSpinner />}>
-            <ProfilePage />
-          </Suspense>
-      </DashboardGate>
-    ),
-  },
-  {
-    path: "/tutorials",
-    element: (
-      <AuthGuard>
-        <AppLayout>
-          <Suspense fallback={<PageSpinner />}>
-            <TutorialsPage />
-          </Suspense>
-        </AppLayout>
-      </AuthGuard>
-    ),
-  },
-  {
     path: "/billing",
     element: <Navigate to="/profile?tab=billing" replace />,
   },
@@ -415,24 +378,16 @@ const router = createBrowserRouter([{ errorElement: <AppErrorFallback />, elemen
         Component: m.BillingCancelPage,
       })),
   },
-  {
-    path: "/admin",
-    element: (
-      <AuthGuard>
-        <AppLayout>
-          <Suspense fallback={<PageSpinner />}>
-            <AdminPanelLazy />
-          </Suspense>
-        </AppLayout>
-      </AuthGuard>
-    ),
-  },
   ...devRoutes,
 
   // ── Catch-all ──────────────────────────────────────────────────────────
   {
     path: "*",
-    element: <Navigate to="/" replace />,
+    element: (
+      <Suspense fallback={<PageSpinner />}>
+        <NotFoundPage />
+      </Suspense>
+    ),
   },
 ]}]);
 

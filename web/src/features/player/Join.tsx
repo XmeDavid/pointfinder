@@ -2,15 +2,16 @@ import { useCallback, useLayoutEffect, useRef, useState, type FormEvent } from '
 import { useQuery } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { QrCode } from 'lucide-react'
 import { useAccountSession, useServices } from '@/app/player/services'
 import { getDeviceId } from '@/app/player/device'
 import { describeError } from '@/app/player/errors'
-import { Alert, Button, Input, Label } from '@/components'
+import { Alert, Button } from '@/components'
+import { CodeField } from '@/components/entry/CodeField'
+import { EntryField, EntryFrame, EntryLink, EntryWay } from '@/components/entry/EntryFrame'
 import { isNative, kv } from '@/platform'
 import { openScannerSettings, qrAvailable, scanQr } from '@/platform/qr'
-import { BrandLockup } from '@/components/brand'
 import { Screen } from '@/features/player/components/Screen'
 import { PermissionDisclosure } from '@/features/player/components/PermissionDisclosure'
 import { QrScannerOverlay } from '@/features/player/components/QrScannerOverlay'
@@ -24,6 +25,9 @@ import { bindTagJoin, tagState } from '@/app/player/tagJoin'
 const DISCLOSURE_KEY = 'disclosureSeen'
 
 type ScanError = { code: string; message: string }
+
+/** Refusals that another code, or fixing this one, would solve. They belong under the code; the rest sit by the button. */
+const CODE_PROBLEMS = new Set(['INVALID_JOIN_CODE', 'REJOIN_CODE_INVALID_OR_EXPIRED', 'GUEST_RESUME_INVALID', 'GAME_ENDED', 'GAME_NOT_ACTIVE', 'TEAM_FULL'])
 
 export default function Join() {
   const { t } = useTranslation(undefined, { keyPrefix: 'playerApp' })
@@ -42,12 +46,13 @@ export default function Join() {
   const [displayName, setDisplayName] = useState('')
   const [busy, setBusy] = useState(false)
   const [joined, setJoined] = useState<PlayerAuthResponse | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ text: string; aboutCode: boolean } | null>(null)
   const [scanError, setScanError] = useState<ScanError | null>(null)
   const [scanning, setScanning] = useState(false)
   const [accepted, setAccepted] = useState(false)
   const [staleCode, setStaleCode] = useState<string | null>(null)
   const disclosure = useQuery({ queryKey: ['join', DISCLOSURE_KEY], queryFn: () => kv.get(DISCLOSURE_KEY), enabled: isNative(), retry: false })
+  const codeInput = useRef<HTMLInputElement>(null)
   const scanAbort = useRef<AbortController | null>(null)
   const scannerRef = useCallback((node: HTMLDivElement | null) => node ? () => scanAbort.current?.abort() : undefined, [])
 
@@ -56,8 +61,16 @@ export default function Join() {
     await kv.set(DISCLOSURE_KEY, new Date().toISOString()).catch(() => {})
   }
 
+  function reject(text: string, aboutCode: boolean) {
+    setError({ text, aboutCode })
+    if (!aboutCode) return
+    codeInput.current?.focus()
+    codeInput.current?.select()
+  }
+
   async function scan() {
     setScanError(null)
+    setError(null)
     scanAbort.current?.abort()
     const controller = new AbortController()
     scanAbort.current = controller
@@ -102,13 +115,14 @@ export default function Join() {
     if (busy || joined) return
     setBusy(true)
     setError(null)
+    setScanError(null)
     setStaleCode(null)
     try {
       const deviceId = await getDeviceId()
       const code = joinCode.trim().toUpperCase()
       const operatorCode = /^RJ[A-F0-9]{16}$/.test(code)
       if (operatorCode && (session.kind === 'operator' || useAuthStore.getState().isAuthenticated)) {
-        setError(t('join.signedInGuestCode'))
+        reject(t('join.signedInGuestCode'), true)
         return
       }
       const body = { joinCode: code, displayName: displayName.trim(), deviceId, resumeSecret: operatorCode ? undefined : await guestResume.read(code) ?? undefined }
@@ -122,74 +136,90 @@ export default function Join() {
     } catch (cause) {
       const err = isAxiosError(cause) && cause.response ? ApiError.fromResponse(cause.response.status, cause.response.data) : cause
       if (err instanceof ApiError && err.code === 'GUEST_RESUME_INVALID') setStaleCode(joinCode.trim().toUpperCase())
-      setError(describeError(err, t))
+      const code = err instanceof ApiError ? err.code ?? '' : ''
+      const offline = err instanceof ApiError ? err.status === 0 : isAxiosError(err)
+      reject(
+        offline ? t('join.offline') : code === 'GAME_ENDED' ? t('join.gameOver') : code === 'GAME_NOT_ACTIVE' ? t('join.notOpenYet') : describeError(err, t),
+        CODE_PROBLEMS.has(code),
+      )
     } finally {
       setBusy(false)
     }
   }
 
-  if (joined) return <Screen>
-    <Alert variant="warning" role="alert">{t('join.retryLocalSave')}</Alert>
-    <Button disabled={busy} onClick={() => void saveJoined(joined)}>{t('common.retry')}</Button>
-  </Screen>
+  if (joined) return (
+    <EntryFrame scene="join" title={t('join.title')}>
+      <Alert variant="warning" role="alert">{t('join.retryLocalSave')}</Alert>
+      <Button size="lg" className="h-12 text-base" disabled={busy} onClick={() => void saveJoined(joined)}>{t('common.retry')}</Button>
+    </EntryFrame>
+  )
   if (isNative() && !accepted && disclosure.isPending) return <Screen>{null}</Screen>
   if (isNative() && !accepted && disclosure.isSuccess && !disclosure.data) return <PermissionDisclosure onContinue={() => void acceptDisclosure()} />
   if (scanning) return <div ref={scannerRef}><QrScannerOverlay onBack={() => scanAbort.current?.abort()} caption={t('join.scanQr')} /></div>
 
+  const signedIn = session.kind === 'operator'
+  const canScan = qrAvailable()
   return (
-    <Screen>
-      <Link className="inline-flex min-h-11 items-center text-sm text-muted-foreground" to={session.kind === "operator" || useAuthStore.getState().isAuthenticated ? "/dashboard" : "/"}>{t('common.back')}</Link>
-      <BrandLockup size={22} className="text-sm" />
-      <h1 className="text-2xl font-semibold leading-tight text-balance">{t('join.title')}</h1>
-      <p className="text-muted-foreground">{t('join.subtitle')}</p>
-      {qrAvailable() && (
-        <div className="flex flex-col gap-2">
-          <Button type="button" variant="outline" size="lg" className="text-base" onClick={() => void scan()} data-testid="player-join-scan-btn">
-            <QrCode className="mr-2 h-5 w-5" aria-hidden /> {t('join.scanQr')}
-          </Button>
-          {scanError && (
-            <Alert variant="warning" role="alert">
-              {scanError.message}
-              {scanError.code === 'denied' && (
-                <Button type="button" variant="link" size="sm" className="ml-1 h-auto p-0" onClick={() => void openScannerSettings()}>{t('join.openSettings')}</Button>
-              )}
-            </Alert>
-          )}
-          <p className="text-center text-xs text-muted-foreground">{t('join.orEnterCode')}</p>
-        </div>
+    <EntryFrame
+      scene="join"
+      title={t('join.title')}
+      intro={t(signedIn ? 'join.signedInHint' : canScan ? 'join.subtitle' : 'join.subtitleTyped')}
+      back={{ to: signedIn || useAuthStore.getState().isAuthenticated ? '/dashboard' : '/' }}
+      ways={signedIn ? (
+        <EntryWay ask={t('join.playedBefore')}>
+          <EntryLink to="/join/recover" data-testid="player-join-recover-link">{t('account.myGames')}</EntryLink>
+        </EntryWay>
+      ) : (
+        <>
+          <EntryWay ask={t('join.withAccount')}>
+            <EntryLink to="/join/account?mode=signIn&next=/join" state={state} data-testid="player-join-sign-in-link">{t('account.signIn')}</EntryLink>
+            <EntryLink to="/join/account?next=/join" state={state} data-testid="player-join-create-link">{t('join.createOne')}</EntryLink>
+          </EntryWay>
+          <EntryWay ask={t('join.playedBefore')}>
+            <EntryLink to="/join/recover" data-testid="player-join-recover-link">{t('recover.title')}</EntryLink>
+          </EntryWay>
+          <EntryWay ask={t('join.organizing')}>
+            <EntryLink to="/login">{t('join.organizerSignIn')}</EntryLink>
+          </EntryWay>
+        </>
       )}
-      {session.kind === 'operator' && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3" data-testid="join-signed-in">
+    >
+      {signedIn && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 py-1.5 pl-4 pr-1.5" data-testid="join-signed-in">
           <span className="min-w-0 text-sm"><span className="text-muted-foreground">{t('account.joinAs')}</span> <span className="block truncate font-medium">{session.email}</span></span>
-          <Button type="button" variant="ghost" size="sm" onClick={() => void account.signOut()} data-testid="join-sign-out">{t('account.signOut')}</Button>
+          <Button type="button" variant="ghost" className="h-11" onClick={() => void account.signOut()} data-testid="join-sign-out">{t('account.signOut')}</Button>
         </div>
       )}
       <form className="flex flex-col gap-4" onSubmit={submit}>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="f-codeLabel">{t('join.codeLabel')}</Label>
-          <p className="text-sm text-muted-foreground">{t('join.rejoinHint')}</p>
-          <Input id="f-codeLabel" className="h-12 text-base uppercase" value={joinCode} onChange={(e) => setJoinCode(e.target.value)} autoCapitalize="characters" autoCorrect="off" autoComplete="off" inputMode="text" required data-testid="player-join-code-input" />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="f-nameLabel">{t('join.nameLabel')}</Label>
-          <Input id="f-nameLabel" className="h-12 text-base" value={displayName} onChange={(e) => setDisplayName(e.target.value)} required maxLength={40} autoComplete="name" data-testid="player-join-name-input" />
-        </div>
-        {error && <Alert variant="destructive" role="alert">{error}</Alert>}
-        {staleCode && <Button type="button" variant="outline" onClick={async () => { await guestResume.forget(staleCode); setStaleCode(null); setError(null) }}>{t('join.startFresh')}</Button>}
-        <Button size="lg" type="submit" className="text-base" disabled={busy || !joinCode.trim() || !displayName.trim()} data-testid="player-join-submit-btn">{t(busy ? 'common.loading' : 'join.join')}</Button>
+        <CodeField
+          ref={codeInput}
+          id="f-codeLabel"
+          label={t('join.codeLabel')}
+          value={joinCode}
+          onChange={setJoinCode}
+          hint={t('join.rejoinHint')}
+          error={error?.aboutCode && error.text}
+          autoFocus={!canScan && !joinCode}
+          data-testid="player-join-code-input"
+          action={canScan && (
+            <Button type="button" variant="outline" className="h-16 shrink-0 flex-col gap-1 px-3 text-xs" aria-label={t('join.scanQr')} onClick={() => void scan()} data-testid="player-join-scan-btn">
+              <QrCode className="h-6 w-6" aria-hidden /> {t('join.scan')}
+            </Button>
+          )}
+        />
+        {scanError && (
+          <Alert variant="warning" role="alert">
+            {scanError.message}
+            {scanError.code === 'denied' && (
+              <Button type="button" variant="link" size="sm" className="ml-1 h-auto p-0" onClick={() => void openScannerSettings()}>{t('join.openSettings')}</Button>
+            )}
+          </Alert>
+        )}
+        {staleCode && <Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal" onClick={async () => { await guestResume.forget(staleCode); setStaleCode(null); setError(null) }}>{t('join.startFresh')}</Button>}
+        <EntryField id="f-nameLabel" label={t('join.nameLabel')} value={displayName} onChange={(e) => setDisplayName(e.target.value)} required maxLength={40} autoComplete="name" enterKeyHint="go" autoFocus={!!joinCode && !displayName} data-testid="player-join-name-input" />
+        {error && !error.aboutCode && <Alert variant="destructive" role="alert">{error.text}</Alert>}
+        <Button size="lg" type="submit" className="h-12 text-base" disabled={busy || !joinCode.trim() || !displayName.trim()} data-testid="player-join-submit-btn">{t(busy ? 'common.loading' : 'join.join')}</Button>
       </form>
-      {session.kind === 'operator' ? (
-        <>
-          <p className="text-center text-xs text-muted-foreground">{t('join.signedInHint')}</p>
-          <Link to="/join/recover" className="text-center text-sm text-primary underline" data-testid="player-join-recover-link">{t('account.myGames')}</Link>
-        </>
-      ) : (
-        <>
-          <Link to="/join/account?mode=signIn&next=/join" state={state} className="text-center text-sm text-primary underline" data-testid="player-join-sign-in-link">{t('account.orSignIn')}</Link>
-          <Link to="/join/account?next=/join" state={state} className="text-center text-sm text-primary underline" data-testid="player-join-create-link">{t('account.orCreate')}</Link>
-          <Link to="/join/recover" className="text-center text-sm text-primary underline" data-testid="player-join-recover-link">{t('recover.link')}</Link>
-        </>
-      )}
-    </Screen>
+    </EntryFrame>
   )
 }

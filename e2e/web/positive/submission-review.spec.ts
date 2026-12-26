@@ -1,11 +1,12 @@
 // @scenarios P11, P12
 import { randomUUID } from 'crypto';
 import { test, expect } from '@playwright/test';
-import { loginAsOperator, waitForVisibleWithReload, navigateToGameWorkspace } from '../../shared/web-helpers';
+import { loginAsOperator, navigateToGameWorkspace } from '../../shared/web-helpers';
 import {
   submitAnswer,
   playerCheckIn,
   getLeaderboard,
+  getSubmissions,
 } from '../../shared/api-client';
 import { loadRunContext } from '../../shared/run-context';
 import { getOperatorToken, getPlayerToken } from '../../shared/auth';
@@ -19,7 +20,8 @@ test.describe('Submission review via web UI', () => {
   let teamIds: string[];
   let operatorToken: string;
   let playerToken: string;
-  let submissionId: string;
+  let approveId: string;
+  let rejectId: string;
 
   test.beforeAll(async () => {
     const ctx = loadRunContext();
@@ -30,117 +32,67 @@ test.describe('Submission review via web UI', () => {
     operatorToken = getOperatorToken();
     playerToken = getPlayerToken();
 
-    // Create a submission via API so the operator can review it via UI
-    await playerCheckIn(playerToken, gameId, baseIds[2]).catch(() => {});
-    const subRes = await submitAnswer(playerToken, gameId, {
-      baseId: baseIds[2],
-      challengeId: challengeIds[2 % challengeIds.length],
-      answer: 'web-review-answer',
-      idempotencyKey: randomUUID(),
-    });
-    if (subRes.status === 201 || subRes.status === 200) {
-      submissionId = subRes.data.id;
-    }
+    // Two answers sent by the team, one to approve and one to reject
+    approveId = await sendAnswer(2, 'web-review-answer');
+    rejectId = await sendAnswer(1, 'web-reject-answer');
   });
 
-  // P11: Navigate to submissions and approve
+  async function sendAnswer(index: number, answer: string): Promise<string> {
+    expect((await playerCheckIn(playerToken, gameId, baseIds[index])).status).toBe(200);
+    const sent = await submitAnswer(playerToken, gameId, {
+      baseId: baseIds[index],
+      challengeId: challengeIds[index],
+      answer,
+      idempotencyKey: randomUUID(),
+    });
+    expect([200, 201]).toContain(sent.status);
+    return sent.data.id;
+  }
+
+  async function submission(id: string) {
+    const all = (await getSubmissions(operatorToken, gameId)).data as Array<Record<string, unknown>>;
+    return all.find((entry) => entry.id === id);
+  }
+
+  // P11: Open an answer in Review and approve it
   test('P11: approve submission via UI', async ({ page }) => {
-    if (!submissionId) {
-      test.skip();
-      return;
-    }
-
     await loginAsOperator(page);
     await navigateToGameWorkspace(page, gameId, 'review');
+    await page.getByTestId(`submission-card-${approveId}`).click();
+    await expect(page.getByTestId('review-overlay')).toContainText('web-review-answer');
 
-    const pendingSubmission = page.getByRole('button', { name: /web-review-answer/i }).first();
-    await expect(pendingSubmission).toBeVisible({ timeout: 15_000 });
-    await pendingSubmission.click();
+    await page.getByTestId('points-input').fill('10');
+    await page.getByTestId('approve-btn').click();
 
-    // Wait for SubmissionDetail to load (AuthMedia fetches files asynchronously)
-    const approveBtn = page.getByTestId('approve-btn').first();
-    await expect(approveBtn).toBeVisible({ timeout: 15_000 });
-
-    const pointsInput = page.getByTestId('points-input').first();
-    if (await pointsInput.isVisible({ timeout: 3_000 }).catch(() => false)) {
-      await pointsInput.fill('10');
-    }
-
-    await approveBtn.click();
-
-    // The submission should no longer show as pending
-    await expect(
-      page.locator(`text=/approved/i`).first(),
-    ).toBeVisible({ timeout: 10_000 });
+    await expect
+      .poll(() => submission(approveId), { timeout: 10_000 })
+      .toMatchObject({ status: 'approved', points: 10 });
   });
 
-  // P11: Reject another submission via UI
+  // P11: Reject another submission via UI, with a word for the team
   test('P11: reject submission via UI', async ({ page }) => {
-    // Create a second submission to reject
-    const rejectBaseId = baseIds[1 % baseIds.length];
-    const rejectChallengeId = challengeIds[1 % challengeIds.length];
-
-    await playerCheckIn(playerToken, gameId, rejectBaseId).catch(() => {});
-    const subRes = await submitAnswer(playerToken, gameId, {
-      baseId: rejectBaseId,
-      challengeId: rejectChallengeId,
-      answer: 'web-reject-answer',
-      idempotencyKey: randomUUID(),
-    });
-
-    if (subRes.status !== 201 && subRes.status !== 200) {
-      test.skip();
-      return;
-    }
-
     await loginAsOperator(page);
     await navigateToGameWorkspace(page, gameId, 'review');
+    await page.getByTestId(`submission-card-${rejectId}`).click();
 
-    const pendingSubmission = page.getByRole('button', { name: /web-reject-answer/i }).first();
-    await expect(pendingSubmission).toBeVisible({ timeout: 15_000 });
-    await pendingSubmission.click();
+    await page.getByTestId('feedback-input').fill('E2E rejection test');
+    await page.getByTestId('reject-btn').click();
 
-    // Wait for SubmissionDetail to load (AuthMedia fetches files asynchronously)
-    const rejectBtn = page.getByTestId('reject-btn').first();
-    await expect(rejectBtn).toBeVisible({ timeout: 15_000 });
-
-    // Feedback input if present
-    const feedbackInput = page.getByTestId('feedback-input').first();
-    if (await feedbackInput.isVisible({ timeout: 3_000 }).catch(() => false)) {
-      await feedbackInput.fill('E2E rejection test');
-    }
-
-    await rejectBtn.click();
-
-    await expect(
-      page.locator(`text=/rejected/i`).first(),
-    ).toBeVisible({ timeout: 10_000 });
+    await expect
+      .poll(() => submission(rejectId), { timeout: 10_000 })
+      .toMatchObject({ status: 'rejected', feedback: 'E2E rejection test' });
   });
 
   // P12: Leaderboard reflects approved submission
   test('P12: leaderboard updates after submission approval', async ({ page }) => {
+    const board = (await getLeaderboard(operatorToken, gameId)).data as Array<{ teamId: string; teamName: string; points: number }>;
+    const team = board.find((entry) => entry.teamId === teamIds[0])!;
+    expect(team.points).toBeGreaterThanOrEqual(10);
+
     await loginAsOperator(page);
     await navigateToGameWorkspace(page, gameId, 'command');
-
-    // Leaderboard entries are <button> elements with data-testid="leaderboard-entry"
-    const leaderboardRow = page.getByTestId('leaderboard-entry').first();
-    const leaderboardVisible = await waitForVisibleWithReload(page, leaderboardRow, {
-      attempts: 1,
-      timeout: 7_500,
-    });
-
-    const lbRes = await getLeaderboard(operatorToken, gameId);
-    expect(lbRes.status).toBe(200);
-    const entries = lbRes.data as Array<{ teamId?: string; points?: number; totalPoints?: number; score?: number; team?: { id: string } }>;
-    expect(Array.isArray(entries)).toBe(true);
-
-    const teamEntry = entries.find(
-      (e) => e.teamId === teamIds[0] || e.team?.id === teamIds[0],
-    );
-    expect(teamEntry).toBeDefined();
-
-    if (leaderboardVisible) {
-      await expect(leaderboardRow).toBeVisible({ timeout: 15_000 });
-    }
+    const row = page.getByTestId('leaderboard-entry').filter({ hasText: team.teamName });
+    if (!(await row.isVisible())) await page.getByTestId('leaderboard-toggle').click();
+    await expect(row).toContainText(String(team.points));
   });
 });

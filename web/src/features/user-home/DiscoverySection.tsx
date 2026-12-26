@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Flag, LocateFixed, MapPin, Search, X } from "lucide-react";
+import { Flag, List, LocateFixed, Map as MapIcon, Search, X } from "lucide-react";
 import type {
   ExploreGameResponse,
   ExplorePageResponse,
@@ -18,8 +18,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { LoadingState } from "@/components/feedback/LoadingState";
 import { EmptyState } from "@/components/feedback/EmptyState";
-import { OverlayPanel } from "@/components/layout/OverlayPanel";
-import { GameStatusBadge } from "@/components/status";
+import { ErrorState } from "@/components/feedback/ErrorState";
+import { SurfacePanel } from "@/components/layout/SurfacePanel";
+import { StatusBadge } from "@/components/status";
+import { cn } from "@/lib/utils/cn";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { DiscoveryCard } from "./DiscoveryCard";
 import { useNearbyGames } from "./useNearbyGames";
@@ -78,6 +80,9 @@ export function DiscoverySection() {
     staleTime: 30_000,
   });
   const games = listings.data?.pages.flatMap((page) => page.items ?? []) ?? [];
+  const narrowed = !!search || filter !== "all";
+  /** Nothing is published yet, so there is nothing to search. */
+  const nothingYet = listings.isSuccess && !games.length && !narrowed;
   const mappedGame = games.find(
     (game) => game.lng !== null && game.lat !== null,
   );
@@ -146,140 +151,92 @@ export function DiscoverySection() {
     }
   }
   return (
-    <div
-      className={`ex-discovery-home ${showMap ? "ex-discovery-with-map" : ""}`}
-    >
-      <section className="ex-discovery-list">
-        <div className="ex-section-heading">
-          <div>
-            <p className="ex-eyebrow">{t("outThere")}</p>
-            <h2>{t("nextDiscovery")}</h2>
-          </div>
-          {signedIn && (
-            <Button
-              variant="ghost"
-              className="gap-2"
-              aria-pressed={showMap}
-              onClick={() => setShowMap(!showMap)}
-            >
-              <MapPin size={16} aria-hidden />
-              {t(showMap ? "hideMap" : "showMap")}
-            </Button>
-          )}
-        </div>
-        {!signedIn ? (
-          <EmptyState
-            title={t("discoverAccount")}
-            description={t("discoverAccountHint")}
-            action={
-              <Button onClick={() => navigate("/account")}>
-                {t("saveProgress")}
-              </Button>
-            }
-          />
-        ) : (
-          <>
-            <label className="ex-search">
-              <Search size={17} aria-hidden />
+    <section aria-label={t("nextDiscovery")} className="mt-12">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <h2 className="font-display text-2xl font-bold">{t("nextDiscovery")}</h2>
+        {signedIn && !nothingYet && (
+          <Button variant="ghost" className="h-11" aria-pressed={showMap} onClick={() => setShowMap(!showMap)}>
+            {showMap ? <List size={17} aria-hidden /> : <MapIcon size={17} aria-hidden />}
+            {t(showMap ? "hideMap" : "showMap")}
+          </Button>
+        )}
+      </div>
+      {!signedIn ? (
+        <SurfacePanel padding="md" className="flex flex-wrap items-center justify-between gap-4">
+          <p className="max-w-prose text-muted-foreground">{t("discoverAccountHint")}</p>
+          <Button variant="outline" className="h-11" onClick={() => navigate("/account")}>{t("saveProgress")}</Button>
+        </SurfacePanel>
+      ) : nothingYet ? (
+        <SurfacePanel padding="md">
+          <p className="font-medium">{t("noGames")}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("noGamesYetHint")}</p>
+        </SurfacePanel>
+      ) : (
+        <>
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            <label className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-full border border-border bg-card pl-4 focus-within:ring-2 focus-within:ring-ring sm:w-80">
+              <Search size={17} className="shrink-0 text-muted-foreground" aria-hidden />
               <span className="sr-only">{t("search")}</span>
               <input
+                className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm"
                 placeholder={t("search")}
                 value={query}
                 maxLength={100}
                 onChange={(e) => setQuery(e.target.value)}
               />
               {query && (
-                <button aria-label={t("clear")} onClick={() => setQuery("")}>
-                  <X size={16} />
+                <button type="button" className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center" aria-label={t("clear")} onClick={() => setQuery("")}>
+                  <X size={16} aria-hidden />
                 </button>
               )}
             </label>
-            <div className="ex-filter-row">
-              {["all", "featured", "nearby"].map((value) => (
-                <Button
-                  key={value}
-                  size="sm"
-                  variant={filter === value ? "default" : "outline"}
-                  aria-pressed={filter === value}
-                  onClick={() => {
-                    setFilter(value);
-                    if (value === "nearby" && !nearby.origin)
-                      void nearby.locate();
-                  }}
-                >
-                  {value === "nearby" && (
-                    <LocateFixed size={14} className="mr-1.5" aria-hidden />
-                  )}
-                  {t(value)}
-                </Button>
-              ))}
-            </div>
-            {filter === "nearby" && (
-              <p role="status" className="text-xs text-muted-foreground mt-4">
-                {t(`location.${nearby.status}`)}
-              </p>
-            )}
-            {showMap && (
-              <section
-                className="ex-discovery-map"
-                aria-label={t("discoveryMap")}
+            {["all", "featured", "nearby"].map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={filter === value}
+                onClick={() => {
+                  setFilter(value);
+                  if (value === "nearby" && !nearby.origin) void nearby.locate();
+                }}
+                className={cn(
+                  "inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors",
+                  filter === value ? "border-primary bg-primary/10 text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground",
+                )}
               >
+                {value === "nearby" && <LocateFixed size={15} aria-hidden />}
+                {t(value)}
+              </button>
+            ))}
+          </div>
+          {filter === "nearby" && <p role="status" className="mb-4 text-sm text-muted-foreground">{t(`location.${nearby.status}`)}</p>}
+          {!online && <p role="status" className="mb-4 text-sm text-muted-foreground">{t("discoveryOffline")}</p>}
+          <div className={cn(showMap && "grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]")}>
+            {showMap && (
+              <section data-testid="discovery-map" aria-label={t("discoveryMap")} className="relative h-80 overflow-hidden rounded-lg border border-border bg-[var(--pf-color-surface-map)] lg:order-last lg:h-[32rem]">
                 <Suspense fallback={<LoadingState />}>
-                  <ExperienceMap
-                    games={games}
-                    selectedId={selected?.gameId}
-                    onSelect={selectGame}
-                    center={center}
-                    zoom={10}
-                  />
+                  <ExperienceMap games={games} selectedId={selected?.gameId} onSelect={selectGame} center={center} zoom={10} />
                 </Suspense>
-                <div className="ex-map-caption">
-                  <OverlayPanel padding="sm">
-                    <p className="text-xs">{t("mapHint")}</p>
-                  </OverlayPanel>
-                </div>
               </section>
             )}
-            {!online && (
-              <p role="status" className="mt-4 text-sm text-muted-foreground">
-                {t("discoveryOffline")}
-              </p>
-            )}
-            <div
-              className="ex-discovery-grid mt-6"
-              aria-busy={listings.isFetching}
-            >
+            <div aria-busy={listings.isFetching} className={cn("grid content-start gap-4", !showMap && games.length && "sm:grid-cols-2 lg:grid-cols-3")}>
               {listings.isPending ? (
-                online ? (
-                  <LoadingState />
-                ) : null
+                online && <LoadingState label={t("loadingGames")} />
               ) : listings.isError && !games.length ? (
-                <div role="alert">
-                  <p>{t("connectionError")}</p>
-                  <Button
-                    variant="outline"
-                    className="mt-3"
-                    onClick={() => void listings.refetch()}
-                  >
-                    {t("retry")}
-                  </Button>
-                </div>
+                <ErrorState title={t("connectionError")} retryLabel={t("retry")} onRetry={() => void listings.refetch()} retrying={listings.isFetching} />
               ) : games.length ? (
                 games.map((game) => (
-                  <DiscoveryCard
-                    key={game.gameId}
-                    game={game}
-                    selected={selected?.gameId === game.gameId}
-                    onSelect={selectGame}
-                  />
+                  <DiscoveryCard key={game.gameId} game={game} selected={selected?.gameId === game.gameId} onSelect={selectGame} />
                 ))
               ) : (
                 <EmptyState
+                  scene="no-results"
                   title={t("noGames")}
                   description={t("noGamesHint")}
                   action={
                     <Button
                       variant="outline"
+                      className="mt-2 h-11"
                       onClick={() => {
                         setQuery("");
                         setFilter("all");
@@ -291,27 +248,22 @@ export function DiscoverySection() {
                 />
               )}
             </div>
-            {listings.isError && !!games.length && (
-              <p role="alert" className="mt-3 text-sm">
-                {t("discoveryStale")}{" "}
-                <Button variant="ghost" onClick={() => void listings.refetch()}>
-                  {t("retry")}
-                </Button>
-              </p>
-            )}
-            {listings.hasNextPage && (
-              <Button
-                variant="outline"
-                className="mt-6"
-                disabled={listings.isFetchingNextPage}
-                onClick={() => void listings.fetchNextPage()}
-              >
-                {t("moreGames")}
+          </div>
+          {listings.isError && !!games.length && (
+            <p role="alert" className="mt-3 text-sm">
+              {t("discoveryStale")}{" "}
+              <Button variant="ghost" onClick={() => void listings.refetch()}>
+                {t("retry")}
               </Button>
-            )}
-          </>
-        )}
-      </section>
+            </p>
+          )}
+          {listings.hasNextPage && (
+            <Button variant="outline" className="mt-6 h-11" disabled={listings.isFetchingNextPage} onClick={() => void listings.fetchNextPage()}>
+              {t("moreGames")}
+            </Button>
+          )}
+        </>
+      )}
       <Dialog
         open={selected !== null}
         onOpenChange={(open) => {
@@ -340,12 +292,15 @@ export function DiscoverySection() {
           )}
           {selected && !reporting && (
             <>
-              <p className="ex-eyebrow">{selected.place}</p>
-              <DialogTitle className="text-2xl mt-2 break-words">
+              <p className="pr-10 text-sm text-muted-foreground">{selected.place}</p>
+              <DialogTitle className="mt-1 break-words pr-10 font-display text-2xl font-bold leading-tight">
                 {selected.title}
               </DialogTitle>
               <div className="mt-4">
-                <GameStatusBadge status={selected.gameStatus} />
+                <StatusBadge
+                  tone={selected.gameStatus === "live" ? "success" : selected.gameStatus === "setup" ? "info" : "muted"}
+                  label={t(`gameStatus.${selected.gameStatus}`)}
+                />
               </div>
               <p className="text-sm text-muted-foreground leading-relaxed mt-4 whitespace-pre-line break-words">
                 {selected.summary}
@@ -422,6 +377,6 @@ export function DiscoverySection() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </section>
   );
 }

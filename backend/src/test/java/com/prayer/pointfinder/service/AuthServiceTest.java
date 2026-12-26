@@ -24,7 +24,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -82,7 +81,6 @@ class AuthServiceTest {
         when(tokenProvider.generateRefreshTokenString()).thenReturn("refresh-token");
         when(tokenProvider.getRefreshTokenExpirationMs()).thenReturn(604800000L);
         when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(refreshTokenRepository.countByUserId(any())).thenReturn(1L);
     }
 
     @Nested
@@ -407,27 +405,13 @@ class AuthServiceTest {
             when(tokenProvider.getRefreshTokenExpirationMs()).thenReturn(604800000L);
             when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(inv -> inv.getArgument(0));
 
-            // After saving the new token, count returns 6 (exceeds limit of 5)
-            when(refreshTokenRepository.countByUserId(testUser.getId())).thenReturn(6L);
-
-            // Return list of tokens ordered by createdAt ASC (oldest first)
-            List<RefreshToken> existingTokens = new ArrayList<>();
-            for (int i = 0; i < 6; i++) {
-                existingTokens.add(RefreshToken.builder()
-                        .id(UUID.randomUUID())
-                        .user(testUser)
-                        .token("token-" + i)
-                        .createdAt(Instant.now().minus(6 - i, ChronoUnit.DAYS))
-                        .build());
-            }
-            when(refreshTokenRepository.findByUserIdOrderByCreatedAtAsc(testUser.getId()))
-                    .thenReturn(existingTokens);
+            List<UUID> live = java.util.stream.Stream.generate(UUID::randomUUID).limit(6).toList();
+            when(refreshTokenRepository.findIdsExpiringAfter(eq(testUser.getId()), any())).thenReturn(live);
 
             AuthResponse response = authService.refreshToken("current-token");
             assertNotNull(response);
 
-            // Oldest token should have been deleted
-            verify(refreshTokenRepository).delete(existingTokens.get(0));
+            verify(refreshTokenRepository).deleteByIds(live.subList(0, 1));
         }
     }
 

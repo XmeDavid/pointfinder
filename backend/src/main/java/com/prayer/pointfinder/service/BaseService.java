@@ -108,6 +108,8 @@ public class BaseService {
             ensureChallengeBelongsToGame(fixedChallenge, gameId);
         }
 
+        requireStageOfGame(request.getStageId(), gameId);
+
         CheckInMethod checkInMethod = request.getCheckInMethod() != null
                 ? parseCheckInMethod(request.getCheckInMethod())
                 : (game.getDefaultCheckInMethod() != null ? game.getDefaultCheckInMethod() : CheckInMethod.NFC);
@@ -129,6 +131,7 @@ public class BaseService {
                 .nfcToken(generateNfcToken())
                 .hidden(request.getHidden() != null ? request.getHidden() : false)
                 .fixedChallenge(fixedChallenge)
+                .stageId(request.getStageId())
                 .checkInMethod(checkInMethod)
                 .checkInRadiusM(checkInRadiusM)
                 .build();
@@ -199,19 +202,17 @@ public class BaseService {
             base.setFixedChallenge(null);
         }
 
-        // Stage assignment — write through (null clears)
-        if (!java.util.Objects.equals(base.getStageId(), request.getStageId()) && baseOrderService.anyRouteEnforced(base.getGame())) {
+        // Null clears the stage; a client that does not send the field leaves it alone.
+        UUID stageId = request.isStageIdSent() ? request.getStageId() : base.getStageId();
+        if (!java.util.Objects.equals(base.getStageId(), stageId) && baseOrderService.anyRouteEnforced(base.getGame())) {
             requireSetup(base.getGame()); // moving a base between routes renumbers both
         }
-        if (request.getStageId() != null && !stageRepository.existsByIdAndGameId(request.getStageId(), gameId)) {
-            throw new BadRequestException("Stage does not belong to game " + gameId,
-                    ErrorCode.STAGE_GAME_MISMATCH);
-        }
-        base.setStageId(request.getStageId());
+        requireStageOfGame(request.getStageId(), gameId);
+        base.setStageId(stageId);
 
-        // Always write through tags — null clears all tags
-        Set<GameTag> resolvedTags = resolveTagIds(request.getTagIds(), gameId);
-        base.setTags(resolvedTags);
+        if (request.isTagIdsSent()) {
+            base.setTags(resolveTagIds(request.getTagIds(), gameId));
+        }
 
         base = baseRepository.save(base);
         if (wasHidden && !Boolean.TRUE.equals(base.getHidden())) {
@@ -293,6 +294,13 @@ public class BaseService {
             enforceChallengeUnlockGuardrails(fixedChallengeId);
         }
         eventBroadcaster.broadcastGameConfig(gameId, "bases", "deleted");
+    }
+
+    private void requireStageOfGame(UUID stageId, UUID gameId) {
+        if (stageId != null && !stageRepository.existsByIdAndGameId(stageId, gameId)) {
+            throw new BadRequestException("Stage does not belong to game " + gameId,
+                    ErrorCode.STAGE_GAME_MISMATCH);
+        }
     }
 
     private static UUID localFixedChallengeId(Base base, UUID gameId) {

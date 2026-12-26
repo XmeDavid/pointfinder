@@ -50,7 +50,8 @@ describe('CreateGameDialog', () => {
     renderDialog()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.getByLabelText('Name')).toBeInTheDocument()
-    expect(screen.getByLabelText('Description')).toBeInTheDocument()
+    // The name is all it takes; the rest waits behind one button.
+    expect(screen.getByLabelText('Description')).not.toBeVisible()
     expect(screen.getByRole('button', { name: /create game/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /cancel/i })).toBeInTheDocument()
   })
@@ -67,6 +68,7 @@ describe('CreateGameDialog', () => {
     const { onClose } = renderDialog()
 
     await user.type(screen.getByLabelText('Name'), 'My New Game')
+    await user.click(screen.getByRole('button', { name: 'More options' }))
     await user.type(screen.getByLabelText('Description'), 'A description')
     await user.click(screen.getByRole('button', { name: /create game/i }))
 
@@ -215,6 +217,7 @@ describe('CreateGameDialog content language (OW-33)', () => {
       return HttpResponse.json(createMockGame({ id: `g${bodies.length}`, name: body.name as string }))
     }))
     renderDialog()
+    await user.click(screen.getByRole('button', { name: 'More options' }))
     expect(screen.getByRole('combobox', { name: 'Content language' })).toHaveValue('')
     await user.type(screen.getByTestId('game-name-input'), 'Unknown language')
     await user.click(screen.getByTestId('game-save-btn'))
@@ -231,6 +234,7 @@ describe('CreateGameDialog content language (OW-33)', () => {
     }))
     renderDialog()
     await user.type(screen.getByTestId('game-name-input'), 'Bergtour')
+    await user.click(screen.getByRole('button', { name: 'More options' }))
     await user.selectOptions(screen.getByRole('combobox', { name: 'Content language' }), 'de')
     await user.click(screen.getByTestId('game-save-btn'))
     await waitFor(() => expect(bodies).toHaveLength(1))

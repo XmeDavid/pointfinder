@@ -1,10 +1,13 @@
-import { Activity, Bell, MapPin, Trophy } from 'lucide-react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { Activity, MapPin, MessageSquare, Trophy, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { OverlayPanel } from '@/components/layout/OverlayPanel'
 import { useDashboardStats } from '@/hooks/queries/useMonitoring'
 import { useElapsedTimer } from '@/hooks/ui/useElapsedTimer'
+import { cn } from '@/lib/utils/cn'
 import { useWorkspaceStore } from '@/stores/workspace'
 
+/** The game in four numbers, and what the organizer can do about them. */
 export function StatsBar({
   gameId,
   onOpenActivity,
@@ -16,125 +19,85 @@ export function StatsBar({
   const { data: stats } = useDashboardStats(gameId)
   const setMode = useWorkspaceStore((s) => s.setMode)
   const toggleNotificationSender = useWorkspaceStore((s) => s.toggleNotificationSender)
+  const notificationSenderOpen = useWorkspaceStore((s) => s.notificationSenderOpen)
   const toggleTeamLocations = useWorkspaceStore((s) => s.toggleTeamLocations)
   const teamLocationsVisible = useWorkspaceStore((s) => s.teamLocationsVisible)
-
   const elapsed = useElapsedTimer(stats?.startDate ?? null)
+  const bar = useRef<HTMLDivElement>(null)
 
-  const pendingCount = stats?.pendingSubmissions ?? 0
-  const totalTeams = stats?.totalTeams ?? 0
-  const totalSubmissions = stats?.totalSubmissions ?? 0
-  const completedSubmissions = stats?.completedSubmissions ?? 0
-  const progressPct =
-    totalSubmissions > 0
-      ? Math.round((completedSubmissions / totalSubmissions) * 100)
-      : 0
+  // On a phone the bar sits above the navigation; the map's own controls and the leaderboard sit above the bar.
+  useLayoutEffect(() => {
+    if (!bar.current || typeof ResizeObserver === 'undefined') return
+    const root = document.documentElement
+    const observer = new ResizeObserver(() => root.style.setProperty('--map-inset-bottom', `${(bar.current?.offsetHeight ?? 0) + 16}px`))
+    observer.observe(bar.current)
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--map-inset-bottom')
+    }
+  }, [])
+
+  const pending = stats?.pendingSubmissions ?? 0
+  const total = stats?.totalSubmissions ?? 0
+  const progress = total > 0 ? Math.round(((stats?.completedSubmissions ?? 0) / total) * 100) : 0
 
   return (
-    <div
+    <OverlayPanel
+      ref={bar}
+      padding="none"
       role="group"
       aria-label={t('command.stats.label')}
       data-testid="stats-bar"
-      className="absolute bottom-16 left-2 right-2 z-20 grid grid-cols-4 gap-1.5 [&>*]:min-w-0 md:bottom-3 md:left-3 md:right-auto md:flex md:max-w-none md:gap-2"
+      className="absolute bottom-16 left-2 right-2 z-20 flex flex-col divide-y divide-border md:bottom-3 md:left-3 md:right-auto xl:flex-row xl:divide-x xl:divide-y-0"
     >
-      {/* Active teams */}
-      <OverlayPanel padding="none" className="shrink-0 px-2 py-1.5 md:px-3 md:py-2">
-        <div data-testid="stat-teams" className="text-sm md:text-lg font-bold text-primary">
-          {totalTeams}
-        </div>
-        <div className="text-[10px] md:text-xs text-muted-foreground">{t('command.stats.teams')}</div>
-      </OverlayPanel>
+      <div className="grid grid-cols-4 items-stretch px-1 py-1.5 md:flex md:gap-1 md:px-2">
+        <Stat testId="stat-teams" label={t('command.stats.teams')}>{stats?.totalTeams ?? 0}</Stat>
+        <Stat testId="stat-pending" label={t('command.stats.pending')} className={pending > 0 ? 'text-warning' : undefined}>{pending}</Stat>
+        <Stat testId="stat-progress" label={t('command.stats.progress')}>{progress}%</Stat>
+        <Stat testId="stat-elapsed" label={t('command.stats.elapsed')} className="max-md:text-base max-md:leading-7">{elapsed}</Stat>
+      </div>
+      <div className="flex items-stretch gap-1 p-1.5">
+        <Action testId="team-locations-btn" icon={MapPin} label={t('command.stats.players')} pressed={teamLocationsVisible} onClick={toggleTeamLocations} />
+        <Action testId="rescue-btn" icon={MessageSquare} label={t('command.stats.notify')} pressed={notificationSenderOpen} onClick={toggleNotificationSender} />
+        {/* Results live inside Monitor (OW-32): standings, breakdown and exports. */}
+        <Action testId="mode-results" icon={Trophy} label={t('command.stats.results')} title={t('workspace.resultsHint')} onClick={() => setMode('results')} />
+        {onOpenActivity && <Action testId="mobile-activity-btn" icon={Activity} label={t('command.stats.activity')} onClick={onOpenActivity} />}
+      </div>
+    </OverlayPanel>
+  )
+}
 
-      {/* Pending */}
-      <OverlayPanel padding="none" className="shrink-0 px-2 py-1.5 md:px-3 md:py-2">
-        <div
-          data-testid="stat-pending"
-          className={`text-sm md:text-lg font-bold ${
-            pendingCount > 5 ? 'text-destructive' : 'text-warning'
-          }`}
-        >
-          {pendingCount}
-        </div>
-        <div className="text-[10px] md:text-xs text-muted-foreground">{t('command.stats.pending')}</div>
-      </OverlayPanel>
-
-      {/* Progress */}
-      <OverlayPanel padding="none" className="shrink-0 px-2 py-1.5 md:px-3 md:py-2">
-        <div data-testid="stat-progress" className="text-sm md:text-lg font-bold">
-          {progressPct}%
-        </div>
-        <div className="text-[10px] md:text-xs text-muted-foreground">{t('command.stats.progress')}</div>
-      </OverlayPanel>
-
-      {/* Elapsed */}
-      <OverlayPanel padding="none" className="shrink-0 px-2 py-1.5 md:px-3 md:py-2">
-        <div data-testid="stat-elapsed" className="text-xs font-bold font-mono md:text-lg">
-          {elapsed}
-        </div>
-        <div className="text-[10px] md:text-xs text-muted-foreground">{t('command.stats.elapsed')}</div>
-      </OverlayPanel>
-
-      {/* Team locations toggle */}
-      <OverlayPanel
-        as="button"
-        data-testid="team-locations-btn"
-        onClick={toggleTeamLocations}
-        padding="none"
-        className={`shrink-0 cursor-pointer px-2 py-1.5 transition-colors md:px-3 md:py-2 ${
-          teamLocationsVisible
-            ? 'border-info/30 bg-info/10 hover:bg-info/20'
-            : 'hover:bg-muted'
-        }`}
-      >
-        <div className="flex items-center justify-center">
-          <MapPin size={18} aria-hidden className={`md:w-5 md:h-5 ${teamLocationsVisible ? 'text-info' : 'text-muted-foreground'}`} />
-        </div>
-        <div className="text-[10px] md:text-xs text-muted-foreground">{t('command.stats.players')}</div>
-      </OverlayPanel>
-
-      {/* Notify */}
-      <OverlayPanel
-        as="button"
-        data-testid="rescue-btn"
-        onClick={toggleNotificationSender}
-        padding="none"
-        className="shrink-0 cursor-pointer border-primary/30 bg-primary/10 px-2 py-1.5 transition-colors hover:bg-primary/20 md:px-3 md:py-2"
-      >
-        <div className="flex items-center justify-center">
-          <Bell size={18} aria-hidden className="text-primary md:w-5 md:h-5" />
-        </div>
-        <div className="text-[10px] md:text-xs text-muted-foreground">{t('command.stats.notify')}</div>
-      </OverlayPanel>
-
-      {/* Results live inside Monitor (OW-32): standings, breakdown and exports. */}
-      <OverlayPanel
-        as="button"
-        data-testid="mode-results"
-        onClick={() => setMode('results')}
-        padding="none"
-        title={t('workspace.resultsHint')}
-        className="shrink-0 cursor-pointer px-2 py-1.5 transition-colors hover:bg-muted md:px-3 md:py-2"
-      >
-        <div className="flex items-center justify-center">
-          <Trophy size={18} aria-hidden className="text-muted-foreground md:w-5 md:h-5" />
-        </div>
-        <div className="text-[10px] md:text-xs text-muted-foreground">{t('command.stats.results')}</div>
-      </OverlayPanel>
-
-      {onOpenActivity && (
-        <OverlayPanel
-          as="button"
-          data-testid="mobile-activity-btn"
-          onClick={onOpenActivity}
-          padding="none"
-          className="min-w-0 cursor-pointer px-2 py-1.5 transition-colors hover:bg-muted"
-        >
-          <div className="flex items-center justify-center">
-            <Activity size={18} aria-hidden className="text-primary" />
-          </div>
-          <div className="truncate text-[10px] text-muted-foreground">{t('command.stats.activity')}</div>
-        </OverlayPanel>
-      )}
+function Stat({ testId, label, className, children }: { testId: string; label: string; className?: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col-reverse px-2 md:px-3">
+      <div className="truncate text-xs text-muted-foreground">{label}</div>
+      <div data-testid={testId} className={cn('font-display text-xl font-bold leading-7 tabular-nums', className)}>{children}</div>
     </div>
+  )
+}
+
+function Action({ testId, icon: Icon, label, title, pressed, onClick }: {
+  testId: string
+  icon: LucideIcon
+  label: string
+  title?: string
+  pressed?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      onClick={onClick}
+      title={title}
+      aria-pressed={pressed}
+      className={cn(
+        'flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-md border px-1 text-xs font-medium md:flex-auto outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring md:min-h-10 md:flex-row md:gap-2 md:px-3 md:text-sm',
+        pressed ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground',
+      )}
+    >
+      <Icon size={18} className="shrink-0" aria-hidden />
+      <span className="max-w-full truncate">{label}</span>
+    </button>
   )
 }

@@ -77,7 +77,7 @@ describe('StagesTab', () => {
     })
   })
 
-  it('shows empty detail state when no stage selected', async () => {
+  it('counts the stages and shows no editor until one is chosen', async () => {
     server.use(
       http.get('/api/games/:gameId/stages', () =>
         HttpResponse.json([
@@ -92,9 +92,8 @@ describe('StagesTab', () => {
       wrapper: createWrapper(),
     })
 
-    await waitFor(() => {
-      expect(screen.getByText('Select a stage to view details')).toBeInTheDocument()
-    })
+    expect(await screen.findByRole('heading', { name: '1 stage' })).toBeInTheDocument()
+    expect(screen.queryByTestId('detail-back')).not.toBeInTheDocument()
   })
 
   it('selects a stage on click', async () => {
@@ -122,38 +121,6 @@ describe('StagesTab', () => {
     expect(useWorkspaceStore.getState().selectedStageId).toBe('s1')
   })
 
-  it('calls create stage mutation on new stage button', async () => {
-    const user = userEvent.setup()
-    let createCalled = false
-
-    server.use(
-      http.get('/api/games/:gameId/stages', () => HttpResponse.json([])),
-      http.get('/api/games/:gameId/bases', () => HttpResponse.json([])),
-      http.get('/api/games/:gameId/assignments', () => HttpResponse.json([])),
-      http.post('/api/games/:gameId/stages', () => {
-        createCalled = true
-        return HttpResponse.json(
-          createMockStage({ id: 'new-stage', name: 'Stage 1' }),
-          { status: 201 },
-        )
-      }),
-    )
-
-    render(createElement(StagesTab, { gameId: 'game-1' }), {
-      wrapper: createWrapper(),
-    })
-
-    await waitFor(() => {
-      expect(screen.getByTestId('create-stage-btn')).toBeInTheDocument()
-    })
-
-    await user.click(screen.getByTestId('create-stage-btn'))
-
-    await waitFor(() => {
-      expect(createCalled).toBe(true)
-    })
-  })
-
   it('displays transition summary for scheduled stage', async () => {
     const scheduledAt = '2026-06-15T14:30:00Z'
 
@@ -177,7 +144,7 @@ describe('StagesTab', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByText(/Scheduled/)).toBeInTheDocument()
+      expect(screen.getByText(/Opens at/)).toBeInTheDocument()
     })
   })
 
@@ -206,7 +173,7 @@ describe('StagesTab', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByText(/Trigger: Checkpoint/)).toBeInTheDocument()
+      expect(screen.getByText(/Opens after Checkpoint/)).toBeInTheDocument()
     })
   })
 

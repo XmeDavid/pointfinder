@@ -77,6 +77,14 @@ async function openWorkspace(page: Page, id = 'g') {
   await expect(page.getByTestId('readiness-indicator')).toBeVisible()
 }
 
+/** The checklist is already open where there is room for it. */
+async function showChecklist(page: Page) {
+  const toggle = page.getByTestId('readiness-toggle')
+  await expect(toggle).toBeVisible()
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
+  await expect(page.getByTestId('readiness-checklist')).toBeVisible()
+}
+
 async function openChallenge(page: Page) {
   await openWorkspace(page)
   if (await page.getByTestId('open-content-panel').isVisible()) await page.getByTestId('open-content-panel').click()
@@ -137,7 +145,7 @@ test('readiness lists only blockers and opens the affected editor', async ({ pag
   await fixture(page, { noTeams: true })
   await login(page)
   await openWorkspace(page)
-  if (!await page.getByTestId('readiness-checklist').isVisible()) await page.getByTestId('readiness-toggle').click()
+  await showChecklist(page)
   await expect(page.getByTestId('check-pass')).toHaveCount(0)
   await expect(page.getByTestId('check-fail')).toHaveCount(1)
   await expect(page.getByTestId('go-live-btn')).toHaveCount(0)
@@ -154,7 +162,7 @@ test('readiness opens the named base and stays usable in either theme', async ({
   await login(page)
   await openWorkspace(page)
   const panel = page.getByTestId('readiness-indicator')
-  if (!await page.getByTestId('readiness-checklist').isVisible()) await panel.getByTestId('readiness-toggle').click()
+  await showChecklist(page)
   const repair = panel.getByRole('button', { name: 'Set real map coordinates for Oak tree.' })
   for (const theme of ['light', 'dark'] as const) {
     await setTheme(page, theme)
@@ -181,7 +189,7 @@ test('an organizer can clear a broken pin from its readiness item', async ({ pag
   } }))
   await login(page)
   await openWorkspace(page)
-  if (!await page.getByTestId('readiness-checklist').isVisible()) await page.getByTestId('readiness-toggle').click()
+  await showChecklist(page)
   await page.getByRole('button', { name: 'Clear the unavailable fixed challenge at Oak tree.' }).click()
   const clear = page.getByRole('button', { name: 'Clear unavailable pin' })
   await expect(clear).toBeEnabled()

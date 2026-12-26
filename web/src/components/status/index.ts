@@ -19,6 +19,9 @@ export type { SaveState, SaveStatusIndicatorProps } from './SaveStatusIndicator'
 export { NfcStatusBadge } from './NfcStatusBadge'
 export type { NfcStatus, NfcStatusBadgeProps } from './NfcStatusBadge'
 
+export { StageStateBadge } from './StageStateBadge'
+export type { StageStateBadgeProps } from './StageStateBadge'
+
 export { OverrideBadge } from './OverrideBadge'
 export type { OverrideBadgeProps } from './OverrideBadge'
 

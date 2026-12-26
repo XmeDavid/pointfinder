@@ -162,4 +162,71 @@ class StageTriggerIntegrationTest extends IntegrationTestBase {
 
         assertFalse(active(s.stageTwoId()));
     }
+
+    private ResponseEntity<String> open(Setup s, UUID stageId, HttpHeaders as) {
+        return restTemplate.exchange("/api/games/" + s.gameId() + "/stages/" + stageId + "/activate",
+                HttpMethod.POST, new HttpEntity<>(as), String.class);
+    }
+
+    private void setStatus(Setup s, String status, boolean resetProgress) {
+        UpdateGameStatusRequest request = new UpdateGameStatusRequest();
+        request.setStatus(status);
+        request.setResetProgress(resetProgress);
+        assertEquals(HttpStatus.OK, restTemplate.exchange("/api/games/" + s.gameId() + "/status", HttpMethod.PATCH,
+                new HttpEntity<>(request, s.operator()), String.class).getStatusCode());
+    }
+
+    @Test
+    void anOperatorOpensAStageByHandAndOnlyWhileTheGameIsLive() {
+        Setup s = liveGameWithTriggerStage("man");
+        Stage manual = stageRepository.save(Stage.builder().game(gameRepository.findById(s.gameId()).orElseThrow())
+                .name("Finale").orderIndex(2).transitionType(TransitionType.manual).isActive(false).build());
+
+        User stranger = createOperator("trigger-man-stranger@test.com", "Password1");
+        assertEquals(HttpStatus.FORBIDDEN, open(s, manual.getId(), headersWithAuth(operatorAuthHeader(stranger))).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, open(s, manual.getId(), s.player()).getStatusCode());
+        assertFalse(active(manual.getId()));
+
+        ResponseEntity<String> opened = open(s, manual.getId(), s.operator());
+        assertEquals(HttpStatus.OK, opened.getStatusCode(), opened.getBody());
+        assertTrue(opened.getBody().contains("\"isActive\":true"), opened.getBody());
+        assertTrue(active(manual.getId()));
+        assertEquals(HttpStatus.OK, open(s, manual.getId(), s.operator()).getStatusCode(), "opening twice changes nothing");
+
+        assertEquals(HttpStatus.OK, open(s, s.stageTwoId(), s.operator()).getStatusCode(), "a trigger stage can be opened early");
+        assertTrue(active(s.stageTwoId()));
+
+        setStatus(s, "setup", true);
+        assertEquals(HttpStatus.BAD_REQUEST, open(s, manual.getId(), s.operator()).getStatusCode());
+        assertFalse(active(manual.getId()));
+    }
+
+    /** A rehearsal must not leave the real event with every stage already open. */
+    @Test
+    void erasingProgressClosesTheStagesTheEventOpenedAndKeepsTheFirstOneOpen() {
+        Setup s = liveGameWithTriggerStage("rst");
+        UUID first = stageRepository.findByGameIdOrderByOrderIndexAsc(s.gameId()).getFirst().getId();
+        review(s, submit(s, "the key").id(), ReviewStatus.approved);
+        assertTrue(active(s.stageTwoId()));
+
+        setStatus(s, "setup", false);
+        assertTrue(active(s.stageTwoId()), "going back to setup without erasing keeps the event as it was");
+
+        setStatus(s, "live", false);
+        setStatus(s, "setup", true);
+
+        assertTrue(active(first));
+        assertFalse(active(s.stageTwoId()));
+    }
+
+    @Test
+    void deletingTheStageTheEventStartsWithOpensTheNextOne() {
+        Setup s = liveGameWithTriggerStage("del");
+        UUID first = stageRepository.findByGameIdOrderByOrderIndexAsc(s.gameId()).getFirst().getId();
+
+        assertEquals(HttpStatus.NO_CONTENT, restTemplate.exchange("/api/games/" + s.gameId() + "/stages/" + first,
+                HttpMethod.DELETE, new HttpEntity<>(s.operator()), String.class).getStatusCode());
+
+        assertTrue(active(s.stageTwoId()), "with every stage closed no base would be reachable");
+    }
 }

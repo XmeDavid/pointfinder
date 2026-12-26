@@ -7,6 +7,7 @@ import { restoreNativeOperator } from './lib/auth/store'
 import { getServices } from './app/player/client'
 import { isNative, kv } from './platform'
 import { OfflineUpgradeBlocked } from './platform/contracts'
+import { applyTheme, THEME_STORAGE_KEY } from './lib/theme'
 import { configureNativeViewport } from './platform/runtime'
 import { resolveLanguage } from '@pointfinder/i18n'
 import { ErrorBoundary, AppErrorFallback } from './components/feedback/ErrorBoundary'
@@ -17,13 +18,9 @@ import { recoverFromStaleBundle } from './app/staleBundle'
 import { preloadResumeTarget } from './app/resume'
 
 const dark = window.matchMedia('(prefers-color-scheme: dark)')
-const applyTheme = () => {
-  const stored = localStorage.getItem('pointfinder-theme')
-  document.documentElement.classList.toggle('dark', stored ? stored === 'dark' : dark.matches)
-}
 applyTheme()
 dark.addEventListener('change', applyTheme)
-window.addEventListener('storage', (event) => { if (event.key === 'pointfinder-theme') applyTheme() })
+window.addEventListener('storage', (event) => { if (event.key === THEME_STORAGE_KEY) applyTheme() })
 // A tab from before a deploy reloads once when the server no longer has its lazy chunks.
 if (!isNative()) recoverFromStaleBundle(window, isLoadingCatalog)
 const applyDocumentLanguage = () => { document.documentElement.lang = i18n.resolvedLanguage ?? 'en' }

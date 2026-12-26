@@ -74,10 +74,10 @@ describe('TeamDetail', () => {
       expect(screen.getByTestId('team-detail')).toBeInTheDocument()
     })
 
-    expect(screen.getByRole('heading', { name: 'Team' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Team name')).toBeInTheDocument()
     expect(screen.getByText(/Members/)).toBeInTheDocument()
-    expect(screen.getByText('Journey Preview')).toBeInTheDocument()
-    expect(screen.getByText('Team Variables')).toBeInTheDocument()
+    expect(screen.getByText('What this team will play')).toBeInTheDocument()
+    expect(screen.getByText('Values for each team')).toBeInTheDocument()
   })
 
   it('shows team color', async () => {
@@ -152,7 +152,7 @@ describe('TeamDetail', () => {
     )
 
     await waitFor(() => {
-      expect(screen.getByText(/Variables/i)).toBeInTheDocument()
+      expect(screen.getByTestId('team-variables-editor')).toBeInTheDocument()
     })
   })
 

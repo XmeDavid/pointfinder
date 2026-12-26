@@ -247,14 +247,14 @@ public class GameSchedulerService {
 
     /**
      * Runs every 30 seconds to activate stages whose scheduled transition time has arrived.
-     * Finds stages with transitionType='scheduled', isActive=false, scheduledAt <= now,
+     * Finds stages of live games with transitionType='scheduled', isActive=false, scheduledAt <= now,
      * sets them active, and broadcasts stage_unlock so players receive newly visible bases.
      */
     @Transactional(timeout = 10)
     public void activateScheduledStages() {
         OffsetDateTime now = OffsetDateTime.now();
-        List<Stage> dueStages = stageRepository.findByTransitionTypeAndIsActiveAndScheduledAtBefore(
-                TransitionType.scheduled, false, now);
+        List<Stage> dueStages = stageRepository.findByGameStatusAndTransitionTypeAndIsActiveAndScheduledAtBefore(
+                GameStatus.live, TransitionType.scheduled, false, now);
 
         for (Stage stage : dueStages) {
             UUID gameId = stage.getGame().getId();

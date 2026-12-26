@@ -8,8 +8,11 @@ import org.springframework.stereotype.Service;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
+import javax.imageio.ImageReader;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -39,6 +42,11 @@ public class ThumbnailService {
 
     private static final int THUMBNAIL_WIDTH = 400;
     private static final float JPEG_QUALITY = 0.8f;
+    /** Above any phone's normal photo; review shows larger pictures as uploaded instead. */
+    private static final long MAX_SOURCE_PIXELS = 64_000_000L;
+    private static final int MAX_SOURCE_SIDE = 30_000;
+    /** How much of a photo is held in memory at once while it is scaled down. */
+    private static final double MAX_DECODED_PIXELS = 8_000_000;
     private static final Set<String> VIDEO_EXTENSIONS = Set.of("mp4", "mov");
     private static final Set<String> IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp", "heic", "heif");
 
@@ -86,13 +94,11 @@ public class ThumbnailService {
         }
 
         try {
-            BufferedImage original = ImageIO.read(sourceFile.toFile());
-            if (original == null) {
+            BufferedImage thumbnail = render(sourceFile);
+            if (thumbnail == null) {
                 log.warn("Failed to decode image: {}", sourceFile);
                 return null;
             }
-
-            BufferedImage thumbnail = resize(original);
             String baseName = filename.substring(0, filename.lastIndexOf('.'));
             Path thumbPath = sourceFile.resolveSibling(baseName + "_thumb.jpg");
             writeJpeg(thumbnail, thumbPath);
@@ -105,7 +111,7 @@ public class ThumbnailService {
     }
 
     /** Generates thumbnails for the given file URLs of one game, wherever the media lives. */
-    @Async
+    @Async("thumbnailExecutor")
     public void generateThumbnailsAsync(UUID gameId, List<String> fileUrls) {
         if (gameId == null || fileUrls == null) return;
         if (objectStorageService != null && objectStorageService.isEnabled()) {
@@ -122,7 +128,7 @@ public class ThumbnailService {
     }
 
     /** Local-filesystem variant kept for callers that already resolved the game directory. */
-    @Async
+    @Async("thumbnailExecutor")
     public void generateThumbnailsAsync(Path gameDir, List<String> fileUrls) {
         if (fileUrls == null || gameDir == null) return;
         for (String url : fileUrls) {
@@ -191,34 +197,56 @@ public class ThumbnailService {
         }
     }
 
-    private BufferedImage resize(BufferedImage original) {
-        int origWidth = original.getWidth();
-        int origHeight = original.getHeight();
-
-        if (origWidth <= THUMBNAIL_WIDTH) {
-            return toRgb(original);
+    /**
+     * Renders the upright thumbnail, or null when no decoder understands the file or it is too large.
+     *
+     * <p>The size comes from the header, before any pixel is decoded, and large photos are read at
+     * reduced resolution. A small file can declare enormous dimensions, so decoding whatever a
+     * player uploads at full size would let a few files use up the server's memory.
+     */
+    private static BufferedImage render(Path sourceFile) throws IOException {
+        try (ImageInputStream input = ImageIO.createImageInputStream(sourceFile.toFile())) {
+            if (input == null) return null;
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) return null;
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(input, true, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                long pixels = (long) width * height;
+                if (pixels > MAX_SOURCE_PIXELS || Math.max(width, height) > MAX_SOURCE_SIDE) {
+                    log.warn("Skipping thumbnail for {}x{} image {}", width, height, sourceFile);
+                    return null;
+                }
+                int orientation = ExifOrientation.of(sourceFile);
+                int uprightWidth = ExifOrientation.swapsSides(orientation) ? height : width;
+                int step = Math.max(uprightWidth / (THUMBNAIL_WIDTH * 2), (int) Math.ceil(Math.sqrt(pixels / MAX_DECODED_PIXELS)));
+                ImageReadParam param = reader.getDefaultReadParam();
+                param.setSourceSubsampling(step, step, 0, 0);
+                return draw(reader.read(0, param), orientation);
+            } finally {
+                reader.dispose();
+            }
         }
-
-        double scale = (double) THUMBNAIL_WIDTH / origWidth;
-        int newWidth = THUMBNAIL_WIDTH;
-        int newHeight = (int) Math.round(origHeight * scale);
-
-        BufferedImage resized = new BufferedImage(newWidth, newHeight, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = resized.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-        g.drawImage(original, 0, 0, newWidth, newHeight, null);
-        g.dispose();
-        return resized;
     }
 
-    private BufferedImage toRgb(BufferedImage source) {
-        if (source.getType() == BufferedImage.TYPE_INT_RGB) return source;
-        BufferedImage rgb = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = rgb.createGraphics();
-        g.drawImage(source, 0, 0, null);
+    private static BufferedImage draw(BufferedImage source, int orientation) {
+        boolean swap = ExifOrientation.swapsSides(orientation);
+        int uprightWidth = swap ? source.getHeight() : source.getWidth();
+        int uprightHeight = swap ? source.getWidth() : source.getHeight();
+        double scale = Math.min(1, (double) THUMBNAIL_WIDTH / uprightWidth);
+        int width = Math.max(1, (int) Math.round(uprightWidth * scale));
+        int height = Math.max(1, (int) Math.round(uprightHeight * scale));
+
+        BufferedImage target = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = target.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        g.scale((double) width / uprightWidth, (double) height / uprightHeight);
+        g.drawImage(source, ExifOrientation.upright(orientation, source.getWidth(), source.getHeight()), null);
         g.dispose();
-        return rgb;
+        return target;
     }
 
     private void writeJpeg(BufferedImage image, Path target) throws IOException {

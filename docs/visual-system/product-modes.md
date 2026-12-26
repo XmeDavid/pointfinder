@@ -9,14 +9,15 @@ Purpose: explain PointFinder and create confidence before login.
 
 Visual direction:
 
-- Editorial, cartographic, field-atlas inspired.
+- The same paper and forest as the app, with more room: large titles, one idea per section.
+- The trail guide, his friends and their world carry the story; real product screens prove it.
 - Brand-forward but still literal about the product.
 - May use compass, route, NFC, tag, and map motifs.
 - May use larger typography and richer visual storytelling.
 
 Rules:
 
-- The product must be visible above the fold: NFC bases, map, operators, mobile play, or field-game setup.
+- The product must be visible above the fold: bases on a map, mobile play, or game setup. The front page opens with a small playable board.
 - Avoid generic outdoor imagery that could belong to any camping app.
 - Do not imply player features that do not exist, such as public player leaderboards.
 - Calls to action should match real routes and product behavior.

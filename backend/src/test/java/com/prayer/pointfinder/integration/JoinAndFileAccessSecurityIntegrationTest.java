@@ -208,7 +208,7 @@ class WaveBSecurityIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void playerJoinPerPrefixRateLimitTripsAtAttempt11ButLeavesOtherPrefixesAvailable() {
+    void aWholeEventJoinsFromOneAddressWhileAFloodIsRefusedForThatPrefixOnly() {
         User operator = createOperator("rl-ip-op@test.com", "Password1");
         Game game = createLiveGameWithBase(operator, "Alpha", "nfc-x");
         Team team = createTeam(game, "Team A", "RLIPTEST");
@@ -219,21 +219,31 @@ class WaveBSecurityIntegrationTest extends IntegrationTestBase {
 
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Forwarded-For", "2001:db8:5:7::1");
-        for (int i = 0; i < 10; i++) {
-            req.setDeviceId("rl-ip-dev-" + i);
-            ResponseEntity<Map> r = restTemplate.postForEntity("/api/auth/player/join", new HttpEntity<>(req, headers), Map.class);
-            assertEquals(HttpStatus.OK, r.getStatusCode(),
-                    "attempt " + (i + 1) + " should succeed, got " + r.getStatusCode());
+        for (int device = 1; device <= 40; device++) {
+            req.setDeviceId("rl-ip-dev-" + device);
+            assertEquals(HttpStatus.OK, join(req, headers).getStatusCode(), "device " + device + " should join");
         }
 
-        req.setDeviceId("rl-ip-dev-11");
+        req.setJoinCode("NOSUCHCD");
+        for (int device = 41; device <= 300; device++) {
+            req.setDeviceId("rl-ip-dev-" + device);
+            assertEquals(HttpStatus.BAD_REQUEST, join(req, headers).getStatusCode(), "device " + device);
+        }
+
+        // Another address of the same IPv6 network shares the allowance.
+        req.setJoinCode(team.getJoinCode());
+        req.setDeviceId("rl-ip-dev-301");
         headers.set("X-Forwarded-For", "2001:db8:5:7::2");
-        ResponseEntity<Map> tripped = restTemplate.postForEntity("/api/auth/player/join", new HttpEntity<>(req, headers), Map.class);
+        ResponseEntity<Map> tripped = join(req, headers);
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, tripped.getStatusCode());
         assertEquals("RATE_LIMITED", tripped.getBody().get("code"));
 
         headers.set("X-Forwarded-For", "2001:db8:5:6::2");
-        assertEquals(HttpStatus.OK, restTemplate.postForEntity("/api/auth/player/join", new HttpEntity<>(req, headers), Map.class).getStatusCode());
+        assertEquals(HttpStatus.OK, join(req, headers).getStatusCode());
+    }
+
+    private ResponseEntity<Map> join(PlayerJoinRequest request, HttpHeaders headers) {
+        return restTemplate.postForEntity("/api/auth/player/join", new HttpEntity<>(request, headers), Map.class);
     }
 
     // ── 4) tokenVersion bump invalidates prior JWTs ────────────────────

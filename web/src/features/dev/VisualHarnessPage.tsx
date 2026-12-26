@@ -32,10 +32,7 @@ import {
   type SaveState,
   type SyncStatus,
 } from '@/components/status'
-import {
-  baseStatusMarkerTone,
-  markerToneClass,
-} from '@/components/map/markerStyles'
+import { BasePin } from '@/components/map/BasePin'
 import {
   InspectorPanel,
   OverlayPanel,
@@ -60,6 +57,8 @@ import { CoachBubble } from '@/components/tour/CoachBubble'
 import { TourPill } from '@/components/tour/TourPill'
 import { VariableAwareChipInput } from '@/components/inputs/VariableAwareChipInput'
 import { ReadinessPanel } from '@/features/build/ReadinessPanel'
+import { readinessSteps } from '@/features/build/readinessSteps'
+import type { ReadinessCheck } from '@/features/build/useReadinessChecks'
 import { ChoiceFixtures, ContentLanguageFixtures, ContentSectionFixtures, DocumentViewerFixtures, ModerationFixtures, StageRouteFixtures } from './HarnessFeatureFixtures'
 import { QuizOperatorFixtures } from './QuizOperatorFixtures'
 
@@ -93,6 +92,9 @@ const activityEventStatuses: ActivityEventStatus[] = [
   'submission',
   'approval',
   'rejection',
+  'operator_override',
+  'team_join',
+  'team_switch',
 ]
 const locationSignalStatuses: LocationSignalStatus[] = [
   'active',
@@ -153,17 +155,16 @@ function AnswerChipsPreview() {
   )
 }
 
-const readinessBlockers = [
-  { label: 'At least one team', passed: false, target: 'teams' as const },
-  { label: 'NFC bases linked (2/3)', passed: false, target: 'nfc' as const },
-  { label: 'Location check-in included in your plan', passed: false, target: 'settings' as const },
+const readinessBlockers: ReadinessCheck[] = [
+  { label: 'Add at least one team.', passed: false, issue: { code: 'noTeams', entityId: null, params: {} } },
+  { label: 'Link an NFC tag to Old Oak.', passed: false, issue: { code: 'nfcUnlinked', entityId: 'b1', params: { name: 'Old Oak' } } },
 ]
 
 /** Every state of the go-live pill, backend-free. */
 function ReadinessPreview() {
   const [expanded, setExpanded] = useState(true)
   const shared = {
-    total: 10,
+    onOpenStep: () => {},
     onOpenCheck: () => {},
     onRetry: () => {},
     onGoLive: () => {},
@@ -188,7 +189,7 @@ function ReadinessPreview() {
       {variants.map(({ name, props }) => (
         <div key={name} className="space-y-2" data-testid={`harness-readiness-${name}`}>
           <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{name}</p>
-          <ReadinessPanel {...shared} {...props} />
+          <ReadinessPanel {...shared} {...props} steps={readinessSteps(props.blockers, { bases: 3, challenges: 2, teams: props.blockers.length ? 0 : 2, tags: 3 })} />
         </div>
       ))}
     </div>
@@ -538,46 +539,12 @@ export function VisualHarnessPage() {
 
           <HarnessSection title="Command Marker Tokens">
             <div className="flex flex-wrap items-center gap-5">
-              {baseProgressStatuses.map((status) => {
-                const tone = baseStatusMarkerTone[status]
-                const markerClass = markerToneClass[tone]
-
-                return (
-                  <div key={status} className="flex items-center gap-2">
-                    <svg
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      <circle
-                        cx="12"
-                        cy="12"
-                        r="7"
-                        className={`${markerClass.fill} ${markerClass.stroke}`}
-                        strokeWidth="2"
-                      />
-                    </svg>
-                    <BaseProgressBadge status={status} />
-                  </div>
-                )
-              })}
-              <div className="flex items-center gap-2">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 20 20"
-                  aria-hidden="true"
-                >
-                  <polygon
-                    points="10,2 18,18 2,18"
-                    className="fill-info stroke-info"
-                    strokeWidth="1.5"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <LocationSignalBadge status="active" />
-              </div>
+              {baseProgressStatuses.map((status) => (
+                <div key={status} className="flex items-center gap-2">
+                  <BasePin state={status} size="sm" />
+                  <BaseProgressBadge status={status} />
+                </div>
+              ))}
             </div>
           </HarnessSection>
 
